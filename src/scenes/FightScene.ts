@@ -149,6 +149,8 @@ export class FightScene extends Phaser.Scene {
   private arenaId: ArenaId = 'dojo';
   private wantsTraining = false;
   private training: TrainingState | null = null;
+  /** Plays the player's side during the speed test. */
+  private demoAI: EnemyAI | null = null;
   private stats: Telemetry = newTelemetry();
   private lastMoveSerial = -1;
   private secondWindUsed: [boolean, boolean] = [false, false];
@@ -168,6 +170,7 @@ export class FightScene extends Phaser.Scene {
     this.arenaId = this.mode === 'ladder' ? LADDER_ARENAS[this.stage] : (data.arena ?? 'dojo');
     this.wantsTraining = data.training === true;
     this.training = null;
+    this.demoAI = null;
     this.lastMoveSerial = -1;
     this.accumulator = 0;
     this.hitstop = 0;
@@ -277,7 +280,8 @@ export class FightScene extends Phaser.Scene {
     const live = this.phase === 'fight';
     // Always poll so presses during the intro don't fire later; feed during hitstop so
     // players can buffer their next combo input while the game is frozen on impact.
-    const playerInput = this.controls.poll();
+    const keys = this.controls.poll();
+    const playerInput = this.demoAI && live ? this.demoAI.getInput() : keys;
     this.p1.setInput(live ? playerInput : EMPTY_INPUT);
 
     if (this.hitstop > 0) {
@@ -293,7 +297,8 @@ export class FightScene extends Phaser.Scene {
     this.combat.stepProjectiles();
     this.combat.separate();
     this.combat.constrainSeparation(MAX_SEPARATION);
-    for (const hit of this.combat.resolveAttacks()) this.onHit(hit);
+    // Once the round is decided nothing more lands: a late hit could knock out the winner.
+    if (live) for (const hit of this.combat.resolveAttacks()) this.onHit(hit);
     if (this.training) this.stepTraining(this.training);
     this.checkSecondWind();
     this.drainEvents(this.p1);
@@ -437,6 +442,7 @@ export class FightScene extends Phaser.Scene {
           this.hud.portraitShout(f === this.p1 ? 0 : 1);
           break;
         case 'projectile':
+          if (this.phase !== 'fight') break;
           this.combat.spawnProjectile(f);
           audio.play('fireball', { pan });
           break;
@@ -717,6 +723,18 @@ export class FightScene extends Phaser.Scene {
     this.input.keyboard?.addCapture('TAB');
   }
 
+  /** Speed test: both sides fight on their own, with specials always ready. Nothing is recorded. */
+  startDemo(): void {
+    if (!this.training) return;
+    this.training.dummy = 'cpu';
+    this.demoAI = new EnemyAI(this.p1, this.p2, 'hard', {
+      energy: (f) => this.energy.get(f),
+      projectiles: () => this.combat.projectiles,
+      timeLeft: () => this.timeLeft,
+    });
+    this.refreshTraining();
+  }
+
   private opponentInput(): FighterInput {
     const tr = this.training;
     return tr && tr.dummy !== 'cpu' ? dummyInput(tr.dummy, this.p2, this.p1, tr.steps) : this.ai.getInput();
@@ -740,6 +758,7 @@ export class FightScene extends Phaser.Scene {
   private trainingHit(tr: TrainingState, h: HitEvent): void {
     tr.calm[h.defender === this.p1 ? 0 : 1] = 0;
     tr.meter.onHit(h);
+    if (this.demoAI) return;
     const fresh = tr.tracker.onHit(h);
     if (!fresh.length) return;
     tr.store.save(this.playerId, tr.tracker.done);

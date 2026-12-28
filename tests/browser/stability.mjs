@@ -107,6 +107,34 @@ export async function run(browser, url) {
   await wait(page, 800);
   t.check('Q from pause returns to the menu', await page.evaluate(() => window.game.scene.isActive('MenuScene')));
 
+  // An attack started just before the bell must not land after it (it could knock out the winner).
+  await startFight(page, { player: 'kaen' });
+  await page.evaluate(() => {
+    const s = window.game.scene.getScene('FightScene');
+    s.p1.x = 600;
+    s.p2.x = 700;
+    s.p1.hp = 50;
+    s.p2.hp = 60;
+    s.__cpu = () => ({ ...s.__idle, heavy: s.phase === 'fight' });
+    const stop = () => {
+      if (s.p2.state !== 'attack') return;
+      s.events.off('update', stop);
+      s.p1.hp = 61;
+      s.endRound('time');
+      s.p1.hp = 3; // any late hit would now knock the winner out
+    };
+    s.events.on('update', stop);
+  });
+  await page.waitForFunction(() => window.game.scene.getScene('FightScene').phase === 'roundEnd', null, { timeout: 8000 });
+  await wait(page, 1300);
+  const late = await page.evaluate(() => {
+    const s = window.game.scene.getScene('FightScene');
+    return { hp: s.p1.hp, state: s.p1.state };
+  });
+  t.check('Nothing lands after the round is over', late.hp === 3 && late.state !== 'ko', JSON.stringify(late));
+  await tap(page, 'Escape', 150);
+  await tap(page, 'q', 800);
+
   // Draws: double KO, equal health at time-over, 2–2 result.
   await startFight(page, { player: 'yoru' });
   await page.evaluate(() => {

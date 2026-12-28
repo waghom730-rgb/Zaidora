@@ -297,6 +297,33 @@ describe('movement', () => {
   });
 });
 
+describe('parried in the air', () => {
+  it('a parried jump kick never leaves the attacker standing (or jumping again) in mid-air', () => {
+    let parries = 0;
+    for (let kickAt = 4; kickAt < 18; kickAt++) {
+      for (let gap = 60; gap <= 110; gap += 10) {
+        const s = new Sim('kaen', 'yoru', 500, 500 + gap);
+        const serials = new Set<number>();
+        let left = false;
+        for (let t = 0; t < 70; t++) {
+          const m = s.a.move;
+          const guard = (!!m && s.a.movePhase === 'startup' && s.a.moveFrame === m.startup - 1) || s.b.parryReady;
+          parries += s.step(input({ up: true, kick: t >= kickAt && (t - kickAt) % 6 === 0 }), input({ block: guard })).filter((h) => h.parried).length;
+          if (!s.a.grounded) {
+            expect(['air', 'attack', 'parried', 'knockdown']).toContain(s.a.state);
+            expect(s.a.isActionable()).toBe(false);
+            left = true;
+          } else if (left) break;
+          serials.add(s.a.moveSerial);
+        }
+        // One kick per jump, however often it is pressed.
+        expect(serials.size).toBeLessThanOrEqual(2);
+      }
+    }
+    expect(parries).toBeGreaterThan(0);
+  });
+});
+
 describe('inputs', () => {
   it('EMPTY_INPUT has every action released', () => {
     expect(Object.values(EMPTY_INPUT).every((v) => v === false)).toBe(true);

@@ -132,7 +132,11 @@ export async function run(browser, url, server) {
   await page.fill('#acct-user', user);
   await page.fill('#acct-pass', 'wrongpass');
   await page.click('#acct-login');
-  await page.waitForFunction(() => /Wrong/.test(document.querySelector('#acct-msg')?.textContent ?? ''), null, { timeout: 10000 });
+  await page.waitForFunction(() => /Wrong/.test(document.querySelector('#acct-msg')?.textContent ?? ''), null, { timeout: 10000 }).catch(async (e) => {
+    // Seen once under heavy load: say what the form was showing instead.
+    const seen = await page.evaluate(() => ({ msg: document.querySelector('#acct-msg')?.textContent, server: document.querySelector('#acct-srv')?.textContent, user: document.querySelector('#acct-user')?.value }));
+    throw new Error(`no "Wrong password" message; the form shows ${JSON.stringify(seen)} (${e.message})`);
+  });
   t.check('Wrong password is refused', (await activeScenes(page)).includes('AccountScene'));
   await page.fill('#acct-pass', 'pass1234');
   await page.click('#acct-login');

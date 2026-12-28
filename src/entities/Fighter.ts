@@ -315,7 +315,8 @@ export class Fighter {
       case 'hitstun':
       case 'parried':
       case 'guardBroken':
-        if (--this.stun <= 0) this.setState('idle');
+        // A jump-in parried early can outlast its stagger: it keeps falling, with its air attack spent.
+        if (--this.stun <= 0) this.setState(this.grounded ? 'idle' : 'air');
         break;
 
       case 'blockstun':

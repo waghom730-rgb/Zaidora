@@ -70,6 +70,9 @@ class Profile {
     return { ok: false };
   }
 
+  /** Goes up at every logout, so replies meant for the previous player can be told apart. */
+  private era = 0;
+
   async login(username: string, password: string): Promise<ActionResult> {
     try {
       const r = await api.login(username, password);
@@ -103,6 +106,8 @@ class Profile {
 
   async logout(): Promise<void> {
     this.endSession();
+    this.sessionId = null;
+    this.era++;
     if (this.online) await api.logout().catch(() => undefined);
     tokenStore.set(null);
     store.set(GUEST_FLAG, null);
@@ -117,9 +122,12 @@ class Profile {
     this.save = P.sanitizeSave(save);
     store.set(GUEST_FLAG, null);
     this.trackSession();
+    const era = this.era;
     api
       .startSession()
       .then((r) => {
+        // A slow reply must not land on whoever is playing by then.
+        if (era !== this.era) return;
         this.sessionId = r.sessionId;
         this.save = P.sanitizeSave(r.save);
       })
@@ -155,8 +163,10 @@ class Profile {
     local: (s: P.SaveData) => P.Result<{ save: P.SaveData }>,
   ): Promise<ActionResult> {
     if (this.online) {
+      const era = this.era;
       try {
-        this.save = P.sanitizeSave((await remote()).save);
+        const { save } = await remote();
+        if (era === this.era) this.save = P.sanitizeSave(save);
         return { ok: true };
       } catch (e) {
         return { ok: false, error: message(e) };
@@ -181,9 +191,10 @@ class Profile {
   /** Saves a finished match and returns the rewards it earned. */
   async reportMatch(report: P.MatchReport): Promise<ReportResult> {
     if (this.online) {
+      const era = this.era;
       try {
         const r = await api.reportMatch(report);
-        this.save = P.sanitizeSave(r.save);
+        if (era === this.era) this.save = P.sanitizeSave(r.save);
         return { ok: true, rewards: r.rewards };
       } catch (e) {
         // Show what the match would have earned, but be honest that it wasn't saved.

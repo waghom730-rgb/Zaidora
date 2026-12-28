@@ -110,7 +110,7 @@ server's IP address (Atlas → Network Access).
 - End a combo with `L`: jab, straight, front kick or heavy can cancel into the special on hit
   (`J, J, U, L` is the longest route — 4 hits).
 
-**Heavies (U)** — slow, high-damage strikes, unsafe if blocked (about −10, punishable), so
+**Heavies (U)** — slow, high-damage strikes, unsafe if blocked (−12, punishable), so
 use them to finish a confirmed combo or to punish:
 
 | Fighter | Heavy | Frames (startup / active / recovery) | Damage |
@@ -137,7 +137,7 @@ stagger or an evade's recovery deals 25% more damage with extra hitstun (shown a
 | Fighter | Special | What it does | Counterplay |
 | ------- | ------- | ------------ | ----------- |
 | Kaen | **Fireball** | Flaming punch launches a projectile (10 damage) | Block it, or jump it with good timing; punish up close |
-| Yoru | **Shadow Dash** | Low rush of ~180 px ending in a strike (11 damage) | Block it — he's left wide open (−8) |
+| Yoru | **Shadow Dash** | Low rush of ~180 px ending in a strike (11 damage) | Block it — he's left open (−8 from far away, up to −18 up close) |
 
 ## How it works
 

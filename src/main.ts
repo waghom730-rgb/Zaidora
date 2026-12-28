@@ -49,6 +49,9 @@ game.events.once(Phaser.Core.Events.READY, () => {
   }
 });
 
+// Open the game with ?perf in the address to measure this computer's speed.
+if (new URLSearchParams(location.search).has('perf')) void import('./systems/PerfTest').then((m) => m.runPerfTest(game));
+
 if (import.meta.env.DEV) {
   // Handy for poking at state from the browser console during development.
   Object.assign(window, { game, zaikora: { profile, audio } });

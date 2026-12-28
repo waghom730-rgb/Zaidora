@@ -196,7 +196,7 @@ export const MOVES: Record<MoveId, MoveData> = {
   },
 
   // ---------------------------------------------------------------- heavies (U)
-  // Slow, big-damage strikes with a heavy stagger on hit. Unsafe on block (about −10),
+  // Slow, big-damage strikes with a heavy stagger on hit. Unsafe on block (−12),
   // so throwing one raw is a risk; chaining one from a confirmed hit is the safe way.
 
   /** Kaen: a lunging rear-hand haymaker wrapped in flame. */

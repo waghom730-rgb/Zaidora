@@ -3,7 +3,7 @@
 // complementing the headless vitest simulation in tests/*.test.ts.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { chromium, firefox, webkit } from 'playwright-core';
 import { createServer } from 'vite';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -47,8 +47,12 @@ export async function startServer() {
 /**
  * Headless Chrome with software WebGL (works without a GPU). Set CHROME_PATH to override.
  * BROWSER_GPU=1 (macOS) draws on the GPU instead: far less CPU, so suites can run side by side.
+ * BROWSER=firefox or BROWSER=webkit (Safari's engine) runs the suites there instead; install them
+ * once with `npx playwright-core install firefox webkit`.
  */
 export function launchBrowser() {
+  if (process.env.BROWSER === 'firefox') return firefox.launch({ headless: true });
+  if (process.env.BROWSER === 'webkit') return webkit.launch({ headless: true });
   const opts = {
     headless: true,
     args: [...(process.env.BROWSER_GPU ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--enable-precise-memory-info'],
