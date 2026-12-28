@@ -36,6 +36,18 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
   ];
   if (def.id === 'kai') return belts(css(L.belt), 5, 24, 18);
   if (def.id === 'masterKarate') return belts(css(L.belt), 5, 27, 22);
+  if (def.id === 'stranger') {
+    // Three torn strips of his mantle.
+    const strip = (length: number, droop: number, phase: number): RopeOptions => ({
+      segments: 6, length, gravity: 0.32, damping: 0.91, stiffness: 0.05, rest: { x: -0.7, y: droop }, flutter: 0.9, phase,
+    });
+    const red = css(L.accentShade);
+    return [
+      { space: 'torso', anchor: { x: -10, y: -56 }, front: false, w0: 13, w1: 7, color: red, opts: strip(66, 0.9, 0) },
+      { space: 'torso', anchor: { x: -14, y: -50 }, front: false, w0: 11, w1: 5, color: css(L.accent), opts: strip(52, 1.2, 29) },
+      { space: 'torso', anchor: { x: -8, y: -48 }, front: false, w0: 10, w1: 5, color: red, opts: strip(44, 1.6, 61) },
+    ];
+  }
   if (def.id === 'mira') {
     return [
       {

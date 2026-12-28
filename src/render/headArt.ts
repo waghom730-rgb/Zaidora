@@ -38,6 +38,7 @@ const EYES: Record<CharacterId, EyeStyle> = {
   mira: { open: 5.8, tilt: 1.6, brow: 1.3, browTilt: 1, lashes: true },
   ren: { open: 6.4, tilt: 0.6, brow: 1.6, browTilt: 0.4 },
   masterKarate: { open: 3.7, tilt: 0.3, brow: 2.3, browTilt: 1.2 },
+  stranger: { open: 3.4, tilt: 1, brow: 0, browTilt: 0 }, // Unused: his mask hides everything.
 };
 
 /** One eye between x0 (nose side) and x1 (outer corner). */
@@ -256,12 +257,47 @@ function frontHair(c: C, def: FighterDef): void {
   }
 }
 
+// ------------------------------------------------------------------ the stranger
+
+/** A deep hood and a full bone mask. Only the light in the eye slits changes. */
+function paintStrangerHead(c: C, def: FighterDef, e: Expression): void {
+  const L = def.look;
+  form(c, roundRect(-6, -18, 12, 22, 3.4), '#2a2731', '#17151c', 4);
+  // Inside of the hood, then the mask set into it.
+  solid(c, curve(-14, -46, 0, -55, 16, -48, 19, -34, 17, -16, 8, -6, -4, -10, -14, -46), '#0f0d14');
+  const mask = curve(-3, -40, 4, -46, 13, -44.6, 16.8, -37, 16.4, -28, 17.8, -23.6, 16.4, -20, 15.4, -12, 10, -5.6, 5, -8.6, -1, -18, -3.4, -30, -3, -40);
+  form(c, mask, L.mask ?? '#e6dcc4', '#a4977c', 5, () => {
+    // Brow ridge, cheek line, and one red stroke from brow to jaw.
+    crease(c, -3, -31.6, 6, -34.4, 10.4, -29, 0.9, '#8d8066');
+    crease(c, 11.6, -29.4, 14, -33.4, 17, -31, 0.7, '#8d8066');
+    crease(c, 0, -17, 4.6, -14, 6, -8, 0.8, '#8d8066');
+    solid(c, curve(4.4, -47, 7.4, -47, 6.6, -34, 6.4, -20, 5, -7, 3.2, -9, 4, -22, 3.8, -35, 4.4, -47), L.accent);
+    crease(c, 11.2, -25, 12.6, -20, 13.4, -18.4, 0.6, '#8d8066');
+    line(c, [8.4, -13, 11.4, -12.4, 14.4, -13.2], '#8d8066', 1);
+  });
+  for (const [x0, x1] of [[0.4, 8.4], [11.4, 16]] as const) {
+    const h = e === 'hurt' ? 0.7 : e === 'shout' ? 2.3 : 1.6;
+    const mx = (x0 + x1) / 2;
+    const tilt = x0 < 9 ? 1 : -0.6;
+    solid(c, curve(x0, -26 - tilt, mx, -26.4 - h, x1, -25.6 + tilt * 0.4, mx, -25.4 + h, x0, -26 - tilt), '#120e16');
+    if (e !== 'hurt') solid(c, ellipse(mx + 0.8, -26, 1.5, h * 0.62), L.iris);
+  }
+  // Hood, drawn last so its edge overlaps the mask.
+  form(c, curve(15, -46.6, 9, -57, -6, -60, -17, -52, -24, -38, -23, -22, -18, -8, -8, -3, 0, -5, -5, -14, -8, -27, -5.6, -39, 2, -47.4, 15, -46.6), L.accent, L.accentShade, 5, () => {
+    crease(c, -4, -55, -15, -44, -15, -24, 1.6, L.accentShade);
+    crease(c, 2, -53, -9, -43, -12, -22, 1.1, L.accentShade);
+    crease(c, -20, -34, -17, -20, -11, -8, 1.1, L.accentShade);
+    line(c, [15, -47.4, 1, -48.4, -6.6, -39.6, -9, -27, -6, -14, -1, -5.6], lighter(L.accent, 0.32), 1.3);
+  });
+}
+
 // ------------------------------------------------------------------ whole head
 
 export function paintHead(c: C, def: FighterDef, e: Expression): void {
   const L = def.look;
   const soft = def.id === 'mira' || def.id === 'ren';
   c.scale(HEAD_SCALE, HEAD_SCALE);
+  if (def.id === 'stranger') return paintStrangerHead(c, def, e);
 
   backHair(c, def);
 

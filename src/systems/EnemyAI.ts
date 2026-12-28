@@ -131,6 +131,8 @@ const STYLES: Record<CharacterId, Partial<Record<'aggression' | 'dash' | 'evade'
   ren: { dash: 1.2, evade: 1.4, retreat: 1.2 },
   // Holds his ground, almost never jumps, and answers every careless attack.
   masterKarate: { aggression: 0.75, dash: 0.5, punish: 1.25, jumpiness: 0.1, retreat: 0.4 },
+  // Lets the attack come, then answers it.
+  stranger: { evade: 1.3, punish: 1.15, bait: 1.4, jumpiness: 0.5, retreat: 0.8 },
 };
 
 function profileFor(difficulty: Difficulty, id: CharacterId): Profile {

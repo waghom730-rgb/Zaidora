@@ -1,11 +1,11 @@
 import type { CharacterId, FighterDef } from '../entities/fighterDefs';
 import { type C, type PathFn, crease, curve, darker, ellipse, form, inkOf, inside, lighter, limb, line, mix, poly, roundRect, solid } from './artKit';
 
-// Limbs and torsos of the five fighters. Same coordinates as CharacterArt: the joint is at (0, 0),
+// Limbs and torsos of the fighters. Same coordinates as CharacterArt: the joint is at (0, 0),
 // limbs hang down (+y), the torso stands up (-y), the character faces +x.
 
 /** Arm thickness per fighter: the quickest way to tell them apart in silhouette. */
-const BULK: Record<CharacterId, number> = { kaen: 1, yoru: 0.95, kai: 1.14, mira: 0.8, ren: 0.88, masterKarate: 1.04 };
+const BULK: Record<CharacterId, number> = { kaen: 1, yoru: 0.95, kai: 1.14, mira: 0.8, ren: 0.88, masterKarate: 1.04, stranger: 1 };
 
 // ------------------------------------------------------------------ arms
 
@@ -107,6 +107,17 @@ export function paintUpperArm(c: C, def: FighterDef): void {
         crease(c, -9, 24, 0, 30, 9, 22, 1.2, L.giShade);
       });
       break;
+    case 'stranger':
+      // Coat sleeve under a torn shoulder mantle.
+      form(c, limb([0, 9.4, 9.2], [15, 9, 9], [34, 8, 8]), L.gi, L.giShade, 4, () => {
+        crease(c, -8, 18, 0, 24, 8, 16, 1.2, L.giShade);
+        crease(c, -8, 27, 0, 32, 7, 26, 1, L.giShade);
+      });
+      form(c, curve(-11, 4, -12.6, -12, 0, -13, 12.6, -12, 11, 4, 9, 13, 5.4, 9, 2.4, 17, -1.6, 10.4, -5, 15.6, -8, 9, -11, 4), L.accent, L.accentShade, 4.4, () => {
+        crease(c, -5, -8, -3, 1, -5, 10, 1.2, L.accentShade);
+        crease(c, 4, -8, 6, 0, 4.4, 8, 0.9, L.accentShade);
+      });
+      break;
     case 'ren': {
       bareUpperArm(c, def, m);
       // Short, rolled sleeve.
@@ -143,6 +154,15 @@ export function paintForearm(c: C, def: FighterDef): void {
         crease(c, -5, 1, -2, 9, -6, 17, 1.3, L.giShade);
         crease(c, 3, 4, 5, 10, 3, 18, 1, L.giShade);
         line(c, [-12, 14.4, 0, 18.8, 12, 14.6], L.trim, 1.1);
+      });
+      break;
+    case 'stranger':
+      form(c, foreArm(1), L.gi, L.giShade, 3);
+      fist(c, '#3b3744', '#211e29', 0.98);
+      // Laced leather bracer.
+      form(c, curve(-7, 8, 0, 6, 7.4, 7.4, 7, 18, 5.4, 28.4, 0, 30, -5.4, 28.4, -7.2, 18, -7, 8), L.hands, L.handsShade, 3.6, () => {
+        for (const y of [13, 18.5, 24]) line(c, [-3, y, 3.6, y + 2.6], L.trim, 1);
+        line(c, [-8, 10, 0, 8.4, 8, 9.6], lighter(L.hands, 0.3), 1);
       });
       break;
     case 'yoru':
@@ -182,7 +202,7 @@ export function paintForearm(c: C, def: FighterDef): void {
 // ------------------------------------------------------------------ legs
 
 /** Loose trousers narrow very little toward the knee; fitted ones follow the leg. */
-const LOOSE: Record<CharacterId, number> = { kaen: 1, yoru: 0.7, kai: 0.85, mira: 0.35, ren: 0.75, masterKarate: 1.15 };
+const LOOSE: Record<CharacterId, number> = { kaen: 1, yoru: 0.7, kai: 0.85, mira: 0.35, ren: 0.75, masterKarate: 1.15, stranger: 0.6 };
 
 export function paintThigh(c: C, def: FighterDef): void {
   const L = def.look;
@@ -277,6 +297,13 @@ export function paintShin(c: C, def: FighterDef): void {
       form(c, bareShin(), L.skin, L.skinShade, 3);
       foot(c, L.skin, L.skinShade);
       trouser(c, def, 36, 11.8);
+      break;
+    case 'stranger':
+      foot(c, '#3a3038', '#1f1920', true);
+      trouser(c, def, 24, 9.4);
+      form(c, curve(-7.6, 20, 0, 22.6, 7.8, 19.4, 6.6, 32, 5.4, 43, 0, 45, -5.6, 43, -7, 32, -7.6, 20), '#3a3038', '#1f1920', 3.4, () => {
+        for (const y of [26, 33, 40]) line(c, [-8, y, 0, y + 3, 8, y - 0.6], L.belt, 1.7);
+      });
       break;
     case 'yoru':
       foot(c, '#2c2648', '#151126', true);
@@ -570,6 +597,36 @@ function paintRenTorso(c: C, def: FighterDef): void {
   solid(c, roundRect(10.4, -2, 3.2, 3.4, 0.8), '#53331d');
 }
 
+function paintStrangerTorso(c: C, def: FighterDef): void {
+  const L = def.look;
+  // Long travelling coat, its hem torn.
+  for (const s of [curve(-14.6, 1, -22, 16, -25, 35, -20, 30, -17, 37, -12, 30, -8.6, 35, -4, 27, -3, 12, -0.6, 1), curve(0.8, 1, 3, 14, 4, 27, 8, 33, 11, 28, 16, 35, 19, 29, 23.4, 33, 21, 14, 14.8, 1)]) {
+    form(c, s, L.gi, L.giShade, 5.6, () => {
+      crease(c, -9, 3, -12, 15, -16, 29, 1.3, L.giShade);
+      crease(c, 9, 3, 12, 15, 15, 29, 1.3, L.giShade);
+    });
+  }
+  form(c, trunk(1.02, 0.96), L.gi, L.giShade, 8, () => {
+    // Coat crossed high and tied, a strap over it.
+    line(c, [-6, -64, 6, -38, 13, -4], inkOf(L.giShade), 5);
+    line(c, [-6, -64, 6, -38, 13, -4], lighter(L.gi, 0.18), 3.2);
+    crease(c, -14, -30, -7, -21, 2, -22, 1.3, L.giShade);
+    crease(c, -11, -10, -4, -15, 5, -12, 1.3, L.giShade);
+    line(c, [-15, -22, 4, -28, 19, -40], inkOf(L.beltShade), 5.4);
+    line(c, [-15, -22, 4, -28, 19, -40], L.belt, 3.6);
+    solid(c, ellipse(6, -29, 2.6, 2.6), L.trim);
+  });
+  belt(c, L.belt, L.beltShade, 4.6, 0.98);
+  form(c, roundRect(8, -4.6, 8.4, 8.6, 2), L.trim, darker(L.trim, 0.45), 2);
+  // Mantle over the shoulders.
+  form(c, curve(-20, -40, -20, -58, -10, -68, 0, -70, 11, -67.6, 20.4, -57, 20, -42, 14, -47, 10, -39.6, 4, -46, -2, -38, -8, -45, -13, -36, -20, -40), L.accent, L.accentShade, 5.4, () => {
+    crease(c, -13, -62, -11, -52, -13, -42, 1.4, L.accentShade);
+    crease(c, 1, -62, 3, -54, 1, -44, 1.2, L.accentShade);
+    crease(c, 12, -60, 14, -53, 12, -46, 1.1, L.accentShade);
+    line(c, [-10, -66, 0, -61, 11, -65], lighter(L.accent, 0.3), 1);
+  });
+}
+
 const TORSO: Record<CharacterId, (c: C, def: FighterDef) => void> = {
   kaen: paintKaenTorso,
   yoru: paintYoruTorso,
@@ -577,5 +634,6 @@ const TORSO: Record<CharacterId, (c: C, def: FighterDef) => void> = {
   mira: paintMiraTorso,
   ren: paintRenTorso,
   masterKarate: paintMasterTorso,
+  stranger: paintStrangerTorso,
 };
 export const paintTorso = (c: C, def: FighterDef): void => TORSO[def.id](c, def);

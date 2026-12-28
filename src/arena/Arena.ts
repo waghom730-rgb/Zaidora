@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { paintDojo } from './dojo';
+import { paintRuins } from './ruins';
 import { ARENAS, paintKalari, paintRoda, type ArenaId } from './arenas';
 
 const arenaKey = (id: ArenaId): string => `arena-${id}`;
@@ -25,6 +26,7 @@ export function createArenaTexture(scene: Phaser.Scene, id: ArenaId = 'dojo'): v
   ctx.scale(ARENA_RES, ARENA_RES);
   if (id === 'kalari') paintKalari(ctx, seeded(21));
   else if (id === 'roda') paintRoda(ctx, seeded(33));
+  else if (id === 'ruins') paintRuins(ctx, seeded(58));
   else paintDojo(ctx, seeded(7));
   tex.refresh();
 }

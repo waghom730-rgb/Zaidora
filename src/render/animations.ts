@@ -844,4 +844,4 @@ export function getAnimSet(id: CharacterId): AnimSet {
 }
 
 /** Frame in each character's intro where their power-up effect fires. */
-export const INTRO_CUE: Record<CharacterId, number> = { kaen: 46, yoru: 64, kai: 46, mira: 46, ren: 46, masterKarate: 46 };
+export const INTRO_CUE: Record<CharacterId, number> = { kaen: 46, yoru: 64, kai: 46, mira: 46, ren: 46, masterKarate: 46, stranger: 46 };

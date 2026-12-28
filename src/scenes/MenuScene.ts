@@ -115,7 +115,7 @@ export class MenuScene extends Phaser.Scene {
     const L = profile.save.ladder;
     switch (id) {
       case 'story':
-        return { new: 'STORY', done: 'STORY  ·  FIRST DUEL WON' }[profile.save.story.step as string] ?? 'STORY  ·  CONTINUE';
+        return { new: 'STORY', done: 'STORY  ·  CHAPTER 1 COMPLETE' }[profile.save.story.step as string] ?? 'STORY  ·  CONTINUE';
       case 'ladder':
         return `ARCADE LADDER  ·  STAGE ${L.stage + 1}/${LADDER.length}`;
       case 'versus':
@@ -143,7 +143,7 @@ export class MenuScene extends Phaser.Scene {
     const L = profile.save.ladder;
     switch (id) {
       case 'story':
-        return 'Thirty seals, thirty masters. Choose Kai, Mira or Ren and take the first step.';
+        return 'Chapter 1, The First Duel: Kai, three martial arts, and a stranger behind a mask.';
       case 'ladder':
         return `10 fights, harder each stage. Lose and you restart from your checkpoint (stage ${L.checkpoint + 1}).${L.clears ? `  Cleared ${L.clears}×.` : ''}`;
       case 'versus':
@@ -234,7 +234,7 @@ export class MenuScene extends Phaser.Scene {
       case 'training':
         return this.go('CharacterSelectScene', { mode: 'versus', training: true });
       case 'lab':
-        return this.go('HeroSelectScene', { next: 'lab' });
+        return this.go('HeroSelectScene', {});
       case 'dojo':
         return this.go('DojoScene', { back: 'MenuScene' });
       case 'profile':

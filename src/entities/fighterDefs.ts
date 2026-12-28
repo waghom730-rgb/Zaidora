@@ -1,11 +1,10 @@
-import type { BaseStyle, HeroId } from '../../shared/progression.js';
 import type { MoveId } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
 
 export type FighterId = 'kaen' | 'yoru';
 /** The three protagonists: the story and the Style Lab. They never appear in match reports. */
-export type { HeroId };
-export type CharacterId = FighterId | HeroId | 'masterKarate';
+export type HeroId = 'kai' | 'mira' | 'ren';
+export type CharacterId = FighterId | HeroId | 'masterKarate' | 'stranger';
 export type FxStyle = 'fire' | 'shadow';
 
 /** Colors used to paint a character's body parts (CSS colors for the canvas painter). */
@@ -242,7 +241,7 @@ export const REN: FighterDef = {
 
 export const HERO_IDS: readonly HeroId[] = ['kai', 'mira', 'ren'];
 export const HEROES: Record<HeroId, FighterDef> = { kai: KAI, mira: MIRA, ren: REN };
-/** The first chapter's master (production bible, 11.4). His name is still the owner's to choose. */
+/** The Karate master (production bible, 11.4), for a later chapter. His name is still the owner's to choose. */
 export const MASTER_KARATE: FighterDef = {
   id: 'masterKarate',
   name: 'THE MASTER',
@@ -277,12 +276,68 @@ export const MASTER_KARATE: FighterDef = {
   },
 };
 
-/** A hero as the first chapter knows them: one martial art, then Karate too. No ultimate yet. */
-export const storyHero = (id: HeroId, base: BaseStyle, karate: boolean): FighterDef => ({
-  ...HEROES[id],
-  styles: karate ? [base, 'karate'] : [base],
-  ultimate: undefined,
-});
+/**
+ * Kai's teacher in the village. He only talks, so he borrows the master's body in indigo working
+ * clothes. Whether they are the same man is the owner's to decide.
+ */
+export const INSTRUCTOR: FighterDef = {
+  ...MASTER_KARATE,
+  artKey: 'instructor',
+  name: 'INSTRUCTOR',
+  style: 'Teacher of the Village',
+  uiColor: '#a9c4ea',
+  look: {
+    ...MASTER_KARATE.look,
+    gi: '#4d6088',
+    giShade: '#2c3a5a',
+    pants: '#55505c',
+    pantsShade: '#322e39',
+    trim: '#c9d3e4',
+    belt: '#d9cfb8',
+    beltShade: '#978c74',
+    accent: '#4d6088',
+    accentShade: '#2c3a5a',
+  },
+};
+
+/** The masked fighter of Chapter 1. Who he is, and what he is called, is not decided. */
+export const STRANGER: FighterDef = {
+  id: 'stranger',
+  name: '???',
+  style: 'The Masked Stranger',
+  blurb: ['Asks, waits, answers'],
+  vsLine: 'Show me what you know.',
+  uiColor: '#f0a89c',
+  fx: 'fire',
+  moveset: BASIC_MOVESET,
+  heavy: 'flameStrike',
+  special: 'fireball',
+  specialName: 'Serpent Flow',
+  styles: ['kalaripayattu', 'karate', 'capoeira'],
+  trailColor: 0xd8566a,
+  ghostColor: 0x8c2436,
+  look: {
+    skin: '#c08a68',
+    skinShade: '#865840',
+    gi: '#5a5664',
+    giShade: '#312e3a',
+    pants: '#45414e',
+    pantsShade: '#26232d',
+    trim: '#d9cdb2',
+    belt: '#7c5a3a',
+    beltShade: '#47311e',
+    hair: ['#1c1a22', '#3a3642', '#6a6472'],
+    iris: '#e8b45a',
+    accent: '#a62c3c',
+    accentShade: '#5c1422',
+    hands: '#6b4c34',
+    handsShade: '#3d2a1b',
+    mask: '#e6dcc4',
+  },
+};
+
+/** Kai as Chapter 1 knows him: all three martial arts from the start, and no ultimate yet. */
+export const STORY_KAI: FighterDef = { ...KAI, ultimate: undefined };
 
 /** Who the Style Lab opens with, and the body the combat tests use. */
 export const LAB_FIGHTER = KAI;
@@ -335,7 +390,8 @@ export function allLooks(): FighterDef[] {
   return [
     ...FIGHTER_IDS.map((id) => FIGHTERS[id]),
     ...HERO_IDS.map((id) => HEROES[id]),
-    MASTER_KARATE,
+    INSTRUCTOR,
+    STRANGER,
     ...Object.entries(OUTFIT_LOOKS).map(([outfit, o]) => withOutfit(FIGHTERS[o.fighter], outfit)),
   ];
 }

@@ -1,7 +1,7 @@
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { type Ctx2D, cloud, foliage, gradient, halo, mist, mountains, palm, rays, skyline, vignette } from './brush';
 
-export type ArenaId = 'dojo' | 'kalari' | 'roda';
+export type ArenaId = 'dojo' | 'kalari' | 'roda' | 'ruins';
 
 type Pt = readonly [number, number];
 
@@ -19,8 +19,10 @@ export const ARENAS: Record<ArenaId, ArenaDef> = {
   dojo: { id: 'dojo', name: 'Sunset Dojo', place: 'Mountain dojo, Japan', glows: [[330, 474, 0xffa040, 2.6], [1190, 474, 0xffa040, 2.6]], air: 'petals' },
   kalari: { id: 'kalari', name: 'Dawn Kalari', place: 'Training ground, Kerala, India', glows: [[322, 446, 0xffb040, 2], [948, 446, 0xffb040, 2]], air: 'motes' },
   roda: { id: 'roda', name: 'Harbour Roda', place: 'Open-air circle, Bahia, Brazil', glows: [[352, 352, 0xffd070, 1.8], [932, 352, 0xffd070, 1.8]], air: 'breeze' },
+  ruins: { id: 'ruins', name: 'Forgotten Ground', place: 'Abandoned training ground, on the old road', glows: [[236, 468, 0xffa050, 1.9], [1048, 468, 0xffa050, 1.9]], air: 'motes' },
 };
-export const ARENA_IDS = Object.keys(ARENAS) as ArenaId[];
+/** The arenas a player can pick. The ruins belong to the story. */
+export const ARENA_IDS: readonly ArenaId[] = ['dojo', 'kalari', 'roda'];
 
 /** Where each Arcade Ladder stage is fought. */
 export const LADDER_ARENAS: readonly ArenaId[] = ['dojo', 'kalari', 'dojo', 'kalari', 'dojo', 'roda', 'dojo', 'kalari', 'roda', 'dojo'];

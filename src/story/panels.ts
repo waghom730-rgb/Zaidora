@@ -3,7 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 
 // The story's still pictures, painted in code like the arenas. Each is made the first time it's shown.
 
-export type PanelId = 'seals' | 'crack' | 'order' | 'pulse';
+export type PanelId = 'seals' | 'crack' | 'order' | 'chamber' | 'road';
 type C = CanvasRenderingContext2D;
 
 const W = GAME_WIDTH;
@@ -240,71 +240,166 @@ function order(c: C): void {
   }
 }
 
-/** Three skies, split like comic panels, with one pulse crossing them all. The heroes stand in front (StoryScene). */
-function pulse(c: C): void {
-  const skies: Array<[string, string, string]> = [
-    ['#2a1838', '#c4562e', '#ffc25a'],
-    ['#0c2c3c', '#1f7c78', '#b8e6b8'],
-    ['#1b2a5c', '#4a7ab8', '#f4d28a'],
-  ];
-  const rand = seeded(23);
-  skies.forEach(([top, mid, low], i) => {
-    const x0 = (i * W) / 3;
-    const lean = 50;
-    c.save();
-    c.beginPath();
-    c.moveTo(i ? x0 + lean : 0, 0);
-    c.lineTo(i < 2 ? x0 + W / 3 + lean : W, 0);
-    c.lineTo(i < 2 ? x0 + W / 3 - lean : W, H);
-    c.lineTo(i ? x0 - lean : 0, H);
-    c.closePath();
-    c.clip();
-    const g = c.createLinearGradient(0, 0, 0, 560);
-    g.addColorStop(0, top);
-    g.addColorStop(0.6, mid);
-    g.addColorStop(1, low);
-    c.fillStyle = g;
-    c.fillRect(x0 - 60, 0, W / 3 + 120, H);
-    // City roofs, forest hills, open sea.
-    for (let k = 0; k < 14; k++) {
-      const x = x0 - 60 + k * 42;
-      if (i === 0) {
-        c.fillStyle = k % 2 ? '#2b1426' : '#3c1a2c';
-        c.fillRect(x, 390 + rand() * 90, 44, 340);
-      } else if (i === 1) {
-        c.fillStyle = k % 2 ? '#0d3a34' : '#12504a';
-        c.beginPath();
-        c.arc(x, 540 + rand() * 40, 90, 0, Math.PI * 2);
-        c.fill();
-      } else {
-        c.fillStyle = `rgba(255, 240, 200, ${0.2 + rand() * 0.4})`;
-        c.fillRect(x, 470 + rand() * 90, 30 + rand() * 40, 2.5);
-      }
+/** Where each symbol hangs in the chamber, for StoryScene to light it. */
+export const SYMBOLS = { karate: { x: 380, y: 210 }, capoeira: { x: 640, y: 180 }, kalaripayattu: { x: 900, y: 210 } } as const;
+
+/** The marks are abstract: a straight line, a turning circle and a flowing wave. */
+function symbol(c: C, id: keyof typeof SYMBOLS, r: number): void {
+  c.beginPath();
+  if (id === 'karate') {
+    c.moveTo(0, -r);
+    c.lineTo(0, r);
+    c.moveTo(-r * 0.62, -r * 0.42);
+    c.lineTo(r * 0.62, -r * 0.42);
+  } else if (id === 'capoeira') {
+    for (let t = 0; t <= Math.PI * 4.4; t += 0.1) c.lineTo(Math.cos(t) * r * (0.08 + t * 0.067), Math.sin(t) * r * (0.08 + t * 0.067));
+  } else {
+    for (const dy of [-0.5, 0, 0.5]) {
+      c.moveTo(-r * 0.85, r * dy);
+      c.bezierCurveTo(-r * 0.35, r * (dy - 0.75), r * 0.35, r * (dy + 0.75), r * 0.85, r * dy);
     }
-    c.restore();
-  });
-  for (let r = 90; r < 900; r += 90) {
-    c.strokeStyle = `rgba(255, 240, 200, ${0.4 * (1 - r / 900)})`;
+  }
+  c.stroke();
+}
+
+/** The chamber under the training ground: three carved discs on a curved wall. Characters stand in front. */
+function chamber(c: C): void {
+  const rand = seeded(17);
+  fillGradient(c, [[0, '#0a0e1a'], [0.5, '#24344a'], [0.76, '#16202f'], [1, '#0a0f1a']]);
+  glow(c, CX, 230, 480, '110, 170, 190', 0.35);
+  // Fitted stones, larger toward the edges.
+  c.lineWidth = 2;
+  for (let row = 0; row < 11; row++) {
+    const y = row * 52;
+    for (let x = -60 + (row % 2) * 48; x < W; ) {
+      const w = 74 + rand() * 50;
+      c.fillStyle = `rgba(${rand() < 0.5 ? '150, 190, 210' : '6, 10, 20'}, ${0.03 + rand() * 0.07})`;
+      c.fillRect(x, y, w, 52);
+      c.strokeStyle = 'rgba(4, 8, 16, 0.5)';
+      c.strokeRect(x, y, w, 52);
+      x += w;
+    }
+  }
+  // Shaft of moonlight from the broken floor above.
+  const beam = c.createLinearGradient(0, 0, 0, 640);
+  beam.addColorStop(0, 'rgba(200, 236, 230, 0.32)');
+  beam.addColorStop(1, 'rgba(200, 236, 230, 0)');
+  c.fillStyle = beam;
+  c.beginPath();
+  for (const [x, y] of [[560, 0], [720, 0], [860, 640], [420, 640]]) c.lineTo(x, y);
+  c.fill();
+  // Pillars.
+  for (const x of [40, 210, W - 210, W - 40]) {
+    const g = c.createLinearGradient(x - 40, 0, x + 40, 0);
+    g.addColorStop(x < CX ? 1 : 0, '#5a7286');
+    g.addColorStop(x < CX ? 0 : 1, '#111a28');
+    c.fillStyle = g;
+    c.fillRect(x - 38, 0, 76, 552);
+    c.fillStyle = '#1a2636';
+    c.fillRect(x - 50, 528, 100, 24);
+    c.fillRect(x - 50, 0, 100, 26);
+  }
+  for (const id of Object.keys(SYMBOLS) as Array<keyof typeof SYMBOLS>) {
+    const { x, y } = SYMBOLS[id];
+    c.save();
+    c.translate(x, y);
+    c.fillStyle = '#0a0f1a';
+    c.beginPath();
+    c.arc(5, 7, 96, 0, Math.PI * 2);
+    c.fill();
+    const g = c.createLinearGradient(-90, -90, 90, 90);
+    g.addColorStop(0, '#7f98a6');
+    g.addColorStop(1, '#2c3e50');
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, 0, 94, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = '#1a2635';
     c.lineWidth = 5;
+    c.stroke();
+    c.lineWidth = 3;
     c.beginPath();
-    c.arc(CX, 330, r, 0, Math.PI * 2);
+    c.arc(0, 0, 78, 0, Math.PI * 2);
+    c.stroke();
+    c.lineCap = 'round';
+    c.lineWidth = 11;
+    symbol(c, id, 54);
+    c.restore();
+  }
+  // Floor.
+  const f = c.createLinearGradient(0, 548, 0, H);
+  f.addColorStop(0, '#4a6072');
+  f.addColorStop(1, '#141d2b');
+  c.fillStyle = f;
+  c.fillRect(0, 548, W, H - 548);
+  c.strokeStyle = 'rgba(8, 14, 24, 0.55)';
+  c.lineWidth = 2;
+  for (let i = -9; i <= 9; i++) {
+    c.beginPath();
+    c.moveTo(CX + i * 92, 548);
+    c.lineTo(CX + i * 176, H);
     c.stroke();
   }
-  c.strokeStyle = '#0a0612';
-  c.lineWidth = 12;
-  for (const i of [1, 2]) {
+  for (const y of [580, 628]) c.strokeRect(-4, y, W + 8, 400);
+}
+
+/** Dawn over ridge after ridge of distant country, seen from a ledge where Kai stands. */
+function road(c: C): void {
+  const rand = seeded(29);
+  fillGradient(c, [[0, '#2b3c6e'], [0.32, '#a8607c'], [0.55, '#ffb871'], [0.7, '#ffe2a2']]);
+  glow(c, 860, 390, 460, '255, 236, 180', 0.75);
+  c.fillStyle = '#fff6d8';
+  c.beginPath();
+  c.arc(860, 392, 44, 0, Math.PI * 2);
+  c.fill();
+  for (let i = 0; i < 16; i++) {
+    c.fillStyle = `rgba(255, 214, 180, ${0.1 + rand() * 0.2})`;
     c.beginPath();
-    c.moveTo((i * W) / 3 + 50, 0);
-    c.lineTo((i * W) / 3 - 50, H);
+    c.ellipse(rand() * W, 60 + rand() * 230, 110 + rand() * 170, 5 + rand() * 10, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  ['#d9977f', '#b0707a', '#7f5474', '#533e66', '#30294e'].forEach((color, k) => {
+    const base = 404 + k * 38;
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(0, H);
+    const step = 30;
+    let y = base;
+    for (let x = -step; x <= W + step; x += step) {
+      y = base + Math.sin(x / (170 - k * 16) + k * 2.1) * (20 + k * 5) + (rand() - 0.5) * (15 + k * 3);
+      c.lineTo(x, y);
+    }
+    c.lineTo(W, H);
+    c.fill();
+    glow(c, 860, base + 20, 340, '255, 214, 150', 0.16 - k * 0.025);
+  });
+  // The road, winding away between the ridges.
+  c.strokeStyle = 'rgba(255, 226, 170, 0.75)';
+  c.lineCap = 'round';
+  for (const [w, pts] of [[13, [560, 640, 700, 600, 660, 566]], [8, [660, 566, 640, 540, 760, 520]], [4.5, [760, 520, 850, 500, 800, 480]], [2.5, [800, 480, 770, 462, 840, 448]]] as const) {
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(pts[0], pts[1]);
+    c.quadraticCurveTo(pts[2], pts[3], pts[4], pts[5]);
     c.stroke();
   }
+  // The ledge.
+  c.fillStyle = '#1d1733';
+  c.beginPath();
+  for (const [x, y] of [[0, 636], [360, 640], [520, 646], [590, 668], [610, 700], [640, H], [0, H]]) c.lineTo(x, y);
+  c.fill();
+  c.fillStyle = 'rgba(255, 200, 140, 0.55)';
+  c.beginPath();
+  for (const [x, y] of [[0, 636], [360, 640], [520, 646], [590, 668], [520, 650], [360, 644], [0, 640]]) c.lineTo(x, y);
+  c.fill();
 }
 
 const PAINT: Record<PanelId, (c: C) => void> = {
   seals: (c) => sealCircle(c, false),
   crack: (c) => sealCircle(c, true),
   order,
-  pulse,
+  chamber,
+  road,
 };
 
 export function panelTexture(scene: Phaser.Scene, id: PanelId): string {

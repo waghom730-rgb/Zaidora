@@ -185,7 +185,6 @@ class Profile {
   useItem = (id: P.ConsumableId) => this.mutate(() => api.useItem(id), (s) => P.queueConsumable(s, id));
   equipOutfit = (fighter: P.FighterId, id: P.OutfitId | 'default') =>
     this.mutate(() => api.equipOutfit(fighter, id), (s) => P.equipOutfit(s, fighter, id));
-  beginStory = (hero: P.HeroId, base: P.BaseStyle) => this.mutate(() => api.beginStory(hero, base), (s) => P.beginStory(s, hero, base));
   advanceStory = (step: P.StoryStep) => this.mutate(() => api.advanceStory(step), (s) => P.advanceStory(s, step));
   saveSettings = (settings: Partial<P.SaveData['settings']>) =>
     this.mutate(() => api.saveSettings(settings), (s) => P.updateSettings(s, settings));

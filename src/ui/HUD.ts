@@ -23,6 +23,8 @@ const GUARD_W = 210;
 const GUARD_H = 5;
 const GUARD_Y = 124;
 const CX = GAME_WIDTH / 2;
+/** Top of the story duel's goal. */
+const GOAL_Y = 152;
 
 /** Per-channel scale of a 0xRRGGBB colour (k < 1 darkens). */
 const shade = (c: number, k: number): number => {
@@ -154,6 +156,9 @@ export class HUD {
   private readonly guard: [number, number] = [1, 1];
   private guardPulse = 0;
   private practice = false;
+  private duel = false;
+  private readonly goalText: Phaser.GameObjects.Text;
+  private readonly goalBox: Phaser.GameObjects.Graphics;
   private readonly cpuText: Phaser.GameObjects.Text;
   readonly portraits: [Portrait, Portrait];
   private readonly healthShown: [number, number] = [1, 1];
@@ -236,6 +241,8 @@ export class HUD {
       .setDepth(d);
 
     this.winMarks = graphics().setDepth(d);
+    this.goalBox = graphics().setDepth(d);
+    this.goalText = text(CX, GOAL_Y, '', textStyle(16, '#ffffff', { italic: false, strokeRatio: 0.2 })).setOrigin(0.5, 0).setAlign('center').setLineSpacing(4).setDepth(d).setVisible(false);
     this.setWins(0, 0);
 
     this.comboTexts = [
@@ -348,8 +355,43 @@ export class HUD {
     this.cpuText.setText('PRACTICE DUMMY');
   }
 
+  /** The story's duel: one long round without a clock, and a goal under it. */
+  setDuel(): void {
+    this.duel = true;
+    this.timerText.setText('∞');
+    this.winMarks.setVisible(false);
+    this.cpuText.setText('THE MASKED STRANGER');
+    this.subtitle.setText('CHAPTER 1');
+  }
+
+  private goalShown = '';
+
+  /** What the exchange asks for, with one mark per time it has to be done. */
+  setGoal(count: string, goal: string, done: number, need: number): void {
+    const now = `${count} ${goal} ${done}`;
+    if (now === this.goalShown) return;
+    this.goalShown = now;
+    this.goalText.setText(`EXCHANGE ${count}\n${goal}`).setVisible(true);
+    const w = Math.max(this.goalText.width + 44, 260);
+    const h = this.goalText.height + 34;
+    const g = this.goalBox.clear();
+    g.fillStyle(0x0c0716, 0.78).fillRoundedRect(CX - w / 2, GOAL_Y - 10, w, h, 10);
+    g.lineStyle(2, 0xffd23f, 0.6).strokeRoundedRect(CX - w / 2, GOAL_Y - 10, w, h, 10);
+    for (let i = 0; i < need; i++) {
+      const x = CX + (i - (need - 1) / 2) * 24;
+      g.fillStyle(i < done ? 0x7dffb0 : 0x3a3148, 1).fillCircle(x, GOAL_Y + h - 24, 7);
+      g.lineStyle(2, 0xffffff, 0.5).strokeCircle(x, GOAL_Y + h - 24, 7);
+    }
+  }
+
+  clearGoal(): void {
+    this.goalShown = '';
+    this.goalText.setVisible(false);
+    this.goalBox.clear();
+  }
+
   setRound(round: number): void {
-    this.roundText.setText(this.practice ? 'TRAINING' : `ROUND ${round}`);
+    this.roundText.setText(this.duel ? 'THE FIRST DUEL' : this.practice ? 'TRAINING' : `ROUND ${round}`);
   }
 
   setWins(p1: number, p2: number): void {
