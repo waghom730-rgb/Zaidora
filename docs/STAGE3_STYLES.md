@@ -12,7 +12,7 @@
 | Part | Result |
 |---|---|
 | Styles | Karate, Capoeira, Kalaripayattu: 17 new moves, own walk and dash speeds, one trait each |
-| Switching | Q previous, E next. 10 frames from standing, 6 off a clean hit, two per combo |
+| Switching | 1, 2, 3 for a style, Q previous, E next. 10 frames from standing, 6 off a clean hit, two per combo |
 | Closing step | A combo switch glides in to 72 px, so the next attack reaches |
 | Combos | The 13 routes from the bible, listed on screen and ticked off as they are landed |
 | Damage scaling | From the 4th hit on. The 14th hit of a combo always knocks down |

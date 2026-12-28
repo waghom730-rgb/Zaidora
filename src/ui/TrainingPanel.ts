@@ -40,12 +40,11 @@ export class TrainingPanel {
     box.lineStyle(1.5, 0xffd23f, 0.5).strokeRoundedRect(left, top, big ? colW * 2 : W, h, 10);
     this.title = small(left + 10, top + 9, big ? 20 : 15, '#ffd23f');
     this.list.add(this.title);
-    tracker.trials.forEach((t, i) => {
+    tracker.trials.forEach((_, i) => {
       const x = left + Math.floor(i / perColumn) * colW;
       const y = top + (big ? 46 : 38) + (i % perColumn) * rowH;
       const pad = big ? 14 : 10;
       const row = { name: small(x + pad, y, size), keys: small(x + colW - pad, y, size, '#ffcf9a').setOrigin(1, 0) };
-      row.keys.setText(t.keys);
       this.rows.push(row);
       this.list.add([row.name, row.keys]);
     });
@@ -61,9 +60,10 @@ export class TrainingPanel {
     this.title.setText(`${this.lab ? 'COMBOS' : 'MOVE LIST'}   ${done.size}/${trials.length}`);
     trials.forEach((t, i) => {
       const ok = done.has(t.id);
+      this.rows[i].keys.setText(t.keys);
       this.rows[i].name.setText(`${ok ? '✓' : '·'}  ${t.name}`).setColor(ok ? '#7dffb0' : '#ffffff');
     });
-    this.settings.setText(`1  DUMMY: ${DUMMY_LABEL[dummy]}      2  ENERGY: ${fullEnergy ? 'ALWAYS FULL' : 'NORMAL'}      T  RESET      TAB  ${this.lab ? 'COMBOS' : 'MOVE LIST'}`);
+    this.settings.setText(`9  DUMMY: ${DUMMY_LABEL[dummy]}      0  ENERGY: ${fullEnergy ? 'ALWAYS FULL' : 'NORMAL'}      T  RESET      TAB  ${this.lab ? 'COMBOS' : 'MOVE LIST'}`);
   }
 
   setReadout(r: Readout | null): void {

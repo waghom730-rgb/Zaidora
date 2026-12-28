@@ -243,7 +243,7 @@ export async function run(browser, url) {
   t.check('SP lights up when the energy is there', empty && !(await dim()));
   await press(page, 'special', 200);
   t.check('SP does the special', (await fightState(page)).e1 < 100);
-  t.check('Only buttons this fighter has are shown', !(await page.isVisible('[data-action="ultimate"]')) && !(await page.isVisible('[data-action="styleNext"]')));
+  t.check('Only buttons this fighter has are shown', !(await page.isVisible('[data-action="ultimate"]')) && !(await page.isVisible('[data-action="style1"]')));
 
   // ---------------------------------------------------------------- pausing
   await place(page, 400, 900);
@@ -292,10 +292,12 @@ export async function run(browser, url) {
   await shot(page, 'lab');
   const style = () => fight(page, 'return s.p1.style.id;');
   const first = await style();
-  await press(page, 'styleNext', 400);
-  t.check('The Style Lab switches styles by button', (await style()) !== first && (await page.isVisible('[data-action="ultimate"]')));
+  await press(page, 'style3', 1000);
+  const third = await style();
+  await press(page, 'style2', 1000);
+  t.check('Each style has its own button', first === 'karate' && third === 'kalaripayattu' && (await style()) === 'capoeira' && (await page.locator('.touch-button.current').textContent()) === 'CAPOEIRA' && (await page.isVisible('[data-action="ultimate"]')));
   const dummy = await fight(page, 'return s.training.dummy;');
-  await tapKey(page, 'Digit1');
+  await tapKey(page, 'Digit9');
   await tapKey(page, 'Tab');
   await wait(page, 200);
   await shot(page, 'lab-list');

@@ -185,6 +185,8 @@ class Profile {
   useItem = (id: P.ConsumableId) => this.mutate(() => api.useItem(id), (s) => P.queueConsumable(s, id));
   equipOutfit = (fighter: P.FighterId, id: P.OutfitId | 'default') =>
     this.mutate(() => api.equipOutfit(fighter, id), (s) => P.equipOutfit(s, fighter, id));
+  equipStyles = (loadout: readonly P.StyleId[]) =>
+    this.mutate(() => api.equipStyles(loadout), (s) => P.equipStyles(s, loadout));
   saveSettings = (settings: Partial<P.SaveData['settings']>) =>
     this.mutate(() => api.saveSettings(settings), (s) => P.updateSettings(s, settings));
 

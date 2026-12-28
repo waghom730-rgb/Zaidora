@@ -7,7 +7,7 @@ import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import type { Fighter } from '../entities/Fighter';
 import type { FighterDef, FighterId } from '../entities/fighterDefs';
 import { keyFor, keysFor } from './bindings';
-import { STYLES } from '../combat/styles';
+import { STYLES, type StyleId } from '../combat/styles';
 import { STYLE_ROUTES, routeKeys, routeMoves } from './styleRoutes';
 
 // ------------------------------------------------------------------ dummy
@@ -58,7 +58,7 @@ export interface Trial {
 }
 
 /** The trials for a fighter, showing the player's own keys. Ids are saved, so they never change. */
-export function trialsFor(def: FighterDef): Trial[] {
+export function trialsFor(def: FighterDef, loadout: readonly StyleId[] = def.styles ?? []): Trial[] {
   // The Style Lab: the 13 combos, named by their number and the style they start in.
   const throws: Trial[] = [
     { id: 'throw', name: 'Throw', keys: `${keyFor('throw')}, up close`, event: 'throw' },
@@ -68,7 +68,7 @@ export function trialsFor(def: FighterDef): Trial[] {
     const combos = STYLE_ROUTES.map((r, i): Trial => ({
       id: `r${i + 1}`,
       name: `${i + 1}  ${STYLES[r.parts[0].style].short}`,
-      keys: routeKeys(r),
+      keys: routeKeys(r, loadout),
       clear: `Combo ${i + 1} clear`,
       route: routeMoves(r),
     }));
@@ -102,7 +102,7 @@ export function trialsFor(def: FighterDef): Trial[] {
 
 /** Watches the player's hits and marks trials as they are really performed. */
 export class TrialTracker {
-  readonly trials: Trial[];
+  trials: Trial[];
   readonly done: Set<string>;
   private chain: MoveId[] = [];
 
@@ -110,9 +110,14 @@ export class TrialTracker {
     private readonly player: Fighter,
     done: Iterable<string> = [],
   ) {
-    this.trials = trialsFor(player.def);
+    this.trials = trialsFor(player.def, player.loadout);
     const known = new Set(this.trials.map((t) => t.id));
     this.done = new Set([...done].filter((id) => known.has(id)));
+  }
+
+  /** Shows the right keys after the style slots change. */
+  relabel(): void {
+    this.trials = trialsFor(this.player.def, this.player.loadout);
   }
 
   get complete(): boolean {

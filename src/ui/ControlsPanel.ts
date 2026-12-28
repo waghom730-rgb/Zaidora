@@ -24,7 +24,7 @@ const ALL_ROWS = [...ACTIONS, 'buttonSize', 'buffer', 'doubleTap', 'reset'] as c
 type Row = (typeof ALL_ROWS)[number];
 const KEY_ROWS = ALL_ROWS.filter((r) => r !== 'buttonSize');
 const TOUCH_ROWS: readonly Row[] = ['buttonSize', 'buffer', 'doubleTap', 'reset'];
-const ROW_H = 25;
+const ROW_H = 22;
 const TOP = 150;
 const COL: Record<Device, number> = { keys: CX + 60, pad: CX + 250 };
 const isAction = (r: Row): r is (typeof ACTIONS)[number] => (ACTIONS as readonly Row[]).includes(r);

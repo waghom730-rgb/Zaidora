@@ -158,8 +158,8 @@ export async function run(browser, url) {
   await wait(page, 1500);
 
   // The practice dummy that throws, and the readout.
-  await tap(page, '1', 60);
-  for (let i = 0; i < 5 && (await fight(page, 'return s.training.dummy;')) !== 'throw'; i++) await tap(page, '1', 60);
+  await tap(page, '9', 60);
+  for (let i = 0; i < 5 && (await fight(page, 'return s.training.dummy;')) !== 'throw'; i++) await tap(page, '9', 60);
   await fight(page, 's.p2.opponent = s.p1;');
   await place(page, 560, 700, 100);
   t.check('The THROWS dummy walks up and grabs', await until(page, "s.p1.state === 'thrown'", 5000));

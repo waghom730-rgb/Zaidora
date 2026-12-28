@@ -29,7 +29,10 @@ export interface FighterInput {
   throw: boolean;
   /** Dash toward the opponent, or evade (backstep) when holding back or no direction. */
   dash: boolean;
-  /** Change martial art (fighters with styles only). */
+  /** Change martial art (fighters with styles only): straight to a slot, or one step round. */
+  style1: boolean;
+  style2: boolean;
+  style3: boolean;
   stylePrev: boolean;
   styleNext: boolean;
 }
@@ -48,6 +51,9 @@ export const EMPTY_INPUT: Readonly<FighterInput> = Object.freeze({
   ultimate: false,
   throw: false,
   dash: false,
+  style1: false,
+  style2: false,
+  style3: false,
   stylePrev: false,
   styleNext: false,
 });

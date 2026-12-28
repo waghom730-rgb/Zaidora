@@ -40,6 +40,9 @@ export interface Stats {
   coinsEarned: number; coinsSpent: number;
 }
 
+export type StyleId = 'karate' | 'capoeira' | 'kalaripayattu';
+export const STYLE_IDS: StyleId[];
+
 export interface SaveData {
   version: number;
   level: number;
@@ -52,6 +55,8 @@ export interface SaveData {
   inventory: Record<ConsumableId, number>;
   outfits: { owned: OutfitId[]; equipped: Record<FighterId, OutfitId | 'default'> };
   queued: ConsumableId[];
+  /** `loadout`: the styles in slots 1, 2 and 3. */
+  styles: { loadout: StyleId[] };
   settings: { difficulty: Difficulty; muted: boolean };
   stats: Stats;
   createdAt: number;
@@ -131,6 +136,7 @@ export function buyUpgrade(save: SaveData, id: string, now?: number): Result<{ s
 export function unlockSkill(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function buyItem(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function equipOutfit(save: SaveData, fighter: string, id: string, now?: number): Result<{ save: SaveData }>;
+export function equipStyles(save: SaveData, loadout: readonly string[], now?: number): Result<{ save: SaveData }>;
 export function queueConsumable(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function updateSettings(save: SaveData, settings: Partial<SaveData['settings']>, now?: number): Result<{ save: SaveData }>;
 export function recordSessionStart(save: SaveData, now?: number): SaveData;

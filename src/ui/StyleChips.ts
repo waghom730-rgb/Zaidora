@@ -1,16 +1,17 @@
 import type Phaser from 'phaser';
 import { DEPTH } from '../config';
-import { STYLES, STYLE_IDS, SWITCH } from '../combat/styles';
+import { STYLES, SWITCH, type StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
-import { keyFor } from '../systems/bindings';
+import { SLOT_ACTIONS, keyFor } from '../systems/bindings';
+import { isTouch } from '../systems/touch';
 import { textStyle } from './textStyles';
 
-const W = 110;
+const W = 124;
 const H = 24;
 const GAP = 6;
 
 /**
- * The three martial arts under the energy bar: which one is in use, when the next switch from
+ * The three style slots under the energy bar, each with its key: which one is in use, when the next switch from
  * standing is ready (a line refilling), and how many switches this combo has left (two dots).
  */
 export class StyleChips {
@@ -26,8 +27,10 @@ export class StyleChips {
     const text = (tx: number, s: string, size: number) =>
       scene.add.text(tx, y + H / 2, s, textStyle(size, '#ffffff', { italic: false, strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
     this.g = scene.add.graphics().setDepth(DEPTH.hud);
-    this.names = STYLE_IDS.map((id, i) => text(this.left(i) + W / 2 + 10, STYLES[id].short, 13));
-    layer.add([this.g, ...this.names, text(x - 14, keyFor('stylePrev'), 15), text(this.left(3) + 8, keyFor('styleNext'), 15)]);
+    this.names = SLOT_ACTIONS.map((_, i) => text(this.left(i) + W / 2 + 10, '', 13));
+    layer.add([this.g, ...this.names]);
+    // By touch there is a button per style instead.
+    if (!isTouch()) layer.add([text(x - 14, keyFor('stylePrev'), 15), text(this.left(3) + 8, keyFor('styleNext'), 15)]);
   }
 
   private left(i: number): number {
@@ -37,7 +40,7 @@ export class StyleChips {
   update(f: Fighter): void {
     const { g, y } = this;
     g.clear();
-    STYLE_IDS.forEach((id, i) => {
+    f.loadout.forEach((id, i) => {
       const on = f.style?.id === id;
       const color = STYLES[id].color;
       const x = this.left(i);
@@ -45,7 +48,9 @@ export class StyleChips {
       const grow = on ? 2 : 0;
       g.fillStyle(on ? color : 0x0c0a12, on ? 1 : 0.85).fillRoundedRect(x - grow, y - grow, W + grow * 2, H + grow * 2, 6);
       g.lineStyle(on ? 2.5 : 1.5, on ? 0xffffff : color, on ? 1 : 0.7).strokeRoundedRect(x - grow, y - grow, W + grow * 2, H + grow * 2, 6);
-      this.icon(i, x + 14, y + H / 2, on ? 0x1a1322 : color);
+      this.icon(id, x + 14, y + H / 2, on ? 0x1a1322 : color);
+      const name = isTouch() ? STYLES[id].short : `${keyFor(SLOT_ACTIONS[i])}  ${STYLES[id].short}`;
+      if (this.names[i].text !== name) this.names[i].setText(name);
       this.names[i].setAlpha(on ? 1 : 0.75);
     });
     const inCombo = f.combo > 0 && f.switchesUsed + (f.moveLanded ? 1 : 0) > 0;
@@ -62,10 +67,10 @@ export class StyleChips {
   }
 
   /** Square, circle, triangle: Karate, Capoeira, Kalaripayattu. */
-  private icon(i: number, x: number, y: number, color: number): void {
+  private icon(id: StyleId, x: number, y: number, color: number): void {
     const g = this.g.fillStyle(color, 1);
-    if (i === 0) g.fillRect(x - 5, y - 5, 10, 10);
-    else if (i === 1) g.fillCircle(x, y, 5.5);
+    if (id === 'karate') g.fillRect(x - 5, y - 5, 10, 10);
+    else if (id === 'capoeira') g.fillCircle(x, y, 5.5);
     else g.fillTriangle(x, y - 6, x + 6, y + 5, x - 6, y + 5);
   }
 }

@@ -48,9 +48,9 @@ export async function run(browser, url) {
   t.check('A knockout blow never ends the practice', s.phase === 'fight' && s.p2 !== 'ko' && s.hp2 === 100 && st.wins.join() === '0,0', `${s.phase} ${s.p2} ${s.hp2}`);
 
   // Keys: dummy mode, energy, move list, reset.
-  await tap(page, '1', 500);
+  await tap(page, '9', 500);
   s = await training(page);
-  t.check('1 makes the dummy block', s.dummy === 'block' && s.p2 === 'block', `${s.dummy}/${s.p2}`);
+  t.check('9 makes the dummy block', s.dummy === 'block' && s.p2 === 'block', `${s.dummy}/${s.p2}`);
   await place(page, 600, 690);
   await page.evaluate(() => { const f = window.game.scene.getScene('FightScene').p2; f.guard = 5; f.guardRest = 999; });
   await wait(page, 500);
@@ -58,9 +58,9 @@ export async function run(browser, url) {
   await tap(page, 'u', 500);
   s = await training(page);
   t.check('Breaking its guard counts as a trial', s.done.includes('break'), s.done.join());
-  await tap(page, '2', 200);
+  await tap(page, '0', 200);
   s = await training(page);
-  t.check('2 switches off endless energy', !s.full && s.e1 < 100, String(s.e1));
+  t.check('0 switches off endless energy', !s.full && s.e1 < 100, String(s.e1));
   await tap(page, 'Tab', 200);
   s = await training(page);
   t.check('Tab hides the move list', s.list === false);

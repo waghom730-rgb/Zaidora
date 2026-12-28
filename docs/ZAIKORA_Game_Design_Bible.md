@@ -321,8 +321,10 @@ misread you."
 ## 4.4 Shared protagonist rules
 
 -   Every protagonist can learn every discipline.
--   The chosen base discipline is permanent and cannot be replaced or
-    lost.
+-   ~~The chosen base discipline is permanent and cannot be replaced or
+    lost.~~ Changed by the owner on 2026-12-28: Karate, Capoeira and
+    Kalaripayattu are all available from the start. See
+    CHAPTER1_THE_FIRST_DUEL.md.
 -   Each protagonist has a distinct personal ability, not a completely
     separate progression tree.
 -   Story dialogue may change based on protagonist choice, mastered

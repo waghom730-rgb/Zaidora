@@ -40,7 +40,7 @@ Training reset moved from R to T, and its move list has two new trials: the low 
 
 - **Dash on a controller** is double-tap, with a stick press (L3) as a second way. The bible gives LT to styles.
 - **Two-button inputs** (throw, ultimate) move to the stages that add those moves. The bible is updated.
-- **Fixed keys:** M, Q, T, 1, 2, Esc, Enter and Tab can't be assigned, because the game or menus use them.
+- **Fixed keys:** M, T, 9, 0, Esc, Enter and Tab can't be assigned, because the game or menus use them.
 
 ## 5. Bug found and fixed
 

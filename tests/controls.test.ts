@@ -185,14 +185,14 @@ describe('key layout', () => {
 
   it('is the confirmed one', () => {
     expect(ACTIONS.map((a) => `${a} ${keyName(s.keys[a])}`)).toEqual([
-      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'ultimate R', 'throw F', 'stylePrev Q', 'styleNext E',
+      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'ultimate R', 'throw F', 'style1 1', 'style2 2', 'style3 3', 'stylePrev Q', 'styleNext E',
     ]);
   });
 
   it('refuses a key or button that is taken, fixed or unusable, and changes nothing', () => {
     expect(rebind(s, 'keys', 'punch', 75)).toEqual({ ok: false, reason: 'K is already HEAVY' });
     expect(rebind(s, 'pad', 'punch', 3)).toEqual({ ok: false, reason: 'Y is already HEAVY' });
-    for (const code of [27, 13, 9, 17, 18, 91, 112, 192, 77, 49, 50, 84]) expect(rebind(s, 'keys', 'punch', code).ok, String(code)).toBe(false);
+    for (const code of [27, 13, 9, 17, 18, 91, 112, 192, 77, 48, 57, 84]) expect(rebind(s, 'keys', 'punch', code).ok, String(code)).toBe(false);
     for (const button of [8, 9, 16, 40]) expect(rebind(s, 'pad', 'punch', button).ok, String(button)).toBe(false);
     expect(s).toEqual(defaultControls());
   });
@@ -229,7 +229,26 @@ describe('key layout', () => {
     expect([now.keys.dash, now.keys.stylePrev, keyName(now.keys.styleNext)]).toEqual([69, 81, 'G']);
     expect(now.pad.special).toBe(6);
     const own = Object.values(now.pad).filter((b) => b !== NO_BUTTON);
-    expect([own.length, new Set(own).size]).toEqual([ACTIONS.length - 2, ACTIONS.length - 2]);
+    expect([own.length, new Set(own).size]).toEqual([ACTIONS.length - 5, ACTIONS.length - 5]);
+  });
+
+  it('a layout from before the style slots keeps its keys, even on 3; one that used 9 or 0 gets a free key', () => {
+    const old = JSON.parse(JSON.stringify(s));
+    for (const d of ['keys', 'pad']) for (const a of ['style1', 'style2', 'style3']) delete old[d][a];
+    expect(parseControls(JSON.stringify(old))).toEqual(s);
+    old.keys.kick = 51;
+    old.keys.dash = 57; // now the training dummy's key
+    old.keys.block = 71;
+    const now = parseControls(JSON.stringify(old));
+    expect([now.keys.kick, now.keys.block, now.keys.style1, now.keys.style2]).toEqual([51, 71, 49, 50]);
+    expect(now.keys.dash).toBe(16);
+    expect(new Set(Object.values(now.keys)).size).toBe(ACTIONS.length);
+  });
+
+  it('a controller cycles styles, and can have a button per slot', () => {
+    expect(padLabel(s, 'style1')).toBe('—');
+    const r = rebind(s, 'pad', 'style1', 11);
+    expect(r.ok && padLabel(parseControls(JSON.stringify(r.settings)), 'style1')).toBe('R3');
   });
 
   it('a layout saved before throws keeps its keys, and a controller throws with punch + kick', () => {

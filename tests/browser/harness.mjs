@@ -149,7 +149,7 @@ export async function installHooks(page) {
       return;
     }
     s.__hooked = true;
-    const idle = { left: false, right: false, up: false, down: false, block: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, ultimate: false, throw: false, dash: false, stylePrev: false, styleNext: false };
+    const idle = { left: false, right: false, up: false, down: false, block: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, ultimate: false, throw: false, dash: false, style1: false, style2: false, style3: false, stylePrev: false, styleNext: false };
     s.__idle = idle;
     s.__cpu = () => idle;
     s.__hits = [];

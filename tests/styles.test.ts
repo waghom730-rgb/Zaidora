@@ -6,7 +6,7 @@ import { STYLE_MOVES, type StyleMoveId } from '../src/combat/styleMoves';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { PHYS, STAGE_RIGHT } from '../src/config';
 import { FIGHTERS, LAB_FIGHTER } from '../src/entities/fighterDefs';
-import { STYLE_ROUTES, routeKeys, routeMoves, styleStep, type StyleRoute } from '../src/systems/styleRoutes';
+import { STYLE_ROUTES, routeKeys, routeMoves, type StyleRoute } from '../src/systems/styleRoutes';
 import { Sim, input, type Press } from './sim';
 
 const lab = (style: StyleId = 'karate', gap = 90): Sim => {
@@ -23,7 +23,7 @@ const block = (): FighterInput => input({ block: true });
  * Plays a route with one press per step. Each group of presses starts `late` steps after the hit
  * before it, or, if `late` is negative, that many steps before the attack reaches the opponent.
  */
-function perform(r: StyleRoute, gap: number, { wall = false, late = 0 } = {}): Sim {
+function perform(r: StyleRoute, gap: number, { wall = false, late = 0, slots = false } = {}): Sim {
   const sim = lab(r.parts[0].style, gap);
   if (wall) {
     sim.b.x = STAGE_RIGHT;
@@ -32,7 +32,9 @@ function perform(r: StyleRoute, gap: number, { wall = false, late = 0 } = {}): S
   sim.b.mods.maxHp = sim.b.hp = 1000;
   const presses: Array<keyof FighterInput>[] = [];
   r.parts.forEach((p, i) => {
-    const change = i ? [styleStep(r.parts[i - 1].style, p.style) === 1 ? 'styleNext' : 'stylePrev'] as const : [];
+    const at = STYLE_IDS.indexOf(p.style);
+    const next = i > 0 && (STYLE_IDS.indexOf(r.parts[i - 1].style) + 1) % 3 === at;
+    const change = !i ? [] : slots ? [(['style1', 'style2', 'style3'] as const)[at]] : [next ? 'styleNext' as const : 'stylePrev' as const];
     p.buttons.forEach((b, j) => presses.push(j ? [b] : [...change, b]));
   });
   let done = 0;
@@ -129,8 +131,17 @@ describe('the 13 combos', () => {
   });
 
   it('are shown with the right style keys', () => {
-    expect(routeKeys(STYLE_ROUTES[12])).toBe('J  J  K  ›  E  ›  J  U  K  ›  E  ›  J  J  K  L');
-    expect(routeKeys(STYLE_ROUTES[4])).toBe('U  ›  Q  ›  J  J  K');
+    expect(routeKeys(STYLE_ROUTES[12])).toBe('J  J  K  ›  2  ›  J  U  K  ›  3  ›  J  J  K  L');
+    expect(routeKeys(STYLE_ROUTES[4])).toBe('U  ›  3  ›  J  J  K');
+    expect(routeKeys(STYLE_ROUTES[4], ['kalaripayattu', 'karate', 'capoeira'])).toBe('U  ›  1  ›  J  J  K');
+  });
+
+  it('all work with the direct style keys too, hit for hit', () => {
+    for (const r of STYLE_ROUTES) {
+      const sim = perform(r, 70, { slots: true });
+      expect(sim.hits.map((h) => h.move.id), routeKeys(r)).toEqual(routeMoves(r));
+      expect(sim.hits.reduce((n, h) => n + h.damage, 0), routeKeys(r)).toBe(r.damage);
+    }
   });
 });
 
@@ -168,6 +179,69 @@ describe('switching from standing', () => {
     sim.step(input({ punch: true }));
     sim.run(SWITCH.neutralFrames);
     expect(sim.a.move?.id).toBe('klPalm');
+  });
+});
+
+describe('style slots', () => {
+  const press = (sim: Sim, p: Press, steps = 60): void => {
+    sim.step(input(p));
+    sim.run(steps - 1);
+  };
+
+  it('go straight to a style, whichever one is in use', () => {
+    const sim = lab('karate', 300);
+    for (const [key, id] of [['style3', 'kalaripayattu'], ['style2', 'capoeira'], ['style1', 'karate'], ['style2', 'capoeira']] as const) {
+      press(sim, { [key]: true });
+      expect(sim.a.style?.id).toBe(id);
+    }
+  });
+
+  it('cost the same 10 open frames and 40 frame wait as Q and E', () => {
+    const sim = lab('karate', 300);
+    sim.step(input({ style3: true }));
+    expect(sim.a.state).toBe('switch');
+    expect(sim.a.invulnerable).toBe(false);
+    expect(sim.a.switchCooldown).toBe(SWITCH.cooldown);
+    press(sim, { style2: true }, 20);
+    expect(sim.a.style?.id).toBe('kalaripayattu'); // still waiting, and the press has run out
+  });
+
+  it('asking for the style in use does nothing, and takes back a buffered switch', () => {
+    const sim = lab('karate', 300);
+    press(sim, { style1: true }, 5);
+    expect([sim.a.state, sim.a.switchCooldown]).toEqual(['idle', 0]);
+    for (const [last, id] of [['nothing', 'capoeira'], ['style1', 'karate']] as const) {
+      const s = lab('karate', 300);
+      press(s, { punch: true }, 2);
+      press(s, { style2: true }, 2);
+      press(s, last === 'style1' ? { style1: true } : {});
+      expect(s.a.style?.id, last).toBe(id);
+    }
+  });
+
+  it('follow the loadout, which keeps the style in use, health and energy', () => {
+    const sim = lab('karate', 300);
+    sim.a.hp = 41;
+    const energy = sim.energy.get(sim.a);
+    sim.a.equip(['capoeira', 'kalaripayattu', 'karate']);
+    expect(sim.a.style?.id).toBe('karate');
+    press(sim, { style2: true });
+    expect(sim.a.style?.id).toBe('kalaripayattu');
+    press(sim, { styleNext: true }); // round in slot order
+    expect(sim.a.style?.id).toBe('karate');
+    expect([sim.a.hp, sim.energy.get(sim.a)]).toEqual([41, energy]);
+    sim.a.equip(['kalaripayattu', 'karate', 'capoeira'], true);
+    expect(sim.a.style?.id).toBe('kalaripayattu');
+  });
+
+  it('refuse a loadout that is not each style once, and leave Kaen alone', () => {
+    const sim = lab('karate', 300);
+    for (const bad of [[], ['karate'], ['karate', 'karate', 'capoeira']] as StyleId[][]) sim.a.equip(bad, true);
+    expect(sim.a.loadout).toEqual(STYLE_IDS);
+    const kaen = new Sim('kaen', 'yoru');
+    kaen.a.equip(STYLE_IDS, true);
+    press(kaen, { style2: true }, 5);
+    expect([kaen.a.style, kaen.a.state, kaen.a.loadout]).toEqual([null, 'idle', []]);
   });
 });
 
