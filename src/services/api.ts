@@ -85,6 +85,8 @@ export const api = {
   buyItem: (id: string) => request<SaveResponse>('POST', '/api/items/buy', { id }),
   useItem: (id: string) => request<SaveResponse>('POST', '/api/items/use', { id }),
   equipOutfit: (fighter: string, id: string) => request<SaveResponse>('POST', '/api/outfits/equip', { fighter, id }),
+  beginStory: (hero: string, base: string) => request<SaveResponse>('POST', '/api/story/begin', { hero, base }),
+  advanceStory: (step: string) => request<SaveResponse>('POST', '/api/story/advance', { step }),
   saveSettings: (settings: Partial<SaveData['settings']>) => request<SaveResponse>('PUT', '/api/settings', settings),
   startSession: () => request<{ sessionId: string; save: SaveData }>('POST', '/api/sessions/start', {}),
   /** Fire-and-forget when the page closes (sendBeacon can't set headers, so the token goes in the body). */

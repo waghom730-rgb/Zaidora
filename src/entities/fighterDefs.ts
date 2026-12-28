@@ -1,7 +1,11 @@
+import type { BaseStyle, HeroId } from '../../shared/progression.js';
 import type { MoveId } from '../combat/moves';
-import { STYLE_IDS, type StyleId } from '../combat/styles';
+import type { StyleId } from '../combat/styles';
 
 export type FighterId = 'kaen' | 'yoru';
+/** The three protagonists: the story and the Style Lab. They never appear in match reports. */
+export type { HeroId };
+export type CharacterId = FighterId | HeroId | 'masterKarate';
 export type FxStyle = 'fire' | 'shadow';
 
 /** Colors used to paint a character's body parts (CSS colors for the canvas painter). */
@@ -18,14 +22,16 @@ export interface FighterLook {
   /** Hair gradient: roots, mid, tips. */
   hair: [string, string, string];
   iris: string;
-  /** Headband (Kaen) or scarf (Yoru). */
+  /** Headband (Kaen), scarf (Yoru) or shirt (Ren). */
   accent: string;
   accentShade: string;
-  /** Hand / ankle wraps (Kaen) or gloves (Yoru). */
+  /** Hand and ankle wraps, gloves or arm guards. */
   hands: string;
   handsShade: string;
   /** Face mask (Yoru only). */
   mask?: string;
+  /** One lock of another colour (Kai only). */
+  streak?: string;
 }
 
 /** The ground normals a fighter opens with (chains from them live in the move data). */
@@ -41,7 +47,7 @@ export interface Moveset {
 export const BASIC_MOVESET: Moveset = { punch: 'jab', kick: 'frontKick', lowKick: 'lowKick', heavyKick: 'roundhouse' };
 
 export interface FighterDef {
-  id: FighterId;
+  id: CharacterId;
   /** Texture key prefix for this look (outfits get their own); defaults to `id`. */
   artKey?: string;
   name: string;
@@ -138,10 +144,148 @@ export const YORU: FighterDef = {
 };
 
 /**
- * The Style Lab's fighter: all three martial arts on Kaen's body, standing in for Kai.
- * Not a character of its own, so it never appears in saves, match reports or the fighter list.
+ * The protagonists. All three can use every martial art (design bible, 4.4); each opens in the one
+ * closest to their character. Fights and moves are identical: only the art and the order differ.
  */
-export const LAB_FIGHTER: FighterDef = { ...KAEN, style: 'Style Lab', styles: STYLE_IDS, ultimate: 'infernoDragon' };
+const HERO_BASE = { fx: 'fire', moveset: BASIC_MOVESET, heavy: 'flameStrike', special: 'fireball', specialName: 'Fireball', ultimate: 'infernoDragon' } as const;
+
+export const KAI: FighterDef = {
+  ...HERO_BASE,
+  id: 'kai',
+  name: 'KAI',
+  style: 'The Challenger',
+  blurb: ['Wants to be the strongest', 'Close-range pressure', 'Opens in Karate'],
+  vsLine: 'Show me what your discipline can do.',
+  uiColor: '#ffd98a',
+  styles: ['karate', 'capoeira', 'kalaripayattu'],
+  trailColor: 0xffd060,
+  ghostColor: 0xe0a030,
+  look: {
+    skin: '#dba274',
+    skinShade: '#a56a46',
+    gi: '#efe2c6',
+    giShade: '#b39d7c',
+    pants: '#4b4a57',
+    pantsShade: '#2b2a35',
+    trim: '#e0a63a',
+    belt: '#2b2a33',
+    beltShade: '#121118',
+    hair: ['#17131c', '#2d2733', '#5a4c58'],
+    iris: '#b8762c',
+    accent: '#efe2c6',
+    accentShade: '#b39d7c',
+    hands: '#e8b548',
+    handsShade: '#a06f1e',
+    streak: '#f3dfae',
+  },
+};
+
+export const MIRA: FighterDef = {
+  ...HERO_BASE,
+  id: 'mira',
+  name: 'MIRA',
+  style: 'The Guardian',
+  blurb: ['Protects the old traditions', 'Patient, precise, unshaken', 'Opens in Kalaripayattu'],
+  vsLine: 'Power without balance is a danger.',
+  uiColor: '#8fe6d4',
+  styles: ['kalaripayattu', 'karate', 'capoeira'],
+  trailColor: 0x5fe0c8,
+  ghostColor: 0x1f9c8c,
+  look: {
+    skin: '#a9694a',
+    skinShade: '#74412f',
+    gi: '#1f8a80',
+    giShade: '#115450',
+    pants: '#efe6d6',
+    pantsShade: '#b3a592',
+    trim: '#d98a4e',
+    belt: '#c8414e',
+    beltShade: '#7e2130',
+    hair: ['#160f1c', '#38283e', '#6d4c66'],
+    iris: '#3fa38f',
+    accent: '#1f8a80',
+    accentShade: '#115450',
+    hands: '#2c4a5c',
+    handsShade: '#182b38',
+  },
+};
+
+export const REN: FighterDef = {
+  ...HERO_BASE,
+  id: 'ren',
+  name: 'REN',
+  style: 'The Wanderer',
+  blurb: ['Hunts the truth about the Order', 'Quick, playful, hard to pin', 'Opens in Capoeira'],
+  vsLine: 'Try keeping up.',
+  uiColor: '#c4ee8a',
+  styles: ['capoeira', 'kalaripayattu', 'karate'],
+  trailColor: 0xb4ee3c,
+  ghostColor: 0x6fae2c,
+  look: {
+    skin: '#f0c49c',
+    skinShade: '#c48c64',
+    gi: '#5c8a3e',
+    giShade: '#355626',
+    pants: '#cdb688',
+    pantsShade: '#8c7650',
+    trim: '#f0e2b4',
+    belt: '#f07a2c',
+    beltShade: '#a84714',
+    hair: ['#8a5a22', '#dca848', '#ffe49a'],
+    iris: '#4fa84a',
+    accent: '#f4efe2',
+    accentShade: '#bdb3a2',
+    hands: '#6e4526',
+    handsShade: '#432714',
+  },
+};
+
+export const HERO_IDS: readonly HeroId[] = ['kai', 'mira', 'ren'];
+export const HEROES: Record<HeroId, FighterDef> = { kai: KAI, mira: MIRA, ren: REN };
+/** The first chapter's master (production bible, 11.4). His name is still the owner's to choose. */
+export const MASTER_KARATE: FighterDef = {
+  id: 'masterKarate',
+  name: 'THE MASTER',
+  style: 'Keeper of the Karate Seal',
+  blurb: ['Waits, then answers'],
+  vsLine: 'Begin.',
+  uiColor: '#f1ead8',
+  fx: 'fire',
+  moveset: BASIC_MOVESET,
+  heavy: 'flameStrike',
+  special: 'fireball',
+  specialName: 'Dragon Fist',
+  styles: ['karate'],
+  trailColor: 0xffe08a,
+  ghostColor: 0xcfc4a4,
+  look: {
+    skin: '#d9a37c',
+    skinShade: '#a06d4c',
+    gi: '#ece6d8',
+    giShade: '#a9a08e',
+    pants: '#e2dbcb',
+    pantsShade: '#9d9482',
+    trim: '#cfc6b2',
+    belt: '#3d3a3c',
+    beltShade: '#1f1d20',
+    hair: ['#201c22', '#3c363d', '#6b626a'],
+    iris: '#6b4a30',
+    accent: '#ece6d8',
+    accentShade: '#a9a08e',
+    hands: '#d9a37c',
+    handsShade: '#a06d4c',
+  },
+};
+
+/** A hero as the first chapter knows them: one martial art, then Karate too. No ultimate yet. */
+export const storyHero = (id: HeroId, base: BaseStyle, karate: boolean): FighterDef => ({
+  ...HEROES[id],
+  styles: karate ? [base, 'karate'] : [base],
+  ultimate: undefined,
+});
+
+/** Who the Style Lab opens with, and the body the combat tests use. */
+export const LAB_FIGHTER = KAI;
 
 export const FIGHTERS: Record<FighterId, FighterDef> = { kaen: KAEN, yoru: YORU };
 
@@ -190,6 +334,8 @@ export function withOutfit(def: FighterDef, outfit: string): FighterDef {
 export function allLooks(): FighterDef[] {
   return [
     ...FIGHTER_IDS.map((id) => FIGHTERS[id]),
+    ...HERO_IDS.map((id) => HEROES[id]),
+    MASTER_KARATE,
     ...Object.entries(OUTFIT_LOOKS).map(([outfit, o]) => withOutfit(FIGHTERS[o.fighter], outfit)),
   ];
 }

@@ -15,7 +15,7 @@ const BACK_TINT = 0xa49cb8;
 /** Multiplier applied to everything when a character is shown "unselected". */
 const DIM_TINT = 0x5a5470;
 const INK = 0x150e1a;
-const OUT = 2;
+const OUT = 1.6;
 
 type PartName = 'upperB' | 'foreB' | 'shinB' | 'thighB' | 'shinF' | 'thighF' | 'torso' | 'head' | 'upperF' | 'foreF';
 /** Back-to-front draw order. */
@@ -235,10 +235,11 @@ export class FighterRig {
         return 'normal';
       }
       case 'intro':
-        if (f.def.id === 'kaen') return this.clipTime >= 34 && this.clipTime < 72 ? 'shout' : 'normal';
+        if (f.def.id === 'masterKarate') return 'normal';
+        if (f.def.id !== 'yoru') return this.clipTime >= 34 && this.clipTime < 72 ? 'shout' : 'normal';
         return this.clipTime >= 52 ? 'shout' : 'normal';
       case 'victory':
-        return f.def.id === 'kaen' && this.clipTime >= 14 ? 'shout' : 'normal';
+        return f.def.id !== 'yoru' && f.def.id !== 'masterKarate' && this.clipTime >= 14 ? 'shout' : 'normal';
       default:
         return 'normal';
     }
@@ -424,7 +425,7 @@ export class FighterRig {
     this.frontG.clear();
     for (const slot of this.ropes) {
       const color = this.silhouette ? INK : flash ? 0xffffff : this.dimmed ? multiply(slot.color, DIM_TINT) : slot.color;
-      ribbon(slot.front ? this.frontG : this.backG, slot.rope.pts, slot.w0, slot.w1, color);
+      (slot.braid ? braid : ribbon)(slot.front ? this.frontG : this.backG, slot.rope.pts, slot.w0, slot.w1, color);
     }
 
     this.trailG.clear();
@@ -498,6 +499,23 @@ function ribbon(g: Phaser.GameObjects.Graphics, pts: ReadonlyArray<V>, w0: numbe
   // Soft highlight down the middle.
   g.lineStyle(Math.max(1, w0 * 0.25), 0xffffff, 0.25);
   g.strokePoints(pts.slice(0, Math.ceil(n * 0.7)), false);
+}
+
+/** A plait: overlapping knots shrinking toward the tip. */
+function braid(g: Phaser.GameObjects.Graphics, rope: ReadonlyArray<V>, w0: number, w1: number, color: number): void {
+  // A knot between every two rope points keeps it closed when it swings out straight.
+  const pts = rope.flatMap((p, i) => (i ? [{ x: (p.x + rope[i - 1].x) / 2, y: (p.y + rope[i - 1].y) / 2 }, p] : [p]));
+  const n = pts.length;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = n - 1; i >= 0; i--) {
+      const w = w0 + (w1 - w0) * (i / (n - 1));
+      if (pass === 0) g.fillStyle(INK, 1).fillCircle(pts[i].x, pts[i].y, w / 2 + OUT);
+      else {
+        g.fillStyle(color, 1).fillCircle(pts[i].x, pts[i].y, w / 2);
+        g.lineStyle(1, INK, 0.55).lineBetween(pts[i].x - w * 0.4, pts[i].y - w * 0.15, pts[i].x + w * 0.3, pts[i].y + w * 0.35);
+      }
+    }
+  }
 }
 
 /** Motion smear behind a striking limb: thin at the oldest point, widest at the newest. */

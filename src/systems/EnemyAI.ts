@@ -4,7 +4,7 @@ import { MOVES, type AttackButton, type MoveData } from '../combat/moves';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import { CROUCH_H, type Fighter } from '../entities/Fighter';
-import type { FighterId } from '../entities/fighterDefs';
+import type { CharacterId } from '../entities/fighterDefs';
 import { PlayerReads, openingKind, snapshot, type Snapshot } from './PlayerReads';
 
 interface Profile {
@@ -123,12 +123,17 @@ const PROFILES: Record<Difficulty, Profile> = {
  * slips out of range and punishes mistakes. Multiplies the difficulty profile, so Easy stays easy.
  * The two attack rates are what keeps Hard Kaen vs Hard Yoru near 50-50: re-count after changing them.
  */
-const STYLES: Record<FighterId, Partial<Record<'aggression' | 'dash' | 'evade' | 'punish' | 'bait' | 'jumpiness', number>> & { retreat: number }> = {
+const STYLES: Record<CharacterId, Partial<Record<'aggression' | 'dash' | 'evade' | 'punish' | 'bait' | 'jumpiness', number>> & { retreat: number }> = {
   kaen: { dash: 1.3, evade: 0.6, bait: 0.5, retreat: 0.5 },
   yoru: { aggression: 1.05, evade: 1.5, punish: 1.15, bait: 1.7, retreat: 1.3 },
+  kai: { dash: 1.2, bait: 0.6, retreat: 0.6 },
+  mira: { punish: 1.2, bait: 1.4, retreat: 1.1 },
+  ren: { dash: 1.2, evade: 1.4, retreat: 1.2 },
+  // Holds his ground, almost never jumps, and answers every careless attack.
+  masterKarate: { aggression: 0.75, dash: 0.5, punish: 1.25, jumpiness: 0.1, retreat: 0.4 },
 };
 
-function profileFor(difficulty: Difficulty, id: FighterId): Profile {
+function profileFor(difficulty: Difficulty, id: CharacterId): Profile {
   const p = { ...PROFILES[difficulty] };
   const { retreat: _, ...scale } = STYLES[id];
   for (const [k, m] of Object.entries(scale) as Array<[keyof typeof scale, number]>) p[k] = Math.min(1, p[k] * m);

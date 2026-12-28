@@ -24,7 +24,7 @@ import { FireballView } from '../effects/ProjectileView';
 import { UltimateView } from '../effects/UltimateView';
 import { BASE_MODS, LADDER, ladderCpuMods, type MatchReport, type Mode } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
-import { FIGHTERS, LAB_FIGHTER, opponentOf, withOutfit, type FighterId } from '../entities/fighterDefs';
+import { FIGHTERS, HEROES, MASTER_KARATE, storyHero, opponentOf, withOutfit, type FighterDef, type FighterId, type HeroId } from '../entities/fighterDefs';
 import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
 import { STRIKES, contactAt } from '../render/ultimateShow';
@@ -53,6 +53,10 @@ export interface FightData {
   training?: boolean;
   /** The Style Lab: training with a fighter who can switch between three martial arts. */
   lab?: boolean;
+  /** Who the Style Lab is played with. */
+  hero?: HeroId;
+  /** The story's duel with the Karate master. Nothing is reported or rewarded; the story moves on instead. */
+  story?: boolean;
 }
 
 /** Everything training mode adds to a fight. */
@@ -163,6 +167,8 @@ export class FightScene extends Phaser.Scene {
   private arenaId: ArenaId = 'dojo';
   private wantsTraining = false;
   private lab = false;
+  private hero: HeroId = 'kai';
+  private story = false;
   private training: TrainingState | null = null;
   /** Plays the player's side during the speed test. */
   private demoAI: EnemyAI | null = null;
@@ -185,6 +191,8 @@ export class FightScene extends Phaser.Scene {
     this.arenaId = this.mode === 'ladder' ? LADDER_ARENAS[this.stage] : (data.arena ?? 'dojo');
     this.wantsTraining = data.training === true;
     this.lab = this.wantsTraining && data.lab === true;
+    this.hero = data.hero ?? 'kai';
+    this.story = data.story === true && profile.save.story.hero !== null;
     this.training = null;
     this.demoAI = null;
     this.lastMoveSerial = -1;
@@ -214,13 +222,12 @@ export class FightScene extends Phaser.Scene {
     new Arena(this, this.world, this.arenaId);
     this.shadows = this.addWorld(this.add.graphics().setDepth(DEPTH.shadow));
 
-    const p1Def = withOutfit(this.lab ? LAB_FIGHTER : FIGHTERS[this.playerId], profile.outfit(this.playerId));
-    const p2Def = FIGHTERS[opponentOf(this.playerId)];
+    const [p1Def, p2Def] = this.pickFighters();
     this.p1 = new Fighter(p1Def, START_X[0], 1);
     this.p2 = new Fighter(p2Def, START_X[1], -1);
     // Upgrades, skills and queued items for the player; tougher CPUs further up the ladder.
     // (Training uses plain stats, so what you practise matches the listed frame data.)
-    this.p1.mods = this.wantsTraining ? { ...BASE_MODS } : profile.mods();
+    this.p1.mods = this.wantsTraining || this.story ? { ...BASE_MODS } : profile.mods();
     this.p2.mods = this.mode === 'ladder' ? ladderCpuMods(this.stage) : { ...BASE_MODS };
     this.p1.opponent = this.p2;
     this.p2.opponent = this.p1;
@@ -244,6 +251,7 @@ export class FightScene extends Phaser.Scene {
       const s = LADDER[this.stage];
       this.hud.setSubtitle(`${s.boss ? 'FINAL BOSS' : `STAGE ${this.stage + 1}/${LADDER.length}`} · ${s.name.toUpperCase()}`);
     }
+    if (this.story) this.hud.setSubtitle('CHAPTER 1  ·  THE FIRST DUEL');
     if (this.wantsTraining) this.startTraining();
     // Energy Tonic: a head start for this match only.
     this.energy.add(this.p1, this.p1.mods.matchStartEnergy);
@@ -267,6 +275,14 @@ export class FightScene extends Phaser.Scene {
       this.notice = this.buildNotice();
       this.render(0);
     }
+  }
+
+  private pickFighters(): [FighterDef, FighterDef] {
+    const { hero, base, step } = profile.save.story;
+    if (this.story && hero && base) return [storyHero(hero, base, step === 'done'), MASTER_KARATE];
+    const opponent = FIGHTERS[opponentOf(this.playerId)];
+    if (this.lab) return [HEROES[this.hero], opponent];
+    return [withOutfit(FIGHTERS[this.playerId], profile.outfit(this.playerId)), opponent];
   }
 
   /** Whether a controller is steering the fighter now (otherwise it works the menus). */
@@ -579,7 +595,7 @@ export class FightScene extends Phaser.Scene {
         case 'specialStart':
           // Readable tell: a short aura flare and power-up sound during startup, under the fighter's theme.
           audio.play('powerup', { pan });
-          audio.specialTheme(f.def.id);
+          audio.specialTheme(f.def.id === 'yoru' ? 'yoru' : 'kaen');
           this.fx.aura(f.x, GROUND_Y, f.def.fx, 10);
           this.hud.portraitShout(f === this.p1 ? 0 : 1);
           break;
@@ -809,6 +825,11 @@ export class FightScene extends Phaser.Scene {
     this.phase = 'matchOver';
     const [w1, w2] = this.wins;
     const outcome = w1 === w2 ? 'draw' : w1 > w2 ? 'win' : 'lose';
+    if (this.story) {
+      this.cameras.cameras.forEach((c) => c.fadeOut(500, 0, 0, 0));
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('StoryScene', { act: outcome === 'win' ? 'won' : 'lost' }));
+      return;
+    }
     const st = this.stats;
     const report: MatchReport = {
       mode: this.mode,

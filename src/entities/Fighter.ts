@@ -564,7 +564,7 @@ export class Fighter {
   private trySwitch(combo: boolean): boolean {
     const styles = this.def.styles;
     // Not while the opponent is in the air after a launch.
-    if (!this.styleBuffer || !this.style || !styles || this.opponent?.state === 'launched') return false;
+    if (!this.styleBuffer || !this.style || !styles || styles.length < 2 || this.opponent?.state === 'launched') return false;
     const i = styles.indexOf(this.style.id);
     this.style = STYLES[styles[(i + this.styleBuffer.step + styles.length) % styles.length]];
     this.styleBuffer = null;

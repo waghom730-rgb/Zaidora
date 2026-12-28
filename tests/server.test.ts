@@ -119,6 +119,17 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect((await call('POST', '/api/outfits/equip', { fighter: 'kaen', id: 'kaenMidnight' }, token)).status).toBe(400);
   });
 
+  it('keeps the story: begin once, one step at a time, and back after a new login', async () => {
+    const begun = await call('POST', '/api/story/begin', { hero: 'ren', base: 'capoeira' }, token);
+    expect(begun.body.save.story).toEqual({ hero: 'ren', base: 'capoeira', step: 'arrival' });
+    expect((await call('POST', '/api/story/begin', { hero: 'kai', base: 'capoeira' }, token)).status).toBe(400);
+    expect((await call('POST', '/api/story/advance', { step: 'done' }, token)).status).toBe(400);
+    expect((await call('POST', '/api/story/advance', { step: 'duel' })).status).toBe(401);
+    expect((await call('POST', '/api/story/advance', { step: 'duel' }, token)).status).toBe(200);
+    const again = await call('POST', '/api/login', { username: 'Tester_1', password: 'hunter22' });
+    expect(again.body.save.story).toEqual({ hero: 'ren', base: 'capoeira', step: 'duel' });
+  });
+
   it('two simultaneous saves both land (no lost updates)', async () => {
     const before = (await call('GET', '/api/me', undefined, token)).body.save.stats.matches;
     await Promise.all([call('POST', '/api/matches', win(), token), call('POST', '/api/matches', win(), token)]);

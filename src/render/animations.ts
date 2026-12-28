@@ -1,7 +1,7 @@
 import { THROW } from '../combat/throwRules';
 import { MOVES, type MoveData, type MoveId } from '../combat/moves';
 import type { StyleMoveId } from '../combat/styleMoves';
-import type { FighterId } from '../entities/fighterDefs';
+import type { CharacterId } from '../entities/fighterDefs';
 import { gaitClip, stanceShift, standAt } from './gait';
 import { NEUTRAL, copyPose, mixPose, withPose, type Pose } from './poses';
 import type { StepStyle } from './skeleton';
@@ -831,16 +831,17 @@ function buildYoru(): AnimSet {
   };
 }
 
-const cache = new Map<FighterId, AnimSet>();
+const cache = new Map<CharacterId, AnimSet>();
 
-export function getAnimSet(id: FighterId): AnimSet {
+/** Kai, Mira and Ren fight in their martial art's own animations; outside those they move like Kaen. */
+export function getAnimSet(id: CharacterId): AnimSet {
   let set = cache.get(id);
   if (!set) {
-    set = id === 'kaen' ? buildKaen() : buildYoru();
+    set = id === 'yoru' ? buildYoru() : buildKaen();
     cache.set(id, set);
   }
   return set;
 }
 
 /** Frame in each character's intro where their power-up effect fires. */
-export const INTRO_CUE: Record<FighterId, number> = { kaen: 46, yoru: 64 };
+export const INTRO_CUE: Record<CharacterId, number> = { kaen: 46, yoru: 64, kai: 46, mira: 46, ren: 46, masterKarate: 46 };

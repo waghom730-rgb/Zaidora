@@ -6,6 +6,10 @@ export const SAVE_VERSION = 1;
 export const FIGHTER_IDS = ['kaen', 'yoru'];
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 export const MODES = ['ladder', 'versus'];
+/** The story's protagonists, the martial arts the first chapter lets them start with, and its save points in order. */
+export const HERO_IDS = ['kai', 'mira', 'ren'];
+export const BASE_STYLES = ['capoeira', 'kalaripayattu'];
+export const STORY_STEPS = ['new', 'arrival', 'duel', 'teaching', 'done'];
 export const OUTCOMES = ['win', 'lose', 'draw'];
 export const MOVE_IDS = [
   'jab', 'cross', 'frontKick', 'roundhouse', 'lowKick', 'airPunch', 'airKick',
@@ -105,6 +109,7 @@ export function newSave(now = Date.now()) {
     inventory: { energyTonic: 1, luckyCharm: 0 },
     outfits: { owned: [], equipped: Object.fromEntries(FIGHTER_IDS.map((f) => [f, 'default'])) },
     queued: [],
+    story: { hero: null, base: null, step: 'new' },
     settings: { difficulty: 'normal', muted: false },
     stats: newStats(),
     createdAt: now,
@@ -146,6 +151,10 @@ export function sanitizeSave(raw, now = Date.now()) {
     s.outfits.equipped[f] = eq && s.outfits.owned.includes(eq) && ITEMS[eq].fighter === f ? eq : 'default';
   }
   s.queued = Array.isArray(raw.queued) ? [...new Set(raw.queued.filter((id) => ITEMS[id]?.kind === 'consumable'))] : [];
+
+  // Half a story (a hero without a martial art, an unknown step) starts over rather than breaking.
+  const T = raw.story ?? {};
+  if (HERO_IDS.includes(T.hero) && BASE_STYLES.includes(T.base) && STORY_STEPS.indexOf(T.step) > 0) s.story = { hero: T.hero, base: T.base, step: T.step };
 
   if (DIFFICULTIES.includes(raw.settings?.difficulty)) s.settings.difficulty = raw.settings.difficulty;
   s.settings.muted = raw.settings?.muted === true;
@@ -433,6 +442,28 @@ export function queueConsumable(save, id, now = Date.now()) {
   const s = clone(save);
   s.inventory[id]--;
   s.queued.push(id);
+  s.updatedAt = now;
+  return { ok: true, save: s };
+}
+
+/** Starts the story. The hero and base martial art are permanent: no second start until the chapter is finished. */
+export function beginStory(save, hero, base, now = Date.now()) {
+  if (!HERO_IDS.includes(hero)) return fail('unknown hero');
+  if (!BASE_STYLES.includes(base)) return fail('unknown martial art');
+  if (save.story.step !== 'new' && save.story.step !== 'done') return fail('a story is already under way');
+  const s = clone(save);
+  s.story = { hero, base, step: 'arrival' };
+  s.updatedAt = now;
+  return { ok: true, save: s };
+}
+
+/** Moves the story to its next save point. Repeating the current one is fine; skipping ahead or going back is not. */
+export function advanceStory(save, step, now = Date.now()) {
+  const from = STORY_STEPS.indexOf(save.story.step);
+  const to = STORY_STEPS.indexOf(step);
+  if (from < 1 || (to !== from && to !== from + 1)) return fail('not the next part of the story');
+  const s = clone(save);
+  s.story.step = step;
   s.updatedAt = now;
   return { ok: true, save: s };
 }

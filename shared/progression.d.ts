@@ -40,6 +40,13 @@ export interface Stats {
   coinsEarned: number; coinsSpent: number;
 }
 
+export type HeroId = 'kai' | 'mira' | 'ren';
+export type BaseStyle = 'capoeira' | 'kalaripayattu';
+export type StoryStep = 'new' | 'arrival' | 'duel' | 'teaching' | 'done';
+export const HERO_IDS: HeroId[];
+export const BASE_STYLES: BaseStyle[];
+export const STORY_STEPS: StoryStep[];
+
 export interface SaveData {
   version: number;
   level: number;
@@ -52,6 +59,8 @@ export interface SaveData {
   inventory: Record<ConsumableId, number>;
   outfits: { owned: OutfitId[]; equipped: Record<FighterId, OutfitId | 'default'> };
   queued: ConsumableId[];
+  /** `hero` and `base` are null only while `step` is 'new'. */
+  story: { hero: HeroId | null; base: BaseStyle | null; step: StoryStep };
   settings: { difficulty: Difficulty; muted: boolean };
   stats: Stats;
   createdAt: number;
@@ -132,6 +141,8 @@ export function unlockSkill(save: SaveData, id: string, now?: number): Result<{ 
 export function buyItem(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function equipOutfit(save: SaveData, fighter: string, id: string, now?: number): Result<{ save: SaveData }>;
 export function queueConsumable(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
+export function beginStory(save: SaveData, hero: string, base: string, now?: number): Result<{ save: SaveData }>;
+export function advanceStory(save: SaveData, step: string, now?: number): Result<{ save: SaveData }>;
 export function updateSettings(save: SaveData, settings: Partial<SaveData['settings']>, now?: number): Result<{ save: SaveData }>;
 export function recordSessionStart(save: SaveData, now?: number): SaveData;
 export function recordSessionEnd(save: SaveData, durationSec: number, now?: number): SaveData;

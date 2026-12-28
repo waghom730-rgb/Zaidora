@@ -1,6 +1,6 @@
 // The Style Lab with real key presses: the menu entry and intro card, switching, combos across
 // styles, the on-screen chips and trials. SHOTS=<dir> saves screenshots.
-import { Suite, activeScenes, openGame, place, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, activeScenes, openGame, pickMenu, place, tap, wait, waitForFight } from './harness.mjs';
 
 const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.game.scene.getScene('FightScene')), body);
 const shot = async (page, name) => {
@@ -34,10 +34,14 @@ export async function run(browser, url) {
   const page = await openGame(browser, url, t, { controlsSeen: false });
 
   // ---------------------------------------------------------------- getting there
-  for (let i = 0; i < 3; i++) await tap(page, 's', 80);
+  await pickMenu(page, 'STYLE LAB');
   const item = await page.evaluate(() => { const m = window.game.scene.getScene('MenuScene'); return m.items[m.selected].text; });
   t.check('STYLE LAB is in the main menu', item === 'STYLE LAB', item);
   await shot(page, 'menu');
+  await tap(page, 'Enter');
+  await page.waitForFunction(() => window.game.scene.isActive('HeroSelectScene'), null, { timeout: 15000 });
+  await wait(page, 700);
+  await shot(page, 'heroes');
   await tap(page, 'Enter');
   await page.waitForFunction(() => window.game.scene.isActive('FightScene'), null, { timeout: 15000 });
   await wait(page, 900);

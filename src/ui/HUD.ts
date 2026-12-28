@@ -63,8 +63,8 @@ export class Portrait {
     back.fillTriangle(x0, y0 + P, x0 + P, y0 + P, side === 'left' ? x0 + P : x0, y0 + P * 0.35);
 
     // Head art is drawn at ART_RES; show it a little larger than life and crop it to the frame.
-    const zoom = 1.18;
-    const face = scene.add.image(x0 + P / 2, y0 + P / 2 + 10, headKey(this.art, 'normal'));
+    const zoom = 1.3;
+    const face = scene.add.image(x0 + P / 2, y0 + P / 2 - 3, headKey(this.art, 'normal'));
     face.setScale(zoom / ART_RES).setFlipX(side === 'right');
     this.face = face;
     this.crop();
@@ -190,7 +190,7 @@ export class HUD {
       new EnergyBar(scene, layer, COL_X + 4, 137, ENERGY_W, 10, 'left', readyLabel(p1.specialName), p1.trailColor),
       new EnergyBar(scene, layer, GAME_WIDTH - COL_X - 4 - ENERGY_W, 137, ENERGY_W, 10, 'right', `${p2.specialName.toUpperCase()} READY`, p2.trailColor),
     ];
-    this.chips = p1.styles ? new StyleChips(scene, layer, COL_X + 4, 172) : null;
+    this.chips = p1.styles && p1.styles.length > 1 ? new StyleChips(scene, layer, COL_X + 4, 172) : null;
     this.bars = [
       new HealthBar(scene, COL_X, BAR_Y, BAR_W, BAR_H, 'left', layer),
       new HealthBar(scene, GAME_WIDTH - COL_X - BAR_W - 14, BAR_Y, BAR_W, BAR_H, 'right', layer),
@@ -255,7 +255,7 @@ export class HUD {
     text(
       CX,
       706,
-      controlLines(!!p1.styles).join('\n'),
+      controlLines(!!this.chips).join('\n'),
       textStyle(12, '#ffffff', { italic: false, strokeRatio: 0.3 }),
     )
       .setAlign('center')

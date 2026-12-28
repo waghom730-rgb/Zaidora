@@ -8,6 +8,8 @@ export interface RopeSpec {
   space: 'head' | 'torso';
   anchor: V;
   front: boolean;
+  /** Drawn as a plait instead of a ribbon. */
+  braid?: boolean;
   w0: number;
   w1: number;
   color: number;
@@ -18,9 +20,48 @@ export const css = (c: string): number => parseInt(c.replace('#', ''), 16);
 
 export function ropeSpecs(def: FighterDef): RopeSpec[] {
   const L = def.look;
+  const beltTail = (length: number, x: number, phase: number): RopeOptions => ({
+    segments: 3,
+    length,
+    gravity: 0.5,
+    damping: 0.85,
+    stiffness: 0.12,
+    rest: { x, y: 1 },
+    flutter: 0.15,
+    phase,
+  });
+  const belts = (color: number, w: number, long: number, short: number): RopeSpec[] => [
+    { space: 'torso', anchor: { x: 12.5, y: 3 }, front: true, w0: w, w1: w * 0.85, color, opts: beltTail(long, 0.15, 0) },
+    { space: 'torso', anchor: { x: 11, y: 3 }, front: true, w0: w, w1: w * 0.85, color, opts: beltTail(short, -0.1, 19) },
+  ];
+  if (def.id === 'kai') return belts(css(L.belt), 5, 24, 18);
+  if (def.id === 'masterKarate') return belts(css(L.belt), 5, 27, 22);
+  if (def.id === 'mira') {
+    return [
+      {
+        space: 'head',
+        anchor: { x: -17, y: -18 },
+        front: false,
+        braid: true,
+        w0: 10,
+        w1: 4.5,
+        color: css(L.hair[1]),
+        opts: { segments: 9, length: 62, gravity: 0.5, damping: 0.9, stiffness: 0.05, rest: { x: -0.45, y: 0.9 }, flutter: 0.35, phase: 31 },
+      },
+      ...belts(css(L.belt), 5, 30, 24),
+    ];
+  }
+  if (def.id === 'ren') {
+    const tail = (length: number, droop: number, phase: number): RopeOptions => ({
+      segments: 5, length, gravity: 0.18, damping: 0.9, stiffness: 0.06, rest: { x: -1, y: droop }, flutter: 1, phase,
+    });
+    return [
+      { space: 'torso', anchor: { x: -9, y: -61 }, front: false, w0: 6, w1: 2.5, color: css(L.belt), opts: tail(34, 0.3, 0) },
+      { space: 'torso', anchor: { x: -9, y: -59 }, front: false, w0: 6, w1: 2.5, color: css(L.belt), opts: tail(26, 0.65, 41) },
+    ];
+  }
   if (def.id === 'kaen') {
     const band = css(L.accent);
-    const belt = css(L.belt);
     const tail = (length: number, droop: number, phase: number): RopeOptions => ({
       segments: 5,
       length,
@@ -31,21 +72,10 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
       flutter: 0.9,
       phase,
     });
-    const beltTail = (length: number, x: number, phase: number): RopeOptions => ({
-      segments: 3,
-      length,
-      gravity: 0.5,
-      damping: 0.85,
-      stiffness: 0.12,
-      rest: { x, y: 1 },
-      flutter: 0.15,
-      phase,
-    });
     return [
-      { space: 'head', anchor: { x: -16, y: -41 }, front: false, w0: 5, w1: 2.5, color: band, opts: tail(36, 0.25, 0) },
-      { space: 'head', anchor: { x: -16, y: -40 }, front: false, w0: 5, w1: 2.5, color: band, opts: tail(28, 0.6, 37) },
-      { space: 'torso', anchor: { x: 15, y: 2 }, front: true, w0: 5, w1: 4, color: belt, opts: beltTail(20, 0.15, 0) },
-      { space: 'torso', anchor: { x: 14, y: 2 }, front: true, w0: 5, w1: 4, color: belt, opts: beltTail(15, -0.1, 19) },
+      { space: 'head', anchor: { x: -17, y: -39 }, front: false, w0: 5, w1: 2.5, color: band, opts: tail(36, 0.25, 0) },
+      { space: 'head', anchor: { x: -17, y: -38 }, front: false, w0: 5, w1: 2.5, color: band, opts: tail(28, 0.6, 37) },
+      ...belts(css(L.belt), 5, 20, 15),
     ];
   }
   const hair = css(L.hair[1]);
@@ -91,7 +121,7 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
     },
     {
       space: 'torso',
-      anchor: { x: 15, y: 2 },
+      anchor: { x: 12.5, y: 3 },
       front: true,
       w0: 6,
       w1: 4,

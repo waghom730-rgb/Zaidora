@@ -245,6 +245,18 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
       return { save: (await mutateSave(player, (s) => P.equipOutfit(s, fighter, id))).save };
     },
 
+    'POST /api/story/begin': async (req) => {
+      const { hero, base } = await readJson(req);
+      const { player } = await authenticate(req);
+      return { save: (await mutateSave(player, (s) => P.beginStory(s, hero, base))).save };
+    },
+
+    'POST /api/story/advance': async (req) => {
+      const { step } = await readJson(req);
+      const { player } = await authenticate(req);
+      return { save: (await mutateSave(player, (s) => P.advanceStory(s, step))).save };
+    },
+
     'PUT /api/settings': async (req) => {
       const settings = await readJson(req);
       const { player } = await authenticate(req);

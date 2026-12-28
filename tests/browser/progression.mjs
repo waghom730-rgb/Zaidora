@@ -1,7 +1,7 @@
 // Progression and saving in the real game: Arcade Ladder + checkpoints, rewards, Dojo
 // purchases, consumables, profile/habits — as a guest, and (when TEST_MONGODB_URI is set)
 // with a real account whose data is checked directly in MongoDB.
-import { Suite, activeScenes, openGame, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, activeScenes, openGame, pickMenu, tap, wait, waitForFight } from './harness.mjs';
 
 const save = (page) => page.evaluate(() => window.zaikora.profile.save);
 const scene = (page, key) => page.evaluate((k) => window.game.scene.isActive(k), key);
@@ -25,10 +25,11 @@ export async function run(browser, url, server) {
 
   // ---------------------------------------------------------------- guest: ladder
   let page = await openGame(browser, url, t);
-  const menuText = await page.evaluate(() => window.game.scene.getScene('MenuScene').items[0].text);
+  const menuText = await page.evaluate(() => window.game.scene.getScene('MenuScene').items.find((i) => i.text.includes('ARCADE LADDER')).text);
   t.check('Menu offers the Arcade Ladder at stage 1', menuText.includes('STAGE 1/10'), menuText);
 
-  await tap(page, 'Enter', 700); // Arcade Ladder
+  await pickMenu(page, 'ARCADE LADDER');
+  await tap(page, 'Enter', 700);
   await tap(page, 'Enter'); // fight as Kaen
   await waitForFight(page);
   const sub = await page.evaluate(() => window.game.scene.getScene('FightScene').hud.subtitle.text);
@@ -123,6 +124,7 @@ export async function run(browser, url, server) {
   const player = await db.collection('players').findOne({ usernameLower: user.toLowerCase() });
   t.check('Account stored in MongoDB with a hashed password', !!player && player.passwordHash.startsWith('scrypt$') && !JSON.stringify(player).includes('pass1234'));
 
+  await pickMenu(page, 'ARCADE LADDER');
   await tap(page, 'Enter', 700);
   await tap(page, 'Enter');
   await waitForFight(page);

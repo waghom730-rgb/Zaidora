@@ -16,11 +16,12 @@ export class Showcase {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly shadows: Phaser.GameObjects.Graphics,
+    private readonly layer?: Phaser.GameObjects.Layer,
   ) {}
 
   add(def: FighterDef, x: number, facing: 1 | -1, scale: number, depth: number): { fighter: Fighter; rig: FighterRig } {
     const fighter = new Fighter(def, x, facing);
-    const rig = new FighterRig(this.scene, fighter, { scale });
+    const rig = new FighterRig(this.scene, fighter, { scale, layer: this.layer });
     rig.setDepth(depth);
     this.fighters.push(fighter);
     this.rigs.push(rig);

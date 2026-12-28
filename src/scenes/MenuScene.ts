@@ -14,8 +14,8 @@ import { Showcase } from './showcase';
 
 const CX = GAME_WIDTH / 2;
 
-type ItemId = 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
-const ITEMS: ItemId[] = ['ladder', 'versus', 'training', 'lab', 'dojo', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
+type ItemId = 'story' | 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
+const ITEMS: ItemId[] = ['story', 'ladder', 'versus', 'training', 'lab', 'dojo', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
 
 export class MenuScene extends Phaser.Scene {
   private selected = 0;
@@ -66,7 +66,7 @@ export class MenuScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(DEPTH.hud);
 
-    this.items = ITEMS.map((_, i) => this.add.text(CX, 222 + i * 31, '', textStyle(24)).setOrigin(0.5).setDepth(DEPTH.hud));
+    this.items = ITEMS.map((_, i) => this.add.text(CX, 220 + i * 28.5, '', textStyle(24)).setOrigin(0.5).setDepth(DEPTH.hud));
     this.cursor = this.add.text(0, 0, '▶', textStyle(24, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
     this.tweens.add({ targets: this.cursor, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
     this.hint = this.add.text(CX, 536, '', textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
@@ -114,6 +114,8 @@ export class MenuScene extends Phaser.Scene {
   private label(id: ItemId): string {
     const L = profile.save.ladder;
     switch (id) {
+      case 'story':
+        return { new: 'STORY', done: 'STORY  ·  FIRST DUEL WON' }[profile.save.story.step as string] ?? 'STORY  ·  CONTINUE';
       case 'ladder':
         return `ARCADE LADDER  ·  STAGE ${L.stage + 1}/${LADDER.length}`;
       case 'versus':
@@ -140,6 +142,8 @@ export class MenuScene extends Phaser.Scene {
   private hintFor(id: ItemId): string {
     const L = profile.save.ladder;
     switch (id) {
+      case 'story':
+        return 'Thirty seals, thirty masters. Choose Kai, Mira or Ren and take the first step.';
       case 'ladder':
         return `10 fights, harder each stage. Lose and you restart from your checkpoint (stage ${L.checkpoint + 1}).${L.clears ? `  Cleared ${L.clears}×.` : ''}`;
       case 'versus':
@@ -147,7 +151,7 @@ export class MenuScene extends Phaser.Scene {
       case 'training':
         return 'Practise every move and combo on a dummy, with live frame data. No timer, no knockouts.';
       case 'lab':
-        return 'Try the new style switching: Karate, Capoeira and Kalaripayattu in one combo. Early test, practice only.';
+        return 'Train as Kai, Mira or Ren and switch styles mid-combo: Karate, Capoeira and Kalaripayattu. Practice only.';
       case 'dojo':
         return 'Spend coins on upgrades and items, skill points on skills, and change outfits.';
       case 'profile':
@@ -221,6 +225,8 @@ export class MenuScene extends Phaser.Scene {
 
   private activate(id: ItemId): void {
     switch (id) {
+      case 'story':
+        return this.go('StoryScene', {});
       case 'ladder':
         return this.go('CharacterSelectScene', { mode: 'ladder' });
       case 'versus':
@@ -228,7 +234,7 @@ export class MenuScene extends Phaser.Scene {
       case 'training':
         return this.go('CharacterSelectScene', { mode: 'versus', training: true });
       case 'lab':
-        return this.go('FightScene', { training: true, lab: true });
+        return this.go('HeroSelectScene', { next: 'lab' });
       case 'dojo':
         return this.go('DojoScene', { back: 'MenuScene' });
       case 'profile':

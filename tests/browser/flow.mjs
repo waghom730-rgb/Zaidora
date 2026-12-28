@@ -1,12 +1,12 @@
 // Full player journey with real key presses: menu → select → fight (combo, heavy, dash,
 // evade, time-over, KO rounds) → results → change fighter → menu.
-import { Suite, activeScenes, fightState, installHooks, openGame, place, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, activeScenes, fightState, installHooks, openGame, pickMenu, place, tap, wait, waitForFight } from './harness.mjs';
 
 export async function run(browser, url) {
   const t = new Suite('flow');
   const page = await openGame(browser, url, t);
 
-  await tap(page, 's', 150); // VERSUS CPU
+  await pickMenu(page, 'VERSUS');
   await tap(page, 'Enter', 700);
   t.check('Menu → Versus → character select', (await activeScenes(page)).includes('CharacterSelectScene'));
 
