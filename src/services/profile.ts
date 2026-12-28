@@ -205,17 +205,22 @@ class Profile {
 
   /**
    * Records a victory on the road. If the server can't be reached, the road still opens for this visit, and the
-   * victory is sent again with the next one.
+   * victory is sent again with the next one. `saved` gives what went wrong, or null; it can take a minute when the
+   * server was asleep, so nobody should have to wait for it.
    */
-  async clearRoad(id: string): Promise<{ error: string | null; rewards: P.RoadRewards | null }> {
+  clearRoad(id: string): { rewards: P.RoadRewards | null; saved: Promise<string | null> } {
     const local = P.clearRoad(this.save, id);
-    if (!local.ok) return { error: local.error, rewards: null };
+    if (!local.ok) return { rewards: null, saved: Promise.resolve(local.error) };
     this.save = local.save;
     if (!this.online) {
       this.persistGuest();
-      return { error: null, rewards: local.rewards };
+      return { rewards: local.rewards, saved: Promise.resolve(null) };
     }
     if (local.rewards.xp > 0 && !this.unsaved.includes(id)) this.unsaved.push(id);
+    return { rewards: local.rewards, saved: this.sendRoad() };
+  }
+
+  private async sendRoad(): Promise<string | null> {
     const era = this.era;
     try {
       for (const next of [...this.unsaved]) {
@@ -224,9 +229,9 @@ class Profile {
         this.unsaved = this.unsaved.filter((k) => k !== next);
         this.save = this.received(r.save);
       }
-      return { error: null, rewards: local.rewards };
+      return null;
     } catch (e) {
-      return { error: `Not saved yet: ${message(e)}`, rewards: local.rewards };
+      return `Not saved yet: ${message(e)}`;
     }
   }
 

@@ -807,7 +807,7 @@ export class EnemyAI {
       else this.plan = 'retreat';
     } else {
       if (r < 0.35 + p.aggression * 0.3) this.plan = 'approach';
-      else if (r < 1 - 0.2 * (this.me.def.temper ?? STYLES[this.me.def.id]).retreat!) this.plan = 'hold';
+      else if (r < 1 - 0.2 * ((this.me.def.temper ?? STYLES[this.me.def.id]).retreat ?? 1)) this.plan = 'hold';
       else this.plan = 'retreat';
     }
   }

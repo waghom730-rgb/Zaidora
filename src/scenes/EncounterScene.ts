@@ -31,6 +31,7 @@ const SCALE = 1.7;
 /** Mira or Ren stands a step behind Kai. */
 const SPOTS = { kai: 400, friend: 180, guest: GAME_WIDTH - 390 } as const;
 const LISTENING = 0xb9b3c8;
+const NOTE = textStyle(19, '#ffffff', { italic: false, strokeRatio: 0.2 });
 
 type Role = Exclude<Speaker, 'narrator'>;
 const POSTURE: Record<Role, Posture | null> = { kai: 'easy', mira: 'easy', ren: 'easy', devran: 'handsBehind', stranger: 'armsFolded', sovereign: 'handsBehind', foe: 'easy' };
@@ -67,7 +68,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   private choices: Choice[] = [];
   private choice = 0;
   private choiceTexts: Phaser.GameObjects.Text[] = [];
-  private saving: Promise<{ error: string | null; rewards: RoadRewards | null }> | null = null;
+  private won: { rewards: RoadRewards | null; saved: Promise<string | null> } | null = null;
   /** Kai learned his ultimate with this victory. */
   private awakened = false;
 
@@ -85,7 +86,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     this.guest = this.friend = null;
     this.panel = [];
     this.choices = [];
-    this.saving = null;
+    this.won = null;
     this.awakened = false;
   }
 
@@ -124,9 +125,9 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     }
     // Winning is saved before anything is said.
     const before = commandersBeaten(profile.save);
-    this.saving = profile.clearRoad(foe.id);
+    this.won = profile.clearRoad(foe.id);
     this.awakened = before < ULTIMATE_AFTER && commandersBeaten(profile.save) >= ULTIMATE_AFTER;
-    this.read(place, foe.after, () => void this.reward(), true);
+    this.read(place, foe.after, () => this.reward(), true);
   }
 
   // ------------------------------------------------------------------ lines
@@ -306,13 +307,23 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     this.menu([...again, { label: 'BACK TO THE ROAD', run: () => this.toRoad() }], isTouch() ? 350 : 360);
   }
 
+  /** Says that something is being saved, then how it went. Nobody has to wait for it. */
+  private saveNote(y: number, saved: Promise<string | null>, done = ''): void {
+    if (!profile.online) {
+      if (done) this.put(this.add.text(CX, y, done, NOTE).setOrigin(0.5));
+      return;
+    }
+    const t = this.put(this.add.text(CX, y, 'Saving…', NOTE).setOrigin(0.5).setAlpha(0.8));
+    void saved.then((error) => {
+      if (t.active) t.setAlpha(1).setText(error ?? (done || 'Saved')).setColor(error ? '#ff9a8a' : '#ffffff');
+    });
+  }
+
   /** What the victory brought. The saving may still be under way. */
-  private async reward(): Promise<void> {
-    const saved = await this.saving;
-    if (!this.scene.isActive() || this.leaving) return;
+  private reward(): void {
     const { foe } = this;
     const boss = isBoss(foe);
-    const r = saved?.rewards;
+    const r = this.won?.rewards;
     this.card(boss ? 'COMMANDER DEFEATED' : `THE SEAL OF ${foe.from}`, foe.ui, 150, 400);
     audio.play('roundWin');
     this.put(this.add.text(CX, 262, `"${foe.lesson}"`, { ...textStyle(24, '#ffffff', { strokeRatio: 0.15 }), align: 'center', wordWrap: { width: 700 } }).setOrigin(0.5));
@@ -321,8 +332,8 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     else lines.push(['A rematch: nothing to earn but practice', '#c8b6ff']);
     if (r && r.xp > 0 && boss) lines.push(['Kai has grown hardier: +4 health on the road', '#7dffb0']);
     if (this.awakened) lines.push([`THE FIRST PULSE WAKES: Inferno Dragon  ${keyFor('ultimate')}  when energy is full`, '#ff9a5a']);
-    if (saved?.error) lines.push([saved.error, '#ff9a8a']);
     lines.forEach(([t, color], i) => this.put(this.add.text(CX, 342 + i * 34, t, textStyle(19, color, { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));
+    if (this.won) this.saveNote(342 + lines.length * 34, this.won.saved);
     this.menu([{ label: 'CONTINUE', run: () => this.outro() }], 506);
   }
 
@@ -336,20 +347,17 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   private chooseEnding(): void {
     this.clearPanel();
     this.card('WHAT BECOMES OF THE SEALS?', '#ffd23f', 150, 400);
-    this.menu(ENDINGS.map((e) => ({ label: e.title, about: e.about, run: () => void this.end(e.id) })), 300);
+    this.menu(ENDINGS.map((e) => ({ label: e.title, about: e.about, run: () => this.end(e.id) })), 300);
   }
 
-  private async end(id: EndingId): Promise<void> {
+  private end(id: EndingId): void {
     const ending = ENDINGS.find((e) => e.id === id)!;
-    const saving = profile.chooseEnding(id);
+    const saved = profile.chooseEnding(id).then((r) => (r.ok ? null : `Ending not saved: ${r.error}`));
     this.read(ending.title, [...ending.lines, ...FAREWELL], () => {
-      void saving.then((r) => {
-        if (!this.scene.isActive() || this.leaving) return;
-        this.card('THE ROAD OF THIRTY SEALS', '#ffd23f', 170, 330);
-        this.put(this.add.text(CX, 292, ending.title, textStyle(30, '#7dffb0')).setOrigin(0.5));
-        this.put(this.add.text(CX, 348, r.ok ? 'Thank you for walking it with Kai.' : `Ending not saved: ${r.error}`, textStyle(20, r.ok ? '#ffffff' : '#ff9a8a', { italic: false, strokeRatio: 0.2 })).setOrigin(0.5));
-        this.menu([{ label: 'CONTINUE', run: () => this.go('RoadScene', { at: 'sovereign' }) }], 440);
-      });
+      this.card('THE ROAD OF THIRTY SEALS', '#ffd23f', 170, 330);
+      this.put(this.add.text(CX, 292, ending.title, textStyle(30, '#7dffb0')).setOrigin(0.5));
+      this.saveNote(348, saved, 'Thank you for walking it with Kai.');
+      this.menu([{ label: 'CONTINUE', run: () => this.go('RoadScene', { at: 'sovereign' }) }], 440);
     });
   }
 

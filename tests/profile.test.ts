@@ -77,13 +77,13 @@ describe('a victory on the road while the server cannot take it', () => {
   it('says so, keeps the road open, and sends it along with the next one', async () => {
     const { profile } = await import('../src/services/profile');
     await profile.login('a', 'pass1234');
-    for (const id of ['japan', 'china', 'korea']) expect((await profile.clearRoad(id)).error).toContain('Not saved yet');
+    for (const id of ['japan', 'china', 'korea']) expect(await profile.clearRoad(id).saved).toContain('Not saved yet');
     expect(stored.campaign.cleared).toEqual([]);
     // Another reply from the server, which knows nothing of them, doesn't close the road again.
     await profile.saveSettings({ difficulty: 'easy' });
     expect(profile.save.campaign.cleared).toEqual(['japan', 'china', 'korea']);
     up = true;
-    expect((await profile.clearRoad('gatekeeper')).error).toBeNull();
+    expect(await profile.clearRoad('gatekeeper').saved).toBeNull();
     expect(sent).toEqual(['japan', 'china', 'korea', 'gatekeeper']);
     expect(stored.campaign.cleared).toEqual(['japan', 'china', 'korea', 'gatekeeper']);
     expect(profile.save.coins).toBe(stored.coins);
