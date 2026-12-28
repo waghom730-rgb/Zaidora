@@ -187,11 +187,10 @@ function backHair(c: C, def: FighterDef): void {
       );
       break;
     case 'kai':
-      // Thick and untidy, sticking out behind.
-      hair(c, def, jagged(10, -46, -5, -57, -19, -61, -15, -53, -29, -52, -21, -46, -33, -40, -22, -38, -30, -28, -20, -30, -25, -18, -16, -23, -17, -11, -8, -16, -3, -28), -62, -12, () => {
-        strands(c, def.look.hair[2], 0.9, [-6, -48, -14, -53, -26, -51], [-8, -41, -18, -43, -29, -40], [-8, -32, -17, -34, -27, -29]);
-        solid(c, jagged(-31, -39.6, -20, -45, -11, -46, -20, -40), def.look.streak ?? dark);
-        solid(c, jagged(-24, -19, -18, -29, -11, -33, -16, -25), def.look.streak ?? dark);
+      // Thick and untidy: uneven locks lying back and down, not a crown of spikes.
+      hair(c, def, jagged(10, -46, -2, -56.6, -16, -57, -13, -53, -25.6, -50.6, -19, -46.6, -24, -43, -20, -41, -29.6, -33, -20.6, -34, -23, -28.6, -18.6, -28, -23.4, -16.6, -15.6, -20.6, -15.4, -10.6, -8, -15, -3, -28), -58, -12, () => {
+        strands(c, def.look.hair[2], 0.8, [-6, -48, -13, -51, -23, -49.6], [-8, -40, -17, -39, -26, -34], [-8, -30, -15, -29, -21, -20]);
+        crease(c, -12, -42, -20, -41, -26.6, -35, 1.1, def.look.streak ?? dark);
       });
       break;
     case 'masterKarate':
@@ -238,11 +237,14 @@ function frontHair(c: C, def: FighterDef): void {
       break;
     case 'kai':
       paintCap();
-      // Heavy fringe breaking over the brow in points, with red locks running down to the tips.
-      hair(c, def, jagged(-9.6, -25, -11.4, -40, -21, -49, -13, -51, -16, -61, -7, -56.6, -4, -67, 2.6, -58.6, 9, -66, 10.6, -57, 20, -60, 16.6, -52, 25.4, -49, 19.4, -44.6, 24, -36, 18.6, -38.4, 18.8, -26, 15, -35.6, 11, -24.6, 8.8, -35, 3.4, -28, 1.6, -36.6, -4, -26.6, -5.4, -36), -66, -28, () => {
-        strands(c, light, 0.8, [-7, -40, -9, -50, -14, -58], [0, -42, 1, -54, -3, -63], [13, -43, 15, -51, 18, -58], [6, -40, 7, -50, 8, -62]);
-        for (const lock of [jagged(11, -24.6, 8, -37, 5, -54, 13, -42), jagged(-4, -26.6, -5.6, -39, -4, -53, 0.6, -40), jagged(24, -36, 16, -42, 11, -53, 20, -45), jagged(-9.6, -25, -11, -39, -13, -47, -8, -38)])
-          solid(c, lock, def.look.streak ?? light);
+      // Loose fringe of long and short locks falling over the brow, one of them between the eyes.
+      hair(c, def, jagged(-8.6, -22.6, -11, -37, -17.6, -46, -12, -48.6, -14, -56, -6, -55, -4.6, -61.6, 1.6, -57, 9.6, -61, 9.6, -56, 18.6, -56.4, 15.6, -51, 21.6, -46, 18.6, -43.4, 21.6, -33, 17.8, -37, 17.6, -22.6, 14.4, -33.6, 12.8, -29.6, 11.4, -34.6, 9.4, -21.4, 6, -34, 3.6, -30.6, 2, -36, -2.6, -26.6, -4, -34.6, -5.8, -30.4, -6.6, -35), -61, -24, () => {
+        strands(c, light, 0.8, [-7, -38, -7, -48, -11, -54], [1, -40, 1, -51, -3, -59], [13, -40, 14, -49, 16, -55], [4, -36, 6, -48, 8, -58]);
+        // A few thin red streaks, each following its lock.
+        const red = def.look.streak ?? light;
+        crease(c, 9.2, -23, 7, -38, 2.4, -53, 1.15, red);
+        crease(c, 17.2, -24.6, 16, -38, 10.4, -52, 1, red);
+        crease(c, -2.8, -28, -2.6, -39, -7, -51, 1, red);
       });
       break;
     case 'masterKarate':

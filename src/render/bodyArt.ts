@@ -546,8 +546,10 @@ function paintKaiTorso(c: C, def: FighterDef): void {
       line(c, [10, 2, 12, 12.4, 17, 19, 24, 14.4], L.trim, 1.5);
     });
   // Back half of the high collar, behind the neck.
-  form(c, curve(-14, -55, -17.6, -66, -15.4, -75, -8, -72, 0, -67, 1, -58, -14, -55), L.gi, L.giShade, 4, () => {
-    line(c, [-16.6, -68, -15, -74, -8, -71, 1, -66], L.trim, 1.9);
+  const edge = lighter(L.trim, 0.35);
+  form(c, poly(-14, -52, -21, -62, -25.6, -74.4, -14, -72, -2, -66, 2, -56), L.gi, L.giShade, 4, () => {
+    line(c, [-14.6, -51, -21, -62.6, -24.4, -73.4], edge, 2.8);
+    line(c, [-25, -73.4, -14, -71, -2, -65], edge, 2.8);
   });
   // Broad shoulders, chest out.
   form(c, trunk(1.16, 1.02), L.gi, L.giShade, 8.6, () => {
@@ -585,8 +587,14 @@ function paintKaiTorso(c: C, def: FighterDef): void {
   line(c, [15, -57, 12.4, -46, 9.4, -40], inkOf(L.accentShade), 1.5);
   form(c, ellipse(9.4, -37.4, 3.3, 3.5), L.trim, darker(L.trim, 0.42), 1.4, undefined, 0.8);
   // Front leaf of the collar, folded open.
-  form(c, curve(-6, -57, -8.6, -66, -4.4, -72.4, 0.4, -65, 1.8, -54, -2, -51, -6, -57), L.gi, L.giShade, 2.8, () => line(c, [-7.6, -66, -4.2, -71.4, -0.4, -64.4, 1, -53.4], L.trim, 1.9));
-  form(c, curve(13.4, -54, 13.6, -63, 18.6, -70, 21.4, -61, 18.4, -51.4, 13.4, -54), L.gi, L.giShade, 2.6, () => line(c, [14.4, -62.4, 18.4, -68.6, 20.6, -61, 17.6, -52], L.trim, 1.8));
+  form(c, poly(-13, -55, -15, -67, -7, -66, 0, -58, 3, -46, -4, -49), L.gi, L.giShade, 2.8, () => {
+    line(c, [-14.4, -66, -7, -65, 0, -57.4], edge, 2.6);
+    line(c, [0, -58, 1.8, -52, 2.6, -45], edge, 2.6);
+  });
+  form(c, poly(13, -47, 14.4, -60, 20, -68, 28.6, -74, 26.4, -61, 20, -49), L.gi, L.giShade, 2.6, () => {
+    line(c, [13.4, -47, 14.8, -60, 20.4, -67], edge, 2.6);
+    line(c, [20, -67.4, 24, -71, 28, -73.4], edge, 2.6);
+  });
   // Dark under-belt, then the wide red sash with its knot.
   belt(c, L.gi, L.giShade, 8.4, 1);
   belt(c, L.belt, L.beltShade, 6, 1.04);

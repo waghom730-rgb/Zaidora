@@ -47,7 +47,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
     guardDrainMult: 0.8,
     evadeInvulnFrames: 10,
     lowDash: false,
-    color: 0xffe08a,
+    color: 0xf0442e,
   },
   capoeira: {
     id: 'capoeira',
@@ -62,7 +62,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
     guardDrainMult: 1,
     evadeInvulnFrames: 13,
     lowDash: false,
-    color: 0xb4ee3c,
+    color: 0x5fd35a,
   },
   kalaripayattu: {
     id: 'kalaripayattu',
@@ -77,7 +77,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
     guardDrainMult: 1,
     evadeInvulnFrames: 10,
     lowDash: true,
-    color: 0xff922e,
+    color: 0xe2a41c,
   },
 };
 
