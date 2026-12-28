@@ -1,6 +1,6 @@
 // HTTP client for the ZAIKORA game server. The browser only ever holds a login token —
 // database credentials live on the server.
-import type { MatchReport, Rewards, SaveData } from '../../shared/progression.js';
+import type { MatchReport, Rewards, SaveData, MasteryGains } from '../../shared/progression.js';
 
 export interface PlayerInfo {
   username: string;
@@ -86,6 +86,7 @@ export const api = {
   useItem: (id: string) => request<SaveResponse>('POST', '/api/items/use', { id }),
   equipOutfit: (fighter: string, id: string) => request<SaveResponse>('POST', '/api/outfits/equip', { fighter, id }),
   equipStyles: (loadout: readonly string[]) => request<SaveResponse>('PUT', '/api/styles', { loadout }),
+  gainMastery: (gains: MasteryGains) => request<SaveResponse>('POST', '/api/styles/mastery', { gains }),
   saveSettings: (settings: Partial<SaveData['settings']>) => request<SaveResponse>('PUT', '/api/settings', settings),
   startSession: () => request<{ sessionId: string; save: SaveData }>('POST', '/api/sessions/start', {}),
   /** Fire-and-forget when the page closes (sendBeacon can't set headers, so the token goes in the body). */

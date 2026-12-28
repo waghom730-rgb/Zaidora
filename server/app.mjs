@@ -252,6 +252,12 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
       return { save: (await mutateSave(player, (s) => P.equipStyles(s, loadout))).save };
     },
 
+    'POST /api/styles/mastery': async (req) => {
+      const { gains } = await readJson(req);
+      const { player } = await authenticate(req);
+      return { save: (await mutateSave(player, (s) => P.gainMastery(s, gains))).save };
+    },
+
     'PUT /api/settings': async (req) => {
       const settings = await readJson(req);
       const { player } = await authenticate(req);

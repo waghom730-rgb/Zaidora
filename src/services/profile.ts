@@ -105,6 +105,10 @@ class Profile {
   }
 
   async logout(): Promise<void> {
+    await this.saveMastery();
+    this.earned = [];
+    this.sending = [];
+    this.masteryUnsaved = false;
     this.endSession();
     this.sessionId = null;
     this.era++;
@@ -187,6 +191,39 @@ class Profile {
     this.mutate(() => api.equipOutfit(fighter, id), (s) => P.equipOutfit(s, fighter, id));
   equipStyles = (loadout: readonly P.StyleId[]) =>
     this.mutate(() => api.equipStyles(loadout), (s) => P.equipStyles(s, loadout));
+  /** Mastery earned but not saved yet, and the part of it on its way to the server. */
+  private earned: P.MasteryGains[] = [];
+  private sending: P.MasteryGains[] = [];
+
+  /** The save with everything earned so far, saved or not. */
+  get withMastery(): P.SaveData {
+    return [...this.sending, ...this.earned].reduce((s, g) => {
+      const r = P.gainMastery(s, g);
+      return r.ok ? r.save : s;
+    }, this.save);
+  }
+
+  /** Whether some mastery could not be saved yet. It is tried again with the next save. */
+  masteryUnsaved = false;
+
+  earnMastery(g: P.MasteryGains): void {
+    this.earned.push(g);
+  }
+
+  /** Saves what was earned, as one change. */
+  async saveMastery(): Promise<void> {
+    if (!this.earned.length || this.sending.length) return;
+    const era = this.era;
+    this.sending = this.earned;
+    this.earned = [];
+    const sum = P.sumMastery(this.sending);
+    const r = await this.mutate(() => api.gainMastery(sum), (s) => P.gainMastery(s, sum));
+    if (era !== this.era) return;
+    if (!r.ok) this.earned = [...this.sending, ...this.earned];
+    this.sending = [];
+    this.masteryUnsaved = !r.ok;
+  }
+
   saveSettings = (settings: Partial<P.SaveData['settings']>) =>
     this.mutate(() => api.saveSettings(settings), (s) => P.updateSettings(s, settings));
 

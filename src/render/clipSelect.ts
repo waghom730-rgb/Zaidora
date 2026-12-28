@@ -112,6 +112,8 @@ const FRONT_LEG: ReadonlySet<MoveId> = new Set<MoveId>([
   'caCompass',
   'klHigh',
   'klLeap',
+  'kaSide',
+  'caSweep',
 ]);
 /** Capoeira's spinning kicks: the feet pivot with the body until the kick lands. */
 const SPINS: ReadonlySet<MoveId> = new Set<MoveId>(['caArmada', 'caCompass']);

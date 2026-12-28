@@ -60,11 +60,11 @@ export async function run(browser, url) {
   await wait(page, 500);
   s = await fightState(page);
   t.check('Nobody is hurt and they are apart', s.hp1 === 100 && s.hp2 === 100 && s.x2 - s.x1 > 110, `${s.x2 - s.x1} px`);
-  await fight(page, 's.__threw = false;');
+  // In range before the CPU may grab again, or its one grab can miss.
   await place(page, 600, 665);
-  await setCpuFn(page, grabMe);
   // The lowest health is kept: on a busy computer, practice may have refilled it by the time we look.
-  await fight(page, "s.__low = 100; const step = s.step.bind(s); s.step = () => { step(); s.__low = Math.min(s.__low, s.p1.hp); };");
+  await fight(page, "s.__low = 100; const step = s.step.bind(s); s.step = () => { step(); s.__low = Math.min(s.__low, s.p1.hp); }; s.__threw = false;");
+  await setCpuFn(page, grabMe);
   await until(page, "s.p1.state === 'thrown' && s.p1.stateTime >= 9");
   await tap(page, 'f', 900);
   const low = await fight(page, 'return s.__low;');

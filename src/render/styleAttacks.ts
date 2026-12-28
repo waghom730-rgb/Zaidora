@@ -6,7 +6,7 @@
 import type { StyleMoveId } from '../combat/styleMoves';
 import type { AttackKeys } from './animations';
 
-export const STYLE_ATTACK_KEYS: Record<StyleMoveId, AttackKeys> = {
+const KEYS: Record<Exclude<StyleMoveId, 'kaBreaker' | 'caLongTurn' | 'klStrike'>, AttackKeys> = {
   // ---------------------------------------------------------------- Karate
   kaLead: {
     windup: { lean: 1, armF: [20, 118], armB: [-34, 112] },
@@ -131,6 +131,27 @@ export const STYLE_ATTACK_KEYS: Record<StyleMoveId, AttackKeys> = {
     follow: { lean: 34, bodyX: 14, head: -20, squash: 1, armF: [126, 0], armB: [-60, 10], legF: [70, -70], legB: [-54, -4] },
   },
 
+  // ---------------------------------------------------------------- opened by mastery
+  // Side kick: knee across the body, hips turned over, heel driven straight out.
+  kaSide: {
+    windup: { lean: -10, bodyX: -4, armF: [50, 100], armB: [-20, 110], legF: [98, -134], legB: [-18, -8] },
+    strike: { lean: -34, bodyX: 6, head: 12, armF: [30, 100], armB: [-30, 80], legF: [90, -1], legB: [-24, -2] },
+    follow: { lean: -34, bodyX: 6, head: 12, armF: [30, 100], armB: [-30, 80], legF: [90, -1], legB: [-24, -2] },
+    after: { lean: -16, legF: [98, -124], legB: [-20, -4] },
+  },
+  // Rasteira: down on one hand, and the leg draws a circle on the floor.
+  caSweep: {
+    windup: { lean: 40, bodyX: -10, head: -16, armF: [50, 40], armB: [-20, 20], legF: [96, -140], legB: [54, -132] },
+    strike: { lean: 34, bodyX: -8, head: -14, armF: [60, 40], armB: [-50, 10], legF: [80, -4], legB: [56, -132] },
+    follow: { lean: 28, bodyX: -8, head: -10, armF: [40, 40], armB: [-60, 8], legF: [82, -3], legB: [56, -132] },
+  },
+  // Rising palm: drops low, then the whole body uncoils straight up.
+  klRise: {
+    windup: { lean: 32, bodyX: -8, head: -18, squash: 0.94, armF: [10, 100], armB: [-30, 50], legF: [70, -110], legB: [14, -100] },
+    strike: { lean: 4, bodyX: 8, head: 8, squash: 1.03, armF: [158, 2], armB: [-50, 20], legF: [34, -36], legB: [-30, 0] },
+    follow: { lean: 2, bodyX: 8, head: 10, squash: 1.03, armF: [162, 2], armB: [-54, 16], legF: [32, -32], legB: [-30, 0] },
+  },
+
   // The ultimate's opening blow: fists gathered at the hip, then one straight punch.
   infernoDragon: {
     windup: { lean: -6, bodyX: -12, squash: 0.95, armF: [70, 60], armB: [-70, 120], legF: [56, -86], legB: [-22, -38] },
@@ -139,3 +160,6 @@ export const STYLE_ATTACK_KEYS: Record<StyleMoveId, AttackKeys> = {
     follow: { lean: 18, bodyX: 24, squash: 1, armF: [-56, 100], armB: [102, -4], legF: [64, -62], legB: [-52, 4] },
   },
 };
+
+/** The advanced specials are the same techniques done further, so they share their poses. */
+export const STYLE_ATTACK_KEYS: Record<StyleMoveId, AttackKeys> = { ...KEYS, kaBreaker: KEYS.kaDragon, caLongTurn: KEYS.caWhirl, klStrike: KEYS.klSerpent };

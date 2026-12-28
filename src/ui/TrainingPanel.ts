@@ -14,6 +14,7 @@ export class TrainingPanel {
   private readonly title: Phaser.GameObjects.Text;
   private readonly readout: Phaser.GameObjects.Text;
   private readonly settings: Phaser.GameObjects.Text;
+  private readonly mastery: Phaser.GameObjects.Text;
 
   constructor(
     scene: Phaser.Scene,
@@ -48,11 +49,14 @@ export class TrainingPanel {
       this.rows.push(row);
       this.list.add([row.name, row.keys]);
     });
-    this.readout = small(24, lab ? 330 : 186, 14).setLineSpacing(4).setDepth(DEPTH.hud);
+    // The lab's goals are on the left, and by touch the stick is below them.
+    this.readout = small(lab && isTouch() ? 330 : 24, lab ? (isTouch() ? 208 : 432) : 186, 14).setLineSpacing(4).setDepth(DEPTH.hud);
+    // Below the hit counter and callouts.
+    this.mastery = small(24, 312, 13, '#ffe9b0').setLineSpacing(3).setDepth(DEPTH.hud);
     this.settings = small(GAME_WIDTH / 2, 652, 14, '#ffd23f').setOrigin(0.5).setDepth(DEPTH.hud);
     this.settings.setVisible(!isTouch());
     this.list.setVisible(!isTouch());
-    layer.add([this.list, this.readout, this.settings]);
+    layer.add([this.list, this.readout, this.settings, this.mastery]);
   }
 
   refresh(dummy: DummyMode, fullEnergy: boolean): void {
@@ -64,6 +68,11 @@ export class TrainingPanel {
       this.rows[i].name.setText(`${ok ? '✓' : '·'}  ${t.name}`).setColor(ok ? '#7dffb0' : '#ffffff');
     });
     this.settings.setText(`9  DUMMY: ${DUMMY_LABEL[dummy]}      0  ENERGY: ${fullEnergy ? 'ALWAYS FULL' : 'NORMAL'}      T  RESET      TAB  ${this.lab ? 'COMBOS' : 'MOVE LIST'}`);
+  }
+
+  /** The style in use: its rank, what the next one takes, and what it opens. */
+  setMastery(text: string): void {
+    if (this.mastery.text !== text) this.mastery.setText(text);
   }
 
   setReadout(r: Readout | null): void {

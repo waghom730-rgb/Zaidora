@@ -318,7 +318,7 @@ export async function run(browser, url) {
     await waitForFight(page);
     await wait(page, 300);
     await shot(page, name.replaceAll(' ', '-'));
-    const bad = await page.evaluate(() => {
+    const misfits = () => page.evaluate(() => {
       const els = [...document.querySelectorAll('.touch-button, .touch-key, .touch-ring, .touch-pause')].filter((e) => e.offsetParent);
       const box = els.map((e) => ({ n: e.textContent || 'stick', ...e.getBoundingClientRect().toJSON() }));
       const out = box.filter((b) => b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight).map((b) => `${b.n} off screen`);
@@ -327,7 +327,13 @@ export async function run(browser, url) {
       }));
       return out;
     });
+    let bad = await misfits();
     t.check(`Every button fits on a ${name}`, bad.length === 0, bad.join(', '));
+    await fight(page, 's.setPaused(true);');
+    await wait(page, 300);
+    await shot(page, `${name.replaceAll(' ', '-')}-paused`);
+    bad = await misfits();
+    t.check(`and the lab's pause buttons on a ${name}`, bad.length === 0, bad.join(', '));
     await page.context().close();
   }
   return t;

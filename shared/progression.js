@@ -7,6 +7,28 @@ export const FIGHTER_IDS = ['kaen', 'yoru'];
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 /** The martial arts, in the order their slots start in. All three are open from the beginning. */
 export const STYLE_IDS = ['karate', 'capoeira', 'kalaripayattu'];
+/** Mastery of a style, lowest first. */
+export const MASTERY_RANKS = ['initiate', 'apprentice', 'adept', 'expert', 'master'];
+/**
+ * What it takes to reach each rank after the first, all in that style. Everything measures how the player fights:
+ *   combos: three-hit combos · parries · counters: counter hits · routes: different listed combos that use the style
+ *   damage: total dealt to a CPU that fights back · streak: most dealt to one without being hit
+ */
+export const MASTERY_GOALS = [
+  { combos: 8, parries: 2 },
+  { routes: 3, counters: 3 },
+  { routes: 5, damage: 300 },
+  { routes: 7, streak: 60 },
+];
+/** The listed combos and the styles they use. The fight code has the moves; a test keeps the two in step. */
+export const ROUTE_STYLES = {
+  r1: ['karate'], r2: ['karate'], r3: ['capoeira'], r4: ['kalaripayattu'], r5: ['karate', 'kalaripayattu'], r6: ['karate', 'capoeira'],
+  r7: ['karate', 'kalaripayattu'], r8: ['kalaripayattu', 'capoeira'], r9: ['karate', 'capoeira'], r10: ['capoeira', 'karate'],
+  r11: ['karate', 'kalaripayattu'], r12: ['kalaripayattu', 'capoeira', 'karate'], r13: ['karate', 'capoeira', 'kalaripayattu'],
+};
+/** The counted goals, with the most one report may add. */
+const MASTERY_LIMITS = { combos: 500, parries: 500, counters: 500, damage: 20000, streak: 5000 };
+const newMastery = () => Object.fromEntries(Object.keys(MASTERY_LIMITS).map((k) => [k, 0]));
 export const MODES = ['ladder', 'versus'];
 export const OUTCOMES = ['win', 'lose', 'draw'];
 export const MOVE_IDS = [
@@ -107,7 +129,7 @@ export function newSave(now = Date.now()) {
     inventory: { energyTonic: 1, luckyCharm: 0 },
     outfits: { owned: [], equipped: Object.fromEntries(FIGHTER_IDS.map((f) => [f, 'default'])) },
     queued: [],
-    styles: { loadout: [...STYLE_IDS] },
+    styles: { loadout: [...STYLE_IDS], routes: [], mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
     settings: { difficulty: 'normal', muted: false },
     stats: newStats(),
     createdAt: now,
@@ -151,6 +173,10 @@ export function sanitizeSave(raw, now = Date.now()) {
   s.queued = Array.isArray(raw.queued) ? [...new Set(raw.queued.filter((id) => ITEMS[id]?.kind === 'consumable'))] : [];
 
   if (isLoadout(raw.styles?.loadout)) s.styles.loadout = [...raw.styles.loadout];
+  if (Array.isArray(raw.styles?.routes)) s.styles.routes = Object.keys(ROUTE_STYLES).filter((id) => raw.styles.routes.includes(id));
+  for (const id of STYLE_IDS) {
+    for (const k of Object.keys(MASTERY_LIMITS)) s.styles.mastery[id][k] = clampInt(raw.styles?.mastery?.[id]?.[k], 0, 1e6, 0);
+  }
 
   if (DIFFICULTIES.includes(raw.settings?.difficulty)) s.settings.difficulty = raw.settings.difficulty;
   s.settings.muted = raw.settings?.muted === true;
@@ -438,6 +464,47 @@ export function equipStyles(save, loadout, now = Date.now()) {
   if (!isLoadout(loadout)) return fail('needs each martial art in one slot');
   const s = clone(save);
   s.styles.loadout = [...loadout];
+  s.updatedAt = now;
+  return { ok: true, save: s };
+}
+
+/** How far a style has come on every goal, `routes` included. */
+export function masteryProgress(save, style) {
+  return { ...save.styles.mastery[style], routes: save.styles.routes.filter((id) => ROUTE_STYLES[id].includes(style)).length };
+}
+
+/** 0 Initiate … 4 Master. Ranks are earned in order. */
+export function masteryRank(save, style) {
+  const have = masteryProgress(save, style);
+  const short = MASTERY_GOALS.findIndex((goals) => Object.entries(goals).some(([k, n]) => have[k] < n));
+  return short < 0 ? MASTERY_GOALS.length : short;
+}
+
+/** Several gains as one. */
+export function sumMastery(list) {
+  const sum = { routes: [...new Set(list.flatMap((g) => g.routes ?? []))], styles: {} };
+  for (const g of list) {
+    for (const [id, counts] of Object.entries(g.styles ?? {})) {
+      const m = (sum.styles[id] ??= {});
+      for (const [k, n] of Object.entries(counts)) m[k] = k === 'streak' ? Math.max(m[k] ?? 0, n) : (m[k] ?? 0) + n;
+    }
+  }
+  return sum;
+}
+
+/** Adds what was earned: `routes` are combo ids, `styles` has counts per style. `streak` keeps the best. */
+export function gainMastery(save, gains, now = Date.now()) {
+  if (!gains || typeof gains !== 'object') return fail('missing gains');
+  const s = clone(save);
+  const routes = Array.isArray(gains.routes) ? gains.routes : [];
+  s.styles.routes = Object.keys(ROUTE_STYLES).filter((id) => s.styles.routes.includes(id) || routes.includes(id));
+  for (const id of STYLE_IDS) {
+    const m = s.styles.mastery[id];
+    for (const [k, most] of Object.entries(MASTERY_LIMITS)) {
+      const n = clampInt(gains.styles?.[id]?.[k], 0, most, 0);
+      m[k] = k === 'streak' ? Math.max(m[k], n) : Math.min(1e6, m[k] + n);
+    }
+  }
   s.updatedAt = now;
   return { ok: true, save: s };
 }

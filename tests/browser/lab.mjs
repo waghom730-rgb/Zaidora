@@ -113,6 +113,7 @@ export async function run(browser, url) {
   await tap(page, '1', 100);
   await tap(page, '3', 400);
   await shot(page, 'swapped');
+  t.check('The style row behind the pause screen shows the new order', (await fight(page, 'return s.hud.chips.names[0].text;')).endsWith('KALARI'));
   await tap(page, 'Escape', 300);
   const slots = await fight(page, 'return { loadout: s.p1.loadout.join(), style: s.p1.style.id, keys: s.training.panel.rows[4].keys.text };');
   t.check('Two numbers on the pause screen swap two slots, and the style in use stays', slots.loadout === 'kalaripayattu,capoeira,karate' && slots.style === 'karate', JSON.stringify(slots));
@@ -120,6 +121,31 @@ export async function run(browser, url) {
   await tap(page, '1', 1000);
   t.check('1 now gives Kalaripayattu', (await state(page)).style === 'kalaripayattu');
   t.check('The order is in the save', (await page.evaluate(() => Object.values(localStorage).some((v) => v.includes('"loadout":["kalaripayattu","capoeira","karate"]')))));
+
+  // ---------------------------------------------------------------- a slow save says so, and never holds the player up
+  await tap(page, 'Escape', 300);
+  const slow = await fight(page, `
+    const row = s.loadoutRow, real = row.onSave, sent = [], done = [];
+    row.onSave = (l) => { sent.push(l.join()); return new Promise((r) => done.push(r)); };
+    const before = row.loadout.join(), hint = () => row.hint.text;
+    const swap = (a, b) => { row.handleKey('Digit' + a); row.handleKey('Digit' + b); };
+    const turn = () => new Promise((r) => setTimeout(r, 30));
+    swap(1, 3);
+    const saving = hint();
+    swap(1, 2); swap(2, 3);
+    const during = sent.length, wanted = s.p1.loadout.join();
+    return (async () => {
+      done[0](null); await turn();
+      const still = hint();
+      done[1](null); await turn();
+      const end = hint();
+      row.onSave = real;
+      swap(2, 3); await turn(); swap(1, 2); await turn(); swap(1, 3); await turn();
+      return { saving, during, still, end, sent: sent.length, last: sent.at(-1) === wanted, back: s.p1.loadout.join() === before };
+    })();`);
+  t.check('A slow save shows Saving…', slow.saving === 'Saving…' && slow.still === 'Saving…' && slow.end === 'Saved', JSON.stringify(slow));
+  t.check('More swaps work meanwhile: one request at a time, the newest order last', slow.during === 1 && slow.sent === 2 && slow.last && slow.back, JSON.stringify(slow));
+  await tap(page, 'Escape', 300);
 
   // ---------------------------------------------------------------- Q means quit only while paused
   const before = (await state(page)).style;

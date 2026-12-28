@@ -22,7 +22,7 @@ import { flash, shake } from '../effects/screen';
 import { Effects } from '../effects/Effects';
 import { FireballView } from '../effects/ProjectileView';
 import { UltimateView } from '../effects/UltimateView';
-import { BASE_MODS, LADDER, ladderCpuMods, type MatchReport, type Mode } from '../../shared/progression.js';
+import { BASE_MODS, LADDER, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
 import { FIGHTERS, LAB_FIGHTER, opponentOf, withOutfit, type FighterId } from '../entities/fighterDefs';
 import { INTRO_CUE } from '../render/animations';
@@ -38,6 +38,8 @@ import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { DUMMY_LABEL, DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode, type Trial } from '../systems/Training';
 import { profile } from '../services/profile';
 import { AudioPanel } from '../ui/AudioPanel';
+import { masteryLines, rankName, rankReward } from '../ui/masteryText';
+import { MasteryTracker } from '../systems/Mastery';
 import { LoadoutRow, SLOT_CODES } from '../ui/LoadoutRow';
 import { STYLE_ROUTES, routeKeys } from '../systems/styleRoutes';
 import { HUD } from '../ui/HUD';
@@ -73,6 +75,8 @@ interface TrainingState {
 
 /** Training: health comes back this long after the last hit. */
 const REFILL_AFTER = 70;
+/** Steps between saves of new mastery while practising (a new rank is saved at once). */
+const MASTERY_SAVE_EVERY = 900;
 
 /** What the player did this match — saved as habits and used for rewards. */
 interface Telemetry {
@@ -142,6 +146,10 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private pauseLayer!: Phaser.GameObjects.Container;
   private pausePanel!: AudioPanel;
   private loadoutRow: LoadoutRow | null = null;
+  private mastery: MasteryTracker | null = null;
+  /** What the newest rank opened, shown above the goals for a few seconds. */
+  private opened = '';
+  private openedTimer: Phaser.Time.TimerEvent | null = null;
   /** Shown once: the new keys before the player's first fight, or how switching works in the Style Lab. The fight waits behind it. */
   private notice: Phaser.GameObjects.Container | null = null;
   private noticeKind: Notice = 'controls';
@@ -190,6 +198,9 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.wantsTraining = data.training === true;
     this.lab = this.wantsTraining && data.lab === true;
     this.training = null;
+    this.mastery = null;
+    this.opened = '';
+    this.openedTimer = null;
     this.demoAI = null;
     this.lastMoveSerial = -1;
     this.accumulator = 0;
@@ -222,6 +233,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const p2Def = FIGHTERS[opponentOf(this.playerId)];
     this.p1 = new Fighter(p1Def, START_X[0], 1);
     this.p1.equip(profile.save.styles.loadout, true);
+    this.p1.ranks = this.masteryRanks();
     this.p2 = new Fighter(p2Def, START_X[1], -1);
     // Upgrades, skills and queued items for the player; tougher CPUs further up the ladder.
     // (Training uses plain stats, so what you practise matches the listed frame data.)
@@ -294,10 +306,15 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     }));
   }
 
-  private async changeLoadout(loadout: StyleId[]): Promise<string | null> {
+  private useLoadout(loadout: readonly StyleId[]): void {
     this.p1.equip(loadout);
     this.training?.tracker.relabel();
     this.refreshTraining();
+    // The fight is paused, so nothing else redraws these.
+    this.hud.chips?.update(this.p1);
+  }
+
+  private async saveLoadout(loadout: readonly StyleId[]): Promise<string | null> {
     const r = await profile.equipStyles(loadout);
     return r.ok ? null : (r.error ?? 'unknown problem');
   }
@@ -674,6 +691,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
           audio.play(switchSfx(f.style.id), { pan });
           this.fx.switchFlash(f.x, GROUND_Y, f.style.color);
           this.hud.setStyle(f);
+          if (f === this.p1) this.showMastery();
           break;
         case 'getUp':
           audio.play('getUp', { pan });
@@ -931,11 +949,54 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const panel = new TrainingPanel(this, this.ui, tracker, this.lab);
     this.training = { dummy: 'stand', fullEnergy: true, steps: 0, calm: [999, 999], tracker, meter: new FrameMeter(this.p1, this.p2), store, panel };
     this.hud.setPractice();
-    if (this.lab) this.hud.setSubtitle('STYLE LAB');
+    if (this.lab) {
+      this.hud.setSubtitle('STYLE LAB');
+      this.mastery = new MasteryTracker(this.p1, () => this.training?.dummy === 'cpu' && this.difficulty !== 'easy');
+      // Combos ticked off on this device before mastery existed count too.
+      const known = new Set(profile.withMastery.styles.routes);
+      const routes = [...tracker.done].filter((id) => id in ROUTE_STYLES && !known.has(id));
+      if (routes.length) this.earnMastery({ routes });
+      this.showMastery();
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => void profile.saveMastery());
+    }
     this.hud.setStyle(this.p1);
     this.refreshTraining();
     // Tab would move the browser's focus.
     this.input.keyboard?.addCapture('TAB');
+  }
+
+  // ------------------------------------------------------------------ mastery
+
+  private masteryRanks(): Partial<Record<StyleId, number>> {
+    const save = profile.withMastery;
+    return Object.fromEntries(this.p1.loadout.map((id) => [id, masteryRank(save, id)]));
+  }
+
+  /** Counts something the player did. A new rank is announced, opens its technique at once and is saved. */
+  private earnMastery(g: MasteryGains | null): void {
+    if (!g || !this.p1.style) return;
+    profile.earnMastery(g);
+    const before = this.p1.ranks;
+    this.p1.ranks = this.masteryRanks();
+    const up = this.p1.loadout.find((id) => (this.p1.ranks[id] ?? 0) > (before[id] ?? 0));
+    if (up) {
+      const rank = this.p1.ranks[up] ?? 0;
+      audio.play('powerup');
+      this.hud.announce(`${STYLES[up].short}: ${rankName(rank)}`.toUpperCase(), { color: '#ffd23f', size: 36, hold: 1400 });
+      // Above the goals and for a while: the banner and callouts are gone before anyone has read a key.
+      this.opened = `NEW  ${rankReward(up, rank)}`;
+      this.openedTimer?.remove();
+      this.openedTimer = this.time.delayedCall(6000, () => {
+        this.opened = '';
+        this.showMastery();
+      });
+      void profile.saveMastery();
+    }
+    this.showMastery();
+  }
+
+  private showMastery(): void {
+    if (this.p1.style) this.training?.panel.setMastery((this.opened && `${this.opened}\n`) + masteryLines(profile.withMastery, this.p1.style.id) + (profile.masteryUnsaved ? '\nNot saved yet: will try again' : ''));
   }
 
   /** Speed test: both sides fight on their own, with specials always ready. Nothing is recorded. */
@@ -968,6 +1029,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       this.hud.setHealth(i as 0 | 1, 1);
     });
     tr.panel.setReadout(tr.meter.last);
+    if (tr.steps % MASTERY_SAVE_EVERY === 0) void profile.saveMastery().then(() => this.scene.isActive() && this.showMastery());
   }
 
   private trainingHit(tr: TrainingState, h: HitEvent): void {
@@ -975,12 +1037,15 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     tr.meter.onHit(h);
     if (this.demoAI) return;
     this.trialsDone(tr, tr.tracker.onHit(h));
+    this.earnMastery(this.mastery?.onHit(h) ?? null);
   }
 
   private trainingThrow(tr: TrainingState, t: ThrowEvent): void {
     tr.calm[t.defender === this.p1 ? 0 : 1] = 0;
     tr.meter.onThrow(t);
-    if (!this.demoAI) this.trialsDone(tr, tr.tracker.onThrow(t));
+    if (this.demoAI) return;
+    this.trialsDone(tr, tr.tracker.onThrow(t));
+    this.mastery?.onThrow(t);
   }
 
   private trialsDone(tr: TrainingState, fresh: Trial[]): void {
@@ -1004,6 +1069,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       case 'Digit9':
         tr.dummy = DUMMY_MODES[(DUMMY_MODES.indexOf(tr.dummy) + 1) % DUMMY_MODES.length];
         tr.steps = 0;
+        this.mastery?.reset();
         this.ai.reset();
         break;
       case 'Digit0':
@@ -1055,6 +1121,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.paused = paused;
     this.pauseLayer.setVisible(paused);
     this.loadoutRow?.reset();
+    if (paused) void profile.saveMastery();
     audio.setPaused(paused);
     this.controls.clear();
     if (paused) this.tweens.pauseAll();
@@ -1116,7 +1183,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       .text(cx, this.p1.loadout.length > 1 ? 226 : 250, 'ESC   Resume          Q   Quit to menu', textStyle(26, '#ffffff', { italic: false }))
       .setOrigin(0.5);
     this.pausePanel = new AudioPanel(this, cx, isTouch() ? 270 : 330);
-    this.loadoutRow = this.p1.loadout.length > 1 ? new LoadoutRow(this, cx, isTouch() ? 212 : 270, this.p1.loadout, (l) => this.changeLoadout(l)) : null;
+    this.loadoutRow = this.p1.loadout.length > 1 ? new LoadoutRow(this, cx, isTouch() ? 212 : 270, this.p1.loadout, (l) => this.useLoadout(l), (l) => this.saveLoadout(l)) : null;
     const hint = this.add
       .text(cx, 642, '`   toggle hitbox view', textStyle(16, '#9a90b0', { italic: false }))
       .setOrigin(0.5);

@@ -3,6 +3,7 @@ import { GROUND_Y, MAX_HP, PHYS, STAGE_LEFT, STAGE_RIGHT } from '../config';
 import { MOVES, type AttackButton, type MoveData, type MoveId } from '../combat/moves';
 import { EMPTY_INPUT, type Box, type FighterInput } from '../combat/types';
 import { COMBO_DAMAGE_CAP, COMBO_KNOCKDOWN_HIT, STYLES, SWITCH, comboScale, type StyleDef, type StyleId, type StyleMoves } from '../combat/styles';
+import { RANK, TECHNIQUES } from '../combat/techniques';
 import { LAUNCH, THROW } from '../combat/throwRules';
 import { ULTIMATE } from '../combat/ultimate';
 import type { FighterDef } from './fighterDefs';
@@ -170,6 +171,8 @@ export class Fighter {
   private styleBuffer: { to: StyleId; frames: number } | null = null;
   /** The styles in slots 1, 2 and 3. Empty for fighters without styles. */
   private slots: readonly StyleId[] = [];
+  /** Mastery rank per style (see techniques.ts). Nothing here means Initiate: every usual move, no extras. */
+  ranks: Partial<Record<StyleId, number>> = {};
   private readonly ownMoves: StyleMoves;
   /** A parry succeeds if a hit arrives while clock <= parryUntil. */
   private parryUntil = -1;
@@ -187,6 +190,12 @@ export class Fighter {
       this.slots = def.styles;
       this.style = STYLES[def.styles[0]];
     }
+  }
+
+  /** What mastery has opened in the style in use, from `rank` on. */
+  private technique(kind: 'variation' | 'advanced', rank: number = RANK[kind]): MoveId | null {
+    const id = this.style?.id;
+    return id && (this.ranks[id] ?? 0) >= rank ? TECHNIQUES[id][kind] : null;
   }
 
   get loadout(): readonly StyleId[] {
@@ -621,7 +630,8 @@ export class Fighter {
   private replaceWithUltimate(): boolean {
     const m = this.move;
     if (this.ultimateBuffer <= 0 || !m || m.ultimate || this.moveFrame >= THROW.replaceFrames) return false;
-    if (m.id !== this.moves.heavyKick && m.id !== this.moves.special) return false;
+    const { heavyKick, special } = this.moves;
+    if (![heavyKick, special, this.technique('variation'), this.technique('advanced')].includes(m.id)) return false;
     const paid = m.special?.energyCost ?? 0;
     this.spendEnergy(-paid);
     if (this.tryUltimate()) return true;
@@ -650,11 +660,12 @@ export class Fighter {
     const { button, low } = this.buffer;
     if (button === 'special') {
       this.buffer = null;
-      return this.trySpecial();
+      return this.trySpecial(low);
     }
     let id: MoveId;
     if (this.grounded) {
-      id = button === 'kick' && low ? this.moves.lowKick : this.moves[button];
+      const extra = button === 'heavyKick' && low ? this.technique('variation') : null;
+      id = extra ?? (button === 'kick' && low ? this.moves.lowKick : this.moves[button]);
     } else {
       if (this.airAttackUsed) return false;
       // No separate air heavies: both heavy buttons in the air are the (bigger) air kick.
@@ -667,10 +678,12 @@ export class Fighter {
   }
 
   /** Starts this character's special if grounded and the energy can be paid. */
-  private trySpecial(): boolean {
-    const m = MOVES[this.moves.special];
-    if (!this.grounded || !m.special) return false;
-    if (!this.spendEnergy(m.special.energyCost)) {
+  private trySpecial(low = false): boolean {
+    const usual = MOVES[this.moves.special];
+    if (!this.grounded || !usual.special) return false;
+    const extra = low ? this.technique('advanced') : null;
+    const m = extra && this.spendEnergy(MOVES[extra].special?.energyCost ?? Infinity) ? MOVES[extra] : usual;
+    if (m === usual && !this.spendEnergy(usual.special.energyCost)) {
       this.events.push('noEnergy');
       return false;
     }
@@ -742,16 +755,20 @@ export class Fighter {
     if (this.moveLanded && !m.air && !sp && this.switchesUsed < SWITCH.perCombo && this.trySwitch(true)) return;
 
     // Special cancel: a connecting normal can flow into the special (if energy allows).
-    if (this.moveConnected && this.buffer?.button === 'special' && m.specialCancel) {
+    const routes = this.technique('variation', RANK.routes);
+    if (this.moveConnected && this.buffer?.button === 'special' && m.specialCancel && (routes || m.id !== this.technique('variation'))) {
+      const { low } = this.buffer;
       this.buffer = null;
-      if (this.trySpecial()) return;
+      if (this.trySpecial(low)) return;
     }
 
     // Chain cancel: once the move connects, a buffered button flows into the next move.
     // In the air only a clean hit chains (air punch into air kick).
     if (this.buffer && (m.air ? this.moveLanded : this.moveConnected)) {
       const { button: b, low } = this.buffer;
-      const next = m.chain[b] ?? (b === 'heavy' && m.heavyCancel ? this.moves.heavy : undefined);
+      // From Adept, the style's light attacks also flow into its extra attack. Nothing flows out of it but the special.
+      const extra = b === 'heavyKick' && low && m.chain.heavyKick ? routes : null;
+      const next = extra ?? m.chain[b] ?? (b === 'heavy' && m.heavyCancel ? this.moves.heavy : undefined);
       if (next) {
         this.buffer = null;
         this.startMove(MOVES[next], low);

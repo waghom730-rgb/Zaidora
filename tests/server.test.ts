@@ -127,6 +127,16 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect((await call('GET', '/api/me', undefined, token)).body.save.styles.loadout).toEqual(mine);
   });
 
+  it('saves mastery, adds to it, and needs a login', async () => {
+    const gains = { routes: ['r1'], styles: { karate: { combos: 5, streak: 30 } } };
+    await call('POST', '/api/styles/mastery', { gains }, token);
+    const r = await call('POST', '/api/styles/mastery', { gains }, token);
+    expect(r.body.save.styles.mastery.karate).toMatchObject({ combos: 10, streak: 30 });
+    expect((await call('GET', '/api/me', undefined, token)).body.save.styles.routes).toEqual(['r1']);
+    expect((await call('POST', '/api/styles/mastery', {}, token)).status).toBe(400);
+    expect((await call('POST', '/api/styles/mastery', { gains })).status).toBe(401);
+  });
+
   it('two simultaneous saves both land (no lost updates)', async () => {
     const before = (await call('GET', '/api/me', undefined, token)).body.save.stats.matches;
     await Promise.all([call('POST', '/api/matches', win(), token), call('POST', '/api/matches', win(), token)]);

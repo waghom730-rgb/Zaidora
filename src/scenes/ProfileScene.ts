@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ITEMS, LADDER, SKILLS, UPGRADES, achievements, summarizeHabits, xpToNext, type UpgradeId } from '../../shared/progression.js';
+import { ITEMS, LADDER, MASTERY_RANKS, SKILLS, UPGRADES, achievements, summarizeHabits, xpToNext, type UpgradeId } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { FIGHTERS, type FighterId } from '../entities/fighterDefs';
@@ -8,10 +8,15 @@ import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { STYLES } from '../combat/styles';
+import { masteryView, rankName, rankReward } from '../ui/masteryText';
 import { textStyle } from '../ui/textStyles';
 
 const CX = GAME_WIDTH / 2;
 const COL = [70, 470, 870];
+
+/** Tab goes round these. */
+const PAGES = ['RECORDS', 'ACHIEVEMENTS', 'MASTERY'];
 
 const mins = (sec: number) => (sec < 3600 ? `${Math.round(sec / 60)} min` : `${(sec / 3600).toFixed(1)} h`);
 const fighterName = (id: string | null) => (id ? FIGHTERS[id as FighterId]?.name ?? id : '—');
@@ -21,6 +26,8 @@ const moveName = (id: string | null) => (id ? MOVES[id as MoveId]?.name ?? id : 
 export class ProfileScene extends Phaser.Scene implements TouchScene {
   private records: Phaser.GameObjects.Text[] = [];
   private awards!: Phaser.GameObjects.Container;
+  private mastery!: Phaser.GameObjects.Container;
+  private page = 0;
 
   constructor() {
     super('ProfileScene');
@@ -28,6 +35,7 @@ export class ProfileScene extends Phaser.Scene implements TouchScene {
 
   create(): void {
     this.records = [];
+    this.page = 0;
     const s = profile.save;
     const st = s.stats;
     const h = summarizeHabits(st);
@@ -86,13 +94,15 @@ export class ProfileScene extends Phaser.Scene implements TouchScene {
     });
 
     this.awards = this.buildAwards();
-    this.add.text(CX, 690, 'TAB  records / achievements      ESC  back', textStyle(16, '#ffffff', { italic: false })).setOrigin(0.5, 1).setAlpha(0.8).setDepth(DEPTH.hud).setVisible(!isTouch());
+    this.mastery = this.buildMastery();
+    this.add.text(CX, 690, 'TAB  records / achievements / mastery      ESC  back', textStyle(16, '#ffffff', { italic: false })).setOrigin(0.5, 1).setAlpha(0.8).setDepth(DEPTH.hud).setVisible(!isTouch());
     onKeyPress(this, (e) => {
       audio.unlock();
       if (e.code === 'Tab') {
-        const show = !this.awards.visible;
-        this.awards.setVisible(show);
-        this.records.forEach((t) => t.setVisible(!show));
+        this.page = (this.page + 1) % PAGES.length;
+        this.records.forEach((t) => t.setVisible(this.page === 0));
+        this.awards.setVisible(this.page === 1);
+        this.mastery.setVisible(this.page === 2);
         audio.play('select');
       } else if (e.code === 'Escape' || e.code === 'Enter') {
         audio.play('back');
@@ -104,7 +114,7 @@ export class ProfileScene extends Phaser.Scene implements TouchScene {
   }
 
   touchKeys(): TouchKey[] {
-    return [{ label: 'BACK', code: 'Escape' }, { label: this.awards.visible ? 'RECORDS' : 'ACHIEVEMENTS', code: 'Tab' }];
+    return [{ label: 'BACK', code: 'Escape' }, { label: PAGES[(this.page + 1) % PAGES.length], code: 'Tab' }];
   }
 
   /** The achievements page: two columns of cards with progress bars. */
@@ -128,6 +138,38 @@ export class ProfileScene extends Phaser.Scene implements TouchScene {
         this.add.text(x + 14, y + 33, a.desc, textStyle(13, '#d9d2ea', small)),
         this.add.text(x + w - 20, y + 12, `${a.progress} / ${a.goal}`, textStyle(13, '#ffffff', small)).setOrigin(1, 0),
       ]);
+    });
+    return c;
+  }
+
+  /** The mastery page: a card per martial art with its five ranks and what the next one takes. */
+  private buildMastery(): Phaser.GameObjects.Container {
+    const save = profile.withMastery;
+    const c = this.add.container(0, 0).setDepth(DEPTH.hud).setVisible(false);
+    const g = this.add.graphics();
+    const plain = { italic: false, strokeRatio: 0.25 };
+    c.add([g, this.add.text(CX, 132, 'MASTERY', textStyle(20, '#ffcf9a')).setOrigin(0.5, 0)]);
+    save.styles.loadout.forEach((id, i) => {
+      const v = masteryView(save, id);
+      const x = 48 + i * 400;
+      const w = 384;
+      const color = STYLES[id].color;
+      const css = `#${color.toString(16).padStart(6, '0')}`;
+      g.fillStyle(0x140e24, 0.92).fillRoundedRect(x, 172, w, 436, 10);
+      g.lineStyle(2, color, 0.9).strokeRoundedRect(x, 172, w, 436, 10);
+      c.add(this.add.text(x + 18, 186, STYLES[id].name.toUpperCase(), textStyle(24, css, plain)));
+      MASTERY_RANKS.forEach((_, rank) => {
+        const y = 234 + rank * 48;
+        const open = rank <= v.rank;
+        if (open) g.fillStyle(color, 1).fillCircle(x + 28, y + 11, 7);
+        else g.lineStyle(2, 0x9a90b0, 1).strokeCircle(x + 28, y + 11, 7);
+        c.add([
+          this.add.text(x + 48, y, rankName(rank), textStyle(17, open ? '#ffffff' : '#9a90b0', plain)),
+          this.add.text(x + 48, y + 22, rankReward(id, rank), textStyle(13, open ? '#d9d2ea' : '#9a90b0', plain)),
+        ]);
+      });
+      const next = v.reward ? [`FOR ${rankName(v.rank + 1)}, IN THE STYLE LAB`, ...v.goals.map((goal) => `${goal.done ? '✓' : '·'}  ${goal.text}`)] : ['MASTER OF THIS STYLE'];
+      c.add(this.add.text(x + 18, 500, next.join('\n'), textStyle(15, '#ffe9b0', plain)).setLineSpacing(8));
     });
     return c;
   }

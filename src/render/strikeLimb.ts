@@ -32,5 +32,11 @@ export const STRIKE_LIMB: Record<MoveId, StrikeLimb> = {
   klLunge: 'handF',
   klLeap: 'toeF',
   klSerpent: 'handF',
+  kaSide: 'toeF',
+  kaBreaker: 'handB',
+  caSweep: 'toeF',
+  caLongTurn: 'toeF',
+  klRise: 'handF',
+  klStrike: 'handF',
   infernoDragon: 'handB',
 };

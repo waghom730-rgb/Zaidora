@@ -75,5 +75,5 @@ trigger there.
 
 ## 4. Next
 
-1. **Mastery:** Initiate to Master, earned by landing combos, not by time played.
+1. **Mastery:** done in `feature/style-mastery`, see [STAGE7_MASTERY.md](STAGE7_MASTERY.md).
 2. **Fusion:** the recipe format and one tested recipe.

@@ -19,6 +19,12 @@ export type StyleMoveId =
   | 'klLunge'
   | 'klLeap'
   | 'klSerpent'
+  | 'kaSide'
+  | 'kaBreaker'
+  | 'caSweep'
+  | 'caLongTurn'
+  | 'klRise'
+  | 'klStrike'
   | 'infernoDragon';
 
 const base = {
@@ -385,6 +391,129 @@ export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
     knockdown: true,
     energyGain: 0,
     special: { kind: 'dash', energyCost: 50, dashSpeed: 14 },
+  },
+  // ---------------------------------------------------------------- opened by mastery (techniques.ts)
+  // Keeps people out: long, and pushes far away.
+  kaSide: {
+    ...base,
+    id: 'kaSide',
+    name: 'Side kick',
+    startup: 11,
+    active: 4,
+    recovery: 19,
+    damage: 9,
+    hitstun: 24,
+    blockstun: 14,
+    guardDamage: 18,
+    knockback: 8,
+    blockPush: 9,
+    hitstop: 9,
+    lunge: 2,
+    hitbox: { x: 58, y: -128, w: 86, h: 42 },
+    energyGain: 6,
+    specialCancel: true,
+  },
+  // Under everything high, and takes the legs away.
+  caSweep: {
+    ...base,
+    id: 'caSweep',
+    name: 'Rasteira',
+    startup: 10,
+    active: 4,
+    recovery: 20,
+    damage: 7,
+    hitstun: 0,
+    blockstun: 13,
+    guardDamage: 14,
+    knockback: 4,
+    blockPush: 4,
+    hitstop: 8,
+    low: true,
+    hitbox: { x: 44, y: -44, w: 80, h: 36 },
+    knockdown: true,
+    energyGain: 6,
+  },
+  // Straight up: stops people coming down.
+  klRise: {
+    ...base,
+    id: 'klRise',
+    name: 'Rising palm',
+    startup: 8,
+    active: 5,
+    recovery: 21,
+    damage: 8,
+    hitstun: 24,
+    blockstun: 13,
+    guardDamage: 14,
+    knockback: 3,
+    blockPush: 4,
+    hitstop: 8,
+    lunge: 1,
+    hitbox: { x: 24, y: -224, w: 66, h: 110 },
+    energyGain: 6,
+    specialCancel: true,
+  },
+  // Dragon Fist that a guard hardly holds.
+  kaBreaker: {
+    ...base,
+    id: 'kaBreaker',
+    name: 'Dragon Fist: Breaker',
+    startup: 18,
+    active: 4,
+    recovery: 28,
+    damage: 19,
+    hitstun: 0,
+    blockstun: 18,
+    guardDamage: 75,
+    knockback: 10,
+    blockPush: 9,
+    hitstop: 16,
+    lunge: 5,
+    hitbox: { x: 46, y: -160, w: 84, h: 60 },
+    knockdown: true,
+    heavy: true,
+    energyGain: 0,
+    special: { kind: 'strike', energyCost: 75 },
+  },
+  // Whirlwind that ends on balance: hard to punish.
+  caLongTurn: {
+    ...base,
+    id: 'caLongTurn',
+    name: 'Whirlwind: Long Turn',
+    startup: 11,
+    active: 16,
+    recovery: 11,
+    damage: 16,
+    hitstun: 0,
+    blockstun: 20,
+    guardDamage: 30,
+    knockback: 7,
+    blockPush: 9,
+    hitstop: 10,
+    hitbox: { x: -10, y: -170, w: 90, h: 130 },
+    knockdown: true,
+    energyGain: 0,
+    special: { kind: 'dash', energyCost: 75, dashSpeed: 12 },
+  },
+  // Serpent Flow with hardly any warning.
+  klStrike: {
+    ...base,
+    id: 'klStrike',
+    name: 'Serpent Flow: Strike',
+    startup: 8,
+    active: 10,
+    recovery: 24,
+    damage: 17,
+    hitstun: 0,
+    blockstun: 14,
+    guardDamage: 28,
+    knockback: 8,
+    blockPush: 8,
+    hitstop: 12,
+    hitbox: { x: 0, y: -130, w: 84, h: 110 },
+    knockdown: true,
+    energyGain: 0,
+    special: { kind: 'dash', energyCost: 75, dashSpeed: 17 },
   },
   // ---------------------------------------------------------------- the ultimate, the same in every style
   infernoDragon: {

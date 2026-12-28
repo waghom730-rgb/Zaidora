@@ -42,6 +42,15 @@ export interface Stats {
 
 export type StyleId = 'karate' | 'capoeira' | 'kalaripayattu';
 export const STYLE_IDS: StyleId[];
+export type MasteryCount = 'combos' | 'parries' | 'counters' | 'damage' | 'streak';
+export type MasteryGoal = MasteryCount | 'routes';
+export interface MasteryGains {
+  routes?: string[];
+  styles?: Partial<Record<StyleId, Partial<Record<MasteryCount, number>>>>;
+}
+export const MASTERY_RANKS: string[];
+export const MASTERY_GOALS: Array<Partial<Record<MasteryGoal, number>>>;
+export const ROUTE_STYLES: Record<string, StyleId[]>;
 
 export interface SaveData {
   version: number;
@@ -56,7 +65,12 @@ export interface SaveData {
   outfits: { owned: OutfitId[]; equipped: Record<FighterId, OutfitId | 'default'> };
   queued: ConsumableId[];
   /** `loadout`: the styles in slots 1, 2 and 3. */
-  styles: { loadout: StyleId[] };
+  styles: {
+    loadout: StyleId[];
+    /** Listed combos landed at least once. */
+    routes: string[];
+    mastery: Record<StyleId, Record<MasteryCount, number>>;
+  };
   settings: { difficulty: Difficulty; muted: boolean };
   stats: Stats;
   createdAt: number;
@@ -137,6 +151,10 @@ export function unlockSkill(save: SaveData, id: string, now?: number): Result<{ 
 export function buyItem(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function equipOutfit(save: SaveData, fighter: string, id: string, now?: number): Result<{ save: SaveData }>;
 export function equipStyles(save: SaveData, loadout: readonly string[], now?: number): Result<{ save: SaveData }>;
+export function masteryProgress(save: SaveData, style: StyleId): Record<MasteryGoal, number>;
+export function masteryRank(save: SaveData, style: StyleId): number;
+export function sumMastery(list: MasteryGains[]): MasteryGains;
+export function gainMastery(save: SaveData, gains: MasteryGains, now?: number): Result<{ save: SaveData }>;
 export function queueConsumable(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function updateSettings(save: SaveData, settings: Partial<SaveData['settings']>, now?: number): Result<{ save: SaveData }>;
 export function recordSessionStart(save: SaveData, now?: number): SaveData;

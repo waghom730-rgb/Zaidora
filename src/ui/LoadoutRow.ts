@@ -21,14 +21,18 @@ export class LoadoutRow {
   private readonly hint: Phaser.GameObjects.Text;
   private picked: number | null = null;
   private busy = false;
+  /** The newest order, chosen while an older one was still being saved. */
+  private waiting = false;
 
   constructor(
     scene: Phaser.Scene,
     x: number,
     y: number,
     private loadout: readonly StyleId[],
-    /** Uses the new order now and saves it. Resolves to a reason if it could not be saved. */
-    private readonly onChange: (loadout: StyleId[]) => Promise<string | null>,
+    /** Uses the new order now. */
+    private readonly onChange: (loadout: readonly StyleId[]) => void,
+    /** Saves it. Resolves to a reason if it could not be saved. */
+    private readonly onSave: (loadout: readonly StyleId[]) => Promise<string | null>,
   ) {
     const text = (tx: number, ty: number, size: number, color: string) =>
       scene.add.text(tx, ty, '', textStyle(size, color, { italic: false, strokeRatio: 0.25 })).setOrigin(0.5);
@@ -52,23 +56,31 @@ export class LoadoutRow {
   handleKey(code: string): boolean {
     const slot = (SLOT_CODES as readonly string[]).indexOf(code);
     if (slot < 0) return false;
-    // One change at a time, so a slow reply can't undo a newer one.
-    if (this.busy) return true;
     audio.play('select');
     if (this.picked === null) this.picked = slot;
     else {
       const from = this.picked;
       this.picked = null;
-      if (from !== slot) void this.change(swapSlots(this.loadout, from, slot));
+      if (from !== slot) {
+        this.loadout = swapSlots(this.loadout, from, slot);
+        this.onChange(this.loadout);
+        void this.save();
+      }
     }
     this.refresh();
     return true;
   }
 
-  private async change(next: StyleId[]): Promise<void> {
-    this.loadout = next;
+  /** One request at a time, the newest order last, so a slow reply can't undo a newer one. */
+  private async save(): Promise<void> {
+    this.waiting = this.busy;
+    if (this.busy) return;
     this.busy = true;
-    const problem = await this.onChange(next);
+    let problem: string | null;
+    do {
+      this.waiting = false;
+      problem = await this.onSave(this.loadout);
+    } while (this.waiting);
     this.busy = false;
     // The scene may have closed while the save was on its way.
     if (!this.container.active) return;
@@ -79,6 +91,6 @@ export class LoadoutRow {
   private refresh(message?: string): void {
     this.names.forEach((t, i) => t.setText(this.labels[i]).setColor(this.picked === i ? '#ffd23f' : '#ffffff'));
     const how = isTouch() ? 'Tap two styles to swap them' : 'Press two numbers to swap styles';
-    this.hint.setText(message ?? (this.picked === null ? `${how}. Slot 1 opens the fight` : `Swap slot ${this.picked + 1} with…`));
+    this.hint.setText(message ?? (this.picked !== null ? `Swap slot ${this.picked + 1} with…` : this.busy ? 'Saving…' : `${how}. Slot 1 opens the fight`));
   }
 }

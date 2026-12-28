@@ -12,6 +12,10 @@ const KEYS: Press[] = [
   { down: true, kick: true }, { styleNext: true }, { stylePrev: true }, { throw: true }, { dash: true, right: true },
 ];
 
+/** With every mastery rank there are two more. */
+const MASTER_KEYS: Press[] = [...KEYS, { down: true, heavyKick: true }, { down: true, special: true }];
+type Who = 'lab' | 'master' | 'kaen' | 'yoru';
+
 interface Plan {
   style: number;
   gap: number;
@@ -26,11 +30,13 @@ interface Found {
   moves: string;
 }
 
-function tryPlan(who: 'lab' | 'kaen' | 'yoru', p: Plan): Found {
+function tryPlan(who: Who, p: Plan): Found {
   const x = p.wall ? 1218 - p.gap : 500;
-  const s = new Sim(who, who === 'yoru' ? 'kaen' : 'yoru', x, x + p.gap);
+  const styled = who === 'lab' || who === 'master';
+  const s = new Sim(styled ? 'lab' : who, who === 'yoru' ? 'kaen' : 'yoru', x, x + p.gap);
   const { a } = s;
-  if (who === 'lab') a.style = STYLES[STYLE_IDS[p.style]];
+  if (styled) a.style = STYLES[STYLE_IDS[p.style]];
+  if (who === 'master') a.ranks = { karate: 4, capoeira: 4, kalaripayattu: 4 };
   s.energy.add(a, 100);
   s.b.hp = s.b.mods.maxHp = 1000;
   if (p.jump) {
@@ -49,7 +55,7 @@ function tryPlan(who: 'lab' | 'kaen' | 'yoru', p: Plan): Found {
     const can = a.isActionable() || a.state === 'air' || (a.state === 'attack' && a.moveConnected && a.moveSerial !== used) || (a.state === 'switch' && used !== -2);
     if (i >= p.presses.length && a.isActionable()) break;
     if (i < p.presses.length && can && wait++ >= p.presses[i].late) {
-      press = KEYS[p.presses[i++].key];
+      press = MASTER_KEYS[p.presses[i++].key];
       wait = 0;
       used = a.state === 'switch' ? -2 : a.moveSerial;
     }
@@ -68,10 +74,10 @@ function tryPlan(who: 'lab' | 'kaen' | 'yoru', p: Plan): Found {
 
 describe('the stage 4 gate', () => {
   // 4,000 random plans per body, then 8,000 variations on the best ones.
-  it.each(['lab', 'kaen', 'yoru'] as const)('%s: no infinite and nothing over 50 damage in 12,000 searched sequences', (who) => {
+  it.each(['lab', 'master', 'kaen', 'yoru'] as const)('%s: no infinite and nothing over 50 damage in 12,000 searched sequences', (who) => {
     const r = seededRandom(77);
     const int = (n: number): number => Math.floor(r() * n);
-    const press = () => ({ key: int(KEYS.length), late: r() < 0.6 ? 0 : int(12) });
+    const press = () => ({ key: int((who === 'master' ? MASTER_KEYS : KEYS).length), late: r() < 0.6 ? 0 : int(12) });
     const top: Array<{ plan: Plan; found: Found }> = [];
     const seen = new Set<string>();
     let longest = 0;
@@ -102,10 +108,11 @@ describe('the stage 4 gate', () => {
     }
     top.sort((p, q) => q.found.damage - p.found.damage);
     // The search is only worth something if it finds the strong combos.
-    expect(top[0].found.damage).toBeGreaterThanOrEqual(who === 'lab' ? 48 : 36);
+    expect(top[0].found.damage).toBeGreaterThanOrEqual(who === 'lab' || who === 'master' ? 48 : 36);
     expect(longest).toBeGreaterThanOrEqual(4);
     expect(longest).toBeLessThan(COMBO_KNOCKDOWN_HIT);
-  });
+    // Seconds of work: a busy computer must not fail it.
+  }, 60_000);
 
   it('Hard Kaen vs Hard Yoru: each wins 45–55% of 200 rounds', () => {
     let kaen = 0;

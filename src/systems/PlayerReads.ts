@@ -88,7 +88,7 @@ class StyleRead {
   }
 }
 
-const KICKS: ReadonlySet<string> = new Set(['frontKick', 'lowKick', ...Object.values(STYLES).map((s) => s.moves.kick)]);
+const KICKS: ReadonlySet<string> = new Set(['frontKick', 'lowKick', 'kaSide', 'caSweep', ...Object.values(STYLES).map((s) => s.moves.kick)]);
 
 /** Which kind of opening a ground attack is. */
 export function openingKind(m: MoveData): Choices['neutral'] {

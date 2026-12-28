@@ -662,6 +662,9 @@ const KICKS = new Set<string>([
   'caWhirl',
   'klHigh',
   'klLeap',
+  'kaSide',
+  'caSweep',
+  'caLongTurn',
 ]);
 
 /** The swing heard as an attack reaches its active frames. */

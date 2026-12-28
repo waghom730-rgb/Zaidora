@@ -192,6 +192,8 @@ The hitbox is `x, y, width, height` from the feet, facing right. "Hit / Block" i
 | I | `klLeap` | Leaping kick | 16 / 5 / 21 | 12 | KD / −10 | 24 | 44, −150, 84, 70 |
 | L | `klSerpent` | **Serpent Flow** | 12 / 10 / 22 | 13 | KD / −18 | 26 | 0, −130, 84, 110 |
 
+Mastery adds two attacks per style, on S + I and S + L: [STAGE7_MASTERY.md](STAGE7_MASTERY.md).
+
 **Fields the tables leave out**
 
 | Id | Hitstun | Blockstun | Knockback | Block push | Hitstop | Lunge |

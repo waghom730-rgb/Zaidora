@@ -37,6 +37,10 @@ launcher follow-ups to land, practice only. With a full energy bar, `R` is the u
 [docs/STAGE3_STYLES.md](docs/STAGE3_STYLES.md), [docs/STAGE4_COMBAT_DEPTH.md](docs/STAGE4_COMBAT_DEPTH.md) and
 [docs/STAGE5_ULTIMATE.md](docs/STAGE5_ULTIMATE.md).
 
+Each style has a **mastery** rank, Initiate to Master, earned in the Style Lab by combos, parries, counters and damage.
+Ranks add an attack on `S + I`, a route into it and a stronger special on `S + L`; nothing usual is ever locked.
+See [docs/STAGE7_MASTERY.md](docs/STAGE7_MASTERY.md).
+
 ## Run it
 
 Requires Node.js 22.9+ (the server reads `.env` with `--env-file-if-exists`).
@@ -81,7 +85,8 @@ Other scripts: `npm run build`, `npm run preview`, `npm run typecheck`, `npm tes
   skills (Second Wind, Iron Guard, Parry Master, Finisher, Counter Instinct).
 - **Profile** — level, ladder record, upgrades, skills, inventory, and habits: win rate,
   favourite fighter and move, parries, blocks, specials, play time, sessions, day streaks,
-  recent matches. `Tab` shows 14 **achievements**, worked out from the same records.
+  recent matches. `Tab` shows 14 **achievements**, worked out from the same records,
+  and then the **mastery** of each style.
 
 The rules live in one place, `shared/progression.js`, used by both the server and the game.
 For logged-in players the **server applies them** (the game reports what happened; the server
@@ -244,6 +249,7 @@ src/
 ├── combat/
 │   ├── moves.ts             Frame data, chain routes, energy gains, specials
 │   ├── styles.ts, styleMoves.ts  The three martial arts: rules, traits and frame data
+│   ├── techniques.ts        What each mastery rank adds to a style
 │   ├── throwRules.ts        Throw, launch and air-combo numbers
 │   ├── ultimate.ts          The ultimate's numbers and shot timing
 │   ├── CombatManager.ts     Hit detection, blocking, throws, combos, projectiles, body separation
@@ -257,6 +263,7 @@ src/
 │   ├── EnemyAI.ts           CPU opponent (easy / normal / hard profiles, fighter styles)
 │   ├── Training.ts          Practice dummy, trials and frame readout
 │   ├── styleRoutes.ts       The Style Lab's 13 combos
+│   ├── Mastery.ts           Turns what the player lands into mastery of a style
 │   ├── effectsSetting.ts    Reduced effects (saved on this device)
 │   ├── PlayerReads.ts       The CPU's memory of the player's visible habits during a match
 │   ├── AudioManager.ts      All sound: mix, volumes, scene music, autoplay, duplicate protection
@@ -282,6 +289,7 @@ tests/
 ├── combat.test.ts           Chains, no-infinite checks, heavies, parry, dash / run / evade
 ├── controls.test.ts         Crouch, low kick, key and controller layouts, unchanged frame data
 ├── styles.test.ts           Style switching, the 13 combos, traits, damage scaling
+├── mastery.test.ts          Goals, ranks, what counts, and the attacks they open
 ├── depth.test.ts            Throws and escapes, launchers, air combos, scaling, the CPU's throws
 ├── ultimate.test.ts, ultimateShow.test.ts  The ultimate's rules, answers and poses; reduced effects
 ├── gate.test.ts             Searches for infinites and combos over 50 damage; keeps Hard Kaen vs Hard Yoru even
@@ -307,6 +315,7 @@ set `CHROME_PATH` to use another Chromium). It starts its own dev server and che
 - **controls** — crouch, low and heavy kick, double-tap, remapping across a reload, and a simulated controller
   from the menu to the fight and back.
 - **lab** — the Style Lab: switching, a combo through all three styles, trials, nothing leaking into normal fights.
+- **mastery** — goals, a rank earned by playing, every new attack, the save and the profile page.
 - **depth** — throws, escapes, launchers and air combos, played with real keys.
 - **ultimate** — every shot of the Inferno Dragon, the short version, blocking, pausing, a K.O., reduced effects.
 - **specials** — energy costs and refusal, energy gains, Fireball (single hit, block, jump,
