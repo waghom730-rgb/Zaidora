@@ -68,7 +68,7 @@ export async function run(browser, url) {
   t.check('Kai fights the stranger with all three martial arts', who === 'KAI,3,stranger', who);
 
   // Real blows: he stands still while Kai walks up and lands five.
-  await page.evaluate(() => { const s = window.game.scene.getScene('FightScene'); s.makeAI = () => ({ getInput: () => ({ ...s.idleInput }), reset() {} }); s.idleInput = Object.fromEntries(Object.keys(s.ai.getInput()).map((k) => [k, false])); s.ai = s.makeAI(); s.p2.x = s.p1.x + 110; });
+  await page.evaluate(() => { const s = window.game.scene.getScene('FightScene'); s.makeAI = () => ({ getInput: () => ({ ...s.idleInput }), reset() {}, readOf: () => 0 }); s.idleInput = Object.fromEntries(Object.keys(s.ai.getInput()).map((k) => [k, false])); s.ai = s.makeAI(); s.p2.x = s.p1.x + 110; });
   for (let i = 0; i < 25 && (await duel(page)).index === 0; i++) {
     await page.evaluate(() => { const s = window.game.scene.getScene('FightScene'); if (s.p2.state === 'idle') s.p2.x = s.p1.x + 100; });
     await tap(page, 'j', 330);
@@ -92,13 +92,14 @@ export async function run(browser, url) {
     s.duel.next(); s.duel.next(); s.duel.next(); s.startExchange(s.duel);
     s.makeAI = () => null;
     s.idleInput = Object.fromEntries(Object.keys(s.ai.getInput()).map((k) => [k, false]));
-    s.ai = { getInput: () => ({ ...s.idleInput }), reset() {} };
+    s.ai = { getInput: () => ({ ...s.idleInput }), reset() {}, readOf: () => 0 };
     s.p2.hp = 31;
   });
+  // Paced: he sees through a rush.
   const strike = async (n) => {
     for (let i = 0; i < n && (await duel(page)).phase === 'fight'; i++) {
       await page.evaluate(() => { const s = window.game.scene.getScene('FightScene'); if (s.p2.isActionable()) s.p2.x = s.p1.x + 100; });
-      await tap(page, 'j', 330);
+      await tap(page, 'j', 900);
     }
   };
   await strike(5);
@@ -109,7 +110,13 @@ export async function run(browser, url) {
   await shot(page, '3-last');
   await strike(8);
   const two = await duel(page);
-  t.check('With a second one the duel ends, and he is not knocked out', two.phase === 'matchOver' && two.hp === 30, JSON.stringify(two));
+  t.check('With a second one, but no special, he still fights on', two.phase === 'fight' && two.hp === 30 && two.progress === 2, JSON.stringify(two));
+  for (let i = 0; i < 8 && (await duel(page)).phase === 'fight'; i++) {
+    await page.evaluate(() => { const s = window.game.scene.getScene('FightScene'); s.energy.add(s.p1, 100); if (s.p2.isActionable()) s.p2.x = s.p1.x + 100; });
+    await tap(page, 'l', 900);
+  }
+  const three = await duel(page);
+  t.check('With a special the duel ends, and he is not knocked out', three.phase === 'matchOver' && three.hp === 30, JSON.stringify(three));
   await wait(page, 500);
   await shot(page, '3-pulse');
 

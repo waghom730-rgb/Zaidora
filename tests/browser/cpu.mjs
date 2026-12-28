@@ -42,6 +42,39 @@ export async function run(browser, url) {
   await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { difficulty: 'hard', player: 'kaen' }));
   await waitForFight(page);
   t.check('a new match starts with no assumptions', (await habit()) === 0);
+
+  // ---------------------------------------------------------------- one martial art, over and over
+  await page.evaluate(() => {
+    const m = window.game.scene.getScene('FightScene');
+    m.scene.start('FightScene', { training: true, lab: true, difficulty: 'normal' });
+  });
+  await wait(page, 500);
+  await waitForFight(page);
+  const look = () => page.evaluate(() => {
+    const s = window.game.scene.getScene('FightScene');
+    return { dummy: s.training.dummy, style: s.p1.style.id, read: s.ai.readOf(s.p1.style.id), warning: s.hud.chips.warning.visible };
+  });
+  for (let i = 0; i < 6 && (await look()).dummy !== 'cpu'; i++) await tap(page, '9', 60);
+  /** Swings from close by until `done`, however the fight pushes the two around. */
+  const swing = async (done, most) => {
+    for (let i = 0; i < most && !done(await look()); i++) {
+      await page.evaluate(() => {
+        const s = window.game.scene.getScene('FightScene');
+        if (s.p1.isActionable() && s.p1.x < s.p2.x) s.p1.x = Math.max(120, s.p2.x - 110);
+      });
+      await tap(page, 'u', 420);
+    }
+    return look();
+  };
+  const stuck = await swing((l) => l.warning, 60);
+  t.check('the CPU reads one style used over and over, and the player is told', stuck.warning && stuck.style === 'karate' && stuck.read >= 0.75, JSON.stringify(stuck));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cpu-read.png` });
+  for (let i = 0; i < 12 && (await look()).style === 'karate'; i++) await tap(page, '2', 250);
+  const changed = await look();
+  t.check('changing style clears it', changed.style === 'capoeira' && !changed.warning && changed.read < 0.3, JSON.stringify(changed));
+  while ((await look()).dummy === 'cpu') await tap(page, '9', 60);
+  t.check('a dummy that does not fight never warns', !(await look()).warning);
+
   await page.close();
   return t;
 }

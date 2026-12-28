@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STORY_STEPS, advanceStory, newSave, sanitizeSave, type SaveData } from '../shared/progression.js';
 import { CombatManager, type HitEvent, type ThrowEvent } from '../src/combat/CombatManager';
+import { MOVES } from '../src/combat/moves';
 import { EMPTY_INPUT } from '../src/combat/types';
 import { Fighter } from '../src/entities/Fighter';
 import { FIGHTERS, HEROES, HERO_IDS, STORY_KAI, STRANGER } from '../src/entities/fighterDefs';
@@ -26,6 +27,15 @@ describe('story save', () => {
     const s = ok(advanceStory(newSave(), 'stranger'));
     expect(advanceStory(s, 'new').ok).toBe(false);
     expect(ok(advanceStory(s, 'stranger')).story).toEqual({ step: 'stranger' });
+  });
+
+  it('keeps the story and the style slots side by side, and fills in both for an old save', () => {
+    const loadout = ['capoeira', 'kalaripayattu', 'karate'];
+    const s = sanitizeSave({ ...newSave(), story: { step: 'duel' }, styles: { loadout } });
+    expect([s.story.step, s.styles.loadout]).toEqual(['duel', loadout]);
+    expect(ok(advanceStory(s, 'chamber')).styles.loadout).toEqual(loadout);
+    const { story: _s, styles: _l, ...old } = newSave();
+    expect([sanitizeSave(old).story.step, sanitizeSave(old).styles.loadout]).toEqual(['new', ['karate', 'capoeira', 'kalaripayattu']]);
   });
 
   it('gives older saves a new story and repairs broken ones, but keeps a good one', () => {
@@ -74,7 +84,7 @@ describe('the first duel', () => {
     return { kai, him, duel: new Duel(kai, him, index) };
   };
   const hit = (attacker: Fighter, defender: Fighter, more: Partial<HitEvent> = {}): HitEvent =>
-    ({ attacker, defender, blocked: false, parried: false, guardBreak: false, launched: false, ...more }) as HitEvent;
+    ({ attacker, defender, move: MOVES.jab, blocked: false, parried: false, guardBreak: false, launched: false, ...more }) as HitEvent;
 
   it('counts clean hits first, not blocked ones or his', () => {
     const { kai, him, duel } = start();
@@ -125,13 +135,27 @@ describe('the first duel', () => {
       }
       expect(kai.style?.id).toBe('capoeira');
       duel.onHit(hit(kai, him));
+      if (duel.last) duel.onHit(hit(kai, him, { move: MOVES.caWhirl, blocked: true }));
       expect(duel.cleared).toBe(true);
     }
+  });
+
+  it('asks for a special in the last exchange: a guarded one counts, a parried one or his own does not', () => {
+    const { kai, him, duel } = start(4);
+    duel.styles.add('karate').add('capoeira').add('kalaripayattu');
+    him.hp = 1;
+    duel.onHit(hit(kai, him));
+    duel.onHit(hit(kai, him, { move: MOVES.kaDragon, blocked: true, parried: true }));
+    duel.onHit(hit(him, kai, { move: MOVES.kaDragon }));
+    expect([duel.progress, duel.cleared]).toEqual([2, false]);
+    duel.onHit(hit(kai, him, { move: MOVES.kaDragon, blocked: true }));
+    expect([duel.progress, duel.cleared]).toEqual([3, true]);
   });
 
   it('ends the last exchange only once he is worn down, and never knocks him out', () => {
     const { kai, him, duel } = start(4);
     duel.styles.add('karate').add('capoeira');
+    duel.points = 1;
     him.hp = him.mods.maxHp * 0.5;
     duel.onHit(hit(kai, him));
     expect(duel.cleared).toBe(false);
@@ -139,6 +163,28 @@ describe('the first duel', () => {
     duel.onHit(hit(kai, him));
     expect(him.hp).toBe(him.mods.maxHp * WITHDRAW_AT);
     expect(duel.cleared).toBe(true);
+  });
+
+  it('sees through a rush in the last exchange, but not through paced attacks or in earlier lessons', () => {
+    const fight = (index: number, every: number) => {
+      const { kai, him, duel } = start(index);
+      const combat = new CombatManager(kai, him);
+      let read = 0;
+      for (let i = 0; i < 60 * 12; i++) {
+        kai.hp = him.hp = 60;
+        kai.setInput({ ...EMPTY_INPUT, right: him.x - kai.x > 90, punch: i % every === 0 });
+        // He never defends himself otherwise.
+        him.setInput({ ...EMPTY_INPUT, ...duel.answerRush() });
+        kai.update();
+        him.update();
+        combat.separate();
+        for (const h of combat.resolveAttacks()) if (duel.onHit(h)) read++;
+      }
+      return read;
+    };
+    expect(fight(4, 8)).toBeGreaterThan(0);
+    expect(fight(4, 90)).toBe(0);
+    expect(fight(0, 8)).toBe(0);
   });
 
   it('lets the stranger fight with all three martial arts, and beat someone who only stands there', () => {

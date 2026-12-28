@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { FightScene } from '../scenes/FightScene';
-import { ACTIONS, type Action } from '../systems/bindings';
+import { ACTIONS, SLOT_ACTIONS, type Action } from '../systems/bindings';
 import { firstPad } from '../systems/gamepad';
 import { pressKey } from '../systems/pressKey';
 import { TOUCH_NAMES, buttonSize, isTouch, setTouch, stickDirections, touchPad, type TouchKey, type TouchScene } from '../systems/touch';
@@ -16,8 +16,9 @@ const LAYOUT: Array<{ action: Action; col: number; row: number; tint: string }> 
   { action: 'heavy', col: 2, row: 1, tint: '#ff9a5a' },
   { action: 'throw', col: 3, row: 1, tint: '#d9b3ff' },
   { action: 'ultimate', col: 0, row: 2, tint: '#ffd23f' },
-  { action: 'styleNext', col: 1, row: 2, tint: '#ffffff' },
-  { action: 'stylePrev', col: 2, row: 2, tint: '#ffffff' },
+  { action: 'style3', col: 1, row: 2, tint: '#ffffff' },
+  { action: 'style2', col: 2, row: 2, tint: '#ffffff' },
+  { action: 'style1', col: 3, row: 2, tint: '#ffffff' },
 ];
 const SCALE = { small: 0.86, normal: 1, large: 1.14 } as const;
 
@@ -211,6 +212,13 @@ class TouchControls {
       this.show(account, fighting, actions, keys);
     }
     const ready = fighting ? fight.readyActions : null;
+    (fighting ? fight.styleSlots : []).forEach(({ name, color, on }, i) => {
+      const b = this.buttons.get(SLOT_ACTIONS[i]);
+      if (!b) return;
+      if (b.textContent !== name) b.textContent = name;
+      b.style.setProperty('--tint', color);
+      b.classList.toggle('current', on);
+    });
     for (const a of ['special', 'ultimate'] as const) this.buttons.get(a)?.classList.toggle('dim', !!ready && !ready[a]);
   }
 

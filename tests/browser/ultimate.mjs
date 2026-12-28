@@ -48,7 +48,7 @@ export async function run(browser, url) {
   });
   await waitForFight(page);
   await installHooks(page);
-  await tap(page, '2', 100); // energy: normal
+  await tap(page, '0', 100); // energy: normal
   await fight(page, "s.__shakes = 0; const cam = s.cameras.main; const sh = cam.shake.bind(cam); cam.shake = (...x) => { s.__shakes++; return sh(...x); }; const fl = cam.flash.bind(cam); s.__flashes = 0; cam.flash = (...x) => { s.__flashes++; return fl(...x); };");
 
   // ---------------------------------------------------------------- the energy bar

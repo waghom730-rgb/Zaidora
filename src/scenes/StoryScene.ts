@@ -16,6 +16,7 @@ import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
+import type { Posture } from '../render/postures';
 import { Showcase } from './showcase';
 
 /** Without `at`, the save decides which act plays. */
@@ -34,6 +35,9 @@ const TYPE_SPEED = 62;
 const SCALE = 1.7;
 const KAI_X = 390;
 const GUEST_X = GAME_WIDTH - 390;
+/** Laid over whoever is listening: quieter, but with their own colours. */
+const LISTENING = 0xb9b3c8;
+const AT_EASE: Record<'kai' | Guest, Posture> = { kai: 'easy', instructor: 'handsBehind', stranger: 'armsFolded' };
 
 const VOICES: Record<Speaker, { name: string; color: string }> = {
   narrator: { name: '', color: '#ffd23f' },
@@ -184,7 +188,7 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     for (const [id, a] of Object.entries(this.actors)) {
       const f = a.show.fighters[0];
       if (f.state !== 'idle') f.setState('idle');
-      a.show.rigs[0].setDimmed(beat.who in this.actors && beat.who !== id);
+      a.show.rigs[0].setDimmed(beat.who in this.actors && beat.who !== id, LISTENING);
     }
     if (beat.cue) this.play(beat.cue);
 
@@ -219,11 +223,13 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
       if (!reducedEffects() && !shot.kai) this.tweens.add({ targets: this.panel.setScale(s * 1.02), scale: s * 1.1, duration: 14000 });
       if (picture === 'crack') audio.play('punchHeavy');
     }
-    for (const [id, a] of Object.entries(this.actors)) {
+    for (const [id, a] of Object.entries(this.actors) as Array<['kai' | Guest, Actor]>) {
       this.tweens.killTweensOf([a.layer, a.show.fighters[0]]);
       a.layer.setVisible(id === 'kai' ? shot.kai === true : id === shot.guest).setAlpha(1);
       a.show.fighters[0].x = id === 'kai' ? KAI_X : GUEST_X;
       a.show.fighters[0].facing = id === 'kai' ? 1 : -1;
+      a.show.rigs[0].setPosture(id === 'kai' && shot.guard ? null : AT_EASE[id]);
+      a.show.rigs[0].snap();
     }
   }
 
@@ -233,8 +239,9 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     const kai = this.actors.kai.show.fighters[0];
     switch (cue) {
       case 'clash':
-        // Kai rushes in; update() lets the blow land on the stranger's guard.
+        // Kai rushes in, and keeps his fists up from here on; update() lets the blow land on the stranger's guard.
         audio.play('step');
+        this.actors.kai.show.rigs[0].setPosture(null);
         this.tweens.add({
           targets: kai,
           x: GUEST_X - 190,
@@ -255,6 +262,9 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
         this.tweens.add({ targets: a.layer, alpha: 0, duration: 1300, delay: 200, onComplete: () => a.layer.setVisible(false) });
         break;
       }
+      case 'ready':
+        for (const a of Object.values(this.actors)) a.show.rigs[0].setPosture(null);
+        break;
       case 'pulse':
         this.pulse(kai.x);
         break;

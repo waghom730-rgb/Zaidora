@@ -25,8 +25,8 @@ screens.
 Choose one with W / S on character select; each Arcade Ladder stage has its own.
 
 **Training** (main menu) — no clock or knockouts, a move list of 15 trials that tick off as you land
-them, and the damage, startup and frame advantage of your last attack. `1` changes the dummy (stands,
-blocks, jumps, attacks, throws, fights back), `2` switches endless energy, `T` resets, `Tab` hides the list.
+them, and the damage, startup and frame advantage of your last attack. `9` changes the dummy (stands,
+blocks, jumps, attacks, throws, fights back), `0` switches endless energy, `T` resets, `Tab` hides the list.
 Nothing done here counts toward records or rewards.
 
 **Style Lab** (main menu) — an early test of style switching. One fighter, three martial arts: Karate
@@ -113,6 +113,7 @@ Details: [docs/PHONE.md](docs/PHONE.md).
 | R         | RT + RB together  | Ultimate, at full energy (Style Lab only) |
 | Space     | LB                | Guard (hold) · **tap just before a hit lands = parry** |
 | F         | X + B together    | Throw a close opponent · **pressed when grabbed = escape** |
+| 1 / 2 / 3 | (can be set)      | Martial art in that slot (Style Lab only). Pause to swap slots. Repeat one too often and the CPU reads it |
 | Q / E     | D-pad up / LT     | Previous / next martial art (Style Lab only) |
 | Shift     | L3                | Dash (holding forward; keep holding to run) · Evade (holding back or no direction) |
 | ESC       | Menu              | Pause (Q or View from pause = quit to menu) |

@@ -4,7 +4,7 @@ import { LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import { CombatManager, type HitEvent, type ThrowEvent } from '../combat/CombatManager';
 import { ENERGY_RULES, EnergyManager } from '../combat/EnergyManager';
 import { MOVES } from '../combat/moves';
-import { STYLES, STYLE_IDS, SWITCH } from '../combat/styles';
+import { STYLES, SWITCH, type StyleId } from '../combat/styles';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import {
@@ -34,12 +34,14 @@ import { audio } from '../systems/AudioManager';
 import { hurtSfx, impactSfx, swingSfx, switchSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
 import { reducedEffects } from '../systems/effectsSetting';
-import { controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
+import { SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
 import { InputManager, onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { DUMMY_LABEL, DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode, type Trial } from '../systems/Training';
 import { profile } from '../services/profile';
 import { AudioPanel } from '../ui/AudioPanel';
+import { LoadoutRow, SLOT_CODES } from '../ui/LoadoutRow';
+import { STYLE_ROUTES, routeKeys } from '../systems/styleRoutes';
 import { HUD } from '../ui/HUD';
 import { TrainingPanel } from '../ui/TrainingPanel';
 import { textStyle } from '../ui/textStyles';
@@ -149,6 +151,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private ultimateReady = false;
   private pauseLayer!: Phaser.GameObjects.Container;
   private pausePanel!: AudioPanel;
+  private loadoutRow: LoadoutRow | null = null;
   /** Shown once: the new keys before the player's first fight, or how switching works in the Style Lab. The fight waits behind it. */
   private notice: Phaser.GameObjects.Container | null = null;
   private noticeKind: Notice = 'controls';
@@ -241,6 +244,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
 
     const [p1Def, p2Def] = this.pickFighters();
     this.p1 = new Fighter(p1Def, START_X[0], 1);
+    // The duel keeps the player's slots, but always opens in Karate.
+    this.p1.equip(profile.save.styles.loadout, !this.story);
     this.p2 = new Fighter(p2Def, START_X[1], -1);
     // Upgrades, skills and queued items for the player; tougher CPUs further up the ladder.
     // (Training uses plain stats, so what you practise matches the listed frame data.)
@@ -317,7 +322,24 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   /** Whether the player's fighter can use this at all: styles and ultimates are not for everyone. */
   hasAction(a: Action): boolean {
     if (a === 'ultimate') return !!this.p1.def.ultimate;
-    return a === 'stylePrev' || a === 'styleNext' ? !!this.p1.def.styles : true;
+    return a.startsWith('style') ? !!this.p1.def.styles : true;
+  }
+
+  /** The style slots for the on-screen buttons. */
+  get styleSlots(): Array<{ name: string; color: string; on: boolean }> {
+    return this.p1.loadout.map((id) => ({
+      name: STYLES[id].short,
+      color: `#${STYLES[id].color.toString(16).padStart(6, '0')}`,
+      on: this.p1.style?.id === id,
+    }));
+  }
+
+  private async changeLoadout(loadout: StyleId[]): Promise<string | null> {
+    this.p1.equip(loadout);
+    this.training?.tracker.relabel();
+    this.refreshTraining();
+    const r = await profile.equipStyles(loadout);
+    return r.ok ? null : (r.error ?? 'unknown problem');
   }
 
   /** Which energy moves the player can afford right now. */
@@ -333,13 +355,13 @@ export class FightScene extends Phaser.Scene implements TouchScene {
 
   touchKeys(): TouchKey[] {
     if (this.notice) return [{ label: this.lab ? 'START' : 'FIGHT', code: 'Enter', main: true }];
-    if (this.paused) return [{ label: 'QUIT TO MENU', code: 'KeyQ' }, { label: 'RESUME', code: 'Escape', main: true }];
+    if (this.paused) return [{ label: 'QUIT TO MENU', code: 'KeyQ' }, ...(this.loadoutRow?.labels ?? []).map((label, i) => ({ label, code: SLOT_CODES[i] })), { label: 'RESUME', code: 'Escape', main: true }];
     const tr = this.training;
     if (!tr) return [];
     if (this.readingList) return [{ label: 'CLOSE', code: 'Tab', main: true }];
     return [
-      { label: DUMMY_LABEL[tr.dummy], code: 'Digit1' },
-      { label: tr.fullEnergy ? 'ENERGY FULL' : 'ENERGY NORMAL', code: 'Digit2' },
+      { label: DUMMY_LABEL[tr.dummy], code: 'Digit9' },
+      { label: tr.fullEnergy ? 'ENERGY FULL' : 'ENERGY NORMAL', code: 'Digit0' },
       { label: 'RESET', code: 'KeyT' },
       { label: this.lab ? 'COMBOS' : 'MOVES', code: 'Tab' },
     ];
@@ -486,7 +508,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.hud.setEnergy(1, this.energy.get(this.p2), ENERGY_RULES.max, specialCost(this.p2));
     this.hud.setGuard(0, this.p1.guard / PHYS.guardMax);
     this.hud.setGuard(1, this.p2.guard / PHYS.guardMax);
-    this.hud.chips?.update(this.p1);
+    const cpuFights = !this.training || this.training.dummy === 'cpu';
+    this.hud.chips?.update(this.p1, cpuFights ? this.ai.readOf(this.p1.style?.id) : 0);
     this.hud.update(delta);
     if (this.showBoxes) this.drawDebug();
   }
@@ -531,7 +554,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.lastDefender = h.defender;
     this.energy.onHit(h);
     if (this.training) this.trainingHit(this.training, h);
-    this.duel?.onHit(h);
+    if (this.duel?.onHit(h)) this.hud.announce('DON\'T RUSH', { color: '#ff9a8a', size: 48, hold: 500 });
     if (h.defender === this.p1 && h.parried) this.stats.parries++;
     else if (h.defender === this.p1 && h.blocked) this.stats.blocks++;
     else if (h.defender === this.p1) this.stats.damageTaken += h.damage;
@@ -962,6 +985,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const { exchange } = duel;
     for (const f of [this.p1, this.p2]) f.hp = f.mods.maxHp;
     this.hud.resetHealth();
+    // The last lesson asks for a special: enough energy for the first one.
+    if (duel.last) this.energy.add(this.p1, Math.max(0, specialCost(this.p1) - this.energy.get(this.p1)));
     this.ai = this.makeAI(exchange.cpu);
     this.hud.announce(exchange.title, { size: 64, hold: 900 });
     audio.play('round');
@@ -1033,6 +1058,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const tr = this.training;
     if (tr && tr.dummy !== 'cpu') return dummyInput(tr.dummy, this.p2, this.p1, tr.steps);
     const input = this.ai.getInput();
+    const read = this.duel?.answerRush();
+    if (read) return { ...EMPTY_INPUT, ...read };
     return this.strangerSwitch ? { ...input, styleNext: true } : input;
   }
 
@@ -1077,17 +1104,17 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (tr) tr.panel.refresh(tr.dummy, tr.fullEnergy);
   }
 
-  /** 1 dummy, 2 energy, T reset, Tab move list. Returns true if the key was used. */
+  /** 9 dummy, 0 energy, T reset, Tab move list. Returns true if the key was used. */
   private trainingKey(code: string): boolean {
     const tr = this.training;
     if (!tr || this.paused) return false;
     switch (code) {
-      case 'Digit1':
+      case 'Digit9':
         tr.dummy = DUMMY_MODES[(DUMMY_MODES.indexOf(tr.dummy) + 1) % DUMMY_MODES.length];
         tr.steps = 0;
         this.ai.reset();
         break;
-      case 'Digit2':
+      case 'Digit0':
         tr.fullEnergy = !tr.fullEnergy;
         if (!tr.fullEnergy) for (const f of [this.p1, this.p2]) this.energy.add(f, -ENERGY_RULES.max);
         break;
@@ -1115,7 +1142,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       return;
     }
     // Paused: the sound settings take the arrow/WASD keys. (M, sound on/off, works everywhere.)
-    if (this.paused && this.pausePanel.handleKey(e.code)) return;
+    if (this.paused && (this.pausePanel.handleKey(e.code) || this.loadoutRow?.handleKey(e.code))) return;
     if (this.trainingKey(e.code)) return;
     switch (e.code) {
       case 'Escape':
@@ -1135,6 +1162,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private setPaused(paused: boolean): void {
     this.paused = paused;
     this.pauseLayer.setVisible(paused);
+    this.loadoutRow?.reset();
     audio.setPaused(paused);
     this.controls.clear();
     if (paused) this.tweens.pauseAll();
@@ -1153,11 +1181,11 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     box.lineStyle(3, 0xffd23f, 0.7).strokeRoundedRect(cx - half, 130, half * 2, 460, 18);
     const k = keyFor;
     const rows: Array<[string, string]> = lab ? [
-      [`${k('stylePrev')}   ${k('styleNext')}`, 'Switch to the previous or next martial art'],
+      isTouch() ? ['STYLES', 'Three buttons above the attacks'] : [SLOT_ACTIONS.map(k).join('   '), `Switch martial art. ${k('stylePrev')} and ${k('styleNext')} step through them`],
       ['IN A COMBO', `Switch as a hit lands, up to ${SWITCH.perCombo} times`],
-      ...STYLE_IDS.map((id): [string, string] => [STYLES[id].name.toUpperCase(), STYLES[id].feel]),
+      ...this.p1.loadout.map((id): [string, string] => [STYLES[id].name.toUpperCase(), STYLES[id].feel]),
       [k('ultimate'), 'Inferno Dragon, when your energy is full'],
-      ['TRY', `${k('kick')}  ›  ${k('stylePrev')}  ›  ${k('punch')}  ${k('punch')}  ${k('heavy')}`],
+      ['TRY', `${routeKeys(STYLE_ROUTES[4], this.p1.loadout)}`],
     ] : [
       [k('block'), 'Guard. Tap it as a hit lands to parry'],
       [k('down'), `Crouch under punches. With ${k('kick')}: low kick`],
@@ -1191,11 +1219,12 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private buildPauseLayer(): void {
     const cx = GAME_WIDTH / 2;
     const bg = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x07040f, 0.72).setOrigin(0);
-    const title = this.add.text(cx, 150, 'PAUSED', textStyle(90, '#ffd23f')).setOrigin(0.5);
+    const title = this.add.text(cx, this.p1.loadout.length > 1 ? 136 : 150, 'PAUSED', textStyle(90, '#ffd23f')).setOrigin(0.5);
     const lines = this.add
-      .text(cx, 250, 'ESC   Resume          Q   Quit to menu', textStyle(26, '#ffffff', { italic: false }))
+      .text(cx, this.p1.loadout.length > 1 ? 226 : 250, 'ESC   Resume          Q   Quit to menu', textStyle(26, '#ffffff', { italic: false }))
       .setOrigin(0.5);
     this.pausePanel = new AudioPanel(this, cx, isTouch() ? 270 : 330);
+    this.loadoutRow = this.p1.loadout.length > 1 ? new LoadoutRow(this, cx, isTouch() ? 212 : 270, this.p1.loadout, (l) => this.changeLoadout(l)) : null;
     const hint = this.add
       .text(cx, 642, '`   toggle hitbox view', textStyle(16, '#9a90b0', { italic: false }))
       .setOrigin(0.5);
@@ -1208,7 +1237,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (isTouch()) for (const t of [lines, hint, keys]) t.setVisible(false);
     this.pauseLayer = this.addUi(
       this.add
-        .container(0, 0, [bg, title, lines, this.pausePanel.container, keys, hint])
+        .container(0, 0, [bg, title, lines, this.pausePanel.container, ...(this.loadoutRow ? [this.loadoutRow.container] : []), keys, hint])
         .setDepth(DEPTH.overlay)
         .setVisible(false),
     );

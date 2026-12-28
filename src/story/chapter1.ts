@@ -8,7 +8,7 @@ export type Speaker = 'kai' | 'instructor' | 'stranger' | 'messenger' | 'soverei
 /** Who stands opposite Kai. */
 export type Guest = 'instructor' | 'stranger';
 /** Something that happens on stage as a line appears. */
-export type Cue = 'clash' | 'leave' | 'karate' | 'capoeira' | 'kalaripayattu' | 'pulse';
+export type Cue = 'clash' | 'leave' | 'karate' | 'capoeira' | 'kalaripayattu' | 'pulse' | 'ready';
 
 export interface Beat {
   who: Speaker;
@@ -21,6 +21,8 @@ export interface Shot {
   /** Kai stands in this shot. */
   kai?: boolean;
   guest?: Guest;
+  /** Kai still has his fists up from what came before. Otherwise everyone stands at ease. */
+  guard?: true;
   beats: readonly Beat[];
 }
 /** One act. It plays when the save is at `at`; finishing it saves `next`. */
@@ -103,7 +105,7 @@ export const ACTS: readonly Act[] = [
           say('narrator', 'Kai follows him up the old road, to a training ground nobody has used for a hundred years.'),
           say('stranger', 'You followed me. Good. Down there you were defending your pride.'),
           say('kai', 'And up here?'),
-          say('stranger', 'Up here nobody is watching. So stop showing me how hard you can hit, and show me what you know.'),
+          say('stranger', 'Up here nobody is watching. So stop showing me how hard you can hit, and show me what you know.', 'ready'),
         ],
       },
     ],
@@ -117,6 +119,7 @@ export const ACTS: readonly Act[] = [
         place: 'ruins',
         kai: true,
         guest: 'stranger',
+        guard: true,
         beats: [
           say('stranger', 'Enough. Did you feel that? It was not me you woke. It was what lies under us.', 'pulse'),
           say('kai', 'We are not done! Raise your hands!'),

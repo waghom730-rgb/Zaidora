@@ -122,14 +122,14 @@ async function chapter(browser, url, t) {
   await waitForFight(page);
   await wait(page, 1500);
   await shot(page, 'duel');
-  t.check('Duel: the style buttons are there, the ultimate is not', (await page.isVisible('[data-action="styleNext"]')) && !(await page.isVisible('[data-action="ultimate"]')));
+  t.check('Duel: the style buttons are there, the ultimate is not', (await page.isVisible('[data-action="style2"]')) && !(await page.isVisible('[data-action="ultimate"]')));
   const goal = await fight(page, 'return s.hud.goalText.text;');
   t.check('Duel: the goal names the buttons', /P punch/.test(goal), goal);
 
   // He stands still; every blow, guard, throw and switch below is a finger on a button.
   await fight(page, `
     const idle = Object.fromEntries(Object.keys(s.ai.getInput()).map((k) => [k, false]));
-    s.makeAI = () => ({ getInput: () => ({ ...idle, punch: window.__attack === true && s.p2.state === 'idle' }), reset() {} });
+    s.makeAI = () => ({ getInput: () => ({ ...idle, punch: window.__attack === true && s.p2.state === 'idle' }), reset() {}, readOf: () => 0 });
     s.ai = s.makeAI();`);
   const index = () => fight(page, "return s.phase === 'fight' ? s.duel.index : 9;");
   const near = (gap) => fight(page, `if (s.p2.isActionable()) s.p2.x = s.p1.x + ${gap};`);
@@ -150,10 +150,10 @@ async function chapter(browser, url, t) {
   await ready();
   t.check('Duel 3: throw', await until(3, async () => { await near(66); await press(page, 'throw', 900); }));
   await ready();
-  t.check('Duel 4: two martial arts', await until(4, async (i) => { await near(100); await press(page, 'punch', 330); if (i % 2) await press(page, 'styleNext', 400); }));
+  t.check('Duel 4: two martial arts', await until(4, async (i) => { await near(100); await press(page, 'punch', 330); if (i % 2) await press(page, 'style2', 400); }));
   await ready();
   await shot(page, 'duel-last');
-  t.check('Duel 5: ends when he is worn down', await until(5, async (i) => { await near(100); await press(page, 'heavy', 600); if (i % 3 === 2) await press(page, 'styleNext', 400); }));
+  t.check('Duel 5: ends when he is worn down', await until(5, async (i) => { await near(100); await press(page, i % 4 === 3 ? 'special' : 'heavy', 1200); if (i % 3 === 2) await press(page, i % 2 ? 'style1' : 'style2', 400); }));
   await fight(page, 'delete s.makeAI;');
   for (const at of ['chamber', 'warning']) {
     await act(at);
@@ -327,7 +327,7 @@ export async function run(browser, url) {
   t.check('SP lights up when the energy is there', empty && !(await dim()));
   await press(page, 'special', 200);
   t.check('SP does the special', (await fightState(page)).e1 < 100);
-  t.check('Only buttons this fighter has are shown', !(await page.isVisible('[data-action="ultimate"]')) && !(await page.isVisible('[data-action="styleNext"]')));
+  t.check('Only buttons this fighter has are shown', !(await page.isVisible('[data-action="ultimate"]')) && !(await page.isVisible('[data-action="style1"]')));
 
   // ---------------------------------------------------------------- pausing
   await place(page, 400, 900);
@@ -383,10 +383,12 @@ export async function run(browser, url) {
   await shot(page, 'lab');
   const style = () => fight(page, 'return s.p1.style.id;');
   const first = await style();
-  await press(page, 'styleNext', 400);
-  t.check('The Style Lab switches styles by button', (await style()) !== first && (await page.isVisible('[data-action="ultimate"]')));
+  await press(page, 'style3', 1000);
+  const third = await style();
+  await press(page, 'style2', 1000);
+  t.check('Each style has its own button', first === 'karate' && third === 'kalaripayattu' && (await style()) === 'capoeira' && (await page.locator('.touch-button.current').textContent()) === 'CAPOEIRA' && (await page.isVisible('[data-action="ultimate"]')));
   const dummy = await fight(page, 'return s.training.dummy;');
-  await tapKey(page, 'Digit1');
+  await tapKey(page, 'Digit9');
   await tapKey(page, 'Tab');
   await wait(page, 200);
   await shot(page, 'lab-list');

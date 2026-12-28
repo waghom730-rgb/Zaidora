@@ -2,7 +2,7 @@ import { BASE_MODS, type FighterMods } from '../../shared/progression.js';
 import { GROUND_Y, MAX_HP, PHYS, STAGE_LEFT, STAGE_RIGHT } from '../config';
 import { MOVES, type AttackButton, type MoveData, type MoveId } from '../combat/moves';
 import { EMPTY_INPUT, type Box, type FighterInput } from '../combat/types';
-import { COMBO_DAMAGE_CAP, COMBO_KNOCKDOWN_HIT, STYLES, SWITCH, comboScale, type StyleDef, type StyleMoves } from '../combat/styles';
+import { COMBO_DAMAGE_CAP, COMBO_KNOCKDOWN_HIT, STYLES, SWITCH, comboScale, type StyleDef, type StyleId, type StyleMoves } from '../combat/styles';
 import { LAUNCH, THROW } from '../combat/throwRules';
 import { ULTIMATE } from '../combat/ultimate';
 import type { FighterDef } from './fighterDefs';
@@ -167,7 +167,9 @@ export class Fighter {
   private airHits = 0;
   /** Can't be grabbed until the clock passes this. */
   private grabSafeUntil = -1;
-  private styleBuffer: { step: 1 | -1; frames: number } | null = null;
+  private styleBuffer: { to: StyleId; frames: number } | null = null;
+  /** The styles in slots 1, 2 and 3. Empty for fighters without styles. */
+  private slots: readonly StyleId[] = [];
   private readonly ownMoves: StyleMoves;
   /** A parry succeeds if a hit arrives while clock <= parryUntil. */
   private parryUntil = -1;
@@ -181,7 +183,22 @@ export class Fighter {
     this.x = x;
     this.facing = facing;
     this.ownMoves = { ...def.moveset, heavy: def.heavy, special: def.special };
-    if (def.styles) this.style = STYLES[def.styles[0]];
+    if (def.styles) {
+      this.slots = def.styles;
+      this.style = STYLES[def.styles[0]];
+    }
+  }
+
+  get loadout(): readonly StyleId[] {
+    return this.slots;
+  }
+
+  /** Puts styles in slots. The one in use stays in use; `open` starts with slot 1 instead. */
+  equip(styles: readonly StyleId[], open = false): void {
+    const own = this.def.styles ?? [];
+    if (styles.length !== own.length || !own.every((id) => styles.includes(id))) return;
+    this.slots = [...styles];
+    if (open && this.slots.length) this.style = STYLES[this.slots[0]];
   }
 
   /** What each button does now. */
@@ -330,7 +347,7 @@ export class Fighter {
     const button = PRESS_ORDER.find((b) => input[b]);
     if (ultimate) this.buffer = null;
     else if (button) this.buffer = { button, low: input.down, frames: this.bufferFrames };
-    if (this.style && input.styleNext !== input.stylePrev) this.styleBuffer = { step: input.styleNext ? 1 : -1, frames: this.bufferFrames };
+    this.askForStyle(input);
     if (input.dash) this.dashBuffer = this.bufferFrames;
   }
 
@@ -560,13 +577,21 @@ export class Fighter {
     return true;
   }
 
+  /** Buffers a style press: a slot, or a step round. Asking for the style in use takes back an earlier request. */
+  private askForStyle(input: FighterInput): void {
+    if (!this.style || this.slots.length < 2) return;
+    const n = this.slots.length;
+    let slot = [input.style1, input.style2, input.style3].indexOf(true);
+    if (slot < 0 && input.styleNext !== input.stylePrev) slot = (this.slots.indexOf(this.style.id) + (input.styleNext ? 1 : -1) + n) % n;
+    const to = this.slots[slot];
+    if (to) this.styleBuffer = to === this.style.id ? null : { to, frames: this.bufferFrames };
+  }
+
   /** Changes style if one was asked for: quickly out of a hit, slower and exposed from standing. */
   private trySwitch(combo: boolean): boolean {
-    const styles = this.def.styles;
     // Not while the opponent is in the air after a launch.
-    if (!this.styleBuffer || !this.style || !styles || styles.length < 2 || this.opponent?.state === 'launched') return false;
-    const i = styles.indexOf(this.style.id);
-    this.style = STYLES[styles[(i + this.styleBuffer.step + styles.length) % styles.length]];
+    if (!this.styleBuffer || !this.style || this.opponent?.state === 'launched') return false;
+    this.style = STYLES[this.styleBuffer.to];
     this.styleBuffer = null;
     this.comboSwitch = combo;
     if (combo) this.switchesUsed++;

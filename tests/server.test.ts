@@ -128,6 +128,15 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect(again.body.save.story).toEqual({ step: 'duel' });
   });
 
+  it('saves the style slots, and refuses a bad order', async () => {
+    const mine = ['kalaripayattu', 'karate', 'capoeira'];
+    expect((await call('PUT', '/api/styles', { loadout: mine }, token)).body.save.styles.loadout).toEqual(mine);
+    expect((await call('PUT', '/api/styles', { loadout: ['karate', 'karate', 'karate'] }, token)).status).toBe(400);
+    expect((await call('PUT', '/api/styles', { loadout: mine })).status).toBe(401);
+    expect((await call('GET', '/api/me', undefined, token)).body.save.styles.loadout).toEqual(mine);
+    expect((await call('GET', '/api/me', undefined, token)).body.save.story).toEqual({ step: 'duel' });
+  });
+
   it('two simultaneous saves both land (no lost updates)', async () => {
     const before = (await call('GET', '/api/me', undefined, token)).body.save.stats.matches;
     await Promise.all([call('POST', '/api/matches', win(), token), call('POST', '/api/matches', win(), token)]);

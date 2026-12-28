@@ -268,6 +268,10 @@ it now."
 
 ## 4.2 Mira --- The Guardian
 
+**Changed by the owner, 2026-12-28:** Mira's title is now **The Harmonizer**, not The Guardian. Her look: a long black
+ponytail with purple tips and a sakura ornament, an off-white wrap top, black and gold, red and purple sashes. Capoeira stays
+green for every character, Mira included. *Planned, not designed:* her own ultimate, "Flow Blossom", after Chapter 1.
+
 **Combat identity:** defence, counters and protecting space.\
 **Personality:** thoughtful, disciplined, empathetic; protects
 traditions and people.\
@@ -321,8 +325,10 @@ misread you."
 ## 4.4 Shared protagonist rules
 
 -   Every protagonist can learn every discipline.
--   The chosen base discipline is permanent and cannot be replaced or
-    lost.
+-   ~~The chosen base discipline is permanent and cannot be replaced or
+    lost.~~ Changed by the owner on 2026-12-28: Karate, Capoeira and
+    Kalaripayattu are all available from the start. See
+    CHAPTER1_THE_FIRST_DUEL.md.
 -   Each protagonist has a distinct personal ability, not a completely
     separate progression tree.
 -   Story dialogue may change based on protagonist choice, mastered

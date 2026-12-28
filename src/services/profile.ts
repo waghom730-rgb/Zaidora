@@ -186,6 +186,8 @@ class Profile {
   equipOutfit = (fighter: P.FighterId, id: P.OutfitId | 'default') =>
     this.mutate(() => api.equipOutfit(fighter, id), (s) => P.equipOutfit(s, fighter, id));
   advanceStory = (step: P.StoryStep) => this.mutate(() => api.advanceStory(step), (s) => P.advanceStory(s, step));
+  equipStyles = (loadout: readonly P.StyleId[]) =>
+    this.mutate(() => api.equipStyles(loadout), (s) => P.equipStyles(s, loadout));
   saveSettings = (settings: Partial<P.SaveData['settings']>) =>
     this.mutate(() => api.saveSettings(settings), (s) => P.updateSettings(s, settings));
 

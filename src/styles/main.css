@@ -131,6 +131,17 @@ canvas {
   font-size: calc(3.2 * var(--u));
 }
 
+.touch-button[data-action^='style'] {
+  font-size: calc(2.35 * var(--u));
+}
+
+/* The style in use: filled, so it reads without telling colours apart. */
+.touch-button.current {
+  background: var(--tint);
+  color: #1a1322;
+  opacity: 1;
+}
+
 .touch-button.dim {
   opacity: 0.4;
 }

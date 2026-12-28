@@ -5,6 +5,8 @@
 export const SAVE_VERSION = 1;
 export const FIGHTER_IDS = ['kaen', 'yoru'];
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
+/** The martial arts, in the order their slots start in. All three are open from the beginning. */
+export const STYLE_IDS = ['karate', 'capoeira', 'kalaripayattu'];
 export const MODES = ['ladder', 'versus'];
 /** The first chapter's save points, in order: each names the act that plays next. */
 export const STORY_STEPS = ['new', 'stranger', 'duel', 'chamber', 'warning', 'done'];
@@ -108,6 +110,7 @@ export function newSave(now = Date.now()) {
     outfits: { owned: [], equipped: Object.fromEntries(FIGHTER_IDS.map((f) => [f, 'default'])) },
     queued: [],
     story: { step: 'new' },
+    styles: { loadout: [...STYLE_IDS] },
     settings: { difficulty: 'normal', muted: false },
     stats: newStats(),
     createdAt: now,
@@ -152,6 +155,7 @@ export function sanitizeSave(raw, now = Date.now()) {
 
   // An unknown step starts the story over rather than breaking it.
   if (STORY_STEPS.includes(raw.story?.step)) s.story = { step: raw.story.step };
+  if (isLoadout(raw.styles?.loadout)) s.styles.loadout = [...raw.styles.loadout];
 
   if (DIFFICULTIES.includes(raw.settings?.difficulty)) s.settings.difficulty = raw.settings.difficulty;
   s.settings.muted = raw.settings?.muted === true;
@@ -427,6 +431,18 @@ export function equipOutfit(save, fighter, id, now = Date.now()) {
   if (id !== 'default' && !save.outfits.owned.includes(id)) return fail('not owned');
   const s = clone(save);
   s.outfits.equipped[fighter] = id;
+  s.updatedAt = now;
+  return { ok: true, save: s };
+}
+
+/** Three slots, each with a different known style. */
+const isLoadout = (l) => Array.isArray(l) && l.length === STYLE_IDS.length && STYLE_IDS.every((id) => l.includes(id));
+
+/** Sets which style is in slots 1, 2 and 3. Slot 1 is the one a fight opens with. */
+export function equipStyles(save, loadout, now = Date.now()) {
+  if (!isLoadout(loadout)) return fail('needs each martial art in one slot');
+  const s = clone(save);
+  s.styles.loadout = [...loadout];
   s.updatedAt = now;
   return { ok: true, save: s };
 }

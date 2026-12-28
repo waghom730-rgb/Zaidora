@@ -2,7 +2,8 @@
 // The training trials and the automated tests both use this list.
 import { MOVES, type AttackButton, type MoveId } from '../combat/moves';
 import { STYLES, STYLE_IDS, type StyleId } from '../combat/styles';
-import { keyFor } from './bindings';
+import { SLOT_ACTIONS, keyFor } from './bindings';
+import { isTouch } from './touch';
 
 export interface StyleRoute {
   parts: ReadonlyArray<{ style: StyleId; buttons: readonly AttackButton[] }>;
@@ -52,18 +53,15 @@ export function routeMoves(r: StyleRoute): MoveId[] {
   });
 }
 
-/** Which style key gets from one style to another: +1 next, -1 previous. */
-export function styleStep(from: StyleId, to: StyleId): 1 | -1 {
-  return (STYLE_IDS.indexOf(to) - STYLE_IDS.indexOf(from) + STYLE_IDS.length) % STYLE_IDS.length === 1 ? 1 : -1;
-}
-
-/** The keys to press, with the player's own layout: "J  J  K  ›  E  ›  J  U  I". */
-export function routeKeys(r: StyleRoute): string {
+/** The keys to press, with the player's own layout and slots: "J  J  K  ›  2  ›  J  U  I". By touch, slots go by name. */
+export function routeKeys(r: StyleRoute, loadout: readonly StyleId[] = STYLE_IDS): string {
   return r.parts
     .map((p, i) => {
       const keys = p.buttons.map(keyFor).join('  ');
-      if (!i) return keys;
-      return `${keyFor(styleStep(r.parts[i - 1].style, p.style) === 1 ? 'styleNext' : 'stylePrev')}  ›  ${keys}`;
+      return i ? `${slotKey(p.style, loadout)}  ›  ${keys}` : keys;
     })
     .join('  ›  ');
 }
+
+/** What the player presses for a style. */
+export const slotKey = (id: StyleId, loadout: readonly StyleId[]): string => (isTouch() ? STYLES[id].short : keyFor(SLOT_ACTIONS[loadout.indexOf(id)]));

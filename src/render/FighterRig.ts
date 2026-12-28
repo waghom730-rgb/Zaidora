@@ -3,6 +3,7 @@ import type { StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
 import { ART_RES, headKey, partKey, partOrigin, type Expression, type PartId } from './CharacterArt';
 import { PoseDriver } from './PoseDriver';
+import type { Posture } from './postures';
 import { Rope, type RopeOptions } from './Rope';
 import { ropeSpecs, type RopeSpec } from './ropeSpecs';
 import { add, rot, type V } from './skeleton';
@@ -89,6 +90,7 @@ export class FighterRig {
   private expression: Expression = 'normal';
   private flashing = false;
   private dimmed = false;
+  private dimTint = DIM_TINT;
   private silhouette = false;
   /** White "impact frame" flash: brief, so the hurt face and recoil read during hitstop. */
   private flashUntil = 0;
@@ -156,10 +158,16 @@ export class FighterRig {
     this.trailG.setDepth(d + 0.4);
   }
 
-  /** Darken the character (e.g. the unselected fighter on the select screen). */
-  setDimmed(dimmed: boolean): void {
-    if (dimmed === this.dimmed) return;
+  /** How the character stands while nothing is happening: at rest, or in the fighting stance (null). */
+  setPosture(posture: Posture | null): void {
+    this.drive.posture = posture;
+  }
+
+  /** Darken the character (e.g. the unselected fighter on the select screen). A lighter `tint` keeps its colours true. */
+  setDimmed(dimmed: boolean, tint = DIM_TINT): void {
+    if (dimmed === this.dimmed && tint === this.dimTint) return;
     this.dimmed = dimmed;
+    this.dimTint = tint;
     this.refreshTint();
   }
 
@@ -178,7 +186,7 @@ export class FighterRig {
         continue;
       }
       const base = name.endsWith('B') ? BACK_TINT : 0xffffff;
-      img.setTint(this.dimmed ? multiply(base, DIM_TINT) : base);
+      img.setTint(this.dimmed ? multiply(base, this.dimTint) : base);
     }
   }
 
@@ -424,10 +432,10 @@ export class FighterRig {
     this.backG.clear();
     this.frontG.clear();
     for (const slot of this.ropes) {
-      const color = this.silhouette ? INK : flash ? 0xffffff : this.dimmed ? multiply(slot.color, DIM_TINT) : slot.color;
+      const color = this.silhouette ? INK : flash ? 0xffffff : this.dimmed ? multiply(slot.color, this.dimTint) : slot.color;
       const g = slot.front ? this.frontG : this.backG;
       if (slot.tip === undefined) ribbon(g, slot.rope.pts, slot.w0, slot.w1, color);
-      else hairTail(g, slot.rope.pts, slot.w0, color, this.silhouette || flash ? color : this.dimmed ? multiply(slot.tip, DIM_TINT) : slot.tip);
+      else hairTail(g, slot.rope.pts, slot.w0, color, this.silhouette || flash ? color : this.dimmed ? multiply(slot.tip, this.dimTint) : slot.tip);
     }
 
     this.trailG.clear();

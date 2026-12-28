@@ -77,6 +77,12 @@ export async function run(browser, url) {
   st = await state(page);
   t.check('Q goes back the other way', st.style === 'karate', st.style);
 
+  for (const [key, id] of [['3', 'kalaripayattu'], ['2', 'capoeira'], ['1', 'karate']]) {
+    await tap(page, key, 1000);
+    st = await state(page);
+    t.check(`${key} goes straight to ${id}`, st.style === id, st.style);
+  }
+
   // ---------------------------------------------------------------- combos, really played
   let log = await combo(page, [['j'], ['j'], ['i']]);
   t.check('Combo 1: J J I', log.map((h) => h[0]).join() === 'kaLead,kaReverse,kaRound' && log[2][1] === 3, JSON.stringify(log));
@@ -102,9 +108,24 @@ export async function run(browser, url) {
   t.check('A switch shows a coloured outline', mid.state === 'switch' && mid.outline === 4, JSON.stringify(mid));
   await shot(page, 'switch');
 
-  // ---------------------------------------------------------------- Q means quit only while paused
+  // ---------------------------------------------------------------- slots: swapped on the pause screen, and saved
   await fight(page, 's.__stop = () => {}; s.setPaused(false);');
   await wait(page, 1500);
+  await tap(page, '1', 1000);
+  await tap(page, 'Escape', 300);
+  await shot(page, 'pause');
+  await tap(page, '1', 100);
+  await tap(page, '3', 400);
+  await shot(page, 'swapped');
+  await tap(page, 'Escape', 300);
+  const slots = await fight(page, 'return { loadout: s.p1.loadout.join(), style: s.p1.style.id, keys: s.training.panel.rows[4].keys.text };');
+  t.check('Two numbers on the pause screen swap two slots, and the style in use stays', slots.loadout === 'kalaripayattu,capoeira,karate' && slots.style === 'karate', JSON.stringify(slots));
+  t.check('The combo list shows the new keys', slots.keys === 'U  ›  1  ›  J  J  K', slots.keys);
+  await tap(page, '1', 1000);
+  t.check('1 now gives Kalaripayattu', (await state(page)).style === 'kalaripayattu');
+  t.check('The order is in the save', (await page.evaluate(() => Object.values(localStorage).some((v) => v.includes('"loadout":["kalaripayattu","capoeira","karate"]')))));
+
+  // ---------------------------------------------------------------- Q means quit only while paused
   const before = (await state(page)).style;
   await tap(page, 'Escape', 200);
   await tap(page, 'e', 200);
@@ -118,11 +139,13 @@ export async function run(browser, url) {
   await page.evaluate(() => { localStorage.setItem('zaikora.controlsSeen', '1'); window.game.scene.getScene('MenuScene').scene.start('FightScene', { training: true, lab: true }); });
   await waitForFight(page);
   t.check('The intro card is shown only once', !(await fight(page, 'return !!s.notice;')));
+  t.check('The next visit opens with slot 1', (await state(page)).style === 'kalaripayattu', (await state(page)).style);
   await fight(page, "s.scene.start('MenuScene');");
   await wait(page, 600);
   await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { difficulty: 'easy', player: 'kaen' }));
   await waitForFight(page);
-  await tap(page, 'e', 200);
+  await tap(page, 'e', 60);
+  await tap(page, '2', 100);
   const normal = await fight(page, 'return { style: s.p1.style, chips: !!s.hud.chips, state: s.p1.state };');
   t.check('A normal fight has no styles or chips, and E does nothing', normal.style === null && !normal.chips && normal.state !== 'switch', JSON.stringify(normal));
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STYLE_IDS } from '../src/combat/styles';
 import {
   LADDER,
   LADDER_CLEAR_COINS,
@@ -6,6 +7,8 @@ import {
   buyItem,
   buyUpgrade,
   equipOutfit,
+  equipStyles,
+  STYLE_IDS as SAVED_STYLES,
   fighterMods,
   newSave,
   queueConsumable,
@@ -224,5 +227,28 @@ describe('habits and safety', () => {
     expect(s.outfits.owned).toEqual(['kaenMidnight']);
     expect(s.outfits.equipped).toEqual({ kaen: 'default', yoru: 'default' });
     expect(s.ladder.checkpoint).toBe(0); // stage 2 is not a checkpoint
+  });
+});
+
+describe('style slots', () => {
+  it('list the same styles as the fight code', () => {
+    expect(SAVED_STYLES).toEqual(STYLE_IDS);
+  });
+
+  it('a save from before them opens with the usual order and loses nothing', () => {
+    const old = JSON.parse(JSON.stringify({ ...newSave(T0), coins: 321, level: 4 }));
+    delete old.styles;
+    const s = sanitizeSave(old, T0);
+    expect([s.coins, s.level, s.styles.loadout]).toEqual([321, 4, STYLE_IDS]);
+  });
+
+  it('keep a new order through saving, and drop a damaged one', () => {
+    const r = equipStyles(newSave(T0), ['capoeira', 'kalaripayattu', 'karate'], T0);
+    if (!r.ok) throw new Error(r.error);
+    expect(sanitizeSave(JSON.parse(JSON.stringify(r.save)), T0).styles.loadout).toEqual(['capoeira', 'kalaripayattu', 'karate']);
+    for (const bad of [null, 'karate', [], ['karate', 'capoeira'], ['karate', 'karate', 'capoeira'], ['karate', 'capoeira', 'boxing']]) {
+      expect(sanitizeSave({ styles: { loadout: bad } }, T0).styles.loadout).toEqual(STYLE_IDS);
+      expect(equipStyles(newSave(T0), bad as string[], T0).ok).toBe(false);
+    }
   });
 });

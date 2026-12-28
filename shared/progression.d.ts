@@ -42,6 +42,8 @@ export interface Stats {
 
 export type StoryStep = 'new' | 'stranger' | 'duel' | 'chamber' | 'warning' | 'done';
 export const STORY_STEPS: StoryStep[];
+export type StyleId = 'karate' | 'capoeira' | 'kalaripayattu';
+export const STYLE_IDS: StyleId[];
 
 export interface SaveData {
   version: number;
@@ -57,6 +59,8 @@ export interface SaveData {
   queued: ConsumableId[];
   /** The act of Chapter 1 that plays next. */
   story: { step: StoryStep };
+  /** `loadout`: the styles in slots 1, 2 and 3. */
+  styles: { loadout: StyleId[] };
   settings: { difficulty: Difficulty; muted: boolean };
   stats: Stats;
   createdAt: number;
@@ -136,6 +140,7 @@ export function buyUpgrade(save: SaveData, id: string, now?: number): Result<{ s
 export function unlockSkill(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function buyItem(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function equipOutfit(save: SaveData, fighter: string, id: string, now?: number): Result<{ save: SaveData }>;
+export function equipStyles(save: SaveData, loadout: readonly string[], now?: number): Result<{ save: SaveData }>;
 export function queueConsumable(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function advanceStory(save: SaveData, step: string, now?: number): Result<{ save: SaveData }>;
 export function updateSettings(save: SaveData, settings: Partial<SaveData['settings']>, now?: number): Result<{ save: SaveData }>;
