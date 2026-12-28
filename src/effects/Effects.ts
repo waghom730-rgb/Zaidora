@@ -124,16 +124,16 @@ export class Effects {
   }
 
   /** One of the ultimate's five strikes, in white-gold; small enough not to count as a flash. */
-  ultimateStrike(x: number, y: number): void {
-    this.starBurst(x, y, 40, 0xffffff, 0xffc94a, 170);
-    this.ring(x, y, 0xffeeb0, 2.6, 200);
+  ultimateStrike(x: number, y: number, color = 0xffc94a, pale = 0xffeeb0): void {
+    this.starBurst(x, y, 40, 0xffffff, color, 170);
+    this.ring(x, y, pale, 2.6, 200);
     this.gold.explode(few(9), x, y);
   }
 
   /** The ultimate's last hit. */
-  ultimateHit(x: number, y: number, feetY: number): void {
-    this.starBurst(x, y, 110, 0xffffff, 0xffc94a, 420);
-    this.ring(x, y, 0xffeeb0, 8, 420);
+  ultimateHit(x: number, y: number, feetY: number, color = 0xffc94a, pale = 0xffeeb0): void {
+    this.starBurst(x, y, 110, 0xffffff, color, 420);
+    this.ring(x, y, pale, 8, 420);
     this.gold.explode(few(46), x, y);
     this.dustPuffs.explode(few(20), x, feetY);
   }

@@ -33,4 +33,5 @@ export const STRIKE_LIMB: Record<MoveId, StrikeLimb> = {
   klLeap: 'toeF',
   klSerpent: 'handF',
   infernoDragon: 'handB',
+  flowBlossom: 'toeF',
 };

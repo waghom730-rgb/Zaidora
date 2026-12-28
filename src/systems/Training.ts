@@ -77,7 +77,7 @@ export function trialsFor(def: FighterDef, loadout: readonly StyleId[] = def.sty
       ...combos,
       { id: 'air1', name: 'CAPOEIRA  Air combo', keys: `${lift}  ›  ${keyFor('up')}  ›  ${keysFor('punch', 'kick')}`, clear: 'Air combo', route: ['caArmada', 'airPunch', 'airKick'] },
       { id: 'air2', name: 'KALARI  Launch and follow', keys: `${lift}  ›  ${keysFor('punch', 'kick', 'heavyKick')}`, clear: 'Launch and follow', route: ['klLunge', 'klPalm', 'klHigh', 'klLeap'] },
-      { id: 'ult', name: 'Combo into Inferno Dragon', keys: `${keyFor('heavy')}  ›  ${keyFor('ultimate')}`, event: 'ultimate' },
+      { id: 'ult', name: `Combo into ${def.ultimate ? MOVES[def.ultimate].name : 'an ultimate'}`, keys: `${keyFor('heavy')}  ›  ${keyFor('ultimate')}`, event: 'ultimate' },
       ...throws,
     ];
   }

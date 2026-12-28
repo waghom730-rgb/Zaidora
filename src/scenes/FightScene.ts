@@ -500,12 +500,13 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       audio.duckMusic(0.2, 2.3);
     }
     const strike = starting ? -1 : contactAt(c.shot);
+    const theme = this.ultimate?.theme;
     if (strike >= 0) {
       audio.play('ultFlurry', { pan, variant: strike });
-      this.fx.ultimateStrike(c.defender.x - c.attacker.facing * 14, c.defender.y - (strike % 2 ? 112 : 142));
+      this.fx.ultimateStrike(c.defender.x - c.attacker.facing * 14, c.defender.y - (strike % 2 ? 112 : 142), theme?.main, theme?.pale);
       if (strike === STRIKES.length - 1) shake(this.cameras.main, 120, 0.005);
     }
-    if (c.full && reached(95)) audio.play('ultRoar', { pan });
+    if (c.full && reached(95)) audio.play(c.attacker.def.ultimate === 'flowBlossom' ? 'ultBloom' : 'ultRoar', { pan });
     for (const hit of landed) this.onHit(hit);
     this.r1.tick();
     this.r2.tick();
@@ -664,7 +665,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const pan = this.panAt(h.x);
     audio.play('ultImpact', { pan });
     audio.play(hurtSfx(h.defender.def.id), { pan });
-    this.fx.ultimateHit(h.x, h.y, GROUND_Y);
+    this.fx.ultimateHit(h.x, h.y, GROUND_Y, this.ultimate?.theme.main, this.ultimate?.theme.pale);
     shake(this.cameras.main, 320, 0.014);
     this.showDamage(h);
   }
@@ -1232,7 +1233,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       isTouch() ? ['STYLES', 'Three buttons above the attacks'] : [SLOT_ACTIONS.map(k).join('   '), `Switch martial art. ${k('stylePrev')} and ${k('styleNext')} step through them`],
       ['IN A COMBO', `Switch as a hit lands, up to ${SWITCH.perCombo} times`],
       ...this.p1.loadout.map((id): [string, string] => [STYLES[id].name.toUpperCase(), STYLES[id].feel]),
-      [k('ultimate'), 'Inferno Dragon, when your energy is full'],
+      [k('ultimate'), `${this.p1.def.ultimate ? MOVES[this.p1.def.ultimate].name : 'Ultimate'}, when your energy is full`],
       ['TRY', `${routeKeys(STYLE_ROUTES[4], this.p1.loadout)}`],
     ] : [
       [k('block'), 'Guard. Tap it as a hit lands to parry'],

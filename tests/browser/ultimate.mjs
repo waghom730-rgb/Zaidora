@@ -178,3 +178,35 @@ export async function run(browser, url) {
   await page.close();
   return t;
 }
+
+/** Mira's Flow Blossom: the same beats and damage as the Inferno Dragon, with her own name, theme and sound. */
+export async function blossom(browser, url) {
+  const t = new Suite('blossom');
+  const page = await openGame(browser, url, t);
+  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { training: true, lab: true, hero: 'mira' }));
+  await waitForFight(page);
+  await installHooks(page);
+  await tap(page, '0', 100);
+  await place(page, 560, 650, 100);
+  await wait(page, 200);
+  const label = await fight(page, 'return s.hud.energyBars[0].label.text;');
+  t.check('Her full bar names her own ultimate', label === 'FLOW BLOSSOM  ·  R', label);
+  await page.evaluate(() => {
+    const { audio } = window.zaikora;
+    const play = audio.play.bind(audio);
+    window.__played = [];
+    audio.play = (id, o) => { window.__played.push(id); return play(id, o); };
+  });
+  await film(page, [at(28), at(118), at(122)]);
+  await tap(page, 'r', 0);
+  t.check('The close-up, the flower and the last hit all appear', await pictures(page, ['b1-closeup', 'b2-flower', 'b3-hit']));
+  await until(page, '!c');
+  await wait(page, 500);
+  const f = await film0(page);
+  const strikes = f.filter((x) => x.kind === 'strikes');
+  t.check('It takes as long and does as much as Kai\'s', strikes.length === 132 && strikes.every((x) => x.hp === (x.shot < 120 ? 100 : 68)), `${strikes.length} frames, ${f.at(-1).hp} left`);
+  const played = await page.evaluate(() => window.__played);
+  t.check('It blooms instead of roaring', played.includes('ultBloom') && !played.includes('ultRoar'));
+  await page.close();
+  return t;
+}

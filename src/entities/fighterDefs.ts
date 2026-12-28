@@ -194,6 +194,7 @@ export const KAI: FighterDef = {
 
 export const MIRA: FighterDef = {
   ...HERO_BASE,
+  ultimate: 'flowBlossom',
   id: 'mira',
   name: 'MIRA',
   style: 'The Harmonizer',

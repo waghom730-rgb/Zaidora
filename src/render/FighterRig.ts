@@ -327,7 +327,7 @@ export class FighterRig {
     const f = this.f;
     const m = f.move;
     const inWindow = f.state === 'attack' && m && f.moveFrame >= m.startup - 2 && f.moveFrame <= m.startup + m.active + 1;
-    const limb = f.cinematic ? cinematicLimb(f.cinematic.role === 'striker' ? f.cinematic.shot : 0) : inWindow && m ? STRIKE_LIMB[m.id] : null;
+    const limb = f.cinematic ? cinematicLimb(f.cinematic.role === 'striker' ? f.cinematic.shot : 0, f) : inWindow && m ? STRIKE_LIMB[m.id] : null;
     if (limb) {
       this.trail.push(this.toWorld(this[limb]));
       if (this.trail.length > (f.style?.id === 'capoeira' ? 11 : 7)) this.trail.shift();

@@ -41,6 +41,7 @@ export type Sfx =
   | 'ultStart'
   | 'ultFlurry'
   | 'ultRoar'
+  | 'ultBloom'
   | 'ultImpact'
   | 'denied'
   | 'ko'
@@ -483,6 +484,18 @@ export const SFX: Record<Sfx, SfxSpec> = {
       noise(c, o, t, { filter: 'bandpass', f0: 380, f1: 1500, q: 1.6, dur: 0.6, vol: 0.9, attack: 0.2 });
       noise(c, o, t + 0.4, { filter: 'bandpass', f0: 1500, f1: 260, q: 1.3, dur: 0.8, vol: 0.9, attack: 0.08, offset: 0.5 });
       noise(c, o, t + 0.1, { filter: 'highpass', f0: 4500, dur: 0.9, vol: 0.16, attack: 0.3, offset: 0.9 });
+    },
+    { max: 1, gapMs: 300 },
+  ),
+  // The blossom: bells climbing a five-note scale, a breath of air, and one deep note under them.
+  ultBloom: spec(
+    'game',
+    1.4,
+    0.8,
+    (c, o, t) => {
+      [0, 2, 4, 7, 9, 12].forEach((n, i) => bell(c, o, t + i * 0.07, 523 * 2 ** (n / 12), [1, 2.76], 0.9 - i * 0.06, 0.26));
+      for (const f of [131, 196, 262]) tone(c, o, t, { type: 'triangle', f0: f, f1: f, dur: 1.2, vol: 0.2, attack: 0.3 });
+      noise(c, o, t, { filter: 'bandpass', f0: 700, f1: 5200, q: 0.9, dur: 0.8, vol: 0.4, attack: 0.4 });
     },
     { max: 1, gapMs: 300 },
   ),

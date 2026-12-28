@@ -64,7 +64,7 @@ describe('style moves', () => {
     kaLead: [5, -2], kaReverse: [3, -4], kaFront: [1, -6], kaLunge: [0, -13], kaRound: ['KD', -11], kaDragon: ['KD', -17],
     caSlap: [4, -3], caCrescent: [2, -5], caArmada: [1, -11], caCompass: ['KD', -10], caWhirl: ['KD', -17],
     klPalm: [5, -2], klDouble: [4, -3], klHigh: [2, -6], klLunge: [-1, -13], klLeap: ['KD', -10], klSerpent: ['KD', -18],
-    infernoDragon: ['KD', -30],
+    infernoDragon: ['KD', -30], flowBlossom: ['KD', -30],
   };
   it('have the advantage the bible lists', () => {
     for (const [id, [hit, blocked]] of Object.entries(ADVANTAGE)) {
