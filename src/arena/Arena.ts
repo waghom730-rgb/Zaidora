@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { ARENAS, paintKalari, paintRoda, type ArenaId } from './arenas';
 
-export const ARENA_KEY = 'arena-sunset-dojo';
+const arenaKey = (id: ArenaId): string => `arena-${id}`;
 /** Painted above screen resolution so it stays sharp under the fight camera's zoom. */
 const ARENA_RES = 1.5;
 
@@ -59,13 +60,21 @@ function stoneLantern(ctx: CanvasRenderingContext2D, cx: number, baseY: number):
   ctx.fillRect(cx - 8, baseY - 82, 16, 16);
 }
 
-/** Paints the static stage background once into a canvas texture. */
-export function createArenaTexture(scene: Phaser.Scene): void {
-  if (scene.textures.exists(ARENA_KEY)) return;
-  const tex = scene.textures.createCanvas(ARENA_KEY, GAME_WIDTH * ARENA_RES, GAME_HEIGHT * ARENA_RES);
+/** Paints a stage background into a canvas texture, the first time that arena is needed. */
+export function createArenaTexture(scene: Phaser.Scene, id: ArenaId = 'dojo'): void {
+  if (scene.textures.exists(arenaKey(id))) return;
+  const tex = scene.textures.createCanvas(arenaKey(id), GAME_WIDTH * ARENA_RES, GAME_HEIGHT * ARENA_RES);
   if (!tex) return;
   const ctx = tex.getContext();
   ctx.scale(ARENA_RES, ARENA_RES);
+  if (id === 'kalari') paintKalari(ctx, seeded(21));
+  else if (id === 'roda') paintRoda(ctx, seeded(33));
+  else paintDojo(ctx);
+  tex.refresh();
+}
+
+/** The mountain dojo at sunset, Japan. */
+function paintDojo(ctx: CanvasRenderingContext2D): void {
   const W = GAME_WIDTH;
   const H = GAME_HEIGHT;
   const rand = seeded(7);
@@ -242,8 +251,6 @@ export function createArenaTexture(scene: Phaser.Scene): void {
   vg.addColorStop(1, 'rgba(8, 4, 16, 0.6)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, W, H);
-
-  tex.refresh();
 }
 
 /** Small generated textures used by particles and glows. */
@@ -285,23 +292,25 @@ export function createFxTextures(scene: Phaser.Scene): void {
   });
 }
 
-/** Adds the stage background, lantern glow and falling petals to a scene. */
+/** Adds a stage background, its flickering lights and what drifts on its air to a scene. */
 export class Arena {
-  constructor(scene: Phaser.Scene, layer?: Phaser.GameObjects.Layer) {
+  private readonly parts: Phaser.GameObjects.GameObject[] = [];
+
+  constructor(scene: Phaser.Scene, layer?: Phaser.GameObjects.Layer, id: ArenaId = 'dojo') {
+    const def = ARENAS[id];
+    createArenaTexture(scene, id);
     const track = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+      this.parts.push(o);
       layer?.add(o);
       return o;
     };
-    track(scene.add.image(0, 0, ARENA_KEY).setOrigin(0).setScale(1 / ARENA_RES).setDepth(DEPTH.bg));
+    track(scene.add.image(0, 0, arenaKey(id)).setOrigin(0).setScale(1 / ARENA_RES).setDepth(DEPTH.bg));
 
-    for (const [x, y] of [
-      [330, 474],
-      [1190, 474],
-    ] as const) {
+    for (const [x, y, tint, scale] of def.glows) {
       const glow = track(scene.add.image(x, y, 'glow'))
-        .setTint(0xffa040)
+        .setTint(tint)
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setScale(2.6)
+        .setScale(scale)
         .setAlpha(0.55)
         .setDepth(DEPTH.bg);
       scene.tweens.add({
@@ -314,6 +323,26 @@ export class Arena {
       });
     }
 
+    if (def.air !== 'petals') {
+      // Dawn motes hang and rise; the harbour breeze carries specks across.
+      const breeze = def.air === 'breeze';
+      track(
+        scene.add.particles(0, 0, 'dust', {
+          x: { min: -60, max: GAME_WIDTH + 60 },
+          y: { min: 200, max: 560 },
+          lifespan: 7000,
+          speedX: breeze ? { min: 25, max: 60 } : { min: -8, max: 8 },
+          speedY: breeze ? { min: -6, max: 6 } : { min: -16, max: -5 },
+          scale: { min: 0.1, max: 0.26 },
+          alpha: { values: [0, 0.6, 0] },
+          tint: breeze ? 0xfff0d0 : 0xffd98a,
+          frequency: 260,
+        }),
+      )
+        .setDepth(DEPTH.petals)
+        .fastForward(7000);
+      return;
+    }
     track(
       scene.add.particles(0, 0, 'petal', {
         x: { min: -100, max: GAME_WIDTH + 250 },
@@ -330,5 +359,14 @@ export class Arena {
     )
       .setDepth(DEPTH.petals)
       .fastForward(10000);
+  }
+
+  /** Removes it from its scene (to swap in another arena). */
+  destroy(): void {
+    for (const o of this.parts) {
+      o.scene?.tweens.killTweensOf(o);
+      o.destroy();
+    }
+    this.parts.length = 0;
   }
 }

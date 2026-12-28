@@ -4,7 +4,7 @@ A 2D anime martial arts fighting game built with **Phaser 3 + TypeScript + Vite*
 Full design: [docs/ZAIKORA_Game_Design_Bible.md](docs/ZAIKORA_Game_Design_Bible.md) — this
 repository is the early prototype of that game.
 
-A playable 1v1 browser fighting game: two original, fully animated fighters, one arena,
+A playable 1v1 browser fighting game: two original, fully animated fighters, three arenas,
 movement (walk, dash, run, evade), jumping (with flips), punches, kicks, heavy attacks,
 blocking, parries and counter hits, chain combos, knockdowns,
 health bars with fighter portraits, a round timer, best-of-3 rounds with a 3-2-1 countdown,
@@ -15,6 +15,19 @@ screens.
 | ------- | ---- | ----- |
 | **Kaen** — Blazing Fist | Crimson flame-spiked hair, white headband, open red gi with flame hem, taped fists | Bouncy boxer stance, fire hit effects |
 | **Yoru** — Silent Shadow | Silver ponytail, face mask, long purple scarf, indigo gi with crescent crest | Low composed stance, shadow-slash hit effects |
+
+| Arena | Where |
+| ----- | ----- |
+| **Sunset Dojo** | Mountain dojo, Japan |
+| **Dawn Kalari** | Red-earth training ground, Kerala, India |
+| **Harbour Roda** | Open-air circle, Bahia, Brazil |
+
+Choose one with W / S on character select; each Arcade Ladder stage has its own.
+
+**Training** (main menu) — no clock or knockouts, a move list of 11 trials that tick off as you land
+them, and the damage, startup and frame advantage of your last attack. `1` changes the dummy (stands,
+blocks, jumps, attacks, fights back), `2` switches endless energy, `R` resets, `Tab` hides the list.
+Nothing done here counts toward records or rewards.
 
 ## Run it
 
@@ -60,7 +73,7 @@ Other scripts: `npm run build`, `npm run preview`, `npm run typecheck`, `npm tes
   skills (Second Wind, Iron Guard, Parry Master, Finisher, Counter Instinct).
 - **Profile** — level, ladder record, upgrades, skills, inventory, and habits: win rate,
   favourite fighter and move, parries, blocks, specials, play time, sessions, day streaks,
-  recent matches.
+  recent matches. `Tab` shows 14 **achievements**, worked out from the same records.
 
 The rules live in one place, `shared/progression.js`, used by both the server and the game.
 For logged-in players the **server applies them** (the game reports what happened; the server
@@ -200,6 +213,7 @@ src/
 ├── systems/
 │   ├── InputManager.ts      Keyboard → FighterInput
 │   ├── EnemyAI.ts           CPU opponent (easy / normal / hard profiles, fighter styles)
+│   ├── Training.ts          Practice dummy, trials and frame readout
 │   ├── PlayerReads.ts       The CPU's memory of the player's visible habits during a match
 │   ├── AudioManager.ts      All sound: mix, volumes, scene music, autoplay, duplicate protection
 │   └── audio/               synth.ts (instruments), sfx.ts (effects), music.ts (tracks + sequencer)
@@ -209,9 +223,11 @@ src/
 │   ├── animations.ts        Keyframe clips: stances, walks, attacks, reactions, intros, victories
 │   ├── poses.ts             Pose type and blending helpers
 │   └── Rope.ts              Verlet rope for hair and cloth
-├── arena/Arena.ts           Sunset dojo background, lantern glow, cherry petals
+├── arena/
+│   ├── Arena.ts             Shows an arena: background, lights, petals or dust; paints the dojo
+│   └── arenas.ts            The three arenas, the ladder's order, and the kalari and roda paintings
 ├── effects/Effects.ts       Hit sparks, fire / shadow styles, block flashes, dust, auras
-└── ui/                      HUD (portraits, countdown banner), health bars, sound settings panel, text styles
+└── ui/                      HUD (portraits, countdown banner), health bars, sound settings and training panels, text styles
 tests/
 ├── sim.ts                   Headless match simulation (same step order as FightScene)
 ├── combat.test.ts           Chains, no-infinite checks, heavies, parry, dash / run / evade
@@ -239,6 +255,10 @@ set `CHROME_PATH` to use another Chromium). It starts its own dev server and che
 - **stability** — seven matches in a row without leaking listeners, projectiles, objects or
   textures (change fighter shows the VS screen, rematch skips it); pause and timer; focus loss; double-KO and equal-health draws.
 
+- **training** — arena choice, practice mode and its keys, trials saved, nothing ends on a knockout,
+  and achievements on the results and profile screens.
+- **progression**, **audio**, **cpu** — accounts and saves, sound, and the CPU in a real fight.
+
 Run one suite with e.g. `npm run test:browser -- specials`, or point at a running server with
 `BASE_URL=http://localhost:5173 npm run test:browser`.
 
@@ -250,5 +270,5 @@ Run one suite with e.g. `npm run test:browser -- specials`, or point at a runnin
    more specials per discipline
 4. **Enemy intelligence** — ~~reaction jitter, evades, dash-ins, heavy punishes, fireball
    parries, spacing, reading the player's patterns~~ ✅ (see [docs/SMART_CPU.md](docs/SMART_CPU.md))
-5. **Complete game** — ~~character select~~ ✅, ~~VS screen, countdown, HUD portraits~~ ✅, ~~character art & animation~~ ✅, more fighters,
-   more arenas, story mode, ~~music and sound~~ ✅, progression
+5. **Complete game** — ~~character select~~ ✅, ~~VS screen, countdown, HUD portraits~~ ✅, ~~character art & animation~~ ✅, ~~three arenas, training mode, achievements,
+   music and sound, progression~~ ✅ (see [docs/PHASE2_CONTENT.md](docs/PHASE2_CONTENT.md)), more fighters, story mode

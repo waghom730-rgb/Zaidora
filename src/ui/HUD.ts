@@ -145,6 +145,8 @@ export class HUD {
   private readonly guardBars: Phaser.GameObjects.Graphics;
   private readonly guard: [number, number] = [1, 1];
   private guardPulse = 0;
+  private practice = false;
+  private readonly cpuText: Phaser.GameObjects.Text;
   readonly portraits: [Portrait, Portrait];
   private readonly healthShown: [number, number] = [1, 1];
   private readonly timerText: Phaser.GameObjects.Text;
@@ -191,7 +193,7 @@ export class HUD {
     text(COL_X + 4, 70, p1.name, textStyle(26, p1.uiColor)).setDepth(d);
     text(COL_X + 4, 104, `${p1.style.toUpperCase()} · YOU`, textStyle(12, '#ffffff', { strokeRatio: 0.25 })).setDepth(d);
     text(GAME_WIDTH - COL_X - 4, 70, p2.name, textStyle(26, p2.uiColor)).setOrigin(1, 0).setDepth(d);
-    text(
+    this.cpuText = text(
       GAME_WIDTH - COL_X - 4,
       104,
       `${p2.style.toUpperCase()} · CPU ${difficulty.toUpperCase()}`,
@@ -307,6 +309,7 @@ export class HUD {
   }
 
   setTime(seconds: number): void {
+    if (this.practice) return;
     this.timerText.setText(String(Math.max(0, seconds)).padStart(2, '0'));
     this.timerText.setColor(seconds <= 10 ? '#ff5a4a' : '#ffffff');
     if (seconds <= 10 && seconds > 0) {
@@ -320,8 +323,16 @@ export class HUD {
     this.subtitle.setText(label);
   }
 
+  /** Training: no rounds and no clock. */
+  setPractice(): void {
+    this.practice = true;
+    this.timerText.setText('∞');
+    this.winMarks.setVisible(false);
+    this.cpuText.setText('PRACTICE DUMMY');
+  }
+
   setRound(round: number): void {
-    this.roundText.setText(`ROUND ${round}`);
+    this.roundText.setText(this.practice ? 'TRAINING' : `ROUND ${round}`);
   }
 
   setWins(p1: number, p2: number): void {

@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import { Arena } from '../arena/Arena';
+import { LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import { CombatManager, type HitEvent } from '../combat/CombatManager';
 import { ENERGY_RULES, EnergyManager } from '../combat/EnergyManager';
 import { MOVES } from '../combat/moves';
 import type { Projectile } from '../combat/Projectile';
-import { EMPTY_INPUT } from '../combat/types';
+import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import {
   DEPTH,
   GAME_HEIGHT,
@@ -27,9 +28,11 @@ import { audio } from '../systems/AudioManager';
 import { hurtSfx, impactSfx, swingSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
 import { InputManager, onKeyPress } from '../systems/InputManager';
+import { DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode } from '../systems/Training';
 import { profile } from '../services/profile';
 import { AudioPanel } from '../ui/AudioPanel';
 import { HUD } from '../ui/HUD';
+import { TrainingPanel } from '../ui/TrainingPanel';
 import { textStyle } from '../ui/textStyles';
 import type { ResultData } from './ResultScene';
 
@@ -38,7 +41,27 @@ export interface FightData {
   player?: FighterId;
   /** 'ladder' fights the player's current Arcade Ladder stage; 'versus' is free play. */
   mode?: Mode;
+  /** Where to fight (the ladder picks its own). */
+  arena?: ArenaId;
+  /** Practice: no rounds, timer, rewards or knockouts. */
+  training?: boolean;
 }
+
+/** Everything training mode adds to a fight. */
+interface TrainingState {
+  dummy: DummyMode;
+  fullEnergy: boolean;
+  steps: number;
+  /** Steps since each fighter last took a hit; health refills after a pause. */
+  calm: [number, number];
+  tracker: TrialTracker;
+  meter: FrameMeter;
+  store: TrialStore;
+  panel: TrainingPanel;
+}
+
+/** Training: health comes back this long after the last hit. */
+const REFILL_AFTER = 70;
 
 /** What the player did this match — saved as habits and used for rewards. */
 interface Telemetry {
@@ -123,6 +146,9 @@ export class FightScene extends Phaser.Scene {
   private showBoxes = false;
   private mode: Mode = 'versus';
   private stage = 0;
+  private arenaId: ArenaId = 'dojo';
+  private wantsTraining = false;
+  private training: TrainingState | null = null;
   private stats: Telemetry = newTelemetry();
   private lastMoveSerial = -1;
   private secondWindUsed: [boolean, boolean] = [false, false];
@@ -139,6 +165,9 @@ export class FightScene extends Phaser.Scene {
     this.stage = this.mode === 'ladder' ? profile.save.ladder.stage : 0;
     this.difficulty = this.mode === 'ladder' ? LADDER[this.stage].difficulty : (data.difficulty ?? 'normal');
     this.playerId = data.player ?? 'kaen';
+    this.arenaId = this.mode === 'ladder' ? LADDER_ARENAS[this.stage] : (data.arena ?? 'dojo');
+    this.wantsTraining = data.training === true;
+    this.training = null;
     this.lastMoveSerial = -1;
     this.accumulator = 0;
     this.hitstop = 0;
@@ -160,7 +189,7 @@ export class FightScene extends Phaser.Scene {
     cam.ignore(this.ui);
     uiCam.ignore(this.world);
 
-    new Arena(this, this.world);
+    new Arena(this, this.world, this.arenaId);
     this.shadows = this.addWorld(this.add.graphics().setDepth(DEPTH.shadow));
 
     const p1Def = withOutfit(FIGHTERS[this.playerId], profile.outfit(this.playerId));
@@ -168,7 +197,8 @@ export class FightScene extends Phaser.Scene {
     this.p1 = new Fighter(p1Def, START_X[0], 1);
     this.p2 = new Fighter(p2Def, START_X[1], -1);
     // Upgrades, skills and queued items for the player; tougher CPUs further up the ladder.
-    this.p1.mods = profile.mods();
+    // (Training uses plain stats, so what you practise matches the listed frame data.)
+    this.p1.mods = this.wantsTraining ? { ...BASE_MODS } : profile.mods();
     this.p2.mods = this.mode === 'ladder' ? ladderCpuMods(this.stage) : { ...BASE_MODS };
     this.p1.opponent = this.p2;
     this.p2.opponent = this.p1;
@@ -190,6 +220,7 @@ export class FightScene extends Phaser.Scene {
       const s = LADDER[this.stage];
       this.hud.setSubtitle(`${s.boss ? 'FINAL BOSS' : `STAGE ${this.stage + 1}/${LADDER.length}`} · ${s.name.toUpperCase()}`);
     }
+    if (this.wantsTraining) this.startTraining();
     // Energy Tonic: a head start for this match only.
     this.energy.add(this.p1, this.p1.mods.matchStartEnergy);
 
@@ -255,7 +286,7 @@ export class FightScene extends Phaser.Scene {
     }
     if (this.slowMo > 0) this.slowMo--;
 
-    this.p2.setInput(live ? this.ai.getInput() : EMPTY_INPUT);
+    this.p2.setInput(live ? this.opponentInput() : EMPTY_INPUT);
     this.p1.update();
     this.p2.update();
     this.trackPlayerMoves();
@@ -263,6 +294,7 @@ export class FightScene extends Phaser.Scene {
     this.combat.separate();
     this.combat.constrainSeparation(MAX_SEPARATION);
     for (const hit of this.combat.resolveAttacks()) this.onHit(hit);
+    if (this.training) this.stepTraining(this.training);
     this.checkSecondWind();
     this.drainEvents(this.p1);
     this.drainEvents(this.p2);
@@ -336,6 +368,7 @@ export class FightScene extends Phaser.Scene {
     const defenderIndex = attackerIndex === 0 ? 1 : 0;
     this.lastDefender = h.defender;
     this.energy.onHit(h);
+    if (this.training) this.trainingHit(this.training, h);
     if (h.defender === this.p1 && h.parried) this.stats.parries++;
     else if (h.defender === this.p1 && h.blocked) this.stats.blocks++;
     else if (h.defender === this.p1) this.stats.damageTaken += h.damage;
@@ -447,7 +480,7 @@ export class FightScene extends Phaser.Scene {
   private startRound(): void {
     this.p1.resetForRound(START_X[0], 1);
     this.p2.resetForRound(START_X[1], -1);
-    if (this.round === 1) {
+    if (this.round === 1 && !this.training) {
       this.p1.setState('intro');
       this.p2.setState('intro');
     }
@@ -481,6 +514,11 @@ export class FightScene extends Phaser.Scene {
   private updatePhase(): void {
     this.phaseTimer++;
     const t = this.phaseTimer;
+    if (this.training) {
+      // Straight into practice: no countdown and no clock.
+      if (this.phase === 'intro' && t >= 20) this.phase = 'fight';
+      return;
+    }
     switch (this.phase) {
       case 'intro': {
         const offset = this.round === 1 ? INTRO_FRAMES : 0;
@@ -630,6 +668,7 @@ export class FightScene extends Phaser.Scene {
       mode: this.mode,
       difficulty: this.difficulty,
       player: this.playerId,
+      arena: this.arenaId,
       wins: [w1, w2],
       maxCombo: st.maxCombo,
       damageDealt: st.damageDealt,
@@ -665,12 +704,91 @@ export class FightScene extends Phaser.Scene {
     });
   }
 
+  // ------------------------------------------------------------------ training
+
+  private startTraining(): void {
+    const store = new TrialStore(profile.username || 'Guest', window.localStorage);
+    const tracker = new TrialTracker(this.p1, store.load(this.playerId));
+    const panel = new TrainingPanel(this, this.ui, tracker);
+    this.training = { dummy: 'stand', fullEnergy: true, steps: 0, calm: [999, 999], tracker, meter: new FrameMeter(this.p1, this.p2), store, panel };
+    this.hud.setPractice();
+    this.refreshTraining();
+    // Tab would move the browser's focus.
+    this.input.keyboard?.addCapture('TAB');
+  }
+
+  private opponentInput(): FighterInput {
+    const tr = this.training;
+    return tr && tr.dummy !== 'cpu' ? dummyInput(tr.dummy, this.p2, this.p1, tr.steps) : this.ai.getInput();
+  }
+
+  private stepTraining(tr: TrainingState): void {
+    tr.steps++;
+    tr.meter.step();
+    ([this.p1, this.p2] as const).forEach((f, i) => {
+      if (tr.fullEnergy) this.energy.add(f, ENERGY_RULES.max);
+      const full = f.hp >= f.mods.maxHp;
+      // Nobody is knocked out here: health comes back at zero, or after a moment without being hit.
+      if (++tr.calm[i] < REFILL_AFTER && f.hp > 0) return;
+      if (full) return;
+      f.hp = f.mods.maxHp;
+      this.hud.setHealth(i as 0 | 1, 1);
+    });
+    tr.panel.setReadout(tr.meter.last);
+  }
+
+  private trainingHit(tr: TrainingState, h: HitEvent): void {
+    tr.calm[h.defender === this.p1 ? 0 : 1] = 0;
+    tr.meter.onHit(h);
+    const fresh = tr.tracker.onHit(h);
+    if (!fresh.length) return;
+    tr.store.save(this.playerId, tr.tracker.done);
+    audio.play('roundWin');
+    this.hud.announce(tr.tracker.complete ? 'ALL TRIALS CLEAR!' : fresh[0].name.toUpperCase(), { color: '#7dffb0', size: 54, hold: 700 });
+    this.refreshTraining();
+  }
+
+  private refreshTraining(): void {
+    const tr = this.training;
+    if (tr) tr.panel.refresh(tr.dummy, tr.fullEnergy);
+  }
+
+  /** 1 dummy, 2 energy, R reset, Tab move list. Returns true if the key was used. */
+  private trainingKey(code: string): boolean {
+    const tr = this.training;
+    if (!tr || this.paused) return false;
+    switch (code) {
+      case 'Digit1':
+        tr.dummy = DUMMY_MODES[(DUMMY_MODES.indexOf(tr.dummy) + 1) % DUMMY_MODES.length];
+        tr.steps = 0;
+        this.ai.reset();
+        break;
+      case 'Digit2':
+        tr.fullEnergy = !tr.fullEnergy;
+        if (!tr.fullEnergy) for (const f of [this.p1, this.p2]) this.energy.add(f, -ENERGY_RULES.max);
+        break;
+      case 'KeyR':
+        this.startRound();
+        this.phase = 'fight';
+        break;
+      case 'Tab':
+        tr.panel.toggle();
+        break;
+      default:
+        return false;
+    }
+    audio.play('select');
+    this.refreshTraining();
+    return true;
+  }
+
   // ------------------------------------------------------------------ pause & debug
 
   private onKey(e: KeyboardEvent): void {
     audio.unlock();
     // Paused: the sound settings take the arrow/WASD keys. (M, sound on/off, works everywhere.)
     if (this.paused && this.pausePanel.handleKey(e.code)) return;
+    if (this.trainingKey(e.code)) return;
     switch (e.code) {
       case 'Escape':
         if (this.phase !== 'matchOver') this.setPaused(!this.paused);

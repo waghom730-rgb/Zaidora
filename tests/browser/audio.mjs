@@ -202,7 +202,7 @@ export async function run(browser, url) {
   t.check('…and showing it again resumes', back);
 
   // ------------------------------------------------------------ sound menu and persistence
-  for (let i = 0; i < 5; i++) await tap(page, 'ArrowDown', 60); // SOUND
+  for (let i = 0; i < 6; i++) await tap(page, 'ArrowDown', 60); // SOUND
   await tap(page, 'Enter', 250);
   const open = await page.evaluate(() => window.game.scene.getScene('MenuScene').soundLayer.visible);
   await tap(page, 'ArrowLeft', 120); // master 90 → 80
@@ -230,7 +230,7 @@ export async function run(browser, url) {
   await tap(page, 'm', 500);
   d = await dbg(page);
   t.check('M turns sound back on from the menu', d.settings.muted === false && d.state === 'running' && d.track === 'menu', `${d.state}, ${d.track}`);
-  const label = await page.evaluate(() => window.game.scene.getScene('MenuScene').items[5].text);
+  const label = await page.evaluate(() => window.game.scene.getScene('MenuScene').items[6].text);
   t.check('the SOUND menu item shows the level', label.includes('80%'), label);
 
   // M twice in quick succession: a suspend still in flight mustn't leave the game silent.

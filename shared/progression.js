@@ -481,3 +481,37 @@ export function summarizeHabits(stats) {
     avgMatchSec: stats.matches ? Math.round(stats.playTimeSec / stats.matches) : 0,
   };
 }
+
+// ------------------------------------------------------------------ achievements
+
+const wins = (group, key) => (s) => s.stats[group][key].wins;
+const stat = (key) => (s) => s.stats[key];
+
+/**
+ * Goals worked out from the save's own records, so they need no extra storage, count what a
+ * player has already done, and can't be claimed: only recorded matches move them.
+ */
+export const ACHIEVEMENTS = [
+  { id: 'firstWin', name: 'First Victory', desc: 'Win a match', goal: 1, value: stat('wins') },
+  { id: 'veteran', name: 'Seasoned', desc: 'Win 25 matches', goal: 25, value: stat('wins') },
+  { id: 'kaen', name: 'Burning Heart', desc: 'Win 10 matches as Kaen', goal: 10, value: wins('byFighter', 'kaen') },
+  { id: 'yoru', name: 'Out of the Dark', desc: 'Win 10 matches as Yoru', goal: 10, value: wins('byFighter', 'yoru') },
+  { id: 'hard', name: 'No Mercy', desc: 'Beat a Hard opponent', goal: 1, value: wins('byDifficulty', 'hard') },
+  { id: 'hardTen', name: 'Unbroken', desc: 'Beat Hard opponents 10 times', goal: 10, value: wins('byDifficulty', 'hard') },
+  { id: 'perfect', name: 'Untouched', desc: 'Win a round without losing health', goal: 1, value: stat('perfectRounds') },
+  { id: 'parry', name: 'Turn the Blade', desc: 'Parry 25 attacks', goal: 25, value: stat('parries') },
+  { id: 'special', name: 'Inner Fire', desc: 'Use 50 specials', goal: 50, value: stat('specials') },
+  { id: 'combo', name: 'Four in a Row', desc: 'Land a 4-hit combo', goal: 4, value: stat('maxCombo') },
+  { id: 'ladderHalf', name: 'Halfway Up', desc: 'Reach ladder stage 6', goal: 5, value: (s) => (s.ladder.clears ? 5 : s.ladder.best) },
+  { id: 'ladderClear', name: 'Master of the Arena', desc: 'Clear the Arcade Ladder', goal: 1, value: (s) => s.ladder.clears },
+  { id: 'level', name: 'Black Belt', desc: 'Reach level 10', goal: 10, value: (s) => s.level },
+  { id: 'streak', name: 'Daily Discipline', desc: 'Play 5 days in a row', goal: 5, value: stat('bestStreak') },
+];
+
+/** Every achievement with the save's progress toward it. */
+export function achievements(save) {
+  return ACHIEVEMENTS.map(({ id, name, desc, goal, value }) => {
+    const progress = Math.min(goal, value(save));
+    return { id, name, desc, goal, progress, done: progress >= goal };
+  });
+}

@@ -1,0 +1,179 @@
+// Training mode's rules: the practice dummy, the move-list trials and the frame readout.
+// No Phaser code, so all of it is tested headlessly.
+import type { HitEvent } from '../combat/CombatManager';
+import { MOVES, type MoveId } from '../combat/moves';
+import { EMPTY_INPUT, type FighterInput } from '../combat/types';
+import type { Fighter } from '../entities/Fighter';
+import type { FighterDef, FighterId } from '../entities/fighterDefs';
+
+// ------------------------------------------------------------------ dummy
+
+export const DUMMY_MODES = ['stand', 'block', 'jump', 'attack', 'cpu'] as const;
+export type DummyMode = (typeof DUMMY_MODES)[number];
+export const DUMMY_LABEL: Record<DummyMode, string> = {
+  stand: 'STANDS',
+  block: 'BLOCKS',
+  jump: 'JUMPS',
+  attack: 'ATTACKS',
+  cpu: 'FIGHTS BACK',
+};
+
+/** Steps between the attacking dummy's punches: slow and steady, so parries can be practised. */
+const ATTACK_EVERY = 100;
+
+/** Input for the practice dummy ('cpu' is handled by the real AI, not here). */
+export function dummyInput(mode: DummyMode, me: Fighter, op: Fighter, t: number): FighterInput {
+  const input = { ...EMPTY_INPUT };
+  if (mode === 'block') input.block = true;
+  else if (mode === 'jump') input.up = t % 70 === 0;
+  else if (mode === 'attack') {
+    const dist = Math.abs(op.x - me.x);
+    if (dist > 118) input[op.x > me.x ? 'right' : 'left'] = true;
+    else if (t % ATTACK_EVERY === 0) input[(t / ATTACK_EVERY) % 2 ? 'heavy' : 'punch'] = true;
+  }
+  return input;
+}
+
+// ------------------------------------------------------------------ trials
+
+export interface Trial {
+  id: string;
+  name: string;
+  keys: string;
+  /** The exact combo to land, first hit to last. */
+  route?: readonly MoveId[];
+  /** Or any single event. */
+  event?: 'parry' | 'counter' | 'guardBreak';
+}
+
+export function trialsFor(def: FighterDef): Trial[] {
+  const heavy = MOVES[def.heavy].name;
+  return [
+    { id: 'jjk', name: 'Knockdown string', keys: 'J  J  K', route: ['jab', 'cross', 'roundhouse'] },
+    { id: 'jju', name: `Into ${heavy}`, keys: 'J  J  U', route: ['jab', 'cross', def.heavy] },
+    { id: 'jk', name: 'Quick knockdown', keys: 'J  K', route: ['jab', 'roundhouse'] },
+    { id: 'kk', name: 'Double kick', keys: 'K  K', route: ['frontKick', 'roundhouse'] },
+    { id: 'ku', name: `Kick into ${heavy}`, keys: 'K  U', route: ['frontKick', def.heavy] },
+    { id: 'air', name: 'Jump-in kick', keys: 'W, then K', route: ['airKick'] },
+    { id: 'special', name: def.specialName, keys: 'L', route: [def.special] },
+    { id: 'jjul', name: 'Full combo', keys: 'J  J  U  L', route: ['jab', 'cross', def.heavy, def.special] },
+    { id: 'break', name: 'Break a guard', keys: 'hit a blocker', event: 'guardBreak' },
+    { id: 'parry', name: 'Parry', keys: 'tap S on impact', event: 'parry' },
+    { id: 'counter', name: 'Counter hit', keys: 'hit an attacker', event: 'counter' },
+  ];
+}
+
+/** Watches the player's hits and marks trials as they are really performed. */
+export class TrialTracker {
+  readonly trials: Trial[];
+  readonly done: Set<string>;
+  private chain: MoveId[] = [];
+
+  constructor(
+    private readonly player: Fighter,
+    done: Iterable<string> = [],
+  ) {
+    this.trials = trialsFor(player.def);
+    const known = new Set(this.trials.map((t) => t.id));
+    this.done = new Set([...done].filter((id) => known.has(id)));
+  }
+
+  get complete(): boolean {
+    return this.done.size === this.trials.length;
+  }
+
+  /** Feed every hit. Returns the trials it completed for the first time. */
+  onHit(h: HitEvent): Trial[] {
+    const mine = h.attacker === this.player;
+    const events = new Set<string>();
+    if (!mine && h.parried) events.add('parry');
+    if (mine) {
+      if (h.guardBreak) events.add('guardBreak');
+      if (h.counter) events.add('counter');
+      if (h.blocked) this.chain = [];
+      else this.chain = h.combo > 1 ? [...this.chain, h.move.id] : [h.move.id];
+    }
+    const landed = mine && !h.blocked ? this.chain.join() : '';
+    const fresh = this.trials.filter((t) => !this.done.has(t.id) && (t.route ? t.route.join() === landed : !!t.event && events.has(t.event)));
+    for (const t of fresh) this.done.add(t.id);
+    return fresh;
+  }
+}
+
+/** Which trials each fighter has finished, kept on this device per player name. */
+export class TrialStore {
+  constructor(
+    private readonly user: string,
+    private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null,
+  ) {}
+
+  private key(id: FighterId): string {
+    return `zaikora.trials.${this.user}.${id}`;
+  }
+
+  load(id: FighterId): string[] {
+    try {
+      const v: unknown = JSON.parse(this.storage?.getItem(this.key(id)) ?? '[]');
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  save(id: FighterId, done: Iterable<string>): void {
+    try {
+      this.storage?.setItem(this.key(id), JSON.stringify([...done]));
+    } catch {
+      // storage blocked: progress lasts for this visit
+    }
+  }
+}
+
+// ------------------------------------------------------------------ frame readout
+
+export interface Readout {
+  move: string;
+  startup: number;
+  damage: number;
+  result: 'hit' | 'blocked' | 'parried' | 'guard break';
+  /** Steps the player can act before the dummy (negative = the dummy acts first); null until known, or for knockdowns. */
+  advantage: number | null;
+}
+
+/** Measures the player's last attack: what it did, and who could move first afterwards. */
+export class FrameMeter {
+  last: Readout | null = null;
+  private t = 0;
+  private freeMe = -1;
+  private freeOp = -1;
+
+  constructor(
+    private readonly me: Fighter,
+    private readonly op: Fighter,
+  ) {}
+
+  onHit(h: HitEvent): void {
+    if (h.attacker !== this.me) return;
+    this.last = {
+      move: h.move.name,
+      startup: h.move.startup,
+      damage: h.damage,
+      result: h.parried ? 'parried' : h.guardBreak ? 'guard break' : h.blocked ? 'blocked' : 'hit',
+      advantage: null,
+    };
+    this.t = 0;
+    this.freeMe = this.freeOp = -1;
+  }
+
+  /** Call once per simulated step, after hits are resolved. */
+  step(): void {
+    if (!this.last || this.last.advantage !== null || ++this.t > 90) return;
+    if (this.op.state === 'knockdown') {
+      this.t = 91; // a knockdown resets the exchange
+      return;
+    }
+    if (this.freeMe < 0 && this.me.isActionable()) this.freeMe = this.t;
+    if (this.freeOp < 0 && this.op.isActionable()) this.freeOp = this.t;
+    if (this.freeMe >= 0 && this.freeOp >= 0) this.last.advantage = this.freeOp - this.freeMe;
+  }
+}

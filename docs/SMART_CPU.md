@@ -108,4 +108,4 @@ Ryzen 3 / 8 GB laptop.
 
 ## 9. Recommended next task
 
-Done: the guard break. Next: Phase 2 content, and the laptop performance check.
+Done: the guard break. Next: Phase 2 content ([PHASE2_CONTENT.md](PHASE2_CONTENT.md)), and the laptop performance check.

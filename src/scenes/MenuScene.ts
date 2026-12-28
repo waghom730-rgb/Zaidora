@@ -12,8 +12,8 @@ import { Showcase } from './showcase';
 
 const CX = GAME_WIDTH / 2;
 
-type ItemId = 'ladder' | 'versus' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'logout';
-const ITEMS: ItemId[] = ['ladder', 'versus', 'dojo', 'profile', 'difficulty', 'sound', 'logout'];
+type ItemId = 'ladder' | 'versus' | 'training' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'logout';
+const ITEMS: ItemId[] = ['ladder', 'versus', 'training', 'dojo', 'profile', 'difficulty', 'sound', 'logout'];
 
 export class MenuScene extends Phaser.Scene {
   private selected = 0;
@@ -61,7 +61,7 @@ export class MenuScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(DEPTH.hud);
 
-    this.items = ITEMS.map((_, i) => this.add.text(CX, 232 + i * 42, '', textStyle(28)).setOrigin(0.5).setDepth(DEPTH.hud));
+    this.items = ITEMS.map((_, i) => this.add.text(CX, 226 + i * 38, '', textStyle(27)).setOrigin(0.5).setDepth(DEPTH.hud));
     this.cursor = this.add.text(0, 0, '▶', textStyle(24, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
     this.tweens.add({ targets: this.cursor, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
     this.hint = this.add.text(CX, 525, '', textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
@@ -116,6 +116,8 @@ export class MenuScene extends Phaser.Scene {
         return `ARCADE LADDER  ·  STAGE ${L.stage + 1}/${LADDER.length}`;
       case 'versus':
         return 'VERSUS CPU';
+      case 'training':
+        return 'TRAINING';
       case 'dojo':
         return 'DOJO';
       case 'profile':
@@ -136,10 +138,12 @@ export class MenuScene extends Phaser.Scene {
         return `10 fights, harder each stage. Lose and you restart from your checkpoint (stage ${L.checkpoint + 1}).${L.clears ? `  Cleared ${L.clears}×.` : ''}`;
       case 'versus':
         return 'Free fight against the CPU at the chosen difficulty — earns coins and XP.';
+      case 'training':
+        return 'Practise every move and combo on a dummy, with live frame data. No timer, no knockouts.';
       case 'dojo':
         return 'Spend coins on upgrades and items, skill points on skills, and change outfits.';
       case 'profile':
-        return 'Your level, records and fighting habits.';
+        return 'Your level, records, fighting habits and achievements.';
       case 'difficulty':
         return 'CPU strength for Versus matches (the ladder sets its own).';
       case 'sound':
@@ -207,6 +211,8 @@ export class MenuScene extends Phaser.Scene {
         return this.go('CharacterSelectScene', { mode: 'ladder' });
       case 'versus':
         return this.go('CharacterSelectScene', { mode: 'versus', difficulty: this.difficulty });
+      case 'training':
+        return this.go('CharacterSelectScene', { mode: 'versus', training: true });
       case 'dojo':
         return this.go('DojoScene', { back: 'MenuScene' });
       case 'profile':

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { ITEMS, LADDER, type MatchReport, type Mode, type Rewards } from '../../shared/progression.js';
+import { ITEMS, LADDER, achievements, type MatchReport, type Mode, type Rewards } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
+import type { ArenaId } from '../arena/arenas';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y, type Difficulty } from '../config';
 import { Effects } from '../effects/Effects';
 import { FIGHTERS, opponentOf, withOutfit, type FighterId } from '../entities/fighterDefs';
@@ -15,6 +16,7 @@ export interface ResultData {
   mode: Mode;
   difficulty: Difficulty;
   player: FighterId;
+  arena: ArenaId;
   wins: [number, number];
   maxCombo: number;
   damageDealt: number;
@@ -46,7 +48,7 @@ export class ResultScene extends Phaser.Scene {
     const r = this.result;
     const playerDef = withOutfit(FIGHTERS[r.player], profile.outfit(r.player));
     const cpuDef = FIGHTERS[opponentOf(r.player)];
-    new Arena(this);
+    new Arena(this, undefined, r.arena);
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x07040f, 0.6).setOrigin(0).setDepth(DEPTH.dim);
     this.showcase = new Showcase(this, this.add.graphics().setDepth(DEPTH.shadow));
     const fx = new Effects(this);
@@ -98,11 +100,15 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private async saveMatch(): Promise<void> {
+    const before = achievements(profile.save);
     const res = await profile.reportMatch(this.result.report);
     if (!this.scene.isActive()) return;
     this.saved = true;
     const lines: string[] = [];
     if (res.rewards) lines.push(...describeRewards(res.rewards));
+    const had = new Set(before.filter((a) => a.done).map((a) => a.id));
+    const earned = achievements(profile.save).filter((a) => a.done && !had.has(a.id));
+    if (earned.length) lines.push(`★ Achievement${earned.length > 1 ? 's' : ''}: ${earned.map((a) => a.name).join(', ')}`);
     if (!res.ok) lines.push(`⚠ ${res.error}`);
     this.rewardText.setText(lines.join('\n'));
     if (!res.ok) this.rewardText.setColor('#ffb0b0');
@@ -132,10 +138,10 @@ export class ResultScene extends Phaser.Scene {
   private onKey(e: KeyboardEvent): void {
     audio.unlock();
     if (this.leaving || !this.saved) return;
-    const { difficulty, player, mode } = this.result;
+    const { difficulty, player, mode, arena } = this.result;
     // A versus rematch goes straight back in; every ladder fight is a new stage, so it gets its VS screen.
-    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ') this.leave(mode === 'ladder' ? 'VersusScene' : 'FightScene', { difficulty, player, mode });
-    else if (e.code === 'KeyC') this.leave('CharacterSelectScene', { difficulty, player, mode });
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ') this.leave(mode === 'ladder' ? 'VersusScene' : 'FightScene', { difficulty, player, mode, arena });
+    else if (e.code === 'KeyC') this.leave('CharacterSelectScene', { difficulty, player, mode, arena });
     else if (e.code === 'KeyD') this.leave('DojoScene', { back: 'MenuScene' });
     else if (e.code === 'Escape') this.leave('MenuScene', {}, 'back');
   }

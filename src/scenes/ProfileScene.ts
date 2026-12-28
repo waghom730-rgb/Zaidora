@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ITEMS, LADDER, SKILLS, UPGRADES, summarizeHabits, xpToNext, type UpgradeId } from '../../shared/progression.js';
+import { ITEMS, LADDER, SKILLS, UPGRADES, achievements, summarizeHabits, xpToNext, type UpgradeId } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { FIGHTERS, type FighterId } from '../entities/fighterDefs';
@@ -18,11 +18,15 @@ const moveName = (id: string | null) => (id ? MOVES[id as MoveId]?.name ?? id : 
 
 /** Progress, records and fighting habits, plus the most recent matches. */
 export class ProfileScene extends Phaser.Scene {
+  private records: Phaser.GameObjects.Text[] = [];
+  private awards!: Phaser.GameObjects.Container;
+
   constructor() {
     super('ProfileScene');
   }
 
   create(): void {
+    this.records = [];
     const s = profile.save;
     const st = s.stats;
     const h = summarizeHabits(st);
@@ -80,23 +84,57 @@ export class ProfileScene extends Phaser.Scene {
       );
     });
 
-    this.add.text(CX, 690, 'ESC  back', textStyle(16, '#ffffff', { italic: false })).setOrigin(0.5, 1).setAlpha(0.8).setDepth(DEPTH.hud);
+    this.awards = this.buildAwards();
+    this.add.text(CX, 690, 'TAB  records / achievements      ESC  back', textStyle(16, '#ffffff', { italic: false })).setOrigin(0.5, 1).setAlpha(0.8).setDepth(DEPTH.hud);
     onKeyPress(this, (e) => {
       audio.unlock();
-      if (e.code === 'Escape' || e.code === 'Enter') {
+      if (e.code === 'Tab') {
+        const show = !this.awards.visible;
+        this.awards.setVisible(show);
+        this.records.forEach((t) => t.setVisible(!show));
+        audio.play('select');
+      } else if (e.code === 'Escape' || e.code === 'Enter') {
         audio.play('back');
         this.scene.start('MenuScene');
       }
     });
+    this.input.keyboard?.addCapture('TAB');
     this.cameras.main.fadeIn(300);
   }
 
+  /** The achievements page: two columns of cards with progress bars. */
+  private buildAwards(): Phaser.GameObjects.Container {
+    const list = achievements(profile.save);
+    const c = this.add.container(0, 0).setDepth(DEPTH.hud).setVisible(false);
+    const g = this.add.graphics();
+    c.add([g, this.add.text(CX, 132, `ACHIEVEMENTS   ${list.filter((a) => a.done).length} / ${list.length}`, textStyle(20, '#ffcf9a')).setOrigin(0.5, 0)]);
+    const w = 540;
+    const h = 60;
+    list.forEach((a, i) => {
+      const x = i % 2 ? CX + 14 : CX - 14 - w;
+      const y = 176 + Math.floor(i / 2) * (h + 10);
+      g.fillStyle(a.done ? 0x3a2c12 : 0x140e24, 0.92).fillRoundedRect(x, y, w, h, 8);
+      g.lineStyle(1.5, a.done ? 0xffd23f : 0x5a5070, 0.9).strokeRoundedRect(x, y, w, h, 8);
+      g.fillStyle(0x07040f, 1).fillRect(x + 330, y + 36, 190, 7);
+      g.fillStyle(a.done ? 0xffd23f : 0x9a7bff, 1).fillRect(x + 330, y + 36, 190 * (a.progress / a.goal), 7);
+      const small = { italic: false, strokeRatio: 0.25 };
+      c.add([
+        this.add.text(x + 12, y + 7, `${a.done ? '★' : '☆'}  ${a.name}`, textStyle(17, a.done ? '#ffd23f' : '#ffffff', small)),
+        this.add.text(x + 14, y + 33, a.desc, textStyle(13, '#d9d2ea', small)),
+        this.add.text(x + w - 20, y + 12, `${a.progress} / ${a.goal}`, textStyle(13, '#ffffff', small)).setOrigin(1, 0),
+      ]);
+    });
+    return c;
+  }
+
   private column(i: number, title: string, lines: string[]): Phaser.GameObjects.Text {
-    this.add.text(COL[i], 150, title, textStyle(22, '#ffcf9a')).setDepth(DEPTH.hud);
-    return this.add
+    this.records.push(this.add.text(COL[i], 150, title, textStyle(22, '#ffcf9a')).setDepth(DEPTH.hud));
+    const body = this.add
       .text(COL[i], 192, lines.join('\n'), textStyle(15, '#ffffff', { italic: false, strokeRatio: 0.25 }))
       .setLineSpacing(9)
       .setWordWrapWidth(370)
       .setDepth(DEPTH.hud);
+    this.records.push(body);
+    return body;
   }
 }

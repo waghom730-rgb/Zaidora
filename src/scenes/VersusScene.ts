@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ARENAS } from '../arena/arenas';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
 import { Effects } from '../effects/Effects';
 import { LADDER } from '../../shared/progression.js';
@@ -223,7 +224,7 @@ export class VersusScene extends Phaser.Scene {
   }
 
   private matchLine(): string {
-    if (this.fight.mode !== 'ladder') return `VERSUS  ·  CPU ${(this.fight.difficulty ?? 'normal').toUpperCase()}  ·  BEST OF 3`;
+    if (this.fight.mode !== 'ladder') return `${ARENAS[this.fight.arena ?? 'dojo'].name.toUpperCase()}  ·  CPU ${(this.fight.difficulty ?? 'normal').toUpperCase()}  ·  BEST OF 3`;
     const st = profile.save.ladder.stage;
     const s = LADDER[st];
     const where = s.boss ? 'FINAL BOSS' : `STAGE ${st + 1}/${LADDER.length}`;

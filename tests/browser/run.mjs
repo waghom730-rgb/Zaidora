@@ -9,9 +9,10 @@ import * as flow from './flow.mjs';
 import * as progression from './progression.mjs';
 import * as specials from './specials.mjs';
 import * as stability from './stability.mjs';
+import * as training from './training.mjs';
 
 const only = process.argv.slice(2);
-const suites = { flow, specials, stability, progression, audio, cpu, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
+const suites = { flow, specials, stability, progression, audio, cpu, training, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
 
 const server = await startServer();
 const browser = await launchBrowser();

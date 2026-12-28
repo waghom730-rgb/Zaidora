@@ -142,3 +142,6 @@ export function summarizeHabits(stats: Stats): {
   favoriteDifficulty: string | null;
   avgMatchSec: number;
 };
+
+export interface Achievement { id: string; name: string; desc: string; goal: number; progress: number; done: boolean }
+export function achievements(save: SaveData): Achievement[];
