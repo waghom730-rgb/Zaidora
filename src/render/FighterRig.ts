@@ -199,6 +199,7 @@ export class FighterRig {
     switch (f.state) {
       case 'hitstun':
       case 'parried':
+      case 'guardBroken':
       case 'knockdown':
       case 'down':
       case 'ko':

@@ -68,7 +68,7 @@ export class MenuScene extends Phaser.Scene {
 
     const controls = [
       'A / D move    W jump    J punch    K kick    U heavy    L special',
-      'S block (tap as a hit lands = parry)    SPACE dash / evade    ESC pause    M mute',
+      'S block (tap as a hit lands = parry; blocking too long breaks your guard)    SPACE dash / evade    ESC pause    M mute',
     ];
     this.add
       .text(CX, 640, controls.join('\n'), textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.3 }))

@@ -45,6 +45,8 @@ export function selectClip(f: Fighter, A: AnimSet, travel: Travel): ClipChoice {
       return { key: `parry${f.hitSerial}`, clip: A.parry, blend: 1 };
     case 'parried':
       return { key: 'parried', clip: A.parried, blend: 1 };
+    case 'guardBroken':
+      return { key: `guardBroken${f.hitSerial}`, clip: A.parried, blend: 1 };
     case 'prejump':
       return { key: 'prejump', clip: A.prejump, blend: 2 };
     case 'air':

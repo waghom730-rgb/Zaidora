@@ -19,6 +19,7 @@ export type FighterState =
   | 'blockstun'
   | 'parry'
   | 'parried'
+  | 'guardBroken'
   | 'hitstun'
   | 'knockdown'
   | 'down'
@@ -45,7 +46,9 @@ export type FighterEvent =
 /** How an incoming attack was resolved by the defender. */
 export interface HitOutcome {
   kind: 'hit' | 'block' | 'parry';
-  /** The hit landed on attack startup, a parry stagger or an evade's recovery: bonus damage and hitstun. */
+  /** This block emptied the guard meter: the defender is staggered and open. */
+  guardBreak?: boolean;
+  /** The hit landed on attack startup, a parry or guard-break stagger, or an evade's recovery: bonus damage and hitstun. */
   counter: boolean;
 }
 
@@ -83,6 +86,10 @@ export class Fighter {
   moveSerial = 0;
   /** True once the current move has hit or been blocked (enables chain cancels). */
   moveConnected = false;
+
+  /** Guard meter: drained by blocking, refilled by not blocking. */
+  guard: number = PHYS.guardMax;
+  private guardRest = 0;
 
   /** Hits landed in the current combo. */
   combo = 0;
@@ -131,6 +138,8 @@ export class Fighter {
     this.vy = 0;
     this.facing = facing;
     this.hp = this.mods.maxHp;
+    this.guard = PHYS.guardMax;
+    this.guardRest = 0;
     this.grounded = true;
     this.combo = 0;
     this.hitFlash = 0;
@@ -210,6 +219,8 @@ export class Fighter {
     if (this.hitFlash > 0) this.hitFlash--;
     if (this.buffer && --this.buffer.frames <= 0) this.buffer = null;
     if (this.dashBuffer > 0) this.dashBuffer--;
+    if (this.guardRest > 0) this.guardRest--;
+    else if (this.state !== 'block' && this.state !== 'blockstun') this.guard = Math.min(PHYS.guardMax, this.guard + PHYS.guardRegen);
 
     const inp = this.held;
     const fwd = this.facing === 1 ? inp.right : inp.left;
@@ -303,6 +314,7 @@ export class Fighter {
 
       case 'hitstun':
       case 'parried':
+      case 'guardBroken':
         if (--this.stun <= 0) this.setState('idle');
         break;
 
@@ -589,6 +601,7 @@ export class Fighter {
       this.grounded && (this.isActionable() || this.state === 'blockstun' || this.state === 'parry');
     if (guarding && this.parryReady) {
       this.parryUntil = -1; // one parry per press
+      this.guard = Math.min(PHYS.guardMax, this.guard + PHYS.guardParryGain);
       this.setState('parry');
       this.vx = 0;
       this.buffer = null;
@@ -603,6 +616,18 @@ export class Fighter {
         this.state === 'parry' ||
         (this.held.block && this.isActionable()));
     if (canBlock) {
+      this.guard -= move.guardDamage;
+      this.guardRest = PHYS.guardRegenDelay;
+      if (this.guard <= 0) {
+        this.guard = PHYS.guardMax;
+        this.setState('guardBroken');
+        this.stun = PHYS.guardBreakFrames;
+        this.vx = move.blockPush * 0.5 * awayDir;
+        this.buffer = null;
+        this.dashBuffer = 0;
+        faceAttacker();
+        return { kind: 'block', counter: false, guardBreak: true };
+      }
       this.setState('blockstun');
       this.stun = move.blockstun;
       this.vx = move.blockPush * awayDir;
@@ -612,6 +637,7 @@ export class Fighter {
 
     const counter =
       this.state === 'parried' ||
+      this.state === 'guardBroken' ||
       (this.state === 'attack' && this.movePhase === 'startup') ||
       (this.state === 'backdash' && this.stateTime > PHYS.backdashInvulnFrames);
     let mult = from.mods.damageMult;

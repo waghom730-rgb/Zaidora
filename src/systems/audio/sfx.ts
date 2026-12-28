@@ -17,6 +17,7 @@ export type Sfx =
   | 'block'
   | 'parry'
   | 'counter'
+  | 'guardBreak'
   | 'fireball'
   | 'fireballImpact'
   | 'dash'
@@ -189,6 +190,20 @@ export const SFX: Record<Sfx, SfxSpec> = {
       bell(c, o, t + 0.03, 1500, [1, 2.01, 2.97], 0.35, 0.3);
     },
     { max: 2 },
+  ),
+
+  // A deep crack, then falling shards.
+  guardBreak: spec(
+    'game',
+    0.8,
+    0.95,
+    (c, o, t) => {
+      tone(c, o, t, { f0: 160, f1: 42, dur: 0.4, vol: 1 });
+      noise(c, o, t, { filter: 'highpass', f0: 2200, dur: 0.08, vol: 0.8 });
+      noise(c, o, t, { filter: 'bandpass', f0: 3800, f1: 900, q: 1.2, dur: 0.35, vol: 0.45, offset: 0.3 });
+      [2650, 3420, 1980, 2900].forEach((f, i) => bell(c, o, t + 0.05 + i * 0.055, f, [1, 1.61, 2.7], 0.3, 0.16));
+    },
+    { max: 1, gapMs: 200 },
   ),
 
   // ---------------------------------------------------------------- specials

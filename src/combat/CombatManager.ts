@@ -12,6 +12,8 @@ export interface HitEvent {
   blocked: boolean;
   /** The defender parried: the attacker is staggered (unless it was a projectile). */
   parried: boolean;
+  /** This blocked hit broke the defender's guard. */
+  guardBreak: boolean;
   /** Counter hit: landed on startup, a stagger or an evade's recovery. */
   counter: boolean;
   ko: boolean;
@@ -168,6 +170,7 @@ export class CombatManager {
         move,
         blocked,
         parried,
+        guardBreak: !!outcome.guardBreak,
         counter: outcome.counter,
         ko: def.hp <= 0,
         combo: att.combo,

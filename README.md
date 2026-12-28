@@ -110,7 +110,9 @@ holding forward to run. Attacks out of a dash or run keep some momentum, and a r
 goes further. `Space` + back (or no direction) evades: a backstep that is invulnerable for its
 first 10 frames, then punishable.
 
-**Defence** — hold `S` to block. Tap `S` within 6 frames of a hit landing to **parry**: no
+**Defence** — hold `S` to block. Every blocked hit drains your **guard meter** (the thin bar above
+your energy); at zero it breaks and you're wide open for 50 frames. It refills only while you aren't
+blocking, and a parry gives some back. Heavies break a full guard in 4 blocks, jabs in 13. Tap `S` within 6 frames of a hit landing to **parry**: no
 damage, +12 energy, and the attacker is staggered for 28 frames — free time for a counter.
 Fireballs can be parried too. Mashing doesn't work: a new parry window can only open 24 frames
 after the last one. **Counter hits** — hitting an opponent during their attack startup, a parry
@@ -155,7 +157,7 @@ stagger or an evade's recovery deals 25% more damage with extra hitstun (shown a
   sparks (fire / shadow slash), intro and victory auras, cinematic KO zoom.
 - **Camera.** The fight camera zooms in and tracks the fighters; the HUD is drawn by a
   separate unzoomed camera.
-- **Audio.** Five original music tracks, a theme for each fighter's special and 34 sound effects, all generated in code with Web Audio
+- **Audio.** Five original music tracks, a theme for each fighter's special and 35 sound effects, all generated in code with Web Audio
   (no audio files). Master, music and effects volume in **SOUND** on the main menu and on the pause
   screen. See [docs/AUDIO_SYSTEM.md](docs/AUDIO_SYSTEM.md).
 - Swapping in hand-drawn sprite sheets later only touches `render/` — combat code and

@@ -15,6 +15,9 @@ const COL_X = PORTRAIT_X + PORTRAIT + 10;
 const BAR_W = 418;
 const BAR_H = 28;
 const BAR_Y = 34;
+const GUARD_W = 210;
+const GUARD_H = 5;
+const GUARD_Y = 124;
 const CX = GAME_WIDTH / 2;
 
 /** Per-channel scale of a 0xRRGGBB colour (k < 1 darkens). */
@@ -139,6 +142,9 @@ export class Portrait {
 export class HUD {
   private readonly bars: [HealthBar, HealthBar];
   private readonly energyBars: [EnergyBar, EnergyBar];
+  private readonly guardBars: Phaser.GameObjects.Graphics;
+  private readonly guard: [number, number] = [1, 1];
+  private guardPulse = 0;
   readonly portraits: [Portrait, Portrait];
   private readonly healthShown: [number, number] = [1, 1];
   private readonly timerText: Phaser.GameObjects.Text;
@@ -171,13 +177,14 @@ export class HUD {
     const graphics = () => track(add.graphics());
     const ENERGY_W = 210;
     this.energyBars = [
-      new EnergyBar(scene, layer, COL_X + 4, 128, ENERGY_W, 10, 'left', `${p1.specialName.toUpperCase()} READY  ·  L`, p1.trailColor),
-      new EnergyBar(scene, layer, GAME_WIDTH - COL_X - 4 - ENERGY_W, 128, ENERGY_W, 10, 'right', `${p2.specialName.toUpperCase()} READY`, p2.trailColor),
+      new EnergyBar(scene, layer, COL_X + 4, 137, ENERGY_W, 10, 'left', `${p1.specialName.toUpperCase()} READY  ·  L`, p1.trailColor),
+      new EnergyBar(scene, layer, GAME_WIDTH - COL_X - 4 - ENERGY_W, 137, ENERGY_W, 10, 'right', `${p2.specialName.toUpperCase()} READY`, p2.trailColor),
     ];
     this.bars = [
       new HealthBar(scene, COL_X, BAR_Y, BAR_W, BAR_H, 'left', layer),
       new HealthBar(scene, GAME_WIDTH - COL_X - BAR_W - 14, BAR_Y, BAR_W, BAR_H, 'right', layer),
     ];
+    this.guardBars = graphics().setDepth(d);
     this.portraits = [new Portrait(scene, layer, p1, 'left'), new Portrait(scene, layer, p2, 'right')];
 
     // Names.
@@ -237,7 +244,7 @@ export class HUD {
     text(
       CX,
       706,
-      'A / D  move   W  jump   J  punch   K  kick   U  heavy   L  special   S  block (tap = parry)   SPACE  dash / evade   ESC  pause',
+      'A / D  move   W  jump   J  punch   K  kick   U  heavy   L  special   S  block (tap = parry, too long = guard break)   SPACE  dash / evade   ESC  pause',
       textStyle(13, '#ffffff', { italic: false, strokeRatio: 0.3 }),
     )
       .setOrigin(0.5, 1)
@@ -265,6 +272,27 @@ export class HUD {
 
   setEnergy(index: 0 | 1, value: number, max: number, cost: number): void {
     this.energyBars[index].set(value, max, cost);
+  }
+
+  setGuard(index: 0 | 1, ratio: number): void {
+    this.guard[index] = Phaser.Math.Clamp(ratio, 0, 1);
+  }
+
+  /** Thin guard meter under each health bar: blue-white, flashing red when nearly broken. */
+  private drawGuard(dt: number): void {
+    this.guardPulse += dt;
+    const g = this.guardBars;
+    const w = GUARD_W;
+    g.clear();
+    for (const i of [0, 1] as const) {
+      const x = i === 0 ? COL_X + 4 : GAME_WIDTH - COL_X - 4 - w;
+      const r = this.guard[i];
+      const low = r <= 0.35;
+      g.fillStyle(0x0c0a12, 0.9);
+      g.fillRect(x - 2, GUARD_Y - 2, w + 4, GUARD_H + 4);
+      g.fillStyle(low ? 0xff5a4a : 0x9fd8ff, low ? 0.65 + 0.35 * Math.sin(this.guardPulse / 70) : 1);
+      g.fillRect(i === 0 ? x : x + w * (1 - r), GUARD_Y, w * r, GUARD_H);
+    }
   }
 
   /** Feedback when a special is attempted without enough energy. */
@@ -362,6 +390,7 @@ export class HUD {
   update(dt: number): void {
     this.bars.forEach((b) => b.update(dt));
     this.energyBars.forEach((b) => b.update(dt));
+    this.drawGuard(dt);
     this.portraits.forEach((p) => p.update(dt));
     for (const i of [0, 1] as const) {
       if (this.comboTimers[i] > 0) {

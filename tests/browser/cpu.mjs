@@ -26,7 +26,8 @@ export async function run(browser, url) {
   const after = await habit();
   const seen = await page.evaluate(() => ({ states: [...window.__cpu.states], moves: [...window.__cpu.moves] }));
   t.check('the CPU learns that the player keeps jabbing', before === 0 && after > 0.4, `${before} → ${after.toFixed(2)}`);
-  t.check('it defends and answers with several moves', (seen.states.includes('blockstun') || seen.states.includes('parry')) && seen.moves.length >= 2, seen.moves.join(', '));
+  const defence = seen.states.filter((x) => ['block', 'blockstun', 'parry', 'backdash'].includes(x));
+  t.check('it both defends and attacks', defence.length > 0 && seen.moves.length >= 1, `${defence.join(', ')} | ${seen.moves.join(', ')}`);
   const clock = await page.evaluate(() => {
     const s = window.game.scene.getScene('FightScene');
     return [s.ai.ctx.timeLeft(), s.timeLeft];

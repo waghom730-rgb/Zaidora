@@ -102,6 +102,13 @@ export class Effects {
     this.blockSparks.explode(20, x, y);
   }
 
+  /** The guard shattering: a hard red-white burst, bigger than a block. */
+  guardBreak(x: number, y: number): void {
+    this.ring(x, y, 0xff5a4a, 6, 420);
+    this.starBurst(x, y, 72, 0xffffff, 0xff5a4a, 260);
+    this.blockSparks.explode(36, x, y);
+  }
+
   dust(x: number, y: number, amount: number): void {
     this.dustPuffs.explode(amount, x, y);
   }

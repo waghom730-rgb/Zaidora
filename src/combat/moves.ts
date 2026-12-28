@@ -40,6 +40,8 @@ export interface MoveData {
   /** Frames the defender is stunned on hit (ignored for knockdown moves). */
   readonly hitstun: number;
   readonly blockstun: number;
+  /** How much of the blocker's guard meter this takes (PHYS.guardMax = full). */
+  readonly guardDamage: number;
   /** Horizontal push applied to the defender on hit (px/step, decays with friction). */
   readonly knockback: number;
   readonly blockPush: number;
@@ -84,6 +86,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     damage: 5,
     hitstun: 17,
     blockstun: 11,
+    guardDamage: 8,
     knockback: 3.5,
     blockPush: 3.5,
     hitstop: 6,
@@ -103,6 +106,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     damage: 8,
     hitstun: 19,
     blockstun: 13,
+    guardDamage: 12,
     knockback: 4.5,
     blockPush: 4.5,
     hitstop: 8,
@@ -123,6 +127,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     damage: 9,
     hitstun: 19,
     blockstun: 13,
+    guardDamage: 14,
     knockback: 5,
     blockPush: 5,
     hitstop: 8,
@@ -143,6 +148,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     damage: 13,
     hitstun: 0,
     blockstun: 16,
+    guardDamage: 24,
     knockback: 8,
     blockPush: 7,
     hitstop: 12,
@@ -162,6 +168,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     damage: 6,
     hitstun: 16,
     blockstun: 12,
+    guardDamage: 10,
     knockback: 3,
     blockPush: 3,
     hitstop: 6,
@@ -179,6 +186,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     damage: 9,
     hitstun: 20,
     blockstun: 14,
+    guardDamage: 14,
     knockback: 4,
     blockPush: 4,
     hitstop: 8,
@@ -202,6 +210,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     damage: 14,
     hitstun: 26,
     blockstun: 14,
+    guardDamage: 32,
     knockback: 7,
     blockPush: 5,
     hitstop: 12,
@@ -222,6 +231,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     damage: 12,
     hitstun: 25,
     blockstun: 14,
+    guardDamage: 28,
     knockback: 6.5,
     blockPush: 5,
     hitstop: 11,
@@ -246,6 +256,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     damage: 10,
     hitstun: 20,
     blockstun: 15,
+    guardDamage: 20,
     knockback: 5,
     blockPush: 5,
     hitstop: 9,
@@ -271,6 +282,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     damage: 11,
     hitstun: 22,
     blockstun: 14,
+    guardDamage: 26,
     knockback: 7,
     blockPush: 8,
     hitstop: 10,

@@ -294,6 +294,8 @@ export class FightScene extends Phaser.Scene {
     this.updateCamera();
     this.hud.setEnergy(0, this.energy.get(this.p1), ENERGY_RULES.max, specialCost(this.p1));
     this.hud.setEnergy(1, this.energy.get(this.p2), ENERGY_RULES.max, specialCost(this.p2));
+    this.hud.setGuard(0, this.p1.guard / PHYS.guardMax);
+    this.hud.setGuard(1, this.p2.guard / PHYS.guardMax);
     this.hud.update(delta);
     if (this.showBoxes) this.drawDebug();
   }
@@ -346,6 +348,15 @@ export class FightScene extends Phaser.Scene {
       audio.play('parry', { pan: this.panAt(h.x) });
       this.cameras.main.flash(90, 255, 236, 160);
       this.hud.callout(defenderIndex, 'PARRY!', '#ffe066');
+      return;
+    }
+
+    if (h.guardBreak) {
+      this.hitstop = Math.max(this.hitstop, 16);
+      this.fx.guardBreak(h.x, h.y);
+      audio.play('guardBreak', { pan: this.panAt(h.x) });
+      this.cameras.main.shake(180, 0.008);
+      this.hud.callout(attackerIndex, 'GUARD BREAK!', '#ff8a5a');
       return;
     }
 

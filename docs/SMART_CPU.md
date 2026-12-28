@@ -99,11 +99,13 @@ Ryzen 3 / 8 GB laptop.
 
 ## 8. Remaining issues
 
-- **Blocking everything has no counter.** Blocking costs nothing and there is no throw or guard break,
-  so a perfect blocker still beats every difficulty. No AI can fix that; it needs a combat rule.
+- ~~**Blocking everything has no counter.**~~ Fixed on `feature/guard-break` by a guard meter: every
+  blocked hit drains it, it refills only while not blocking, and at zero the blocker is stunned for 50
+  frames. The always-blocking player above now loses 51 / 33% of rounds to Hard (Kaen / Yoru CPU), and
+  the other results moved by 3 points or less.
 - **Easy Yoru is weaker against constant jump-ins** than before (20% of rounds, was 35%).
 - **Nobody has listened to the new themes yet.** They were checked by measurement only.
 
 ## 9. Recommended next task
 
-Add a throw or guard break so that blocking has a counter, then do the laptop performance stage.
+Done: the guard break. Next: Phase 2 content, and the laptop performance check.

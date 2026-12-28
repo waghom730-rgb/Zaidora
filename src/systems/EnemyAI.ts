@@ -1,4 +1,4 @@
-import { STAGE_LEFT, STAGE_RIGHT, type Difficulty } from '../config';
+import { PHYS, STAGE_LEFT, STAGE_RIGHT, type Difficulty } from '../config';
 import { MOVES, type AttackButton } from '../combat/moves';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
@@ -389,7 +389,7 @@ export class EnemyAI {
         input[away] = true;
         return input;
       }
-      if (roll(Math.min(0.92, p.blockChance + expected * 0.25 + this.caution() * 0.08))) {
+      if (roll(Math.min(0.92, p.blockChance + expected * 0.25 + this.caution() * 0.08) * this.guardTrust())) {
         // Someone who always ends with a finisher gets it blocked — and punished.
         this.blockTimer = 16 + Math.round(12 * p.learn * this.reads.habit('string', 'finisher'));
         input.block = true;
@@ -408,6 +408,17 @@ export class EnemyAI {
       input.heavy = true;
       this.queue = this.canSpecial() && roll(p.special * 0.5) ? ['special'] : [];
       this.cooldown = 30;
+      return input;
+    }
+
+    // Their guard broke: walk in and take the big hit.
+    if (view.state === 'guardBroken' && op.state === 'guardBroken') {
+      if (dist > 125) input[toward] = true;
+      else if (roll(0.1 + p.aggression * 0.5)) {
+        input.heavy = true;
+        this.queue = this.canSpecial() && roll(p.special) ? ['special'] : [];
+        this.cooldown = 30;
+      }
       return input;
     }
 
@@ -528,6 +539,12 @@ export class EnemyAI {
     return this.me.hp / this.me.mods.maxHp - this.op.hp / this.op.mods.maxHp;
   }
 
+  /** Blocks less as its own guard runs out, rather than block into a break. */
+  private guardTrust(): number {
+    const g = this.me.guard / PHYS.guardMax;
+    return g < 0.4 ? 1 - (0.4 - g) * 1.5 * this.p.awareness : 1;
+  }
+
   /** 0..1: how much it wants to play safe — nearly beaten, or protecting a lead as time runs out. */
   private caution(): number {
     const time = this.ctx?.timeLeft?.() ?? 60;
@@ -644,7 +661,9 @@ export class EnemyAI {
             ['punch'],
           ];
     // Against someone who blocks everything, poke safely instead of handing them free punishes.
-    const poke = roll(this.p.learn * 1.3 * this.reads.habit('defence', 'block'));
+    // Once their guard is worn down, go for the break instead.
+    const wornDown = this.op.guard < PHYS.guardMax * 0.55;
+    const poke = !wornDown && roll(this.p.learn * 1.3 * this.reads.habit('defence', 'block'));
     const pick: AttackButton[] = poke ? ['punch'] : options[Math.floor(Math.random() * options.length)];
     input[pick[0]] = true;
 

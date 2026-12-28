@@ -166,6 +166,65 @@ describe('parry', () => {
   });
 });
 
+describe('guard meter', () => {
+  /** Presses one button whenever free against a constant block until the guard breaks. */
+  const breakWith = (button: keyof FighterInput): { sim: Sim; blocked: number } => {
+    const sim = new Sim('kaen', 'yoru');
+    sim.run(30, undefined, () => input({ block: true })); // already guarding, so nothing is a parry
+    for (let t = 0; t < 1500; t++) {
+      sim.a.x = sim.b.x - 90; // stay in range despite the pushback
+      const hits = sim.step(input({ [button]: sim.a.isActionable() }), input({ block: true }));
+      if (hits.some((h) => h.guardBreak)) return { sim, blocked: sim.hits.length };
+    }
+    throw new Error('the guard never broke');
+  };
+
+  it('blocking still works: it takes many jabs or several heavies to break it, for no damage', () => {
+    expect(breakWith('punch').blocked).toBe(13);
+    const { sim, blocked } = breakWith('heavy');
+    expect(blocked).toBe(4);
+    expect(sim.b.hp).toBe(100);
+    expect(sim.b.state).toBe('guardBroken');
+  });
+
+  it('a broken guard is open to a counter hit even while holding block, then resets', () => {
+    const { sim } = breakWith('heavy');
+    expect(sim.b.guard).toBe(PHYS.guardMax);
+    let hit = null;
+    for (let t = 0; t < 60 && !hit; t++) {
+      sim.a.x = sim.b.x - 90;
+      hit = sim.step(input({ punch: sim.a.isActionable() }), input({ block: true }))[0] ?? null;
+    }
+    expect(hit?.blocked).toBe(false);
+    expect(hit?.counter).toBe(true);
+  });
+
+  it('ends on its own if nobody attacks', () => {
+    const { sim } = breakWith('heavy');
+    sim.run(PHYS.guardBreakFrames + 1, undefined, () => input({ block: true }));
+    expect(sim.b.state).toBe('block');
+  });
+
+  it('refills after a pause when not blocking, and never while blocking', () => {
+    const sim = new Sim('kaen', 'yoru', 300, 900);
+    sim.run(30, undefined, () => input({ block: true }));
+    sim.b.receiveHit(MOVES.flameStrike, sim.a);
+    const low = sim.b.guard;
+    expect(low).toBeLessThan(PHYS.guardMax);
+    sim.run(200, undefined, () => input({ block: true }));
+    expect(sim.b.guard).toBe(low);
+    sim.run(100);
+    expect(sim.b.guard).toBe(PHYS.guardMax);
+  });
+
+  it('a parry costs no guard', () => {
+    const sim = new Sim('kaen', 'yoru');
+    sim.run(20, (t) => input({ heavy: t === 0 }), (t) => input({ block: t >= 10 }));
+    expect(sim.hits.some((h) => h.parried)).toBe(true);
+    expect(sim.b.guard).toBe(PHYS.guardMax);
+  });
+});
+
 describe('movement', () => {
   it('forward dash covers ground and stops when forward is released', () => {
     const sim = new Sim('kaen', 'yoru', 300, 1000);

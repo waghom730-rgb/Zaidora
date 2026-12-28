@@ -15,6 +15,19 @@ export async function run(browser, url) {
   const denied = await page.evaluate(() => window.game.scene.getScene('FightScene').hud.energyBars[0].denied > 0);
   t.check('Special refused with 30 energy (HUD shows NEED ENERGY)', s.p1 !== 'attack' && s.e1 === 30 && s.proj === 0 && denied, `${s.p1}, energy ${s.e1}`);
 
+  // Guard meter: a worn-down blocker is broken by the next heavy, then takes a counter hit.
+  await place(page, 600, 690);
+  await setCpu(page, 'block');
+  await wait(page, 250);
+  await page.evaluate(() => (window.game.scene.getScene('FightScene').p2.guard = 20));
+  await tap(page, 'u', 330);
+  const broke = await page.evaluate(() => {
+    const f = window.game.scene.getScene('FightScene');
+    return { state: f.p2.state, hp: f.p2.hp, shout: f.hud.callouts[0].text };
+  });
+  t.check('A heavy breaks a worn-down guard without damage (GUARD BREAK!)', broke.state === 'guardBroken' && broke.hp === 100 && broke.shout === 'GUARD BREAK!', JSON.stringify(broke));
+  await page.evaluate(() => window.game.scene.getScene('FightScene').p2.setState('block'));
+
   await place(page, 600, 712);
   await wait(page, 150);
   await tap(page, 'j', 110);

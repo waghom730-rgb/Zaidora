@@ -48,6 +48,16 @@ export const PHYS = {
   parryFrames: 10,
   /** How long a parried attacker is staggered and open to a counter. */
   parriedFrames: 28,
+  /** Guard meter: each blocked attack drains its `guardDamage`; at zero the guard breaks. */
+  guardMax: 100,
+  /** It refills only while not blocking, starting this long after the last blocked attack. */
+  guardRegenDelay: 45,
+  guardRegen: 0.6,
+  /** A parry gives some guard back. */
+  guardParryGain: 25,
+  /** How long a broken guard leaves the blocker open. The meter is full again afterwards. */
+  guardBreakFrames: 50,
+
   /** Counter hit (hitting startup, a stagger or an evade's recovery): bonus damage and hitstun. */
   counterDamage: 1.25,
   counterHitstun: 8,

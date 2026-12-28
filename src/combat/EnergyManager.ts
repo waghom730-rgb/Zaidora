@@ -53,7 +53,7 @@ export class EnergyManager {
       this.earn(h.defender, ENERGY_RULES.parryGain + h.defender.mods.parryEnergyBonus);
     } else if (h.blocked) {
       this.earn(h.attacker, h.move.energyGain * ENERGY_RULES.blockedGainRatio);
-      this.earn(h.defender, ENERGY_RULES.guardGain + h.defender.mods.guardEnergyBonus);
+      if (!h.guardBreak) this.earn(h.defender, ENERGY_RULES.guardGain + h.defender.mods.guardEnergyBonus);
     } else {
       this.earn(h.attacker, h.move.energyGain);
     }
