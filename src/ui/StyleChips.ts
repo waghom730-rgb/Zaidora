@@ -9,6 +9,8 @@ import { textStyle } from './textStyles';
 const W = 124;
 const H = 24;
 const GAP = 6;
+/** From here the CPU's answers are noticeable, so the player is told why. */
+const READ_WARNING = 0.75;
 
 /**
  * The three style slots under the energy bar, each with its key: which one is in use, when the next switch from
@@ -17,6 +19,7 @@ const GAP = 6;
 export class StyleChips {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly names: Phaser.GameObjects.Text[];
+  private readonly warning: Phaser.GameObjects.Text;
 
   constructor(
     scene: Phaser.Scene,
@@ -28,7 +31,8 @@ export class StyleChips {
       scene.add.text(tx, y + H / 2, s, textStyle(size, '#ffffff', { italic: false, strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
     this.g = scene.add.graphics().setDepth(DEPTH.hud);
     this.names = SLOT_ACTIONS.map((_, i) => text(this.left(i) + W / 2 + 10, '', 13));
-    layer.add([this.g, ...this.names]);
+    this.warning = text(x, 'STYLE READ  ·  CHANGE IT', 13).setOrigin(0, 0.5).setY(y + H + 18).setColor('#ff8a7a').setVisible(false);
+    layer.add([this.g, ...this.names, this.warning]);
     // By touch there is a button per style instead.
     if (!isTouch()) layer.add([text(x - 14, keyFor('stylePrev'), 15), text(this.left(3) + 8, keyFor('styleNext'), 15)]);
   }
@@ -37,7 +41,9 @@ export class StyleChips {
     return this.x + i * (W + GAP);
   }
 
-  update(f: Fighter): void {
+  /** `read`: how well the CPU has read the style in use, 0 to 1. */
+  update(f: Fighter, read = 0): void {
+    this.warning.setVisible(read >= READ_WARNING);
     const { g, y } = this;
     g.clear();
     f.loadout.forEach((id, i) => {

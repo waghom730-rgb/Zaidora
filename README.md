@@ -113,7 +113,7 @@ Details: [docs/PHONE.md](docs/PHONE.md).
 | R         | RT + RB together  | Ultimate, at full energy (Style Lab only) |
 | Space     | LB                | Guard (hold) · **tap just before a hit lands = parry** |
 | F         | X + B together    | Throw a close opponent · **pressed when grabbed = escape** |
-| 1 / 2 / 3 | (can be set)      | Martial art in that slot (Style Lab only). Pause to swap slots |
+| 1 / 2 / 3 | (can be set)      | Martial art in that slot (Style Lab only). Pause to swap slots. Repeat one too often and the CPU reads it |
 | Q / E     | D-pad up / LT     | Previous / next martial art (Style Lab only) |
 | Shift     | L3                | Dash (holding forward; keep holding to run) · Evade (holding back or no direction) |
 | ESC       | Menu              | Pause (Q or View from pause = quit to menu) |

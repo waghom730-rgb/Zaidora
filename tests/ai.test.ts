@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { STAGE_LEFT, STAGE_RIGHT, type Difficulty } from '../src/config';
+import { MOVES } from '../src/combat/moves';
 import type { FighterId } from '../src/entities/fighterDefs';
 import { EnemyAI } from '../src/systems/EnemyAI';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { PlayerReads, type Snapshot } from '../src/systems/PlayerReads';
+import { STYLES, STYLE_IDS, type StyleId } from '../src/combat/styles';
 import { Sim, input, seededRandom, type Press } from './sim';
 
 interface RoundResult {
@@ -98,7 +100,7 @@ describe('CPU opponent', () => {
 // ---------------------------------------------------------------- habits, fairness, positioning
 
 const look = (o: Partial<Snapshot> = {}): Snapshot => ({
-  state: 'idle', phase: null, move: null, serial: 0, framesLeft: 0, connected: false, grounded: true, dist: 120, closing: 0, ...o,
+  state: 'idle', phase: null, move: null, serial: 0, style: null, framesLeft: 0, connected: false, grounded: true, dist: 120, closing: 0, ...o,
 });
 
 describe('reading the player', () => {
@@ -217,5 +219,139 @@ describe('fairness', () => {
       same(record(seed, { down: true }), idle, 'crouch');
     }
     expect(compared).toBeGreaterThan(200); // enough steps after the action were really compared
+  });
+});
+
+// ---------------------------------------------------------------- one style over and over
+
+describe('reading a martial art', () => {
+  /** One attack in a style, as the CPU sees it: start, then back to standing. */
+  const swing = (r: PlayerReads, style: StyleId, serial: number): void => {
+    r.observe(look({ style, state: 'attack', move: MOVES.kaLead, serial }));
+    r.observe(look({ style, serial }));
+  };
+
+  it('takes repeats, and two attacks in another style all but undo it', () => {
+    const r = new PlayerReads();
+    let n = 0;
+    r.observe(look({ style: 'karate' }));
+    for (let i = 0; i < 2; i++) swing(r, 'karate', ++n);
+    expect(r.styleRead('karate')).toBe(0);
+    for (let i = 0; i < 20; i++) swing(r, 'karate', ++n);
+    expect(r.styleRead('karate')).toBe(1);
+    expect(r.styleRead('capoeira')).toBe(0);
+    r.newRound();
+    expect(r.styleRead('karate')).toBe(1);
+    r.observe(look({ style: 'capoeira', serial: n }));
+    for (let i = 0; i < 2; i++) swing(r, 'capoeira', ++n);
+    expect(r.styleRead('karate')).toBeLessThan(0.1);
+  });
+
+  it('counts a string once, and never reads someone who keeps changing', () => {
+    const r = new PlayerReads();
+    r.observe(look({ style: 'karate' }));
+    for (let serial = 1; serial <= 9; serial++) r.observe(look({ style: 'karate', state: 'attack', move: MOVES.kaLead, serial }));
+    expect(r.styleRead('karate')).toBe(0);
+    const mixed = new PlayerReads();
+    mixed.observe(look({ style: 'karate' }));
+    for (let i = 1; i <= 30; i++) {
+      swing(mixed, STYLE_IDS[i % 3], i);
+      for (const id of STYLE_IDS) expect(mixed.styleRead(id)).toBeLessThan(0.2);
+    }
+  });
+
+  const STRINGS = [['punch', 'punch', 'heavy'], ['punch', 'kick'], ['kick', 'heavy'], ['heavy'], ['punch', 'punch', 'heavyKick'], ['kick']] as const;
+
+  /** Walks in and plays random strings, confirming each hit, guarding now and then. Changes style every third string, or never. */
+  function stylist(seed: number, change: boolean): (s: Sim) => Press {
+    const r = seededRandom(seed);
+    let queue: Array<keyof Press> = [];
+    let rest = 0;
+    let guard = 0;
+    let used = -1;
+    let strings = 0;
+    return ({ a, b }) => {
+      const dist = Math.abs(b.x - a.x);
+      if (a.state === 'attack') {
+        const next = a.moveConnected && used !== a.moveSerial ? queue.shift() : undefined;
+        if (next) used = a.moveSerial;
+        return next ? { [next]: true } : {};
+      }
+      if (b.state === 'attack' && dist < 190 && guard <= 0 && r() < 0.06) guard = 20;
+      if (guard-- > 0) return { block: true };
+      if (!a.isActionable()) return {};
+      if (change && strings >= 3) {
+        strings = 0;
+        return { [(['style1', 'style2', 'style3'] as const)[(STYLE_IDS.indexOf(a.style!.id) + 1 + Math.floor(r() * 2)) % 3]]: true };
+      }
+      if (rest-- > 0) return {};
+      if (dist > 118) return b.x > a.x ? { right: true } : { left: true };
+      rest = 8 + Math.floor(r() * 26);
+      strings++;
+      queue = [...STRINGS[Math.floor(r() * STRINGS.length)]];
+      return { [queue.shift()!]: true };
+    };
+  }
+
+  /** Share of the player's strings that the CPU was guarding, and how well it read them at the end. */
+  function guarded(d: Difficulty, style: StyleId | null): { share: number; read: number } {
+    let strings = 0;
+    let blocked = 0;
+    let read = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      vi.spyOn(Math, 'random').mockImplementation(seededRandom(seed * 7919));
+      const sim = new Sim('lab', seed % 2 ? 'kaen' : 'yoru', 440, 840);
+      sim.a.style = STYLES[style ?? STYLE_IDS[seed % 3]];
+      sim.a.mods.maxHp = sim.b.mods.maxHp = sim.a.hp = sim.b.hp = 1000;
+      const ai = new EnemyAI(sim.b, sim.a, d, { energy: (f) => sim.energy.get(f), projectiles: () => sim.combat.projectiles });
+      const play = stylist(seed * 31, style === null);
+      for (let t = 0; t < 2400; t++) {
+        for (const h of sim.step(input(play(sim)), ai.getInput())) {
+          if (h.attacker !== sim.a || h.combo > 1) continue;
+          strings++;
+          if (h.blocked) blocked++;
+        }
+      }
+      read += ai.readOf(sim.a.style?.id) / 40;
+      vi.restoreAllMocks();
+    }
+    return { share: blocked / strings, read };
+  }
+
+  it('Hard and Normal guard far more against one style than against changing styles; Easy never learns', () => {
+    for (const [d, times] of [['normal', 1.5], ['hard', 1.4]] as const) {
+      const mixed = guarded(d, null);
+      expect(mixed.read, d).toBeLessThan(0.3);
+      for (const id of STYLE_IDS) {
+        const one = guarded(d, id);
+        expect(one.read, `${d} ${id}`).toBeGreaterThan(0.8);
+        expect(one.share, `${d} ${id}`).toBeGreaterThan(mixed.share * times);
+        // It guesses, so plenty still gets through.
+        expect(one.share, `${d} ${id}`).toBeLessThan(0.7);
+      }
+    }
+    expect(guarded('easy', 'karate').read).toBe(0);
+  });
+
+  it('Hard cannot see a switch before its reaction time has passed', () => {
+    const run = (press: Press): FighterInput[] => {
+      vi.spyOn(Math, 'random').mockImplementation(seededRandom(5));
+      const sim = new Sim('lab', 'yoru', 500, 640);
+      const ai = new EnemyAI(sim.b, sim.a, 'hard', { energy: () => 0, projectiles: () => [] });
+      for (let i = 1; i <= 8; i++) {
+        swing(ai.reads, 'karate', i);
+      }
+      expect(ai.readOf('karate')).toBe(1);
+      const out: FighterInput[] = [];
+      for (let t = 0; t < 29; t++) {
+        out.push({ ...ai.getInput() });
+        if (sim.step(t === 20 ? input(press) : EMPTY_INPUT, out[t]).length) break;
+      }
+      vi.restoreAllMocks();
+      return out;
+    };
+    const same = run({});
+    expect(same.length).toBe(29); // all nine steps it may not know about
+    expect(run({ style2: true })).toEqual(same);
   });
 });

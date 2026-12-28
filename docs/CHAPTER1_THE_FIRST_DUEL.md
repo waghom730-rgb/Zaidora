@@ -1,9 +1,10 @@
 # Chapter 1: The First Duel
 
-**Status, 2026-12-28:** proposed structure, waiting for the project owner's approval. Nothing here is built.
+**Status:** story approved by the project owner on 2026-12-28. The story is being built on `feature/character-art`.
 **Decided by the owner:** Kai is the protagonist. The story is balanced: emotion, adventure, mystery and intense fights.
-All three styles work from the first minute.
-**From the owner's draft:** the five acts, their beats and every quoted line. Anything marked *Proposal* is new and needs a yes.
+All three styles work from the first minute. The answers in section 3.
+**From the owner's draft:** the five acts, their beats and every quoted line. Details marked *Proposal*
+came with the approved structure but were not decided one by one, so check them when they are playable.
 
 **Theme:** there is no single perfect path. Strength is choosing the right one at the right moment.
 **Kai's change:** he starts by hitting harder, and ends by choosing. The player should feel it in the fights, not just read it.
@@ -13,7 +14,7 @@ All three styles work from the first minute.
 
 | # | Scene | Kind | What happens | Minutes | Saves |
 |---|---|---|---|---|---|
-| 1 | Training at dawn | Dialogue | The instructor questions Kai's strength | 1 | |
+| 1 | Training at dawn | Dialogue | Master Devran questions Kai's strength | 1 | |
 | 2 | The village | Exploration | Walk, run, jump, talk to villagers, find the courtyard | 6–8 | Yes |
 | 3 | Three ways to stand | Training, optional | One short lesson per style | 4–6 | Per lesson |
 | 4 | The stranger | Dialogue, short fight | He asks about the shrine. Kai challenges him and is countered | 3–4 | Yes |
@@ -29,11 +30,11 @@ Every dialogue and cinematic can be skipped. Losing a fight never loses a scene.
 
 ### Act 1: a peaceful morning
 
-> **Instructor:** Your fists are strong, Kai. But tell me, what happens when strength is not enough?
+> **Devran:** Your fists are strong, Kai. But tell me, what happens when strength is not enough?
 > **Kai:** Then I become stronger.
-> **Instructor:** And when your opponent is faster?
+> **Devran:** And when your opponent is faster?
 > **Kai:** I hit harder.
-> **Instructor:** Perhaps that is exactly what you need to learn.
+> **Devran:** Perhaps that is exactly what you need to learn.
 
 - Control starts right after the last line.
 - The optional lessons use the Style Lab's moves and trials: one combo each, then one combo with a switch.
@@ -60,7 +61,7 @@ One opponent, five exchanges. The next one starts when the lesson has been *used
 | Opening | Attack and move | Slow, open to jabs | Lands two different combos | Shows one combo's keys |
 | 1 | Defence | Attacks in clear strings | Guards 4 hits, or parries once | Slower strings |
 | 2 | Throws and launchers | Guards almost everything | Throws him or breaks his guard, then launches him | Guards longer, so there is more time |
-| 3 | Switching | Learns the style in use and starts to counter it | Hits him in two styles after he adapts | Points at the style buttons |
+| 3 | Switching | Reads the style in use and counters it. This part is built: see [STAGE6_STYLE_SLOTS.md](STAGE6_STYLE_SLOTS.md) | Hits him in two styles after he adapts | Points at the style buttons |
 | Final | All of it | Everything above, at Normal strength | Takes him to 30% health | Weaker counters |
 
 - Exchange 3 is why switching must be finished first: repeating one style stops working, and changing it does.
@@ -70,9 +71,9 @@ One opponent, five exchanges. The next one starts when the lesson has been *used
 ### Act 4: three paths, one fighter
 
 > **Kai:** Why are there three paths?
-> **Instructor:** Because one answer cannot solve every challenge.
+> **Devran:** Because one answer cannot solve every challenge.
 > **Kai:** Then I don't have to choose?
-> **Instructor:** You must learn to choose the right path at the right moment.
+> **Devran:** You must learn to choose the right path at the right moment.
 
 | Symbol | Principle |
 |---|---|
@@ -90,21 +91,16 @@ three. The symbols are abstract shapes, not religious signs.
 > **Messenger:** A young fighter. He carries three paths.
 > **Sovereign:** Then the old mistake is repeating itself.
 
-## 3. Questions for the owner
+## 3. Decided by the owner
 
-Each has a recommendation, which stands if you approve the structure without comment.
-
-1. **If Kai can switch from the first minute, what does Act 4 reveal?**
-   Recommended: why. Before the chamber, switching is three separate things Kai was taught. In the chamber he learns they
-   belong together, and that the First Pulse answers to that. The player gains meaning, not a button.
-2. **Why does a mountain village teach all three?**
-   Recommended: it stands on an old road, and travelling teachers have always stayed there. That also gives the village its people.
-3. **Is the Sovereign awake?** The design bible (3.1) says the Order is still trying to *awaken* him, and (3.3) that his link to
-   the First Pulse comes out late. Recommended: he is sealed but can be heard. We see no face, and "the old mistake" stays unexplained.
-4. **Who is the stranger?** He must not look or sound like the Sovereign. Recommended: a former Collector who left the Order.
-   He came to move the remnant before they find it. Chapter 1 never says so.
-5. **What is under the shrine?** The bible has thirty seals. Recommended: a fragment of one of them, not a thirty-first thing.
-6. **What is the instructor's name?** Open. He is only "Instructor" until you choose.
+| | |
+|---|---|
+| The chamber | Karate, Capoeira and Kalaripayattu are three complementary paths connected to the same First Pulse. Kai's ability isn't choosing one perfect style. It is understanding when each path is needed |
+| The village | It sits on an ancient mountain road, where travelling teachers have gathered and shared their knowledge for generations |
+| The Eclipse Sovereign | Still sealed. We hear his voice and never see him in Chapter 1 |
+| The stranger | A former member of the Order of Shadows. His identity and history stay mysterious |
+| Under the shrine | A fragment of one of the thirty seals |
+| The instructor | Master Devran |
 
 ## 4. What this changes in the older documents
 

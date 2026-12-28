@@ -1,5 +1,6 @@
 import { PHYS, STAGE_LEFT, STAGE_RIGHT, type Difficulty } from '../config';
 import { THROW } from '../combat/throwRules';
+import type { StyleId } from '../combat/styles';
 import { MOVES, type AttackButton, type MoveData } from '../combat/moves';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
@@ -135,6 +136,34 @@ function profileFor(difficulty: Difficulty, id: FighterId): Profile {
   return p;
 }
 
+/**
+ * How it answers a martial art it has read. Attacks are faster than anyone can react to, so it guesses: when the
+ * opponent is in range and free to act, it guards or steps back before anything has started. Every chance is
+ * multiplied by how well it knows the style and how much this difficulty learns, so Easy never does it, and
+ * changing style takes it all away. A wrong guess can be thrown, or simply waited out.
+ */
+interface StyleAnswer {
+  /** From how far away it expects an attack. */
+  range: number;
+  /** Chance of acting on the guess, and how much of that is stepping back rather than guarding. */
+  expect: number;
+  stepBack: number;
+  /** Added to its chances of hitting back after a block, and of punishing a miss. */
+  reply: number;
+  punish: number;
+}
+const STYLE_ANSWERS: Record<StyleId, StyleAnswer> = {
+  // Straight lines: step out of them, then hit the miss.
+  karate: { range: 150, expect: 0.9, stepBack: 0.4, reply: 0.3, punish: 0.3 },
+  // Wide kicks: too broad to step out of, so guard and hit straight back.
+  capoeira: { range: 150, expect: 0.55, stepBack: 0, reply: 0.3, punish: 0.2 },
+  // Long reach: be guarding a little earlier, then take the turn back.
+  kalaripayattu: { range: 155, expect: 0.9, stepBack: 0, reply: 0.5, punish: 0.3 },
+};
+/** Steps it guards on a guess, and between two guesses. */
+const GUESS_GUARD = 20;
+const GUESS_AGAIN = 26;
+
 type Plan = 'approach' | 'retreat' | 'hold' | 'jumpIn' | 'dashIn' | 'bait';
 
 /** How long someone has to be seen guarding before it counts as "keeps blocking", and how often to think again. */
@@ -208,6 +237,10 @@ export class EnemyAI {
   /** The step on which we'd break a throw: guessed when they come close, before any throw exists. 0 = caught out, null = no guess yet. */
   private escapeOn: number | null = null;
   private wasThrown = false;
+  /** The style we believe they are using: how it looked a reaction time ago. */
+  private styleSeen: StyleId | null = null;
+  /** Steps until it may guess again what they will do. */
+  private guessIn = 0;
 
   constructor(
     private readonly me: Fighter,
@@ -246,6 +279,17 @@ export class EnemyAI {
     this.wasThrown = false;
   }
 
+  /** 0..1: how well it has read a style. Always 0 on Easy. */
+  readOf(style: StyleId | null | undefined): number {
+    return this.p.learn > 0 ? this.reads.styleRead(style ?? null) : 0;
+  }
+
+  /** The answer to the style it sees, and how strongly to use it (0 = not at all). */
+  private get counter(): { answer: StyleAnswer; by: number } | null {
+    const by = this.p.learn * this.readOf(this.styleSeen);
+    return by && this.styleSeen ? { answer: STYLE_ANSWERS[this.styleSeen], by } : null;
+  }
+
   getInput(): FighterInput {
     const { me, op, p } = this;
     const input: FighterInput = { ...EMPTY_INPUT };
@@ -273,6 +317,8 @@ export class EnemyAI {
       this.reads.observe(view);
       this.rememberOutcome();
     }
+    this.styleSeen = view.style;
+    const counter = this.counter;
     this.watchGuard(view);
 
     // Grabbed: only an earlier guess helps, there is no time to react.
@@ -320,7 +366,7 @@ export class EnemyAI {
       // Take the turn back: press during blockstun (as a player would) so it comes out at once.
       if (this.replyFor !== me.hitSerial) {
         this.replyFor = me.hitSerial;
-        this.replying = roll(p.reply + p.learn * this.reads.habit('neutral', 'jab') * 0.3);
+        this.replying = roll(p.reply + p.learn * this.reads.habit('neutral', 'jab') * 0.3 + (counter ? counter.answer.reply * counter.by : 0));
       }
       if (this.replying && !incoming && dist < 146) {
         this.blockTimer = 0;
@@ -494,6 +540,7 @@ export class EnemyAI {
 
     // Act on habits: guess what comes next before it starts. The guess can be wrong.
     if (this.anticipate(input, view, before, cornered, away)) return input;
+    if (counter && this.expectStyle(input, view, counter, cornered, away)) return input;
 
     // Energy specials.
     if (this.canSpecial() && opHittable && this.cooldown === 0) {
@@ -514,7 +561,7 @@ export class EnemyAI {
       const time = view.framesLeft - p.reaction;
       if (time >= 4 && dist < 150) {
         this.punishFor = view.serial;
-        if (roll(p.punish)) {
+        if (roll(p.punish + (counter ? counter.answer.punish * counter.by : 0))) {
           this.punish(input, dist, time, ducking);
           return input;
         }
@@ -664,6 +711,26 @@ export class EnemyAI {
       input[away] = true;
     } else {
       this.blockTimer = 22;
+      input.block = true;
+    }
+    return true;
+  }
+
+  /** They are close, free to act, and using a style it has read: get ready before they start. */
+  private expectStyle(input: FighterInput, view: Snapshot, { answer, by }: { answer: StyleAnswer; by: number }, cornered: boolean, away: 'left' | 'right'): boolean {
+    const free = view.grounded && (view.state === 'idle' || view.state === 'walk' || view.state === 'run' || view.state === 'dash' || view.state === 'crouch');
+    if (!free || view.dist > answer.range) {
+      this.guessIn = 0;
+      return false;
+    }
+    if (--this.guessIn > 0) return false;
+    this.guessIn = GUESS_AGAIN;
+    if (!roll(answer.expect * by * this.guardTrust())) return false;
+    if (!cornered && roll(answer.stepBack)) {
+      input.dash = true;
+      input[away] = true;
+    } else {
+      this.blockTimer = GUESS_GUARD;
       input.block = true;
     }
     return true;

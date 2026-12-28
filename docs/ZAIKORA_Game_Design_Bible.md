@@ -268,6 +268,10 @@ it now."
 
 ## 4.2 Mira --- The Guardian
 
+**Changed by the owner, 2026-12-28:** Mira's title is now **The Harmonizer**, not The Guardian. Her look: a long black
+ponytail with purple tips and a sakura ornament, an off-white wrap top, black and gold, red and purple sashes. Capoeira stays
+green for every character, Mira included. *Planned, not designed:* her own ultimate, "Flow Blossom", after Chapter 1.
+
 **Combat identity:** defence, counters and protecting space.\
 **Personality:** thoughtful, disciplined, empathetic; protects
 traditions and people.\

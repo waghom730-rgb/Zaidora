@@ -467,7 +467,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.hud.setEnergy(1, this.energy.get(this.p2), ENERGY_RULES.max, specialCost(this.p2));
     this.hud.setGuard(0, this.p1.guard / PHYS.guardMax);
     this.hud.setGuard(1, this.p2.guard / PHYS.guardMax);
-    this.hud.chips?.update(this.p1);
+    const cpuFights = !this.training || this.training.dummy === 'cpu';
+    this.hud.chips?.update(this.p1, cpuFights ? this.ai.readOf(this.p1.style?.id) : 0);
     this.hud.update(delta);
     if (this.showBoxes) this.drawDebug();
   }

@@ -136,7 +136,7 @@ Two-button inputs accept presses up to 3 f apart. The first button's attack must
 | Dash speed | 10.5 | 11.5 | 11.5 |
 | Trait | **Rooted:** blocked hits drain 20% less guard | **Ginga:** evade is invulnerable for 13 f instead of 10 | **Low entry:** on dash frames 3–12 the hurtbox is 112 px tall, so it ducks the same moves as a crouch |
 | Weakness | Slowest to close distance | Lowest damage | Slowest starting moves |
-| Trail | White-gold, straight | Green-yellow arcs | Saffron, S-shaped |
+| Trail (colours changed by the owner, 2026-12-28) | Red, straight | Green arcs | Gold, S-shaped |
 
 Technique names must be checked by someone who knows each art before release. The Kalaripayattu names are plain
 English for that reason. Signature effects are fiction and must not be presented as real practice.
@@ -482,9 +482,8 @@ One complete, saveable story chapter in Japan.
 ### 11.1 Kai
 
 - **Personality and voice:** as in the design bible, section 4.1.
-- **Look (proposal, needs approval):** short dark hair with one light streak, a sleeveless cream training jacket,
-  charcoal trousers, gold wrist wraps. Broad shoulders and a forward lean. No headband and no red gi, so nobody
-  confuses him with Kaen.
+- **Look (confirmed by the owner, 2026-12-28):** black hair with thin red streaks, a scar, a black and gold high-collar
+  vest, a red sash, charcoal trousers with gold flames, wraps and laced boots. Drawn in the jointed style for Chapter 1.
 - **Stats:** 100 HP and the style data above. His personal ability, Rising Resolve, is out of this scope.
 
 ### 11.2 How Kai gets three styles
@@ -492,8 +491,8 @@ One complete, saveable story chapter in Japan.
 **Changed by the project owner on 2026-12-28.** Kai is the Chapter 1 protagonist and has all three styles from the start.
 There is no permanent base style, no side quest to earn the second, and no master to beat for the third. Mastery still grows.
 
-The new chapter is in [CHAPTER1_THE_FIRST_DUEL.md](CHAPTER1_THE_FIRST_DUEL.md), which waits for approval. Until then, sections
-11.3 to 11.5 are kept as material for later chapters. Kai's look (11.1) and artist are still open.
+The new chapter is in [CHAPTER1_THE_FIRST_DUEL.md](CHAPTER1_THE_FIRST_DUEL.md), approved the same day.
+Sections 11.3 to 11.5 are kept as material for later chapters.
 
 ### 11.3 Exploration: the road to the dojo
 
