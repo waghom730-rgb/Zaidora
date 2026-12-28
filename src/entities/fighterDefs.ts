@@ -1,4 +1,5 @@
 import type { MoveId } from '../combat/moves';
+import { STYLE_IDS, type StyleId } from '../combat/styles';
 
 export type FighterId = 'kaen' | 'yoru';
 export type FxStyle = 'fire' | 'shadow';
@@ -63,6 +64,8 @@ export interface FighterDef {
   trailColor: number;
   ghostColor: number;
   look: FighterLook;
+  /** Martial arts this fighter can switch between; their moves replace the ones above. */
+  styles?: readonly StyleId[];
 }
 
 export const KAEN: FighterDef = {
@@ -131,6 +134,12 @@ export const YORU: FighterDef = {
     mask: '#1c1931',
   },
 };
+
+/**
+ * The Style Lab's fighter: all three martial arts on Kaen's body, standing in for Kai.
+ * Not a character of its own, so it never appears in saves, match reports or the fighter list.
+ */
+export const LAB_FIGHTER: FighterDef = { ...KAEN, style: 'Style Lab', styles: STYLE_IDS };
 
 export const FIGHTERS: Record<FighterId, FighterDef> = { kaen: KAEN, yoru: YORU };
 

@@ -32,7 +32,7 @@ export class EnergyBar {
     private readonly w: number,
     private readonly h: number,
     private readonly side: 'left' | 'right',
-    private readonly readyText: string,
+    private readyText: string,
     private readonly color: number,
   ) {
     this.g = scene.add.graphics().setDepth(DEPTH.hud);
@@ -47,6 +47,10 @@ export class EnergyBar {
     this.value = value;
     this.max = max;
     this.cost = cost;
+  }
+
+  setReadyText(text: string): void {
+    this.readyText = text;
   }
 
   deny(): void {

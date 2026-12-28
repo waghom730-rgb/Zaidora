@@ -1,10 +1,11 @@
 // Animation quality and combat sync, measured with the same skeleton maths the renderer uses.
 // Run `AUDIT=report.md npx vitest run tests/animation-audit.test.ts` for the full numbers.
 import { describe, expect, it } from 'vitest';
-import { MOVES, type MoveId } from '../src/combat/moves';
+import { MOVES } from '../src/combat/moves';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { PHYS } from '../src/config';
-import type { Fighter, FighterState } from '../src/entities/Fighter';
+import { CROUCH_H, type Fighter, type FighterState } from '../src/entities/Fighter';
+import { STYLES, STYLE_IDS, type StyleId } from '../src/combat/styles';
 import { clipLength, getAnimSet, sampleClip } from '../src/render/animations';
 import { plantModes, selectClip } from '../src/render/clipSelect';
 import { NEUTRAL, clonePose } from '../src/render/poses';
@@ -13,15 +14,13 @@ import { Rope, type RopeOptions } from '../src/render/Rope';
 import { ropeSpecs } from '../src/render/ropeSpecs';
 import { FIGHTERS } from '../src/entities/fighterDefs';
 import { FOOT_CLEARANCE, FootPlanter, hipHeight, legFK, legIK, toRoot, wrapTurn } from '../src/render/skeleton';
-import { IDS, STRIKE_LIMB, cycle, hover, jumpJolts, play, samples, slip, standingSlide, strikeSync, strikeTip } from './animMetrics';
+import { IDS, LOOKS, animsOf, cycle, hover, jumpJolts, movesOf, play, samples, slip, standingSlide, strikeLimb, strikeSync, strikeTip } from './animMetrics';
 import { Sim, input } from './sim';
 
-const MOVE_IDS = Object.keys(MOVES) as MoveId[];
-
 describe('strikes meet their hitboxes exactly when the hitbox appears', () => {
-  for (const id of IDS) {
-    for (const moveId of MOVE_IDS) {
-      if (!STRIKE_LIMB[moveId]) continue;
+  for (const id of LOOKS) {
+    for (const moveId of movesOf(id)) {
+      if (!strikeLimb(moveId)) continue;
       it(`${id} ${moveId}`, () => {
         const s = strikeSync(id, moveId)!;
         expect(s.earlyFrame, 'limb already in the hitbox during startup').toBeNull();
@@ -33,10 +32,10 @@ describe('strikes meet their hitboxes exactly when the hitbox appears', () => {
 });
 
 describe('attack clips', () => {
-  for (const id of IDS) {
-    const A = getAnimSet(id);
+  for (const id of LOOKS) {
+    const A = animsOf(id);
     it(`${id}: every attack lasts exactly its frame data and ends back in the base pose`, () => {
-      for (const moveId of MOVE_IDS) {
+      for (const moveId of movesOf(id)) {
         const m = MOVES[moveId];
         const clip = A.attacks[moveId];
         expect(clipLength(clip), moveId).toBe(m.startup + m.active + m.recovery);
@@ -72,13 +71,14 @@ describe('attack clips', () => {
 });
 
 describe('feet stay planted', () => {
-  for (const id of IDS) {
-    const A = getAnimSet(id);
+  for (const id of LOOKS) {
+    const A = animsOf(id);
     const standing: Array<[string, typeof A.idle, number]> = [
       ['idle', A.idle, 120],
       ['block', A.block, 20],
       ['land', A.land, 8],
       ['crouch', A.crouch, 90],
+      ['switch', A.switch, 10],
       ['prejump', A.prejump, 4],
       ['parry', A.parry, 14],
       ['intro', A.intro, 90],
@@ -162,7 +162,7 @@ describe('skeleton maths', () => {
 // ---------------------------------------------------------------- in play
 
 const STATES: FighterState[] = [
-  'intro', 'idle', 'crouch', 'walk', 'run', 'dash', 'backdash', 'prejump', 'air', 'land', 'attack', 'block', 'blockstun',
+  'intro', 'idle', 'crouch', 'switch', 'walk', 'run', 'dash', 'backdash', 'prejump', 'air', 'land', 'attack', 'block', 'blockstun',
   'parry', 'parried', 'hitstun', 'knockdown', 'down', 'getup', 'ko', 'victory', 'lose',
 ];
 
@@ -188,7 +188,7 @@ describe('clip selection', () => {
   it('pushback, air and lying states never plant the feet; walking uses the gait', () => {
     const f = new Sim().a;
     const pose = clonePose(getAnimSet('kaen').stance);
-    for (const st of ['hitstun', 'blockstun', 'parried', 'dash', 'backdash', 'knockdown'] as FighterState[]) {
+    for (const st of ['hitstun', 'blockstun', 'parried', 'dash', 'backdash', 'switch', 'knockdown'] as FighterState[]) {
       f.state = st;
       expect(plantModes(f, pose, true), st).toEqual(['free', 'free']);
     }
@@ -207,7 +207,7 @@ class Watched {
   readonly feet: Array<Array<{ x: [number, number]; h: [number, number]; planted: [boolean, boolean] }>> = [[], []];
 
   constructor(readonly sim: Sim) {
-    this.drivers = [new PoseDriver(sim.a, getAnimSet(sim.a.def.id)), new PoseDriver(sim.b, getAnimSet(sim.b.def.id))];
+    this.drivers = [new PoseDriver(sim.a), new PoseDriver(sim.b)];
     for (const d of this.drivers) d.snap();
   }
 
@@ -305,6 +305,62 @@ describe('in play', () => {
       expect(w.drivers.every((d) => Number.isFinite(d.hip.y))).toBe(true);
     }
   });
+});
+
+describe('the three martial arts', () => {
+  const lab = (style: StyleId, gap = 300) => {
+    const w = new Watched(new Sim('lab', 'yoru', 360, 360 + gap));
+    w.sim.a.style = STYLES[style];
+    w.sim.energy.add(w.sim.a, 100);
+    for (const d of w.drivers) d.snap();
+    return w;
+  };
+
+  it('read apart standing still: Karate is still, Capoeira never is, Kalaripayattu is low', () => {
+    const stand = Object.fromEntries(
+      STYLE_IDS.map((id) => {
+        const w = lab(id);
+        const rows: Array<{ hip: number; head: number; feet: number }> = [];
+        for (let t = 0; t < 240; t++) {
+          w.step();
+          const d = w.drivers[0];
+          rows.push({ hip: d.hip.x, head: -(d.hip.y + d.joints.chest.y), feet: d.joints.ankF.x - d.joints.ankB.x });
+        }
+        const late = rows.slice(60);
+        const mean = (k: 'head' | 'feet') => late.reduce((n, r) => n + r[k], 0) / late.length;
+        const sway = Math.max(...late.map((r) => r.hip)) - Math.min(...late.map((r) => r.hip));
+        return [id, { sway, head: mean('head'), feet: mean('feet') }];
+      }),
+    );
+    expect(stand.karate.sway).toBeLessThan(0.5);
+    expect(stand.capoeira.sway).toBeGreaterThan(10);
+    expect(stand.kalaripayattu.head).toBeLessThan(stand.karate.head - 15);
+    expect(stand.kalaripayattu.feet).toBeGreaterThan(stand.karate.feet + 15);
+  });
+
+  it("Kalaripayattu's low dash looks as low as it is", () => {
+    const w = lab('kalaripayattu', 500);
+    w.step(input({ right: true, dash: true }));
+    for (let t = 0; t < 12; t++) {
+      w.step(input({ right: true }));
+      const d = w.drivers[0];
+      if (w.sim.a.stateTime >= 5 && w.sim.a.stateTime <= 12) expect(-(d.hip.y + d.joints.chest.y), `frame ${w.sim.a.stateTime}`).toBeLessThan(CROUCH_H - 15);
+    }
+  });
+
+  for (const id of STYLE_IDS) {
+    it(`${id}: feet stay planted through walking, guarding, attacks and switching`, () => {
+      const w = lab(id);
+      const script: Array<[number, Partial<FighterInput>]> = [
+        [70, {}], [40, { right: true }], [40, { left: true }], [20, { block: true }], [30, { punch: true }], [40, { kick: true }],
+        [50, { heavy: true }], [50, { heavyKick: true }], [70, { special: true }], [60, { styleNext: true }], [60, { stylePrev: true }],
+      ];
+      for (const [steps, press] of script) for (let t = 0; t < steps; t++) w.step(input(t === 0 || press.right || press.left || press.block ? press : {}));
+      const slide = w.worstSlide(0);
+      expect(slide.px, slide.where).toBeLessThan(4);
+      expect(w.sim.a.style!.id).toBe(id);
+    });
+  }
 });
 
 describe('idle life and secondary motion', () => {

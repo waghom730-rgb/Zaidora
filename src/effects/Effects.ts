@@ -122,6 +122,11 @@ export class Effects {
     this.ring(x, feetY - 95, style === 'fire' ? 0xff8a2a : 0x9a6bff, 6, 420);
   }
 
+  /** Changing martial art: a flat ring spreading from the feet in its colour. */
+  switchFlash(x: number, feetY: number, color: number): void {
+    for (const [scale, ms] of [[5.5, 320], [3.4, 220]] as const) this.ring(x, feetY - 4, color, scale, ms, 0.3);
+  }
+
   private burst(emitter: Emitter, x: number, y: number, count: number, spread: number): void {
     for (let i = 0; i < count; i++) emitter.explode(1, x + Phaser.Math.Between(-spread, spread), y + Phaser.Math.Between(-spread, spread));
   }
@@ -153,14 +158,15 @@ export class Effects {
     });
   }
 
-  private ring(x: number, y: number, color: number, scaleTo: number, duration: number): void {
+  private ring(x: number, y: number, color: number, scaleTo: number, duration: number, flat = 1): void {
     const g = this.track(this.scene.add.graphics({ x, y })).setDepth(DEPTH.effects);
     g.lineStyle(5, color, 1);
     g.strokeCircle(0, 0, 18);
-    g.setScale(0.6);
+    g.setScale(0.6, 0.6 * flat);
     this.scene.tweens.add({
       targets: g,
-      scale: scaleTo,
+      scaleX: scaleTo,
+      scaleY: scaleTo * flat,
       alpha: 0,
       duration,
       ease: 'Quad.easeOut',

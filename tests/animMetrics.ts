@@ -2,9 +2,12 @@
 // Used by tests/animation.test.ts (thresholds) and the audit report (AUDIT=1).
 import { MOVES, type MoveId } from '../src/combat/moves';
 import { PHYS } from '../src/config';
+import { STYLE_IDS, STYLES, type StyleId } from '../src/combat/styles';
 import type { FighterId } from '../src/entities/fighterDefs';
 import { FIGHTERS } from '../src/entities/fighterDefs';
-import { clipLength, getAnimSet, sampleClip, type Clip } from '../src/render/animations';
+import { clipLength, getAnimSet, sampleClip, type AnimSet, type Clip } from '../src/render/animations';
+import { STRIKE_LIMB, type StrikeLimb } from '../src/render/strikeLimb';
+import { getStyleAnimSet } from '../src/render/styleAnims';
 import { NEUTRAL, clonePose, type Pose } from '../src/render/poses';
 import { Rope } from '../src/render/Rope';
 import { ropeSpecs } from '../src/render/ropeSpecs';
@@ -25,6 +28,17 @@ import {
 } from '../src/render/skeleton';
 
 export const IDS: FighterId[] = ['kaen', 'yoru'];
+/** Everything with its own animation set: both fighters and the three martial arts. */
+export type LookId = FighterId | StyleId;
+export const LOOKS: LookId[] = [...IDS, ...STYLE_IDS];
+const isStyle = (id: LookId): id is StyleId => id in STYLES;
+export const animsOf = (id: LookId): AnimSet => (isStyle(id) ? getStyleAnimSet(id) : getAnimSet(id));
+/** The moves drawn with this animation set. */
+export const movesOf = (id: LookId): MoveId[] => {
+  const prefix = isStyle(id) ? { karate: 'ka', capoeira: 'ca', kalaripayattu: 'kl' }[id] : null;
+  const styled = (m: string) => /^(ka|ca|kl)[A-Z]/.test(m);
+  return (Object.keys(MOVES) as MoveId[]).filter((m) => (prefix ? (styled(m) ? m.startsWith(prefix) : ['lowKick', 'airPunch', 'airKick'].includes(m)) : !styled(m)));
+};
 const DEG = Math.PI / 180;
 
 /** Samples a clip once per logic step. */
@@ -165,20 +179,8 @@ export function maxAngularStep(poses: Pose[], skip: (step: number) => boolean = 
   return worst;
 }
 
-export type StrikeLimb = 'handF' | 'handB' | 'toeF';
-export const STRIKE_LIMB: Record<MoveId, StrikeLimb | null> = {
-  jab: 'handF',
-  cross: 'handB',
-  frontKick: 'toeF',
-  roundhouse: 'toeF',
-  lowKick: 'toeF',
-  airPunch: 'handF',
-  airKick: 'toeF',
-  flameStrike: 'handB',
-  shadowSlash: 'handF',
-  fireball: 'handF',
-  shadowDash: null,
-};
+/** The striking limb, or null for the rushes, which hit with the whole body. */
+export const strikeLimb = (id: MoveId): StrikeLimb | null => (MOVES[id].special?.kind === 'dash' ? null : STRIKE_LIMB[id]);
 
 /** Root-space position of the striking fist/foot for a pose (facing right), as drawn. */
 export function strikeTip(p: Pose, limb: StrikeLimb, grounded: boolean): V {
@@ -204,11 +206,11 @@ export interface StrikeSync {
 }
 
 /** For one attack: does the striking limb meet the hitbox exactly when the hitbox appears? */
-export function strikeSync(id: FighterId, moveId: MoveId): StrikeSync | null {
-  const limb = STRIKE_LIMB[moveId];
+export function strikeSync(id: LookId, moveId: MoveId): StrikeSync | null {
+  const limb = strikeLimb(moveId);
   if (!limb) return null;
   const m = MOVES[moveId];
-  const poses = samples(getAnimSet(id).attacks[moveId], m.startup + m.active);
+  const poses = samples(animsOf(id).attacks[moveId], m.startup + m.active);
   const tip = (t: number) => strikeTip(poses[t], limb, !m.air);
   let earlyFrame: number | null = null;
   for (let t = 0; t < m.startup; t++) {
@@ -228,8 +230,8 @@ export function strikeSync(id: FighterId, moveId: MoveId): StrikeSync | null {
  * The physics alone gives `physics` (the launch impulse / the stop on landing); anything above it
  * is the animation snapping the hip.
  */
-export function jumpJolts(id: FighterId, smooth: boolean): { takeoff: number; touchdown: number; physics: { takeoff: number; touchdown: number } } {
-  const A = getAnimSet(id);
+export function jumpJolts(id: LookId, smooth: boolean): { takeoff: number; touchdown: number; physics: { takeoff: number; touchdown: number } } {
+  const A = animsOf(id);
   const s = new HipSmoother();
   const world: number[] = [];
   const push = (rootY: number, p: Pose, grounded: boolean) => {

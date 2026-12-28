@@ -2,6 +2,7 @@ import { BASE_MODS, type FighterMods } from '../../shared/progression.js';
 import { GROUND_Y, MAX_HP, PHYS, STAGE_LEFT, STAGE_RIGHT } from '../config';
 import { MOVES, type AttackButton, type MoveData, type MoveId } from '../combat/moves';
 import { EMPTY_INPUT, type Box, type FighterInput } from '../combat/types';
+import { COMBO_KNOCKDOWN_HIT, STYLES, SWITCH, comboScale, type StyleDef, type StyleMoves } from '../combat/styles';
 import type { FighterDef } from './fighterDefs';
 
 export type FighterState =
@@ -16,6 +17,7 @@ export type FighterState =
   | 'air'
   | 'land'
   | 'attack'
+  | 'switch'
   | 'block'
   | 'blockstun'
   | 'parry'
@@ -42,7 +44,8 @@ export type FighterEvent =
   | 'projectile'
   | 'noEnergy'
   | 'dash'
-  | 'evade';
+  | 'evade'
+  | 'switch';
 
 /** How an incoming attack was resolved by the defender. */
 export interface HitOutcome {
@@ -91,6 +94,19 @@ export class Fighter {
   moveSerial = 0;
   /** True once the current move has hit or been blocked (enables chain cancels). */
   moveConnected = false;
+  /** True once the current move has hit (not blocked): only then can a combo switch follow. */
+  moveLanded = false;
+
+  /** The martial art in use, or null for fighters with one fixed moveset. */
+  style: StyleDef | null = null;
+  /** Steps before another switch from standing. */
+  switchCooldown = 0;
+  /** Combo switches used in the current combo. */
+  switchesUsed = 0;
+  /** The current (or last) switch came off a hit. */
+  comboSwitch = false;
+  /** Later hits of a combo do less damage (Style Lab only for now). */
+  scaling = false;
 
   /** Guard meter: drained by blocking, refilled by not blocking. */
   guard: number = PHYS.guardMax;
@@ -125,6 +141,8 @@ export class Fighter {
   private held: FighterInput = { ...EMPTY_INPUT };
   private buffer: { button: AttackButton; low: boolean; frames: number } | null = null;
   private dashBuffer = 0;
+  private styleBuffer: { step: 1 | -1; frames: number } | null = null;
+  private readonly ownMoves: StyleMoves;
   /** A parry succeeds if a hit arrives while clock <= parryUntil. */
   private parryUntil = -1;
   private lastParryPress = -1e9;
@@ -136,6 +154,13 @@ export class Fighter {
   ) {
     this.x = x;
     this.facing = facing;
+    this.ownMoves = { ...def.moveset, heavy: def.heavy, special: def.special };
+    if (def.styles) this.style = STYLES[def.styles[0]];
+  }
+
+  /** What each button does now. */
+  get moves(): StyleMoves {
+    return this.style?.moves ?? this.ownMoves;
   }
 
   resetForRound(x: number, facing: 1 | -1): void {
@@ -153,6 +178,9 @@ export class Fighter {
     this.stun = 0;
     this.buffer = null;
     this.dashBuffer = 0;
+    this.styleBuffer = null;
+    this.switchCooldown = 0;
+    this.switchesUsed = 0;
     this.parryUntil = -1;
     this.lastParryPress = -1e9;
     this.lastHitHeavy = false;
@@ -177,8 +205,12 @@ export class Fighter {
       this.state === 'down' ||
       this.state === 'getup' ||
       this.state === 'ko' ||
-      (this.state === 'backdash' && this.stateTime <= PHYS.backdashInvulnFrames)
+      (this.state === 'backdash' && this.stateTime <= this.evadeInvuln)
     );
+  }
+
+  private get evadeInvuln(): number {
+    return this.style?.evadeInvulnFrames ?? PHYS.backdashInvulnFrames;
   }
 
   /** Whether the fighter can start a new action right now. */
@@ -192,9 +224,13 @@ export class Fighter {
     );
   }
 
-  /** Whether the body is down low (crouching, or in a move done from a crouch). */
+  /** Whether the body is down low (crouching, in a move done from a crouch, or in Kalaripayattu's low dash). */
   get isLow(): boolean {
-    return this.state === 'crouch' || (this.state === 'attack' && !!this.move?.low);
+    return (
+      this.state === 'crouch' ||
+      (this.state === 'attack' && !!this.move?.low) ||
+      (this.state === 'dash' && !!this.style?.lowDash && this.stateTime >= 3 && this.stateTime <= 12)
+    );
   }
 
   get isBeingComboed(): boolean {
@@ -224,6 +260,7 @@ export class Fighter {
     // Presses are buffered for a few frames so combos don't need frame-perfect timing.
     const button = PRESS_ORDER.find((b) => input[b]);
     if (button) this.buffer = { button, low: input.down, frames: this.bufferFrames };
+    if (this.style && input.styleNext !== input.stylePrev) this.styleBuffer = { step: input.styleNext ? 1 : -1, frames: this.bufferFrames };
     if (input.dash) this.dashBuffer = this.bufferFrames;
   }
 
@@ -233,7 +270,11 @@ export class Fighter {
     this.clock++;
     this.stateTime++;
     if (this.hitFlash > 0) this.hitFlash--;
-    if (this.buffer && --this.buffer.frames <= 0) this.buffer = null;
+    // Attacks pressed during a switch wait for it to finish; a switch pressed during an attack waits
+    // for the hit, or for the fighter to be free again.
+    if (this.buffer && this.state !== 'switch' && --this.buffer.frames <= 0) this.buffer = null;
+    if (this.styleBuffer && this.state !== 'attack' && --this.styleBuffer.frames <= 0) this.styleBuffer = null;
+    if (this.switchCooldown > 0 && this.state !== 'switch') this.switchCooldown--;
     if (this.dashBuffer > 0) this.dashBuffer--;
     if (this.guardRest > 0) this.guardRest--;
     else if (this.state !== 'block' && this.state !== 'blockstun') this.guard = Math.min(PHYS.guardMax, this.guard + PHYS.guardRegen);
@@ -249,6 +290,7 @@ export class Fighter {
       case 'block':
       case 'run':
         this.faceOpponent();
+        if (this.switchCooldown === 0 && this.trySwitch(false)) break;
         if (this.tryStartAttack()) break;
         if (this.tryDash(fwd, back)) break;
         if (inp.up) {
@@ -280,7 +322,7 @@ export class Fighter {
         }
         if (fwd !== back) {
           if (this.state !== 'walk') this.setState('walk');
-          this.vx = (fwd ? PHYS.walkForward : -PHYS.walkBack) * this.facing;
+          this.vx = (fwd ? (this.style?.walkForward ?? PHYS.walkForward) : -(this.style?.walkBack ?? PHYS.walkBack)) * this.facing;
         } else {
           if (this.state !== 'idle') this.setState('idle');
           this.vx = 0;
@@ -292,7 +334,7 @@ export class Fighter {
         const u = Math.min(1, this.stateTime / PHYS.dashFrames);
         const holding = fwd && !back && !inp.block && !inp.down;
         const end = holding ? PHYS.runSpeed : 0;
-        this.vx = (end + (PHYS.dashSpeed - end) * Math.pow(1 - u, 0.7)) * this.facing;
+        this.vx = (end + ((this.style?.dashSpeed ?? PHYS.dashSpeed) - end) * Math.pow(1 - u, 0.7)) * this.facing;
         if (this.stateTime >= PHYS.dashAttackFrom && this.tryStartAttack()) break;
         if (u >= 1) this.setState(holding ? 'run' : 'idle');
         break;
@@ -323,6 +365,16 @@ export class Fighter {
       case 'attack':
         this.updateAttack();
         break;
+
+      case 'switch': {
+        const gap = this.opponent ? Math.abs(this.opponent.x - this.x) - SWITCH.stopAt : 0;
+        this.vx = this.comboSwitch && gap > 0 ? Math.min(SWITCH.glide, gap) * this.facing : 0;
+        if (this.stateTime < (this.comboSwitch ? SWITCH.comboFrames : SWITCH.neutralFrames)) break;
+        this.vx = 0;
+        this.setState('idle');
+        this.tryStartAttack();
+        break;
+      }
 
       case 'land':
         if (this.stateTime >= this.landLag) this.setState('idle');
@@ -409,6 +461,22 @@ export class Fighter {
     return true;
   }
 
+  /** Changes style if one was asked for: quickly out of a hit, slower and exposed from standing. */
+  private trySwitch(combo: boolean): boolean {
+    const styles = this.def.styles;
+    if (!this.styleBuffer || !this.style || !styles) return false;
+    const i = styles.indexOf(this.style.id);
+    this.style = STYLES[styles[(i + this.styleBuffer.step + styles.length) % styles.length]];
+    this.styleBuffer = null;
+    this.comboSwitch = combo;
+    if (combo) this.switchesUsed++;
+    else this.switchCooldown = SWITCH.cooldown;
+    this.vx = 0;
+    this.setState('switch');
+    this.events.push('switch');
+    return true;
+  }
+
   private tryStartAttack(): boolean {
     if (!this.buffer) return false;
     const { button, low } = this.buffer;
@@ -418,8 +486,7 @@ export class Fighter {
     }
     let id: MoveId;
     if (this.grounded) {
-      const set = this.def.moveset;
-      id = button === 'heavy' ? this.def.heavy : button === 'kick' && low ? set.lowKick : set[button];
+      id = button === 'kick' && low ? this.moves.lowKick : this.moves[button];
     } else {
       if (this.airAttackUsed) return false;
       // No separate air heavies: both heavy buttons in the air are the (bigger) air kick.
@@ -433,7 +500,7 @@ export class Fighter {
 
   /** Starts this character's special if grounded and the energy can be paid. */
   private trySpecial(): boolean {
-    const m = MOVES[this.def.special];
+    const m = MOVES[this.moves.special];
     if (!this.grounded || !m.special) return false;
     if (!this.spendEnergy(m.special.energyCost)) {
       this.events.push('noEnergy');
@@ -452,6 +519,7 @@ export class Fighter {
     this.moveFrame = 0;
     this.moveSerial++;
     this.moveConnected = false;
+    this.moveLanded = false;
     this.moveHitDone = false;
     if (!m.air) this.vx = carried;
   }
@@ -479,6 +547,9 @@ export class Fighter {
       else if (this.moveFrame === m.startup + m.active) this.vx = Math.max(-5, Math.min(5, this.vx));
     }
 
+    // Combo switch: off a clean hit, never off a block, a miss or a special.
+    if (this.moveLanded && !m.air && !sp && this.switchesUsed < SWITCH.perCombo && this.trySwitch(true)) return;
+
     // Special cancel: a connecting normal can flow into the special (if energy allows).
     if (this.moveConnected && this.buffer?.button === 'special' && m.specialCancel) {
       this.buffer = null;
@@ -488,7 +559,7 @@ export class Fighter {
     // Chain cancel: once the move connects, a buffered button flows into the next move.
     if (this.moveConnected && this.buffer) {
       const b = this.buffer.button;
-      const next = b === 'heavy' ? (m.heavyCancel ? this.def.heavy : undefined) : m.chain[b];
+      const next = b === 'heavy' ? (m.heavyCancel ? this.moves.heavy : undefined) : m.chain[b];
       if (next) {
         this.buffer = null;
         this.startMove(MOVES[next]);
@@ -516,7 +587,7 @@ export class Fighter {
       this.x += this.vx;
       const lunging = this.state === 'attack' && this.movePhase === 'startup' && !!this.move?.lunge;
       const driven =
-        this.state === 'walk' || this.state === 'run' || this.state === 'dash' || this.state === 'backdash' || lunging;
+        this.state === 'walk' || this.state === 'run' || this.state === 'dash' || this.state === 'backdash' || this.state === 'switch' || lunging;
       if (!driven) {
         this.vx *= PHYS.friction;
         if (Math.abs(this.vx) < 0.05) this.vx = 0;
@@ -599,21 +670,29 @@ export class Fighter {
     this.moveConnected = true;
   }
 
+  /** The current move hit cleanly, as hit number `combo` of the combo. */
+  registerHit(combo: number): void {
+    this.moveLanded = true;
+    if (combo === 1) this.switchesUsed = 0;
+  }
+
   /** This fighter's attack was parried: staggered and wide open for a counter. */
   staggerFromParry(): void {
     this.setState('parried');
     this.stun = PHYS.parriedFrames;
     this.buffer = null;
     this.dashBuffer = 0;
+    this.styleBuffer = null;
     if (this.grounded) this.vx = -this.facing * 3;
     else this.vx *= 0.3;
   }
 
   /**
    * Applies an incoming attack and reports whether it hit, was blocked or was parried.
-   * `pushDir` overrides the knockback direction (projectiles push along their flight).
+   * `pushDir` overrides the knockback direction (projectiles push along their flight);
+   * `hitNumber` is this hit's place in the attacker's combo.
    */
-  receiveHit(move: MoveData, from: Fighter, pushDir?: number): HitOutcome {
+  receiveHit(move: MoveData, from: Fighter, pushDir?: number, hitNumber = 1): HitOutcome {
     const awayDir = pushDir ?? (Math.sign(this.x - from.x) || from.facing);
     const faceAttacker = (): void => {
       this.facing = awayDir === 1 ? -1 : 1;
@@ -640,7 +719,7 @@ export class Fighter {
         this.state === 'parry' ||
         (this.held.block && this.isActionable()));
     if (canBlock) {
-      this.guard -= move.guardDamage;
+      this.guard -= move.guardDamage * (this.style?.guardDrainMult ?? 1);
       this.guardRest = PHYS.guardRegenDelay;
       if (this.guard <= 0) {
         this.guard = PHYS.guardMax;
@@ -649,6 +728,7 @@ export class Fighter {
         this.vx = move.blockPush * 0.5 * awayDir;
         this.buffer = null;
         this.dashBuffer = 0;
+        this.styleBuffer = null;
         faceAttacker();
         return { kind: 'block', counter: false, guardBreak: true };
       }
@@ -663,19 +743,21 @@ export class Fighter {
       this.state === 'parried' ||
       this.state === 'guardBroken' ||
       (this.state === 'attack' && this.movePhase === 'startup') ||
-      (this.state === 'backdash' && this.stateTime > PHYS.backdashInvulnFrames);
+      (this.state === 'backdash' && this.stateTime > this.evadeInvuln);
     let mult = from.mods.damageMult;
     if (move.special) mult *= from.mods.specialDamageMult;
     if (counter) mult *= PHYS.counterDamage * from.mods.counterDamageMult;
+    if (from.scaling) mult *= comboScale(hitNumber);
     const damage = Math.max(1, Math.round(move.damage * mult));
     this.hp = Math.max(0, this.hp - damage);
     this.hitFlash = 5;
     this.buffer = null;
     this.dashBuffer = 0;
+    this.styleBuffer = null;
     this.lastHitHeavy = move.heavy;
     const ko = this.hp <= 0;
 
-    if (ko || move.knockdown || !this.grounded) {
+    if (ko || move.knockdown || !this.grounded || (from.scaling && hitNumber >= COMBO_KNOCKDOWN_HIT)) {
       this.setState('knockdown');
       this.grounded = false;
       this.vy = ko ? -13 : -9.5;

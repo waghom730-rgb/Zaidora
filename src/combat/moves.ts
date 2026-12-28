@@ -1,3 +1,4 @@
+import { STYLE_MOVES, type StyleMoveId } from './styleMoves';
 import type { Box } from './types';
 
 export type AttackButton = 'punch' | 'kick' | 'heavy' | 'heavyKick' | 'special';
@@ -12,11 +13,13 @@ export type MoveId =
   | 'flameStrike'
   | 'shadowSlash'
   | 'fireball'
-  | 'shadowDash';
+  | 'shadowDash'
+  | StyleMoveId;
 
 /** Extra rules for energy-powered special moves. */
 export interface SpecialData {
-  kind: 'projectile' | 'dash';
+  /** 'strike': an ordinary body attack that costs energy. */
+  kind: 'projectile' | 'dash' | 'strike';
   energyCost: number;
   /** Dash: forward speed during the active frames (px/step). */
   dashSpeed?: number;
@@ -80,6 +83,7 @@ const base = {
 } as const;
 
 export const MOVES: Record<MoveId, MoveData> = {
+  ...STYLE_MOVES,
   jab: {
     ...base,
     id: 'jab',

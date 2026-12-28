@@ -4,6 +4,7 @@ import { LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import { CombatManager, type HitEvent } from '../combat/CombatManager';
 import { ENERGY_RULES, EnergyManager } from '../combat/EnergyManager';
 import { MOVES } from '../combat/moves';
+import { STYLES, STYLE_IDS, SWITCH } from '../combat/styles';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import {
@@ -21,13 +22,13 @@ import { Effects } from '../effects/Effects';
 import { FireballView } from '../effects/ProjectileView';
 import { BASE_MODS, LADDER, ladderCpuMods, type MatchReport, type Mode } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
-import { FIGHTERS, opponentOf, withOutfit, type FighterId } from '../entities/fighterDefs';
+import { FIGHTERS, LAB_FIGHTER, opponentOf, withOutfit, type FighterId } from '../entities/fighterDefs';
 import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
 import { audio } from '../systems/AudioManager';
-import { hurtSfx, impactSfx, swingSfx } from '../systems/audio/sfx';
+import { hurtSfx, impactSfx, swingSfx, switchSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
-import { controlLines, controls, keyFor, markNewControlsSeen, newControlsSeen } from '../systems/bindings';
+import { controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Notice } from '../systems/bindings';
 import { InputManager, onKeyPress } from '../systems/InputManager';
 import { DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode } from '../systems/Training';
 import { profile } from '../services/profile';
@@ -46,6 +47,8 @@ export interface FightData {
   arena?: ArenaId;
   /** Practice: no rounds, timer, rewards or knockouts. */
   training?: boolean;
+  /** The Style Lab: training with a fighter who can switch between three martial arts. */
+  lab?: boolean;
 }
 
 /** Everything training mode adds to a fight. */
@@ -105,7 +108,7 @@ const COUNT_AT = [56, 86, 116] as const;
 const FIGHT_AT = 146;
 const LIVE_AT = FIGHT_AT + 10;
 
-const specialCost = (f: Fighter): number => MOVES[f.def.special].special?.energyCost ?? Infinity;
+const specialCost = (f: Fighter): number => MOVES[f.moves.special].special?.energyCost ?? Infinity;
 
 export class FightScene extends Phaser.Scene {
   private difficulty: Difficulty = 'normal';
@@ -128,8 +131,9 @@ export class FightScene extends Phaser.Scene {
   private fx!: Effects;
   private pauseLayer!: Phaser.GameObjects.Container;
   private pausePanel!: AudioPanel;
-  /** Shown once, before the player's first fight with the new keys. The fight waits behind it. */
+  /** Shown once: the new keys before the player's first fight, or how switching works in the Style Lab. The fight waits behind it. */
   private notice: Phaser.GameObjects.Container | null = null;
+  private noticeKind: Notice = 'controls';
 
   private accumulator = 0;
   private hitstop = 0;
@@ -151,6 +155,7 @@ export class FightScene extends Phaser.Scene {
   private stage = 0;
   private arenaId: ArenaId = 'dojo';
   private wantsTraining = false;
+  private lab = false;
   private training: TrainingState | null = null;
   /** Plays the player's side during the speed test. */
   private demoAI: EnemyAI | null = null;
@@ -172,6 +177,7 @@ export class FightScene extends Phaser.Scene {
     this.playerId = data.player ?? 'kaen';
     this.arenaId = this.mode === 'ladder' ? LADDER_ARENAS[this.stage] : (data.arena ?? 'dojo');
     this.wantsTraining = data.training === true;
+    this.lab = this.wantsTraining && data.lab === true;
     this.training = null;
     this.demoAI = null;
     this.lastMoveSerial = -1;
@@ -199,7 +205,7 @@ export class FightScene extends Phaser.Scene {
     new Arena(this, this.world, this.arenaId);
     this.shadows = this.addWorld(this.add.graphics().setDepth(DEPTH.shadow));
 
-    const p1Def = withOutfit(FIGHTERS[this.playerId], profile.outfit(this.playerId));
+    const p1Def = withOutfit(this.lab ? LAB_FIGHTER : FIGHTERS[this.playerId], profile.outfit(this.playerId));
     const p2Def = FIGHTERS[opponentOf(this.playerId)];
     this.p1 = new Fighter(p1Def, START_X[0], 1);
     this.p2 = new Fighter(p2Def, START_X[1], -1);
@@ -207,6 +213,7 @@ export class FightScene extends Phaser.Scene {
     // (Training uses plain stats, so what you practise matches the listed frame data.)
     this.p1.mods = this.wantsTraining ? { ...BASE_MODS } : profile.mods();
     this.p2.mods = this.mode === 'ladder' ? ladderCpuMods(this.stage) : { ...BASE_MODS };
+    this.p1.scaling = this.p2.scaling = this.lab;
     this.p1.opponent = this.p2;
     this.p2.opponent = this.p1;
     this.r1 = new FighterRig(this, this.p1, { layer: this.world });
@@ -246,7 +253,8 @@ export class FightScene extends Phaser.Scene {
 
     this.cameras.cameras.forEach((c) => c.fadeIn(350));
     this.startRound();
-    if (!this.training && !newControlsSeen()) {
+    this.noticeKind = this.lab ? 'lab' : 'controls';
+    if ((this.lab || !this.training) && !noticeSeen(this.noticeKind)) {
       this.notice = this.buildNotice();
       this.render(0);
     }
@@ -347,6 +355,7 @@ export class FightScene extends Phaser.Scene {
     this.hud.setEnergy(1, this.energy.get(this.p2), ENERGY_RULES.max, specialCost(this.p2));
     this.hud.setGuard(0, this.p1.guard / PHYS.guardMax);
     this.hud.setGuard(1, this.p2.guard / PHYS.guardMax);
+    this.hud.chips?.update(this.p1);
     this.hud.update(delta);
     if (this.showBoxes) this.drawDebug();
   }
@@ -486,6 +495,12 @@ export class FightScene extends Phaser.Scene {
           audio.play('thud', { pan });
           this.fx.dust(f.x - f.facing * 40, GROUND_Y, 14);
           this.cameras.main.shake(140, 0.005);
+          break;
+        case 'switch':
+          if (!f.style) break;
+          audio.play(switchSfx(f.style.id), { pan });
+          this.fx.switchFlash(f.x, GROUND_Y, f.style.color);
+          this.hud.setStyle(f);
           break;
         case 'getUp':
           audio.play('getUp', { pan });
@@ -728,10 +743,12 @@ export class FightScene extends Phaser.Scene {
 
   private startTraining(): void {
     const store = new TrialStore(profile.username || 'Guest', window.localStorage);
-    const tracker = new TrialTracker(this.p1, store.load(this.playerId));
-    const panel = new TrainingPanel(this, this.ui, tracker);
+    const tracker = new TrialTracker(this.p1, store.load(this.lab ? 'lab' : this.playerId));
+    const panel = new TrainingPanel(this, this.ui, tracker, this.lab);
     this.training = { dummy: 'stand', fullEnergy: true, steps: 0, calm: [999, 999], tracker, meter: new FrameMeter(this.p1, this.p2), store, panel };
     this.hud.setPractice();
+    if (this.lab) this.hud.setSubtitle('STYLE LAB');
+    this.hud.setStyle(this.p1);
     this.refreshTraining();
     // Tab would move the browser's focus.
     this.input.keyboard?.addCapture('TAB');
@@ -775,9 +792,9 @@ export class FightScene extends Phaser.Scene {
     if (this.demoAI) return;
     const fresh = tr.tracker.onHit(h);
     if (!fresh.length) return;
-    tr.store.save(this.playerId, tr.tracker.done);
+    tr.store.save(this.lab ? 'lab' : this.playerId, tr.tracker.done);
     audio.play('roundWin');
-    this.hud.announce(tr.tracker.complete ? 'ALL TRIALS CLEAR!' : fresh[0].name.toUpperCase(), { color: '#7dffb0', size: 54, hold: 700 });
+    this.hud.announce(tr.tracker.complete ? 'ALL TRIALS CLEAR!' : `${fresh[0].clear ?? fresh[0].name}`.toUpperCase(), { color: '#7dffb0', size: 54, hold: 700 });
     this.refreshTraining();
   }
 
@@ -853,12 +870,20 @@ export class FightScene extends Phaser.Scene {
   private buildNotice(): Phaser.GameObjects.Container {
     const cx = GAME_WIDTH / 2;
     const plain = { italic: false, strokeRatio: 0.25 };
+    const lab = this.noticeKind === 'lab';
+    const half = lab ? 440 : 400;
+    const col = lab ? cx - 180 : cx - 210;
     const box = this.add.graphics();
     box.fillStyle(0x07040f, 0.72).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    box.fillStyle(0x120a22, 0.97).fillRoundedRect(cx - 400, 130, 800, 460, 18);
-    box.lineStyle(3, 0xffd23f, 0.7).strokeRoundedRect(cx - 400, 130, 800, 460, 18);
+    box.fillStyle(0x120a22, 0.97).fillRoundedRect(cx - half, 130, half * 2, 460, 18);
+    box.lineStyle(3, 0xffd23f, 0.7).strokeRoundedRect(cx - half, 130, half * 2, 460, 18);
     const k = keyFor;
-    const rows: Array<[string, string]> = [
+    const rows: Array<[string, string]> = lab ? [
+      [`${k('stylePrev')}   ${k('styleNext')}`, 'Switch to the previous or next martial art'],
+      ['IN A COMBO', `Switch as a hit lands, up to ${SWITCH.perCombo} times`],
+      ...STYLE_IDS.map((id): [string, string] => [STYLES[id].name.toUpperCase(), STYLES[id].feel]),
+      ['TRY', `${k('kick')}  ›  ${k('stylePrev')}  ›  ${k('punch')}  ${k('punch')}  ${k('heavy')}`],
+    ] : [
       [k('block'), 'Guard. Tap it as a hit lands to parry'],
       [k('down'), `Crouch under punches. With ${k('kick')}: low kick`],
       [`${k('punch')}   ${k('kick')}`, 'Light punch, light kick'],
@@ -866,23 +891,23 @@ export class FightScene extends Phaser.Scene {
       [k('dash'), `Dash or evade. Or double-tap ${k('left')} / ${k('right')}`],
       [k('special'), 'Special, when your energy is ready'],
     ];
-    const c = this.add.container(0, 0, [box, this.add.text(cx, 182, 'NEW CONTROLS', textStyle(52, '#ffd23f')).setOrigin(0.5)]);
+    const c = this.add.container(0, 0, [box, this.add.text(cx, 182, lab ? 'STYLE LAB' : 'NEW CONTROLS', textStyle(52, '#ffd23f')).setOrigin(0.5)]);
     rows.forEach(([key, what], i) => {
       const y = 254 + i * 40;
       c.add([
-        this.add.text(cx - 210, y, key, textStyle(22, '#ffd23f', plain)).setOrigin(1, 0.5),
-        this.add.text(cx - 180, y, what, textStyle(20, '#ffffff', plain)).setOrigin(0, 0.5),
+        this.add.text(col, y, key, textStyle(22, '#ffd23f', plain)).setOrigin(1, 0.5),
+        this.add.text(col + 30, y, what, textStyle(20, '#ffffff', plain)).setOrigin(0, 0.5),
       ]);
     });
-    c.add(this.add.text(cx, 510, 'Change them any time: main menu, CONTROLS', textStyle(16, '#ffcf9a', plain)).setOrigin(0.5));
-    c.add(this.add.text(cx, 552, 'ENTER  Fight', textStyle(24, '#ffffff', plain)).setOrigin(0.5));
+    c.add(this.add.text(cx, 510, lab ? 'An early test: rough moves, practice only. Nothing here affects your progress.' : 'Change them any time: main menu, CONTROLS', textStyle(16, '#ffcf9a', plain)).setOrigin(0.5));
+    c.add(this.add.text(cx, 552, lab ? 'ENTER  Start' : 'ENTER  Fight', textStyle(24, '#ffffff', plain)).setOrigin(0.5));
     return this.addUi(c.setDepth(DEPTH.overlay));
   }
 
   private closeNotice(): void {
     this.notice?.destroy();
     this.notice = null;
-    markNewControlsSeen();
+    markNoticeSeen(this.noticeKind);
     this.controls.clear();
     audio.play('confirm');
   }
@@ -899,7 +924,7 @@ export class FightScene extends Phaser.Scene {
       .text(cx, 642, '`   toggle hitbox view', textStyle(16, '#9a90b0', { italic: false }))
       .setOrigin(0.5);
     const keys = this.add
-      .text(cx, 580, controlLines().join('\n'), textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 }))
+      .text(cx, 580, controlLines(this.lab).join('\n'), textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 }))
       .setOrigin(0.5)
       .setAlign('center')
       .setLineSpacing(8);

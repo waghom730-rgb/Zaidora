@@ -186,8 +186,8 @@ export async function run(browser, url) {
   await btn(3);
   t.check('A button in use is refused', (await said()) === 'Y is already HEAVY', await said());
   await btn(0);
-  await btn(6);
-  t.check('A free button is taken', (await saved())?.pad.special === 6, await said());
+  await btn(11);
+  t.check('A free button is taken', (await saved())?.pad.special === 11, await said());
   await btn(1, 200);
   t.check('B goes back', !(await menu(page, 'return m.controlsPanel.visible;')));
 

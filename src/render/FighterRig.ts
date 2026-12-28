@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
+import type { StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
 import { ART_RES, headKey, partKey, partOrigin, type Expression, type PartId } from './CharacterArt';
-import { getAnimSet } from './animations';
 import { PoseDriver } from './PoseDriver';
 import { Rope, type RopeOptions } from './Rope';
 import { ropeSpecs, type RopeSpec } from './ropeSpecs';
 import { add, rot, type V } from './skeleton';
+import { STRIKE_LIMB } from './strikeLimb';
 
 const DEG = Math.PI / 180;
 const BACK_TINT = 0xa49cb8;
@@ -79,6 +80,8 @@ export class FighterRig {
   private readonly art: string;
   private readonly ghosts: Ghost[] = [];
   private ghostIndex = 0;
+  /** Four offset copies behind the body: the coloured edge of a style switch. */
+  private readonly outline: Ghost[] = [];
 
   private clock = 0;
   private expression: Expression = 'normal';
@@ -108,7 +111,7 @@ export class FighterRig {
     this.scene = scene;
     this.layer = opts.layer;
     this.scale = opts.scale ?? 1;
-    this.drive = new PoseDriver(f, getAnimSet(f.def.id), this.scale);
+    this.drive = new PoseDriver(f, this.scale);
     this.art = f.def.artKey ?? f.def.id;
 
     this.backG = this.track(scene.add.graphics());
@@ -187,6 +190,7 @@ export class FighterRig {
     this.apply();
     this.stepRopes();
     this.stepTrail();
+    this.stepOutline();
     this.maybeGhost();
   }
 
@@ -294,12 +298,8 @@ export class FighterRig {
     const m = f.move;
     const inWindow = f.state === 'attack' && m && f.moveFrame >= m.startup - 2 && f.moveFrame <= m.startup + m.active + 1;
     if (inWindow && m) {
-      const usesHand =
-        m.id === 'jab' || m.id === 'airPunch' || m.id === 'fireball' || m.id === 'shadowDash' || m.id === 'shadowSlash';
-      const rearHand = m.id === 'cross' || m.id === 'flameStrike';
-      const limb = rearHand ? this.handB : usesHand ? this.handF : this.toeF;
-      this.trail.push(this.toWorld(limb));
-      if (this.trail.length > 7) this.trail.shift();
+      this.trail.push(this.toWorld(this[STRIKE_LIMB[m.id]]));
+      if (this.trail.length > (f.style?.id === 'capoeira' ? 11 : 7)) this.trail.shift();
     } else if (this.trail.length) {
       this.trail.shift();
       if (this.trail.length) this.trail.shift();
@@ -326,23 +326,43 @@ export class FighterRig {
     if (this.ghosts.length < 6) this.ghosts.push(this.makeGhost());
     const g = this.ghosts[this.ghostIndex++ % this.ghosts.length];
     g.tween?.stop();
-    g.root
-      .setPosition(this.root.x, this.root.y)
-      .setScale(this.root.scaleX, this.root.scaleY)
-      .setVisible(true)
-      .setAlpha(0.55)
-      .setDepth(this.depth - 0.5);
-    g.body.setPosition(this.body.x, this.body.y).setRotation(this.body.rotation);
-    ORDER.forEach((name, i) => {
-      const src = this.parts[name];
-      g.parts[i].setTexture(src.texture.key).setPosition(src.x, src.y).setRotation(src.rotation);
-    });
+    this.copyTo(g, 0, 0, 0.55);
     g.tween = this.scene.tweens.add({
       targets: g.root,
       alpha: 0,
       duration: 220,
       onComplete: () => g.root.setVisible(false),
     });
+  }
+
+  /** Shows a flat copy of the body as it is now, offset by (dx, dy), in the style's colour. */
+  private copyTo(g: Ghost, dx: number, dy: number, alpha: number): void {
+    g.root
+      .setPosition(this.root.x + dx, this.root.y + dy)
+      .setScale(this.root.scaleX, this.root.scaleY)
+      .setVisible(true)
+      .setAlpha(alpha)
+      .setDepth(this.depth - 0.5);
+    g.body.setPosition(this.body.x, this.body.y).setRotation(this.body.rotation);
+    ORDER.forEach((name, i) => {
+      const src = this.parts[name];
+      g.parts[i]
+        .setTexture(src.texture.key)
+        .setPosition(src.x, src.y)
+        .setRotation(src.rotation)
+        .setTintFill(this.f.style?.color ?? this.f.def.ghostColor);
+    });
+  }
+
+  private stepOutline(): void {
+    const on = this.f.state === 'switch' && this.f.stateTime <= 6;
+    if (!on) {
+      for (const g of this.outline) g.root.setVisible(false);
+      return;
+    }
+    while (this.outline.length < 4) this.outline.push(this.makeGhost());
+    const d = 5 * this.scale;
+    this.outline.forEach((g, i) => this.copyTo(g, i < 2 ? (i ? d : -d) : 0, i < 2 ? 0 : i === 2 ? -d : d, 1));
   }
 
   private makeGhost(): Ghost {
@@ -388,8 +408,9 @@ export class FighterRig {
 
     this.trailG.clear();
     if (this.trail.length >= 2) {
-      const pts = this.trail;
-      const color = this.f.def.trailColor;
+      const pts = styleTrail(this.trail, this.f.style?.id, this.scale);
+      const color = this.f.style?.color ?? this.f.def.trailColor;
+      if (this.f.style?.id === 'capoeira') swoosh(this.trailG, pts, 26 * this.scale, color, 0.3);
       swoosh(this.trailG, pts, 13 * this.scale, color, 0.45);
       swoosh(this.trailG, pts, 5 * this.scale, 0xffffff, 0.75);
     }
@@ -410,8 +431,24 @@ export class FighterRig {
     this.backG.destroy();
     this.frontG.destroy();
     this.trailG.destroy();
-    for (const g of this.ghosts) g.root.destroy();
+    for (const g of [...this.ghosts, ...this.outline]) g.root.destroy();
   }
+}
+
+/** Each martial art's trail shape: Karate a straight line, Kalaripayattu an S; Capoeira's stays a wide arc. */
+function styleTrail(pts: V[], style: StyleId | undefined, scale: number): V[] {
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len < 1 || (style !== 'karate' && style !== 'kalaripayattu')) return pts;
+  const nx = -(b.y - a.y) / len;
+  const ny = (b.x - a.x) / len;
+  const n = 10;
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const u = i / n;
+    const wave = style === 'karate' ? 0 : Math.sin(u * Math.PI * 2) * Math.min(12 * scale, len * 0.16);
+    return { x: a.x + (b.x - a.x) * u + nx * wave, y: a.y + (b.y - a.y) * u + ny * wave };
+  });
 }
 
 /** Tapered, outlined ribbon along rope points. */

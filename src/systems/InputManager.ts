@@ -4,7 +4,7 @@ import { ACTIONS, controls, type Action, type ControlSettings } from './bindings
 import { DoubleTap, firstPad, readPad } from './gamepad';
 
 /** Actions that are presses (true for one step) rather than held state. */
-const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'heavyKick', 'special', 'dash'] as const satisfies readonly Action[];
+const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'heavyKick', 'special', 'dash', 'stylePrev', 'styleNext'] as const satisfies readonly Action[];
 type PressAction = (typeof PRESS_ACTIONS)[number];
 const DIRECTIONS = ['left', 'right'] as const;
 
@@ -68,6 +68,8 @@ export class InputManager {
       heavyKick: this.pressed.has('heavyKick'),
       special: this.pressed.has('special'),
       dash: this.pressed.has('dash'),
+      stylePrev: this.pressed.has('stylePrev'),
+      styleNext: this.pressed.has('styleNext'),
     };
     this.pressed.clear();
     this.taps = [];

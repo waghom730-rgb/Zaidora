@@ -3,6 +3,7 @@
 // the skeleton. FighterRig draws the result; the tests run the very same code headless.
 import type { Fighter } from '../entities/Fighter';
 import { idleLife, sampleClip, type AnimSet } from './animations';
+import { animSetFor } from './styleAnims';
 import { adjustPose, plantModes, selectClip } from './clipSelect';
 import { NEUTRAL, clonePose, copyPose, mixPose, type Pose } from './poses';
 import { FootPlanter, HipSmoother, hipHeight, joints, turnScale, wrapTurn, type Joints, type Leg, type V } from './skeleton';
@@ -36,13 +37,17 @@ export class PoseDriver {
 
   constructor(
     readonly f: Fighter,
-    readonly anims: AnimSet,
     /** Display scale (menus draw the characters bigger). */
     private readonly scale = 1,
   ) {
-    this.planter = new FootPlanter(anims.step);
+    this.planter = new FootPlanter(this.anims.step);
     this.legs = { legF: this.pose.legF, legB: this.pose.legB };
     this.joints = joints(this.pose);
+  }
+
+  /** The clips in use now: they change with the martial art. */
+  get anims(): AnimSet {
+    return animSetFor(this.f);
   }
 
   /** Jump straight to the current state's pose (round start, teleports). */

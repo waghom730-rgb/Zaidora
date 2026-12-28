@@ -3,6 +3,7 @@
 // then, or if rendering isn't available, it plays the recipe live. Same sound either way.
 
 import type { MoveData } from '../../combat/moves';
+import type { StyleId } from '../../combat/styles';
 import { bell, grunt, noise, pluck, tone, type Ctx } from './synth';
 
 export type Sfx =
@@ -29,6 +30,9 @@ export type Sfx =
   | 'hurtKaen'
   | 'hurtYoru'
   | 'powerup'
+  | 'switchKarate'
+  | 'switchCapoeira'
+  | 'switchKalari'
   | 'denied'
   | 'ko'
   // Match flow
@@ -332,6 +336,43 @@ export const SFX: Record<Sfx, SfxSpec> = {
     },
     { max: 1, gapMs: 200 },
   ),
+  // Changing martial art: one wood block, a berimbau-like twang, one low hand drum.
+  switchKarate: spec(
+    'game',
+    0.2,
+    0.6,
+    (c, o, t) => {
+      tone(c, o, t, { type: 'triangle', f0: 1180, f1: 1080, dur: 0.12, vol: 0.7 });
+      tone(c, o, t, { f0: 2950, f1: 2700, dur: 0.05, vol: 0.25 });
+      noise(c, o, t, { filter: 'bandpass', f0: 3200, q: 5, dur: 0.02, vol: 0.4 });
+    },
+    { max: 2 },
+  ),
+  switchCapoeira: spec(
+    'game',
+    0.5,
+    0.6,
+    (c, o, t) => {
+      // The coin pressing on the wire bends the note up and makes it buzz.
+      tone(c, o, t, { type: 'sawtooth', f0: 233, f1: 262, dur: 0.38, vol: 0.2 });
+      tone(c, o, t, { f0: 233, f1: 262, dur: 0.42, vol: 0.6 });
+      tone(c, o, t, { type: 'triangle', f0: 700, f1: 786, dur: 0.24, vol: 0.2 });
+      noise(c, o, t, { filter: 'highpass', f0: 5200, dur: 0.09, vol: 0.2 });
+      noise(c, o, t, { filter: 'bandpass', f0: 1900, q: 4, dur: 0.02, vol: 0.5, offset: 0.4 });
+    },
+    { max: 2 },
+  ),
+  switchKalari: spec(
+    'game',
+    0.4,
+    0.75,
+    (c, o, t) => {
+      tone(c, o, t, { f0: 150, f1: 78, dur: 0.32, vol: 1 });
+      tone(c, o, t, { type: 'triangle', f0: 236, f1: 170, dur: 0.12, vol: 0.3 });
+      noise(c, o, t, { filter: 'lowpass', f0: 900, f1: 300, dur: 0.05, vol: 0.5 });
+    },
+    { max: 2 },
+  ),
   denied: spec(
     'ui',
     0.26,
@@ -478,7 +519,20 @@ export const SFX_NAMES = Object.keys(SFX) as Sfx[];
 
 // ------------------------------------------------------------------ which sound a move makes
 
-const KICKS = new Set<string>(['frontKick', 'roundhouse', 'lowKick', 'airKick']);
+const KICKS = new Set<string>([
+  'frontKick',
+  'roundhouse',
+  'lowKick',
+  'airKick',
+  'kaFront',
+  'kaRound',
+  'caCrescent',
+  'caArmada',
+  'caCompass',
+  'caWhirl',
+  'klHigh',
+  'klLeap',
+]);
 
 /** The swing heard as an attack reaches its active frames. */
 export function swingSfx(move: MoveData): Sfx {
@@ -493,6 +547,9 @@ export function impactSfx(move: MoveData, heavy: boolean, projectile: boolean): 
   if (KICKS.has(move.id)) return heavy ? 'kickHeavy' : 'kickLight';
   return heavy ? 'punchHeavy' : 'punchLight';
 }
+
+/** The sound of changing into a martial art. */
+export const switchSfx = (style: StyleId): Sfx => ({ karate: 'switchKarate', capoeira: 'switchCapoeira', kalaripayattu: 'switchKalari' })[style] as Sfx;
 
 /** Each fighter's hit reaction. */
 export function hurtSfx(fighter: string): Sfx {

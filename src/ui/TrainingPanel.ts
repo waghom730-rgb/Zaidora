@@ -3,8 +3,6 @@ import { DEPTH, GAME_WIDTH } from '../config';
 import { DUMMY_LABEL, type DummyMode, type Readout, type TrialTracker } from '../systems/Training';
 import { textStyle } from './textStyles';
 
-const W = 292;
-const X = GAME_WIDTH - W - 18;
 const Y = 186;
 const ROW = 21;
 
@@ -20,7 +18,11 @@ export class TrainingPanel {
     scene: Phaser.Scene,
     layer: Phaser.GameObjects.Layer,
     private readonly tracker: TrialTracker,
+    /** The Style Lab: longer rows of keys, and the readout sits below the style chips. */
+    private readonly lab = false,
   ) {
+    const W = lab ? 380 : 292;
+    const X = GAME_WIDTH - W - 18;
     const small = (x: number, y: number, size: number, color = '#ffffff') =>
       scene.add.text(x, y, '', textStyle(size, color, { italic: false, strokeRatio: 0.25 }));
     const h = 40 + tracker.trials.length * ROW + 8;
@@ -36,19 +38,19 @@ export class TrainingPanel {
       this.rows.push(row);
       this.list.add([row.name, row.keys]);
     });
-    this.readout = small(24, 186, 14).setLineSpacing(4).setDepth(DEPTH.hud);
+    this.readout = small(24, lab ? 330 : 186, 14).setLineSpacing(4).setDepth(DEPTH.hud);
     this.settings = small(GAME_WIDTH / 2, 652, 14, '#ffd23f').setOrigin(0.5).setDepth(DEPTH.hud);
     layer.add([this.list, this.readout, this.settings]);
   }
 
   refresh(dummy: DummyMode, fullEnergy: boolean): void {
     const { trials, done } = this.tracker;
-    this.title.setText(`MOVE LIST   ${done.size}/${trials.length}`);
+    this.title.setText(`${this.lab ? 'COMBOS' : 'MOVE LIST'}   ${done.size}/${trials.length}`);
     trials.forEach((t, i) => {
       const ok = done.has(t.id);
       this.rows[i].name.setText(`${ok ? '✓' : '·'}  ${t.name}`).setColor(ok ? '#7dffb0' : '#ffffff');
     });
-    this.settings.setText(`1  DUMMY: ${DUMMY_LABEL[dummy]}      2  ENERGY: ${fullEnergy ? 'ALWAYS FULL' : 'NORMAL'}      T  RESET      TAB  MOVE LIST`);
+    this.settings.setText(`1  DUMMY: ${DUMMY_LABEL[dummy]}      2  ENERGY: ${fullEnergy ? 'ALWAYS FULL' : 'NORMAL'}      T  RESET      TAB  ${this.lab ? 'COMBOS' : 'MOVE LIST'}`);
   }
 
   setReadout(r: Readout | null): void {

@@ -1,8 +1,10 @@
 import { MOVES, type MoveData, type MoveId } from '../combat/moves';
+import type { StyleMoveId } from '../combat/styleMoves';
 import type { FighterId } from '../entities/fighterDefs';
 import { gaitClip, stanceShift, standAt } from './gait';
 import { NEUTRAL, copyPose, mixPose, withPose, type Pose } from './poses';
 import type { StepStyle } from './skeleton';
+import { STYLE_ATTACK_KEYS } from './styleAttacks';
 
 export type Ease = 'lin' | 'io' | 'out' | 'in' | 'snap';
 
@@ -76,6 +78,8 @@ export interface AnimSet {
   airNeutral: Clip;
   airFlipF: Clip;
   airFlipB: Clip;
+  /** Changing martial art: a short gesture that settles into the new stance. */
+  switch: Clip;
   block: Clip;
   blockstun: Clip;
   /** Successful parry: the guard sweeps the attack aside. */
@@ -144,11 +148,11 @@ export function idleLife(out: Pose, A: AnimSet, t: number): void {
   out.head += (A.stance.lean - out.lean) * L.steady;
 }
 
-const K = (t: number, p: Pose, e?: Ease): Key => ({ t, p, e });
+export const K = (t: number, p: Pose, e?: Ease): Key => ({ t, p, e });
 
 // ------------------------------------------------------------------ shared clips
 
-interface AttackKeys {
+export interface AttackKeys {
   /** Anticipation: reached quickly at the start of the move. */
   windup: Partial<Pose>;
   /** Deepest point of the anticipation, held into the last frames before the strike. */
@@ -180,16 +184,18 @@ interface Recovery {
   settle: (base: Pose) => Partial<Pose>;
 }
 
-interface Style {
+export interface Style {
   attacks: AttackOverrides;
   recovery: Recovery;
   block: Partial<Pose>;
+  /** The gesture that opens the switch into this martial art. */
+  switchIn?: Partial<Pose>;
 }
 
 const TUCK: Partial<Pose> = { legF: [75, -105], legB: [15, -110] };
 
 /** Strike poses are shared by both characters so hitboxes always match the visuals. */
-const ATTACK_KEYS: Record<MoveId, AttackKeys> = {
+const ATTACK_KEYS: Record<Exclude<MoveId, StyleMoveId>, AttackKeys> = {
   jab: {
     windup: { lean: 8, armF: [35, 118], armB: [25, 128] },
     coil: { lean: 6, armF: [22, 138] },
@@ -278,12 +284,13 @@ function mergeKeys(shared: AttackKeys, over: Partial<AttackKeys> | undefined): A
  *   s → s+a           active: pushes a little further through the target
  *   recovery          follow-through carries on, the character settles (in their own style)
  *                     and returns to the base pose by the move's last frame
- * A spin (strike.turn = 2) keeps its full turn to the end; the rig wraps it when the next clip starts.
+ * A spin (turn = 2 or 4) keeps its full turn to the end; the rig wraps it when the next clip starts.
  */
 function attackClip(stance: Pose, airRest: Pose, lowRest: Pose, m: MoveData, k: AttackKeys, rec: Recovery): Clip {
   const base = m.air ? airRest : m.low ? lowRest : stance;
   const strike = withPose(base, k.strike);
-  const spin = strike.turn;
+  // A spin may carry on through the active frames (Capoeira's Whirlwind); it ends facing forward either way.
+  const spin = k.follow.turn ?? strike.turn;
   const at = (p: Partial<Pose>) => withPose(base, { ...p, turn: p.turn ?? (spin ? spin : 0) });
   const windup = withPose(base, k.windup);
   const coil = withPose(base, { ...k.windup, ...k.coil });
@@ -323,7 +330,7 @@ type PerCharacterClips =
   | 'life';
 
 /** Forward dash: crouched launch, one long extended stride, settle. */
-function dashClip(stance: Pose, upper: Partial<Pose>): Clip {
+export function dashClip(stance: Pose, upper: Partial<Pose>): Clip {
   const P = (p: Partial<Pose>) => withPose(stance, { ...upper, ...p });
   const launch = P({ squash: 0.92, legF: [70, -80], legB: [-35, -10] });
   const stride = P({ lift: 8, squash: 1.04, legF: [55, -20], legB: [-55, -45] });
@@ -333,7 +340,7 @@ function dashClip(stance: Pose, upper: Partial<Pose>): Clip {
   };
 }
 
-function sharedClips(stance: Pose, style: Style): Omit<AnimSet, PerCharacterClips> {
+export function sharedClips(stance: Pose, style: Style): Omit<AnimSet, PerCharacterClips> {
   const P = (p: Partial<Pose>) => withPose(stance, p);
 
   const crouch = P({ lean: 16, head: 0, armF: [45, 100], armB: [25, 125], legF: [62, -85], legB: [12, -75] });
@@ -423,7 +430,7 @@ function sharedClips(stance: Pose, style: Style): Omit<AnimSet, PerCharacterClip
   const lowRest = standAt(P({ lean: 64, bodyX: -12, head: -34, armF: [38, 92], armB: [14, 112] }), [30, -30], 42);
   const attacks = {} as Record<MoveId, Clip>;
   for (const id of Object.keys(MOVES) as MoveId[]) {
-    attacks[id] = attackClip(stance, airRest, lowRest, MOVES[id], mergeKeys(ATTACK_KEYS[id], style.attacks[id]), style.recovery);
+    attacks[id] = attackClip(stance, airRest, lowRest, MOVES[id], mergeKeys(id in STYLE_ATTACK_KEYS ? STYLE_ATTACK_KEYS[id as StyleMoveId] : ATTACK_KEYS[id as Exclude<MoveId, StyleMoveId>], style.attacks[id]), style.recovery);
   }
 
   // Landing: feet touch down with the legs still long, then the knees absorb the fall — the feet
@@ -437,6 +444,9 @@ function sharedClips(stance: Pose, style: Style): Omit<AnimSet, PerCharacterClip
   const load = withPose(crouch, { squash: 0.9, lean: 20, armF: [-10, 80], armB: [-30, 70] });
   // Braking out of a run: weight thrown back over a skidding front foot.
   const brake = P({ lean: -8, head: 8, squash: 0.95, armF: [80, 50], armB: [40, 90], legF: [66, -40], legB: [-4, -70] });
+
+  // Changing martial art: a tiny hop, so both feet can land in the new stance from anywhere.
+  const hopIn = P({ ...style.switchIn, lift: 9 });
 
   return {
     prejump: { keys: [K(0, dip), K(4, load, 'out')] },
@@ -458,6 +468,7 @@ function sharedClips(stance: Pose, style: Style): Omit<AnimSet, PerCharacterClip
     backdash: {
       keys: [K(0, evadeCrouch), K(4, evadeHop, 'out'), K(12, evadeFall, 'io'), K(16, evadeLand, 'in'), K(24, stance, 'io')],
     },
+    switch: { keys: [K(0, hopIn), K(4, hopIn), K(10, stance, 'out')] },
     block: { keys: [K(0, block)] },
     blockstun: { keys: [K(0, blockRecoil), K(7, block, 'out')] },
     parry: {
@@ -511,7 +522,7 @@ function sharedClips(stance: Pose, style: Style): Omit<AnimSet, PerCharacterClip
 
 // ------------------------------------------------------------------ per-character
 
-const wave = (u: number, phase = 0): number => Math.sin(2 * Math.PI * (u - phase));
+export const wave = (u: number, phase = 0): number => Math.sin(2 * Math.PI * (u - phase));
 
 // Kaen — aggressive. Punches drive forward off the back foot with big torso turn; kicks explode
 // through the target; the flame strike is a rising uppercut; he bounces back into his stance.

@@ -7,13 +7,14 @@ import * as audio from './audio.mjs';
 import * as controls from './controls.mjs';
 import * as cpu from './cpu.mjs';
 import * as flow from './flow.mjs';
+import * as lab from './lab.mjs';
 import * as progression from './progression.mjs';
 import * as specials from './specials.mjs';
 import * as stability from './stability.mjs';
 import * as training from './training.mjs';
 
 const only = process.argv.slice(2);
-const suites = { flow, controls, specials, stability, progression, audio, cpu, training, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
+const suites = { flow, controls, specials, stability, progression, audio, cpu, training, lab, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
 
 const server = await startServer();
 const browser = await launchBrowser();

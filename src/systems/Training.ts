@@ -6,6 +6,8 @@ import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import type { Fighter } from '../entities/Fighter';
 import type { FighterDef, FighterId } from '../entities/fighterDefs';
 import { keyFor, keysFor } from './bindings';
+import { STYLES } from '../combat/styles';
+import { STYLE_ROUTES, routeKeys, routeMoves } from './styleRoutes';
 
 // ------------------------------------------------------------------ dummy
 
@@ -41,6 +43,8 @@ export interface Trial {
   id: string;
   name: string;
   keys: string;
+  /** Announced when it is done, if not the name. */
+  clear?: string;
   /** The exact combo to land, first hit to last. */
   route?: readonly MoveId[];
   /** Or any single event. */
@@ -49,6 +53,16 @@ export interface Trial {
 
 /** The trials for a fighter, showing the player's own keys. Ids are saved, so they never change. */
 export function trialsFor(def: FighterDef): Trial[] {
+  // The Style Lab: the 13 combos, named by their number and the style they start in.
+  if (def.styles) {
+    return STYLE_ROUTES.map((r, i) => ({
+      id: `r${i + 1}`,
+      name: `${i + 1}  ${STYLES[r.parts[0].style].short}`,
+      keys: routeKeys(r),
+      clear: `Combo ${i + 1} clear`,
+      route: routeMoves(r),
+    }));
+  }
   const heavy = MOVES[def.heavy].name;
   return [
     { id: 'jjk', name: 'Knockdown string', keys: keysFor('punch', 'punch', 'kick'), route: ['jab', 'cross', 'roundhouse'] },
@@ -104,18 +118,20 @@ export class TrialTracker {
   }
 }
 
-/** Which trials each fighter has finished, kept on this device per player name. */
+export type TrialSet = FighterId | 'lab';
+
+/** Which trials each fighter (or the Style Lab) has finished, kept on this device per player name. */
 export class TrialStore {
   constructor(
     private readonly user: string,
     private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null,
   ) {}
 
-  private key(id: FighterId): string {
+  private key(id: TrialSet): string {
     return `zaikora.trials.${this.user}.${id}`;
   }
 
-  load(id: FighterId): string[] {
+  load(id: TrialSet): string[] {
     try {
       const v: unknown = JSON.parse(this.storage?.getItem(this.key(id)) ?? '[]');
       return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
@@ -124,7 +140,7 @@ export class TrialStore {
     }
   }
 
-  save(id: FighterId, done: Iterable<string>): void {
+  save(id: TrialSet, done: Iterable<string>): void {
     try {
       this.storage?.setItem(this.key(id), JSON.stringify([...done]));
     } catch {

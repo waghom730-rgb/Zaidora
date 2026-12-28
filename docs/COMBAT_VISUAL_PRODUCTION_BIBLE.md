@@ -2,8 +2,9 @@
 
 **Covers:** the new controls, style switching, throws, launchers, damage scaling, the first ultimate, Kai's hand-drawn
 art, and "The First Duel" (Japan exploration, the Karate master, The Gatekeeper).
-**Status, 2026-12-28:** stage 1 is in `main` except the laptop speed test. Stage 2 is built on `feature/controls`.
-Everything from stage 3 on is still a specification.
+**Status, 2026-12-28:** stage 1 is in `main` except the laptop speed test. Stage 2 is in `main`.
+Stage 3 is built on `feature/style-switch` and waits for its play test. Everything from stage 4 on is still a
+specification.
 **Based on:** branch `feature/guard-break` at `21b7892`.
 **Parent document:** [ZAIKORA_Game_Design_Bible.md](ZAIKORA_Game_Design_Bible.md) holds the story, the 30 masters
 and the long-term plan. For the systems listed above, this document is the more specific one.
@@ -98,7 +99,8 @@ attack, untested so far:
 | LB / L1 | Guard / parry |
 | RB / R1 | Signature |
 | L3 (press the left stick) | Dash or evade, for players who switch double-tap off |
-| LT / L2 | Tap for next style, or hold with left / up / right for slot 1 / 2 / 3 |
+| LT / L2 | Next style |
+| D-pad up | Previous style. With three styles, next and previous reach either one in a single press |
 | RT + RB | Ultimate |
 | X + B together | Throw |
 | Menu | Pause |
@@ -672,9 +674,11 @@ stages that add their moves: throw in stage 4, ultimate in stage 5.
 
 ### Stage 3: style switching (`feature/style-switch`)
 
-- [ ] Three styles, the `switch` state, and scaling inside the Style Lab.
-- [ ] Rough poses, trails, chips and switch sounds.
-- [ ] Routes 1–13 as training trials and as automated tests.
+- [x] Three styles, the `switch` state, and scaling inside the Style Lab.
+- [x] Rough poses, trails, chips and switch sounds.
+- [x] Routes 1–13 as training trials and as automated tests.
+
+What was built and checked: [STAGE3_STYLES.md](STAGE3_STYLES.md). The gate below is still open.
 
 **Gate: is it fun?** Five people play for 15 minutes each, with the switch explained once. Continue if at least four:
 

@@ -146,13 +146,14 @@ export class CombatManager {
     // Detect first, then apply, so a trade registers for both sides.
     return contacts.map(({ att, def, move, at, projectile }) => {
       if (!projectile) att.registerContact();
-      const wasComboed = def.isBeingComboed;
+      const hitNumber = def.isBeingComboed ? att.combo + 1 : 1;
       const hpBefore = def.hp;
-      const outcome = def.receiveHit(move, att, projectile ? Math.sign(projectile.vx) : undefined);
+      const outcome = def.receiveHit(move, att, projectile ? Math.sign(projectile.vx) : undefined, hitNumber);
       const blocked = outcome.kind !== 'hit';
       const parried = outcome.kind === 'parry';
 
-      att.combo = blocked ? 0 : wasComboed ? att.combo + 1 : 1;
+      att.combo = blocked ? 0 : hitNumber;
+      if (!blocked && !projectile) att.registerHit(hitNumber);
 
       if (parried && !projectile) {
         att.staggerFromParry();

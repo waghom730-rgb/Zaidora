@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH, ROUNDS_TO_WIN, type Difficulty } from '../config';
+import type { Fighter } from '../entities/Fighter';
 import type { FighterDef } from '../entities/fighterDefs';
 import { ART_RES, headKey, type Expression } from '../render/CharacterArt';
 import { controlLines, keyFor } from '../systems/bindings';
 import { EnergyBar } from './EnergyBar';
 import { HealthBar } from './HealthBar';
+import { StyleChips } from './StyleChips';
 import { textStyle } from './textStyles';
 
 /** Portrait frame (square) in each top corner; the health bar starts just inside it. */
@@ -139,10 +141,14 @@ export class Portrait {
   }
 }
 
+const readyLabel = (special: string): string => `${special.toUpperCase()} READY  ·  ${keyFor('special')}`;
+
 /** Everything drawn over the fight: health, timer, round wins, combo counters, announcer. */
 export class HUD {
   private readonly bars: [HealthBar, HealthBar];
   private readonly energyBars: [EnergyBar, EnergyBar];
+  /** Which martial art the player is using (Style Lab only). */
+  readonly chips: StyleChips | null;
   private readonly guardBars: Phaser.GameObjects.Graphics;
   private readonly guard: [number, number] = [1, 1];
   private guardPulse = 0;
@@ -180,9 +186,10 @@ export class HUD {
     const graphics = () => track(add.graphics());
     const ENERGY_W = 210;
     this.energyBars = [
-      new EnergyBar(scene, layer, COL_X + 4, 137, ENERGY_W, 10, 'left', `${p1.specialName.toUpperCase()} READY  ·  ${keyFor('special')}`, p1.trailColor),
+      new EnergyBar(scene, layer, COL_X + 4, 137, ENERGY_W, 10, 'left', readyLabel(p1.specialName), p1.trailColor),
       new EnergyBar(scene, layer, GAME_WIDTH - COL_X - 4 - ENERGY_W, 137, ENERGY_W, 10, 'right', `${p2.specialName.toUpperCase()} READY`, p2.trailColor),
     ];
+    this.chips = p1.styles ? new StyleChips(scene, layer, COL_X + 4, 172) : null;
     this.bars = [
       new HealthBar(scene, COL_X, BAR_Y, BAR_W, BAR_H, 'left', layer),
       new HealthBar(scene, GAME_WIDTH - COL_X - BAR_W - 14, BAR_Y, BAR_W, BAR_H, 'right', layer),
@@ -247,7 +254,7 @@ export class HUD {
     text(
       CX,
       706,
-      controlLines().join('\n'),
+      controlLines(!!p1.styles).join('\n'),
       textStyle(12, '#ffffff', { italic: false, strokeRatio: 0.3 }),
     )
       .setAlign('center')
@@ -276,6 +283,11 @@ export class HUD {
 
   setEnergy(index: 0 | 1, value: number, max: number, cost: number): void {
     this.energyBars[index].set(value, max, cost);
+  }
+
+  /** The player changed martial art: the energy bar names its signature. */
+  setStyle(f: Fighter): void {
+    if (f.style) this.energyBars[0].setReadyText(readyLabel(f.style.specialName));
   }
 
   setGuard(index: 0 | 1, ratio: number): void {

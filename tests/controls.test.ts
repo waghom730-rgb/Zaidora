@@ -1,6 +1,7 @@
 // Stage 2: crouch, low kick and heavy kick, key and controller layouts, and the CPU's answer to crouching.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MOVES, type MoveId } from '../src/combat/moves';
+import { STYLE_MOVES } from '../src/combat/styleMoves';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import type { FighterId } from '../src/entities/fighterDefs';
 import { ACTIONS, controlLines, defaultControls, keyName, keysFor, parseControls, rebind, setControls, withBuffer } from '../src/systems/bindings';
@@ -16,7 +17,7 @@ afterEach(() => {
 
 /** Frame data as it was before the new controls: startup, active, recovery, damage, hitstun, blockstun,
  *  guard damage, knockback, block push, hitstop, lunge, energy, hitbox. */
-const BEFORE: Record<Exclude<MoveId, 'lowKick'>, Array<number | string>> = {
+const BEFORE: Partial<Record<MoveId,  Array<number | string>>> = {
   jab: [4, 3, 9, 5, 17, 11, 8, 3.5, 3.5, 6, 0, 4, '50 -150 50 34'],
   cross: [6, 3, 13, 8, 19, 13, 12, 4.5, 4.5, 8, 2.5, 6, '55 -150 56 36'],
   frontKick: [8, 4, 15, 9, 19, 13, 14, 5, 5, 8, 1.5, 6, '55 -114 60 40'],
@@ -38,8 +39,9 @@ describe('the moves themselves', () => {
     }
   });
 
-  it('the save server accepts every move in match reports', () => {
-    expect([...MOVE_IDS].sort()).toEqual(Object.keys(MOVES).sort());
+  it('the save server accepts every move that can appear in a match report', () => {
+    // The martial arts are practice-only (Style Lab), which never sends one.
+    expect([...MOVE_IDS].sort()).toEqual(Object.keys(MOVES).filter((id) => !(id in STYLE_MOVES)).sort());
   });
 
   it.each(['kaen', 'yoru'] as const)('%s: the old combos still work, and the heavy kick button finishes them too', (id) => {
@@ -70,7 +72,7 @@ const crouching = (): FighterInput => input({ down: true });
 describe('crouch', () => {
   it('ducks exactly the jab, the straight and Shadow Slash among ground attacks', () => {
     const ducked: string[] = [];
-    for (const m of Object.values(MOVES).filter((x) => !x.air)) {
+    for (const m of Object.values(MOVES).filter((x) => !x.air && !(x.id in STYLE_MOVES))) {
       const sim = new Sim('kaen', 'yoru', 500, 585);
       sim.run(3, undefined, crouching);
       expect(sim.b.state).toBe('crouch');
@@ -183,14 +185,14 @@ describe('key layout', () => {
 
   it('is the confirmed one', () => {
     expect(ACTIONS.map((a) => `${a} ${keyName(s.keys[a])}`)).toEqual([
-      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L',
+      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'stylePrev Q', 'styleNext E',
     ]);
   });
 
   it('refuses a key or button that is taken, fixed or unusable, and changes nothing', () => {
     expect(rebind(s, 'keys', 'punch', 75)).toEqual({ ok: false, reason: 'K is already HEAVY' });
     expect(rebind(s, 'pad', 'punch', 3)).toEqual({ ok: false, reason: 'Y is already HEAVY' });
-    for (const code of [27, 13, 9, 17, 18, 91, 112, 192, 77, 49, 50, 84, 81]) expect(rebind(s, 'keys', 'punch', code).ok, String(code)).toBe(false);
+    for (const code of [27, 13, 9, 17, 18, 91, 112, 192, 77, 49, 50, 84]) expect(rebind(s, 'keys', 'punch', code).ok, String(code)).toBe(false);
     for (const button of [8, 9, 16, 40]) expect(rebind(s, 'pad', 'punch', button).ok, String(button)).toBe(false);
     expect(s).toEqual(defaultControls());
   });
@@ -215,6 +217,18 @@ describe('key layout', () => {
     }
     // A damaged keyboard layout doesn't lose the controller's.
     expect(parseControls('{"keys":{"punch":75},"pad":{"punch":11}}')).toEqual({ ...s, pad: { ...s.pad, punch: 11 } });
+  });
+
+  it('a layout saved before style switching keeps its keys; the new actions find free ones', () => {
+    const old = JSON.parse(JSON.stringify(s));
+    for (const d of ['keys', 'pad']) for (const a of ['stylePrev', 'styleNext']) delete old[d][a];
+    expect(parseControls(JSON.stringify(old))).toEqual(s);
+    old.keys.dash = 69; // E, now also the usual key for the next style
+    old.pad.special = 6;
+    const now = parseControls(JSON.stringify(old));
+    expect([now.keys.dash, now.keys.stylePrev, keyName(now.keys.styleNext)]).toEqual([69, 81, 'R']);
+    expect(now.pad.special).toBe(6);
+    expect(new Set(Object.values(now.pad)).size).toBe(ACTIONS.length);
   });
 
   it('keeps the buffer between 6 and 16 frames', () => {

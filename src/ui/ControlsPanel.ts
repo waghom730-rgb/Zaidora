@@ -18,7 +18,7 @@ import { textStyle } from './textStyles';
 
 const CX = GAME_WIDTH / 2;
 const ROWS = [...ACTIONS, 'buffer', 'doubleTap', 'reset'] as const;
-const ROW_H = 30;
+const ROW_H = 28;
 const TOP = 150;
 const COL: Record<Device, number> = { keys: CX + 60, pad: CX + 250 };
 const HINT = 'W/S choose    A/D keyboard or controller    ENTER change    ESC back';
@@ -58,7 +58,7 @@ export class ControlsPanel {
       this.cells.push({ keys: text(COL.keys, y, '', 18), pad: text(COL.pad, y, '', 18) });
       items.push(this.labels[i], this.cells[i].keys, this.cells[i].pad);
     });
-    this.message = text(CX, 612, '', 17, '#ffcf9a');
+    this.message = text(CX, 616, '', 17, '#ffcf9a');
     items.push(this.message, text(CX, 656, HINT, 14, '#9a90b0'));
     this.layer = scene.add.container(0, 0, items).setDepth(DEPTH.overlay).setVisible(false);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => padMenus.captureNext(null));

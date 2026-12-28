@@ -444,7 +444,7 @@ export class EnemyAI {
 
     // Energy specials.
     if (this.canSpecial() && opHittable && this.cooldown === 0) {
-      const kind = MOVES[me.def.special].special?.kind;
+      const kind = MOVES[me.moves.special].special?.kind;
       const zoning = kind === 'projectile' && dist > 260 && dist < 950 && roll(p.special * 0.035);
       const rush = kind === 'dash' && dist > 150 && dist < 270 && roll(p.special * 0.04);
       const dashPunish =
@@ -599,8 +599,8 @@ export class EnemyAI {
   private punish(input: FighterInput, dist: number, time: number, ducking: boolean): void {
     const { p, me } = this;
     // Yoru's slash goes over a low target, Kaen's haymaker doesn't.
-    const heavyReaches = !ducking || reachesLow(MOVES[me.def.heavy]);
-    if (heavyReaches && time >= MOVES[me.def.heavy].startup + 2 && dist < 140) {
+    const heavyReaches = !ducking || reachesLow(MOVES[me.moves.heavy]);
+    if (heavyReaches && time >= MOVES[me.moves.heavy].startup + 2 && dist < 140) {
       input.heavy = true;
       this.queue = this.canSpecial() && roll(p.special * 0.7) ? ['special'] : [];
     } else if (!ducking && (dist < 125 || time < MOVES.frontKick.startup + 1)) {
@@ -687,7 +687,7 @@ export class EnemyAI {
   }
 
   private canSpecial(): boolean {
-    const cost = MOVES[this.me.def.special].special?.energyCost ?? Infinity;
+    const cost = MOVES[this.me.moves.special].special?.energyCost ?? Infinity;
     return !!this.ctx && this.ctx.energy(this.me) >= cost;
   }
 

@@ -14,8 +14,8 @@ import { Showcase } from './showcase';
 
 const CX = GAME_WIDTH / 2;
 
-type ItemId = 'ladder' | 'versus' | 'training' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
-const ITEMS: ItemId[] = ['ladder', 'versus', 'training', 'dojo', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
+type ItemId = 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
+const ITEMS: ItemId[] = ['ladder', 'versus', 'training', 'lab', 'dojo', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
 
 export class MenuScene extends Phaser.Scene {
   private selected = 0;
@@ -66,7 +66,7 @@ export class MenuScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(DEPTH.hud);
 
-    this.items = ITEMS.map((_, i) => this.add.text(CX, 224 + i * 34, '', textStyle(25)).setOrigin(0.5).setDepth(DEPTH.hud));
+    this.items = ITEMS.map((_, i) => this.add.text(CX, 222 + i * 31, '', textStyle(24)).setOrigin(0.5).setDepth(DEPTH.hud));
     this.cursor = this.add.text(0, 0, '▶', textStyle(24, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
     this.tweens.add({ targets: this.cursor, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
     this.hint = this.add.text(CX, 536, '', textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
@@ -120,6 +120,8 @@ export class MenuScene extends Phaser.Scene {
         return 'VERSUS CPU';
       case 'training':
         return 'TRAINING';
+      case 'lab':
+        return 'STYLE LAB';
       case 'dojo':
         return 'DOJO';
       case 'profile':
@@ -144,6 +146,8 @@ export class MenuScene extends Phaser.Scene {
         return 'Free fight against the CPU at the chosen difficulty — earns coins and XP.';
       case 'training':
         return 'Practise every move and combo on a dummy, with live frame data. No timer, no knockouts.';
+      case 'lab':
+        return 'Try the new style switching: Karate, Capoeira and Kalaripayattu in one combo. Early test, practice only.';
       case 'dojo':
         return 'Spend coins on upgrades and items, skill points on skills, and change outfits.';
       case 'profile':
@@ -223,6 +227,8 @@ export class MenuScene extends Phaser.Scene {
         return this.go('CharacterSelectScene', { mode: 'versus', difficulty: this.difficulty });
       case 'training':
         return this.go('CharacterSelectScene', { mode: 'versus', training: true });
+      case 'lab':
+        return this.go('FightScene', { training: true, lab: true });
       case 'dojo':
         return this.go('DojoScene', { back: 'MenuScene' });
       case 'profile':

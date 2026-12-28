@@ -1,7 +1,7 @@
 // The player's controls: which key and controller button does what, the input buffer and
 // double-tap dash. No Phaser code, so all of it is tested headlessly. Kept on this device.
 
-export const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'heavy', 'kick', 'heavyKick', 'block', 'dash', 'special'] as const;
+export const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'heavy', 'kick', 'heavyKick', 'block', 'dash', 'special', 'stylePrev', 'styleNext'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export const ACTION_LABEL: Record<Action, string> = {
@@ -16,6 +16,8 @@ export const ACTION_LABEL: Record<Action, string> = {
   block: 'GUARD / PARRY',
   dash: 'DASH / EVADE',
   special: 'SPECIAL',
+  stylePrev: 'PREVIOUS STYLE',
+  styleNext: 'NEXT STYLE',
 };
 
 export interface ControlSettings {
@@ -34,9 +36,9 @@ export const BUFFER_MAX = 16;
 
 export function defaultControls(): ControlSettings {
   return {
-    // A D W S, J K U I, Space, Shift, L
-    keys: { left: 65, right: 68, up: 87, down: 83, punch: 74, heavy: 75, kick: 85, heavyKick: 73, block: 32, dash: 16, special: 76 },
-    pad: { left: 14, right: 15, up: 0, down: 13, punch: 2, heavy: 3, kick: 1, heavyKick: 7, block: 4, dash: 10, special: 5 },
+    // A D W S, J K U I, Space, Shift, L, Q E
+    keys: { left: 65, right: 68, up: 87, down: 83, punch: 74, heavy: 75, kick: 85, heavyKick: 73, block: 32, dash: 16, special: 76, stylePrev: 81, styleNext: 69 },
+    pad: { left: 14, right: 15, up: 0, down: 13, punch: 2, heavy: 3, kick: 1, heavyKick: 7, block: 4, dash: 10, special: 5, stylePrev: 12, styleNext: 6 },
     buffer: 10,
     doubleTap: true,
   };
@@ -63,8 +65,10 @@ export function keyName(code: number): string | null {
 const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'L3', 'R3', 'D-PAD ↑', 'D-PAD ↓', 'D-PAD ←', 'D-PAD →'];
 export const padName = (button: number): string => PAD_NAMES[button] ?? `BUTTON ${button}`;
 
-/** Keys with a fixed job in fights: M, 1, 2, T (training) and Q (quit while paused). */
-const RESERVED_KEYS = new Set([77, 49, 50, 84, 81]);
+/** Keys with a fixed job in fights: M, 1, 2 and T (training). Q also quits, but only while paused. */
+const RESERVED_KEYS = new Set([77, 49, 50, 84]);
+/** Where a new action goes when an older saved layout already uses its key. */
+const SPARE: Record<Device, readonly number[]> = { keys: [82, 70, 71, 72, 90, 88, 67, 86], pad: [11, 12, 6, 10] };
 /** View and Menu always work the menus. */
 const RESERVED_BUTTONS = new Set([8, 9]);
 
@@ -112,7 +116,14 @@ export function parseControls(json: string | null): ControlSettings {
   for (const device of ['keys', 'pad'] as const) {
     const map = raw[device] as Partial<Record<Action, unknown>> | undefined;
     if (!map || typeof map !== 'object') continue;
-    const codes = ACTIONS.map((a) => map[a] ?? out[device][a]);
+    // A layout saved before style switching existed gets the usual style keys, or free ones if those are taken.
+    const used = new Set(Object.values(map));
+    const codes = ACTIONS.map((a) => {
+      if (map[a] !== undefined || (a !== 'stylePrev' && a !== 'styleNext')) return map[a] ?? out[device][a];
+      const code = [out[device][a], ...SPARE[device]].find((c) => !used.has(c));
+      used.add(code);
+      return code;
+    });
     const usable = (c: unknown): c is number =>
       typeof c === 'number' && (device === 'keys' ? keyName(c) !== null && !RESERVED_KEYS.has(c) : !!PAD_NAMES[c] && !RESERVED_BUTTONS.has(c));
     if (!codes.every(usable) || new Set(codes).size !== codes.length) continue;
@@ -152,29 +163,30 @@ export const keyFor = (a: Action): string => keyName(controls().keys[a]) ?? '?';
 export const keysFor = (...actions: Action[]): string => actions.map(keyFor).join('  ');
 
 /** The controls as two lines of help text. */
-export function controlLines(): [string, string] {
+export function controlLines(styles = false): [string, string] {
   const k = keyFor;
   return [
-    `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('down')} crouch    ${k('punch')} punch    ${k('kick')} kick    ${k('heavy')} heavy    ${k('heavyKick')} heavy kick    ${k('special')} special`,
+    `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('down')} crouch    ${k('punch')} punch    ${k('kick')} kick    ${k('heavy')} heavy    ${k('heavyKick')} heavy kick    ${k('special')} special${styles ? `    ${k('stylePrev')} / ${k('styleNext')} style` : ''}`,
     `${k('block')} guard (tap as a hit lands = parry; too long breaks it)    ${k('dash')} dash / evade    ESC pause    M mute`,
   ];
 }
 
-// ------------------------------------------------------------------ the "new controls" notice
+// ------------------------------------------------------------------ one-time notices
 
-const SEEN_KEY = 'zaikora.controlsSeen';
+/** The new controls, before a first fight; how switching works, before a first visit to the Style Lab. */
+export type Notice = 'controls' | 'lab';
 
-export function newControlsSeen(): boolean {
+export function noticeSeen(n: Notice): boolean {
   try {
-    return storage()?.getItem(SEEN_KEY) === '1';
+    return storage()?.getItem(`zaikora.${n}Seen`) === '1';
   } catch {
     return true; // can't remember it, so don't show it before every fight
   }
 }
 
-export function markNewControlsSeen(): void {
+export function markNoticeSeen(n: Notice): void {
   try {
-    storage()?.setItem(SEEN_KEY, '1');
+    storage()?.setItem(`zaikora.${n}Seen`, '1');
   } catch {
     // storage blocked
   }

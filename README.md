@@ -24,10 +24,15 @@ screens.
 
 Choose one with W / S on character select; each Arcade Ladder stage has its own.
 
-**Training** (main menu) — no clock or knockouts, a move list of 11 trials that tick off as you land
+**Training** (main menu) — no clock or knockouts, a move list of 13 trials that tick off as you land
 them, and the damage, startup and frame advantage of your last attack. `1` changes the dummy (stands,
-blocks, jumps, attacks, fights back), `2` switches endless energy, `R` resets, `Tab` hides the list.
+blocks, jumps, attacks, fights back), `2` switches endless energy, `T` resets, `Tab` hides the list.
 Nothing done here counts toward records or rewards.
+
+**Style Lab** (main menu) — an early test of style switching. One fighter, three martial arts: Karate
+(powerful, straight), Capoeira (always moving, wide kicks) and Kalaripayattu (low, long reach). `Q` and `E`
+switch between them, also in the middle of a combo as a hit lands, up to twice. 13 combos to land, practice
+only. Rules and numbers: [docs/STAGE3_STYLES.md](docs/STAGE3_STYLES.md).
 
 ## Run it
 
@@ -96,6 +101,7 @@ server's IP address (Atlas → Network Access).
 | I         | RT                | Heavy kick (roundhouse)         |
 | L         | RB                | Special (costs energy)          |
 | Space     | LB                | Guard (hold) · **tap just before a hit lands = parry** |
+| Q / E     | D-pad up / LT     | Previous / next martial art (Style Lab only) |
 | Shift     | L3                | Dash (holding forward; keep holding to run) · Evade (holding back or no direction) |
 | ESC       | Menu              | Pause (Q or View from pause = quit to menu) |
 | M         |                   | Sound on / off (anywhere)       |
@@ -178,7 +184,7 @@ stagger or an evade's recovery deals 25% more damage with extra hitstun (shown a
   sparks (fire / shadow slash), intro and victory auras, cinematic KO zoom.
 - **Camera.** The fight camera zooms in and tracks the fighters; the HUD is drawn by a
   separate unzoomed camera.
-- **Audio.** Five original music tracks, a theme for each fighter's special and 35 sound effects, all generated in code with Web Audio
+- **Audio.** Five original music tracks, a theme for each fighter's special and 38 sound effects, all generated in code with Web Audio
   (no audio files). Master, music and effects volume in **SOUND** on the main menu and on the pause
   screen. See [docs/AUDIO_SYSTEM.md](docs/AUDIO_SYSTEM.md).
 - Swapping in hand-drawn sprite sheets later only touches `render/` — combat code and
@@ -214,6 +220,7 @@ src/
 │   └── profile.ts           Current player: online (server) or guest (localStorage)
 ├── combat/
 │   ├── moves.ts             Frame data, chain routes, energy gains, specials
+│   ├── styles.ts, styleMoves.ts  The three martial arts: rules, traits and frame data
 │   ├── CombatManager.ts     Hit detection, blocking, combos, projectiles, body separation
 │   ├── EnergyManager.ts     Energy rules: earning, spending, refusing specials
 │   ├── Projectile.ts        Flying attacks (Fireball)
@@ -224,6 +231,7 @@ src/
 │   ├── gamepad.ts, padKeys.ts  Reading a controller, and letting it work the menus
 │   ├── EnemyAI.ts           CPU opponent (easy / normal / hard profiles, fighter styles)
 │   ├── Training.ts          Practice dummy, trials and frame readout
+│   ├── styleRoutes.ts       The Style Lab's 13 combos
 │   ├── PlayerReads.ts       The CPU's memory of the player's visible habits during a match
 │   ├── AudioManager.ts      All sound: mix, volumes, scene music, autoplay, duplicate protection
 │   └── audio/               synth.ts (instruments), sfx.ts (effects), music.ts (tracks + sequencer)
@@ -231,6 +239,7 @@ src/
 │   ├── CharacterArt.ts      Paints each character's body parts and expressions
 │   ├── FighterRig.ts        Cut-out skeleton, animation playback, ropes, trails, afterimages
 │   ├── animations.ts        Keyframe clips: stances, walks, attacks, reactions, intros, victories
+│   ├── styleAnims.ts, styleAttacks.ts  How each martial art stands, moves and strikes
 │   ├── poses.ts             Pose type and blending helpers
 │   └── Rope.ts              Verlet rope for hair and cloth
 ├── arena/
@@ -242,6 +251,7 @@ tests/
 ├── sim.ts                   Headless match simulation (same step order as FightScene)
 ├── combat.test.ts           Chains, no-infinite checks, heavies, parry, dash / run / evade
 ├── controls.test.ts         Crouch, low kick, key and controller layouts, unchanged frame data
+├── styles.test.ts           Style switching, the 13 combos, traits, damage scaling
 └── ai.test.ts               Seeded CPU-vs-CPU rounds: stability, difficulty ordering, move usage
 ```
 
@@ -263,6 +273,7 @@ set `CHROME_PATH` to use another Chromium). It starts its own dev server and che
   portraits) → results → change fighter → VS screen → Esc back → menu.
 - **controls** — crouch, low and heavy kick, double-tap, remapping across a reload, and a simulated controller
   from the menu to the fight and back.
+- **lab** — the Style Lab: switching, a combo through all three styles, trials, nothing leaking into normal fights.
 - **specials** — energy costs and refusal, energy gains, Fireball (single hit, block, jump,
   cleanup, special cancel, punishable) and Shadow Dash (hit, block, travel distance).
 - **stability** — seven matches in a row without leaking listeners, projectiles, objects or

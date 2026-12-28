@@ -6,7 +6,7 @@ import { CombatManager, type HitEvent } from '../src/combat/CombatManager';
 import { EnergyManager } from '../src/combat/EnergyManager';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { Fighter } from '../src/entities/Fighter';
-import { FIGHTERS, type FighterId } from '../src/entities/fighterDefs';
+import { FIGHTERS, LAB_FIGHTER, type FighterId } from '../src/entities/fighterDefs';
 
 export type Press = Partial<FighterInput>;
 
@@ -20,8 +20,9 @@ export class Sim {
   readonly hits: HitEvent[] = [];
   time = 0;
 
-  constructor(aId: FighterId = 'kaen', bId: FighterId = 'yoru', ax = 500, bx = 590) {
-    this.a = new Fighter(FIGHTERS[aId], ax, 1);
+  constructor(aId: FighterId | 'lab' = 'kaen', bId: FighterId = 'yoru', ax = 500, bx = 590) {
+    this.a = new Fighter(aId === 'lab' ? LAB_FIGHTER : FIGHTERS[aId], ax, 1);
+    this.a.scaling = aId === 'lab';
     this.b = new Fighter(FIGHTERS[bId], bx, -1);
     this.a.opponent = this.b;
     this.b.opponent = this.a;

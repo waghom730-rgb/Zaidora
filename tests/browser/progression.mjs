@@ -10,7 +10,7 @@ const scene = (page, key) => page.evaluate((k) => window.game.scene.isActive(k),
 async function forceMatch(page, outcome) {
   await page.evaluate((o) => {
     const s = window.game.scene.getScene('FightScene');
-    s.ai.getInput = () => ({ left: false, right: false, up: false, down: false, block: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, dash: false });
+    s.ai.getInput = () => ({ left: false, right: false, up: false, down: false, block: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, dash: false, stylePrev: false, styleNext: false });
     s.wins = o === 'win' ? [1, 0] : [0, 1];
     (o === 'win' ? s.p2 : s.p1).hp = 0;
     s.endRound('ko');

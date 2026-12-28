@@ -8,7 +8,7 @@ export interface Box {
 
 /**
  * What a controller (keyboard or AI) wants a fighter to do this step.
- * Directions and block are "held"; punch/kick/heavy/heavyKick/special/dash are presses
+ * Directions and block are "held"; punch/kick/heavy/heavyKick/special/dash/style are presses
  * (true only on the step they happen).
  */
 export interface FighterInput {
@@ -25,6 +25,9 @@ export interface FighterInput {
   special: boolean;
   /** Dash toward the opponent, or evade (backstep) when holding back or no direction. */
   dash: boolean;
+  /** Change martial art (fighters with styles only). */
+  stylePrev: boolean;
+  styleNext: boolean;
 }
 
 export const EMPTY_INPUT: Readonly<FighterInput> = Object.freeze({
@@ -39,6 +42,8 @@ export const EMPTY_INPUT: Readonly<FighterInput> = Object.freeze({
   heavyKick: false,
   special: false,
   dash: false,
+  stylePrev: false,
+  styleNext: false,
 });
 
 export function boxesOverlap(a: Box, b: Box): boolean {

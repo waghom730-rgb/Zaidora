@@ -3,7 +3,7 @@ import { ARENAS, ARENA_IDS, LADDER_ARENAS } from '../src/arena/arenas';
 import type { HitEvent } from '../src/combat/CombatManager';
 import { MOVES, type MoveId } from '../src/combat/moves';
 import { Fighter } from '../src/entities/Fighter';
-import { FIGHTERS, type FighterId } from '../src/entities/fighterDefs';
+import { FIGHTERS, LAB_FIGHTER, type FighterId } from '../src/entities/fighterDefs';
 import { TrialStore, TrialTracker, dummyInput, trialsFor } from '../src/systems/Training';
 import { LADDER, achievements, newSave } from '../shared/progression.js';
 
@@ -17,6 +17,18 @@ describe('training trials', () => {
       const tracker = new TrialTracker(me);
       const fresh = trial.route!.flatMap((m, i) => tracker.onHit(hit(me, op, m, { combo: i + 1 })));
       expect(fresh.map((t) => t.id)).toContain(trial.id);
+    }
+  });
+
+  it('the Style Lab lists its 13 combos, and each is completed by landing it', () => {
+    const me = new Fighter(LAB_FIGHTER, 500, 1);
+    const op = new Fighter(FIGHTERS.yoru, 600, -1);
+    const trials = trialsFor(LAB_FIGHTER);
+    expect(trials.map((t) => t.id)).toEqual(Array.from({ length: 13 }, (_, i) => `r${i + 1}`));
+    for (const trial of trials) {
+      const tracker = new TrialTracker(me);
+      const fresh = trial.route!.flatMap((m, i) => tracker.onHit(hit(me, op, m, { combo: i + 1 })));
+      expect(fresh.map((t) => t.id)).toEqual([trial.id]);
     }
   });
 
