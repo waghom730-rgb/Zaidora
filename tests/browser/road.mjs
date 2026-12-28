@@ -341,10 +341,21 @@ async function account(browser, url, t, server) {
     for (const step of ['stranger', 'duel', 'chamber', 'warning', 'done']) await profile.advanceStory(step);
     return r;
   }, who);
+  // A sleeping server: its answer is held back until the card has been seen.
+  let wake;
+  const awake = new Promise((r) => (wake = r));
+  await page.route('**/api/road/clear', async (route) => {
+    await awake;
+    await route.continue();
+  });
   await start(page, 'japan');
   await finish(page, 'kai');
   await skipWords(page);
-  await page.waitForFunction(() => window.game.scene.getScene('EncounterScene').choices.length > 0);
+  const says = (text) => page.waitForFunction((w) => window.game.scene.getScene('EncounterScene').panel.some((o) => o.text === w), text, { timeout: 5000 }).then(() => true, () => false);
+  const waiting = (await says('Saving…')) && (await inScene(page, 'EncounterScene', 'return s.choices.length')) === 1;
+  await shot(page, 'saving');
+  wake();
+  t.check('The reward shows at once while a slow server is still saving, and then says it is saved', waiting && (await says('Saved')));
   await page.reload();
   await scene(page, 'MenuScene');
   await wait(page, 400);
