@@ -182,6 +182,7 @@ export class FightScene extends Phaser.Scene {
     this.ai = new EnemyAI(this.p2, this.p1, this.difficulty, {
       energy: (f) => this.energy.get(f),
       projectiles: () => this.combat.projectiles,
+      timeLeft: () => this.timeLeft,
     });
     this.fx = new Effects(this, this.world);
     this.hud = new HUD(this, this.ui, p1Def, p2Def, this.difficulty);
@@ -385,8 +386,9 @@ export class FightScene extends Phaser.Scene {
           audio.play(f.move ? swingSfx(f.move) : 'punchSwing', { pan });
           break;
         case 'specialStart':
-          // Readable tell: a short aura flare and power-up sound during startup.
+          // Readable tell: a short aura flare and power-up sound during startup, under the fighter's theme.
           audio.play('powerup', { pan });
+          audio.specialTheme(f.def.id);
           this.fx.aura(f.x, GROUND_Y, f.def.fx, 10);
           this.hud.portraitShout(f === this.p1 ? 0 : 1);
           break;

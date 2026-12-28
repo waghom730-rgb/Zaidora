@@ -155,7 +155,7 @@ stagger or an evade's recovery deals 25% more damage with extra hitstun (shown a
   sparks (fire / shadow slash), intro and victory auras, cinematic KO zoom.
 - **Camera.** The fight camera zooms in and tracks the fighters; the HUD is drawn by a
   separate unzoomed camera.
-- **Audio.** Five original music tracks and 34 sound effects, all generated in code with Web Audio
+- **Audio.** Five original music tracks, a theme for each fighter's special and 34 sound effects, all generated in code with Web Audio
   (no audio files). Master, music and effects volume in **SOUND** on the main menu and on the pause
   screen. See [docs/AUDIO_SYSTEM.md](docs/AUDIO_SYSTEM.md).
 - Swapping in hand-drawn sprite sheets later only touches `render/` — combat code and
@@ -197,7 +197,8 @@ src/
 │   └── types.ts             Box, FighterInput, overlap helpers
 ├── systems/
 │   ├── InputManager.ts      Keyboard → FighterInput
-│   ├── EnemyAI.ts           CPU opponent (easy / normal / hard profiles)
+│   ├── EnemyAI.ts           CPU opponent (easy / normal / hard profiles, fighter styles)
+│   ├── PlayerReads.ts       The CPU's memory of the player's visible habits during a match
 │   ├── AudioManager.ts      All sound: mix, volumes, scene music, autoplay, duplicate protection
 │   └── audio/               synth.ts (instruments), sfx.ts (effects), music.ts (tracks + sequencer)
 ├── render/
@@ -246,6 +247,6 @@ Run one suite with e.g. `npm run test:browser -- specials`, or point at a runnin
 3. **Anime abilities** — ~~energy meter~~ ✅, ~~special attack (`L`): Fireball, Shadow Dash~~ ✅,
    more specials per discipline
 4. **Enemy intelligence** — ~~reaction jitter, evades, dash-ins, heavy punishes, fireball
-   parries~~ ✅, spacing, reading the player's patterns
+   parries, spacing, reading the player's patterns~~ ✅ (see [docs/SMART_CPU.md](docs/SMART_CPU.md))
 5. **Complete game** — ~~character select~~ ✅, ~~VS screen, countdown, HUD portraits~~ ✅, ~~character art & animation~~ ✅, more fighters,
    more arenas, story mode, ~~music and sound~~ ✅, progression

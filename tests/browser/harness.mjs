@@ -44,11 +44,14 @@ export async function startServer() {
   };
 }
 
-/** Headless Chrome with software WebGL (works without a GPU). Set CHROME_PATH to override. */
+/**
+ * Headless Chrome with software WebGL (works without a GPU). Set CHROME_PATH to override.
+ * BROWSER_GPU=1 (macOS) draws on the GPU instead: far less CPU, so suites can run side by side.
+ */
 export function launchBrowser() {
   const opts = {
     headless: true,
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'],
+    args: [...(process.env.BROWSER_GPU ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--enable-precise-memory-info'],
   };
   if (process.env.CHROME_PATH) opts.executablePath = process.env.CHROME_PATH;
   else opts.channel = 'chrome';
@@ -132,12 +135,17 @@ export async function startFight(page, { player = 'kaen', difficulty = 'normal' 
 export async function installHooks(page) {
   await page.evaluate(() => {
     const s = window.game.scene.getScene('FightScene');
-    if (s.__hooked) return;
+    // Every fight has a new CPU (the scene object is reused), so its input is hooked each time.
+    s.ai.getInput = () => s.__cpu();
+    s.timeLeft = 99;
+    if (s.__hooked) {
+      s.__cpu = () => s.__idle;
+      return;
+    }
     s.__hooked = true;
     const idle = { left: false, right: false, up: false, block: false, punch: false, kick: false, heavy: false, special: false, dash: false };
     s.__idle = idle;
     s.__cpu = () => idle;
-    s.ai.getInput = () => s.__cpu();
     s.__hits = [];
     const onHit = s.onHit.bind(s);
     s.onHit = (h) => {
@@ -151,7 +159,6 @@ export async function installHooks(page) {
       s.__trace.push([s.p1.state, s.p1.move?.id ?? '', s.p2.state, s.combat.projectiles.filter((p) => p.alive).length]);
       if (s.__trace.length > 400) s.__trace.shift();
     };
-    s.timeLeft = 99;
   });
 }
 

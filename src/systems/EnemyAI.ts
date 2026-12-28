@@ -3,6 +3,8 @@ import { MOVES, type AttackButton } from '../combat/moves';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import type { Fighter } from '../entities/Fighter';
+import type { FighterId } from '../entities/fighterDefs';
+import { PlayerReads, snapshot, type Snapshot } from './PlayerReads';
 
 interface Profile {
   /** Frames between the player starting an attack and the AI "seeing" it. */
@@ -23,6 +25,18 @@ interface Profile {
   evade: number;
   /** Chance of deliberately timing a parry against a fireball. */
   parry: number;
+  /** Chance of punishing a slow attack it has seen miss or bounce off its guard. */
+  punish: number;
+  /** Chance of hitting back straight after blocking, instead of staying in guard. */
+  reply: number;
+  /** Chance of noticing a string was blocked and leaving out the unsafe finisher. */
+  confirm: number;
+  /** How strongly it adapts to the player's habits (0 = never learns). Below 1, so it guesses wrong too. */
+  learn: number;
+  /** How much corners, health and the clock change its behaviour (0..1). */
+  awareness: number;
+  /** Chance of stepping in and out of range to draw out an attack. */
+  bait: number;
   thinkMin: number;
   thinkMax: number;
 }
@@ -40,6 +54,12 @@ const PROFILES: Record<Difficulty, Profile> = {
     dash: 0.05,
     evade: 0.02,
     parry: 0,
+    punish: 0.15,
+    reply: 0.08,
+    confirm: 0,
+    learn: 0,
+    awareness: 0,
+    bait: 0,
     thinkMin: 30,
     thinkMax: 60,
   },
@@ -55,6 +75,12 @@ const PROFILES: Record<Difficulty, Profile> = {
     dash: 0.25,
     evade: 0.08,
     parry: 0.1,
+    punish: 0.45,
+    reply: 0.42,
+    confirm: 0.3,
+    learn: 0.35,
+    awareness: 0.5,
+    bait: 0.05,
     thinkMin: 20,
     thinkMax: 45,
   },
@@ -70,17 +96,44 @@ const PROFILES: Record<Difficulty, Profile> = {
     dash: 0.4,
     evade: 0.15,
     parry: 0.35,
+    punish: 0.8,
+    reply: 0.6,
+    confirm: 0.65,
+    learn: 0.7,
+    awareness: 1,
+    bait: 0.14,
     thinkMin: 12,
     thinkMax: 30,
   },
 };
 
-type Plan = 'approach' | 'retreat' | 'hold' | 'jumpIn' | 'dashIn';
+/**
+ * Each fighter's temperament, on top of the difficulty: Kaen keeps coming forward, Yoru waits,
+ * slips out of range and punishes mistakes. Multiplies the difficulty profile, so Easy stays easy.
+ */
+const STYLES: Record<FighterId, Partial<Record<'aggression' | 'dash' | 'evade' | 'punish' | 'bait' | 'jumpiness', number>> & { retreat: number }> = {
+  kaen: { aggression: 1.1, dash: 1.3, evade: 0.6, bait: 0.5, retreat: 0.5 },
+  yoru: { evade: 1.5, punish: 1.15, bait: 1.7, retreat: 1.3 },
+};
 
-/** What the AI may look at beyond the two fighters: its energy and flying projectiles. */
+function profileFor(difficulty: Difficulty, id: FighterId): Profile {
+  const p = { ...PROFILES[difficulty] };
+  const { retreat: _, ...scale } = STYLES[id];
+  for (const [k, m] of Object.entries(scale) as Array<[keyof typeof scale, number]>) p[k] = Math.min(1, p[k] * m);
+  return p;
+}
+
+type Plan = 'approach' | 'retreat' | 'hold' | 'jumpIn' | 'dashIn' | 'bait';
+
+/** Closer to a wall than this counts as being in the corner. */
+const CORNER = 110;
+
+/** What the AI may look at beyond the two fighters: its energy, flying projectiles and the round clock. */
 export interface AIContext {
   energy(f: Fighter): number;
   projectiles(): readonly Projectile[];
+  /** Seconds left in the round. */
+  timeLeft?(): number;
 }
 
 const roll = (p: number): boolean => Math.random() < p;
@@ -88,13 +141,18 @@ const randInt = (min: number, max: number): number => min + Math.floor(Math.rand
 
 /**
  * CPU opponent. Produces the same FighterInput a keyboard would, so it plays by
- * exactly the same rules as the player. Reacts to threats with a human-like delay.
+ * exactly the same rules as the player. Reacts to threats with a human-like delay, and on the
+ * harder levels learns the player's visible habits during a match (see PlayerReads).
  */
 export class EnemyAI {
   private readonly p: Profile;
   private plan: Plan = 'hold';
   private planTimer = 0;
   private readonly seen: boolean[] = [];
+  /** What the opponent looked like on recent steps, newest last. */
+  private readonly history: Snapshot[] = [];
+  /** Kept for the whole match: it remembers round 1 in round 2. */
+  readonly reads = new PlayerReads();
   private threatHandled = false;
   private blockTimer = 0;
   private cooldown = 0;
@@ -109,6 +167,19 @@ export class EnemyAI {
   private delay = 0;
   /** hitSerial of the parry we've already decided whether to counter. */
   private counterFor = -1;
+  /** moveSerial of the opponent attack we've already decided whether to punish. */
+  private punishFor = -1;
+  /** moveSerial of our attack whose outcome (hit / block / parry) we've already remembered. */
+  private outcomeFor = -1;
+  /** Our last attack was blocked: expect an answer. */
+  private wasBlocked = false;
+  /** hitSerial of the block we've already decided whether to answer, and the decision. */
+  private replyFor = -1;
+  private replying = false;
+  /** Anti-air decision for the opponent's current jump (null = not noticed yet). */
+  private antiAirPlan: boolean | null = null;
+  /** Whether we've already guessed what the opponent will do as they get up. */
+  private wakeupGuessed = false;
 
   constructor(
     private readonly me: Fighter,
@@ -116,11 +187,19 @@ export class EnemyAI {
     difficulty: Difficulty,
     private readonly ctx?: AIContext,
   ) {
-    this.p = PROFILES[difficulty];
+    this.p = profileFor(difficulty, me.def.id);
     this.reset();
   }
 
+  /** Start of a round. Habits learned so far are kept. */
   reset(): void {
+    this.history.length = 0;
+    this.reads.newRound();
+    this.punishFor = -1;
+    this.outcomeFor = -1;
+    this.antiAirPlan = null;
+    this.wakeupGuessed = false;
+    this.wasBlocked = false;
     this.plan = 'hold';
     this.planTimer = randInt(10, 30);
     this.seen.length = 0;
@@ -152,6 +231,19 @@ export class EnemyAI {
     const seenThreat = this.seen[this.seen.length - 1 - this.delay] ?? false;
     if (this.cooldown > 0) this.cooldown--;
 
+    // Everything below that reads the opponent's actions uses `view`: how they looked a
+    // reaction time ago. Habits are learned from the same delayed view.
+    this.history.push(snapshot(op, me));
+    if (this.history.length > 60) this.history.shift();
+    const view = this.history[this.history.length - 1 - p.reaction] ?? this.history[0];
+    const before = this.history[this.history.length - 2 - p.reaction] ?? view;
+    if (p.learn > 0) {
+      this.reads.observe(view);
+      this.rememberOutcome();
+    }
+    const cornered = this.roomBehind(me, toward) < CORNER;
+    const opCornered = this.roomBehind(op, away) < CORNER;
+
     // Just parried: counter-attack at once with the heavy (finishing with the special if affordable).
     if (me.state === 'parry') {
       if (this.counterFor === me.hitSerial) return input;
@@ -165,8 +257,13 @@ export class EnemyAI {
 
     // Mid-attack: hit-confirm into the next part of the planned combo.
     if (me.state === 'attack') {
+      if (!me.moveConnected) this.wasBlocked = false;
+      else if (op.state === 'blockstun') this.wasBlocked = true;
       if (me.moveConnected && this.queue.length > 0 && this.pressedForSerial !== me.moveSerial) {
         this.pressedForSerial = me.moveSerial;
+        // Second hit onwards: long enough to notice they're blocking and skip the unsafe finisher.
+        const last = me.move?.id === 'cross' || me.move?.id === 'frontKick';
+        if (last && op.state === 'blockstun' && roll(p.confirm)) this.queue = [];
         const next = this.queue.shift();
         if (next) input[next] = true;
       }
@@ -176,6 +273,21 @@ export class EnemyAI {
 
     if (me.state === 'blockstun') {
       input.block = true;
+      // Take the turn back: press during blockstun (as a player would) so it comes out at once.
+      if (this.replyFor !== me.hitSerial) {
+        this.replyFor = me.hitSerial;
+        this.replying = roll(p.reply + p.learn * this.reads.habit('neutral', 'jab') * 0.3);
+      }
+      if (this.replying && !incoming && dist < 146) {
+        this.blockTimer = 0;
+        if (dist < 124) {
+          input.punch = true;
+          this.queue = roll(p.comboChance) ? ['punch', 'kick'] : ['punch'];
+        } else {
+          input.kick = true;
+          this.queue = roll(p.comboChance) ? ['kick'] : [];
+        }
+      }
       return input;
     }
 
@@ -202,6 +314,11 @@ export class EnemyAI {
     }
     if (this.recoveryBlock) this.blockTimer = Math.max(this.blockTimer, 10);
     this.recoveryBlock = null;
+    // Our attack was blocked, so it's their turn: go back to guard (more so against a habitual blocker).
+    if (this.wasBlocked) {
+      this.wasBlocked = false;
+      if (dist < 180 && roll(p.blockChance * 0.8 + p.learn * this.reads.habit('defence', 'block') * 0.3)) this.blockTimer = Math.max(this.blockTimer, 18);
+    }
 
     // If the thrower follows their fireball in, stop waiting to jump/parry it and defend normally
     // (otherwise the CPU stands unguarded while the opponent rushes in behind the projectile).
@@ -239,6 +356,7 @@ export class EnemyAI {
         input[toward] = true;
         return input;
       } else {
+        input.block = p.awareness > 0; // guard while waiting, in case the timing goes wrong
         return input;
       }
     }
@@ -252,25 +370,28 @@ export class EnemyAI {
     }
     if (seenThreat && !this.threatHandled) {
       this.threatHandled = true;
+      // A habit makes an attack easier to answer; an unusual one catches it off guard.
+      const zoning = p.learn * this.reads.habit('neutral', 'special');
+      const expected = p.learn * (incoming || opDashing ? this.reads.habit('neutral', 'special') : this.habitOf(view));
       // Plan to jump over an incoming fireball (and come down on the thrower) if there's time.
-      if (incoming && Math.abs(me.x - incoming.x) > 200 && roll(p.jumpiness * 3)) {
+      if (incoming && Math.abs(me.x - incoming.x) > 200 && roll(p.jumpiness * 3 + zoning * 0.3)) {
         this.jumpTarget = incoming;
         return input;
       }
       // Or plan to parry it.
-      if (incoming && roll(p.parry)) {
+      if (incoming && roll(p.parry + zoning * 0.2)) {
         this.parryTarget = incoming;
         return input;
       }
       // Evade a melee attack with a backstep (not when cornered — there's nowhere to go).
-      const cornered = me.x <= STAGE_LEFT + 80 || me.x >= STAGE_RIGHT - 80;
-      if (!incoming && !cornered && roll(p.evade)) {
+      if (!incoming && !cornered && view.grounded && roll(p.evade)) {
         input.dash = true;
         input[away] = true;
         return input;
       }
-      if (roll(p.blockChance)) {
-        this.blockTimer = 16;
+      if (roll(Math.min(0.92, p.blockChance + expected * 0.25 + this.caution() * 0.08))) {
+        // Someone who always ends with a finisher gets it blocked — and punished.
+        this.blockTimer = 16 + Math.round(12 * p.learn * this.reads.habit('string', 'finisher'));
         input.block = true;
         return input;
       }
@@ -290,19 +411,29 @@ export class EnemyAI {
       return input;
     }
 
-    // Anti-air a jumping opponent.
-    if (!op.grounded && op.collides && dist < 170 && op.vy > -6 && this.cooldown === 0 && roll(p.antiAir * 0.15)) {
+    // Anti-air: decide once per jump, once it has been seen, then strike as they come down.
+    if (op.grounded) this.antiAirPlan = null;
+    else if (this.antiAirPlan === null && view.state === 'air') {
+      const expected = p.learn * this.reads.habit('neutral', 'jump') * 0.4;
+      this.antiAirPlan = roll(p.antiAir + expected + (opCornered ? 0.15 * p.awareness : 0));
+    }
+    if (this.antiAirPlan && op.collides && dist < 165 && op.vy > -4 && this.cooldown === 0) {
+      this.antiAirPlan = false;
       input.punch = true;
       this.cooldown = 30;
       return input;
     }
+
+    // Act on habits: guess what comes next before it starts. The guess can be wrong.
+    if (this.anticipate(input, view, before, cornered, away)) return input;
 
     // Energy specials.
     if (this.canSpecial() && opHittable && this.cooldown === 0) {
       const kind = MOVES[me.def.special].special?.kind;
       const zoning = kind === 'projectile' && dist > 260 && dist < 950 && roll(p.special * 0.035);
       const rush = kind === 'dash' && dist > 150 && dist < 270 && roll(p.special * 0.04);
-      const dashPunish = kind === 'dash' && op.state === 'attack' && op.movePhase === 'recovery' && dist < 270 && roll(p.special * 0.5);
+      const dashPunish =
+        kind === 'dash' && dist > 140 && dist < 270 && view.phase === 'recovery' && view.framesLeft - p.reaction > 12 && roll(p.special * 0.25);
       if (zoning || rush || dashPunish) {
         input.special = true;
         this.cooldown = 50;
@@ -310,20 +441,20 @@ export class EnemyAI {
       }
     }
 
-    // Punish an attack that is recovering in range.
-    if (
-      op.state === 'attack' &&
-      op.movePhase === 'recovery' &&
-      dist < 140 &&
-      this.cooldown === 0 &&
-      roll(p.aggression * 0.35)
-    ) {
-      this.startCombo(input, dist);
-      return input;
+    // Punish a slow attack that missed or was blocked: decided once per attack, when it is seen.
+    if (view.phase === 'recovery' && view.serial !== this.punishFor && view.serial === op.moveSerial) {
+      const time = view.framesLeft - p.reaction;
+      if (time >= 4 && dist < 150) {
+        this.punishFor = view.serial;
+        if (roll(p.punish)) {
+          this.punish(input, dist, time);
+          return input;
+        }
+      }
     }
 
     // Movement plan.
-    if (--this.planTimer <= 0) this.choosePlan(dist);
+    if (--this.planTimer <= 0) this.choosePlan(dist, cornered, opCornered);
     switch (this.plan) {
       case 'approach':
         if (dist > 105) input[toward] = true;
@@ -331,6 +462,15 @@ export class EnemyAI {
       case 'retreat':
         input[away] = true;
         if (me.x <= STAGE_LEFT + 30 || me.x >= STAGE_RIGHT - 30) this.plan = 'approach';
+        break;
+      case 'bait':
+        // Step just inside their range, then straight back out and watch for a miss.
+        if (dist > 150) input[toward] = true;
+        else {
+          this.plan = 'retreat';
+          this.planTimer = 18;
+          this.cooldown = Math.max(this.cooldown, 18);
+        }
         break;
       case 'jumpIn':
         input.up = true;
@@ -349,7 +489,7 @@ export class EnemyAI {
     }
 
     // Attack when in range.
-    if (opHittable && dist < 138 && this.cooldown === 0 && roll(p.aggression * 0.07)) {
+    if (opHittable && dist < 138 && this.cooldown === 0 && roll(p.aggression * 0.07 * this.urgency(opCornered))) {
       input.left = false;
       input.right = false;
       input.up = false;
@@ -359,8 +499,123 @@ export class EnemyAI {
     return input;
   }
 
-  private choosePlan(dist: number): void {
+  /** Free floor behind a fighter, given which way the other one is. */
+  private roomBehind(f: Fighter, towardOther: 'left' | 'right'): number {
+    return towardOther === 'right' ? f.x - STAGE_LEFT : STAGE_RIGHT - f.x;
+  }
+
+  /** How our last attack went, for reading how they defend. */
+  private rememberOutcome(): void {
+    const { me, op } = this;
+    if (this.outcomeFor === me.moveSerial) return;
+    if (me.state === 'parried') this.reads.note('defence', 'parry');
+    else if (me.state === 'attack' && me.moveConnected) this.reads.note('defence', op.state === 'blockstun' ? 'block' : 'hit');
+    else return;
+    this.outcomeFor = me.moveSerial;
+  }
+
+  /** How habitual the attack we are looking at is (0..1). */
+  private habitOf(view: Snapshot): number {
+    const m = view.move;
+    if (!m) return 0;
+    if (m.air) return this.reads.habit('neutral', 'jump');
+    if (m.special) return this.reads.habit('neutral', 'special');
+    return this.reads.habit('neutral', m.heavy ? 'heavy' : m.id === 'frontKick' ? 'kick' : 'jab');
+  }
+
+  /** Health lead over the opponent (-1..1). */
+  private lead(): number {
+    return this.me.hp / this.me.mods.maxHp - this.op.hp / this.op.mods.maxHp;
+  }
+
+  /** 0..1: how much it wants to play safe — nearly beaten, or protecting a lead as time runs out. */
+  private caution(): number {
+    const time = this.ctx?.timeLeft?.() ?? 60;
+    const low = this.me.hp / this.me.mods.maxHp < 0.25 && time > 15 ? 0.6 : 0;
+    const protecting = time <= 15 && this.lead() > 0.1 ? 1 : 0;
+    return Math.max(low, protecting) * this.p.awareness;
+  }
+
+  /** Attack-rate multiplier: presses a cornered or nearly beaten opponent, and hurries when behind on time. */
+  private urgency(opCornered: boolean): number {
+    const time = this.ctx?.timeLeft?.() ?? 60;
+    let u = 1;
+    if (opCornered) u += 0.3;
+    if (this.op.hp / this.op.mods.maxHp < 0.25) u += 0.2;
+    if (time <= 15 && this.lead() < 0) u += 0.6;
+    return 1 + (u - 1) * this.p.awareness - this.caution() * 0.35;
+  }
+
+  /** Acts on a habit before the attack exists. Returns true if it took this step. */
+  private anticipate(input: FighterInput, view: Snapshot, before: Snapshot, cornered: boolean, away: 'left' | 'right'): boolean {
+    const { p, reads } = this;
+    if (p.learn === 0 || view.state === 'attack') return false;
+
+    // They're getting up next to us and usually wake up swinging: be guarding already.
+    if (view.state !== 'getup') this.wakeupGuessed = false;
+    else if (!this.wakeupGuessed && view.dist < 190) {
+      this.wakeupGuessed = true;
+      if (roll(p.learn * reads.habit('wakeup', 'attack'))) {
+        this.blockTimer = 30;
+        input.block = true;
+        return true;
+      }
+    }
+
+    // They're walking in and usually attack as soon as they arrive.
+    const arriving = view.grounded && view.dist < 190 && before.dist >= 190 && view.closing > 1;
+    if (!arriving || !roll(p.learn * reads.habit('entry', 'attack'))) return false;
+    if (!cornered && roll(p.evade * 1.5)) {
+      input.dash = true; // make them miss
+      input[away] = true;
+    } else {
+      this.blockTimer = 22;
+      input.block = true;
+    }
+    return true;
+  }
+
+  /** The best answer that still fits in the `time` steps left before they recover. */
+  private punish(input: FighterInput, dist: number, time: number): void {
+    const { p, me } = this;
+    if (time >= MOVES[me.def.heavy].startup + 2 && dist < 140) {
+      input.heavy = true;
+      this.queue = this.canSpecial() && roll(p.special * 0.7) ? ['special'] : [];
+    } else if (dist < 125 || time < MOVES.frontKick.startup + 1) {
+      input.punch = true;
+      this.queue = roll(p.comboChance) ? ['punch', this.canSpecial() && roll(p.special * 0.6) ? 'special' : 'kick'] : ['punch'];
+    } else {
+      input.kick = true;
+      this.queue = roll(p.comboChance) ? ['kick'] : [];
+    }
+    this.cooldown = 25;
+  }
+
+  private choosePlan(dist: number, cornered: boolean, opCornered: boolean): void {
     const { p } = this;
+    this.planTimer = randInt(p.thinkMin, p.thinkMax);
+
+    // Back to the wall: jump out over them, or fight forward. Never back up further.
+    if (cornered && dist < 260 && roll(p.awareness)) {
+      this.plan = dist < 150 && roll(0.4) ? 'jumpIn' : 'approach';
+      return;
+    }
+    // Draw out an attack — mostly against someone who swings on arrival or just sits in guard.
+    const drawable = Math.max(this.reads.habit('entry', 'attack'), this.reads.habit('defence', 'block'));
+    if (dist < 320 && !cornered && roll(p.bait * (0.25 + 2 * p.learn * drawable))) {
+      this.plan = 'bait';
+      return;
+    }
+    // Protecting a lead or badly hurt: give ground. Opponent cornered: stay on them.
+    if (dist < 260 && !cornered && roll(this.caution() * 0.35)) {
+      this.plan = 'retreat';
+      return;
+    }
+    if (opCornered && dist < 260 && roll(p.awareness * 0.6)) {
+      this.plan = 'approach';
+      return;
+    }
+
     const r = Math.random();
     if (dist > 320) {
       this.plan = r < p.dash ? 'dashIn' : r < 0.8 ? 'approach' : 'hold';
@@ -371,10 +626,9 @@ export class EnemyAI {
       else this.plan = 'retreat';
     } else {
       if (r < 0.35 + p.aggression * 0.3) this.plan = 'approach';
-      else if (r < 0.8) this.plan = 'hold';
+      else if (r < 1 - 0.2 * STYLES[this.me.def.id].retreat) this.plan = 'hold';
       else this.plan = 'retreat';
     }
-    this.planTimer = randInt(p.thinkMin, p.thinkMax);
   }
 
   private startCombo(input: FighterInput, dist: number): void {
@@ -389,7 +643,9 @@ export class EnemyAI {
             ['kick', 'kick'],
             ['punch'],
           ];
-    const pick = options[Math.floor(Math.random() * options.length)];
+    // Against someone who blocks everything, poke safely instead of handing them free punishes.
+    const poke = roll(this.p.learn * 1.3 * this.reads.habit('defence', 'block'));
+    const pick: AttackButton[] = poke ? ['punch'] : options[Math.floor(Math.random() * options.length)];
     input[pick[0]] = true;
 
     this.queue = [];
@@ -400,7 +656,7 @@ export class EnemyAI {
     // With energy to spare, finish a confirmed combo with the special instead
     // (almost always when the meter is full — sitting on a full bar wastes it).
     const full = !!this.ctx && this.ctx.energy(this.me) >= 100;
-    if (this.canSpecial() && roll(this.p.special * (full ? 0.9 : 0.55))) {
+    if (!poke && this.canSpecial() && roll(this.p.special * (full ? 0.9 : 0.55))) {
       this.queue = pick[0] === 'punch' ? ['punch', 'special'] : ['special'];
     }
     this.cooldown = Math.round(40 - this.p.aggression * 20);

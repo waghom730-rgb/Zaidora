@@ -1,7 +1,7 @@
 // Audio in the real game: autoplay unlock, scene music, combat sounds, duplicate protection,
 // pause, cleanup when a scene ends, settings and their persistence, hidden tabs, asset fallback,
 // repeated matches, and offline-rendered levels.
-import { Suite, installHooks, openGame, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, installHooks, openGame, place, setCpuFn, startFight, tap, wait, waitForFight } from './harness.mjs';
 
 const dbg = (page) => page.evaluate(() => window.zaikora.audio.debug());
 const sceneActive = (page, key) => page.waitForFunction((k) => window.game.scene.isActive(k), key, { timeout: 30000 });
@@ -326,5 +326,218 @@ export async function run(browser, url) {
   const after2 = await login.evaluate(() => ({ save: localStorage.getItem('zaikora.guestSave'), muted: window.zaikora.audio.muted }));
   t.check('M on the sign-in screen mutes without touching the guest save', after2.muted === true && after2.save === marker, after2.save?.slice(0, 60));
   await login.close();
+
+  return t;
+}
+
+// ---------------------------------------------------------------- every move and combo
+// Written out independently of sfx.ts: the swing and the limb each move should sound like.
+const MOVE_SOUND = {
+  jab: ['punchSwing', 'punch'],
+  cross: ['punchSwing', 'punch'],
+  airPunch: ['punchSwing', 'punch'],
+  frontKick: ['kickSwing', 'kick'],
+  airKick: ['kickSwing', 'kick'],
+  roundhouse: ['heavySwing', 'kick'],
+  flameStrike: ['heavySwing', 'punch'],
+  shadowSlash: ['heavySwing', 'punch'],
+  shadowDash: ['dash', 'punch'],
+  fireball: [null, 'fireball'],
+};
+const EVENT_SOUND = { projectile: 'fireball', jump: 'jump', land: 'land', dash: 'step', evade: 'step', groundImpact: 'thud', getUp: 'getUp', specialStart: 'powerup' };
+
+/**
+ * Plays every move and combo for both fighters against a standing CPU (plus a block, a parry
+ * and a counter hit) and checks that each swing, hit and body event asks for the right sound.
+ */
+export async function moveSounds(browser, url) {
+  const t = new Suite('audio-moves');
+  const page = await openGame(browser, url, t);
+  await tap(page, 'ArrowDown', 60); // unlock audio
+  const problems = [];
+  const heard = new Set();
+  const counts = { swings: 0, hits: 0, events: 0 };
+  const hurt = new Set();
+
+  for (const player of ['kaen', 'yoru']) {
+    await startFight(page, { player });
+    await page.evaluate(() => {
+      const s = window.game.scene.getScene('FightScene');
+      const a = window.zaikora.audio;
+      if (!a.__logged) {
+        const play = a.play.bind(a);
+        a.play = (name, o) => {
+          window.__sndLog?.push(['snd', name]);
+          play(name, o);
+        };
+        a.__logged = true;
+      }
+      window.__sndLog = s.__log = [];
+      if (s.__moveLog) return; // the scene object is reused between fights: wrap it only once
+      s.__moveLog = true;
+      const onHit = s.onHit.bind(s);
+      s.onHit = (h) => {
+        s.__log.push(['hit', h.move.id, h.blocked, !!h.parried, h.counter, h.projectile, h.move.heavy || h.ko || h.counter, h.defender.def.id]);
+        onHit(h);
+      };
+      const drain = s.drainEvents.bind(s);
+      s.drainEvents = (f) => {
+        if (f.events.length) s.__log.push(['ev', f.def.id, f.move?.id ?? null, [...f.events]]);
+        drain(f);
+      };
+    });
+
+    const close = () => place(page, 600, 690);
+    const routes = [
+      ['J', ['j']],
+      ['J, J', ['j', 'j']],
+      ['J, J, K', ['j', 'j', 'k']],
+      ['K', ['k']],
+      ['K, K', ['k', 'k']],
+      ['U', ['u']],
+      ['J, U', ['j', 'u']],
+      ['K, U', ['k', 'u']],
+    ];
+    for (const [, keys] of routes) {
+      await close();
+      await wait(page, 120);
+      for (const k of keys) await tap(page, k, 110);
+      await wait(page, 1700); // let knockdowns finish (ground impact, get-up)
+    }
+    // Air punch and air kick: jump in place right next to the CPU.
+    for (const k of ['j', 'k']) {
+      await place(page, 640, 700);
+      await wait(page, 120);
+      await tap(page, 'w', 140);
+      await tap(page, k, 900);
+    }
+    // Special (Fireball / Shadow Dash) with a full bar.
+    await place(page, 500, player === 'kaen' ? 900 : 800, 100, 0);
+    await wait(page, 150);
+    await tap(page, 'l', 1700);
+    // Blocked jab.
+    await close();
+    await setCpuFn(page, 'return { block: true };');
+    await wait(page, 200);
+    await tap(page, 'j', 600);
+    // Parried jab: the CPU presses block just before the jab becomes active.
+    await close();
+    await setCpuFn(page, 'const p = s.p1; return { block: p.state === "attack" && !!p.move && p.moveFrame >= p.move.startup - 3 };');
+    await wait(page, 150);
+    await tap(page, 'j', 900);
+    // Counter hit: jab the CPU while its heavy attack is starting up.
+    await close();
+    await setCpuFn(page, 'if (s.__heavyDone) return {}; if (s.p2.state === "idle") { s.__heavyDone = true; return { heavy: true }; } return {};');
+    await wait(page, 60);
+    await tap(page, 'j', 1200);
+
+    const log = await page.evaluate(() => window.game.scene.getScene('FightScene').__log);
+    // Each hit or event is followed directly by the sounds it asked for.
+    for (let i = 0; i < log.length; i++) {
+      const e = log[i];
+      if (e[0] === 'snd') continue;
+      const sounds = [];
+      for (let j = i + 1; j < log.length && log[j][0] === 'snd'; j++) sounds.push(log[j][1]);
+      sounds.forEach((n) => heard.add(n));
+      const need = [];
+      if (e[0] === 'hit') {
+        counts.hits++;
+        const [, move, blocked, parried, counter, projectile, heavy, defender] = e;
+        if (parried) need.push('parry');
+        else if (blocked) need.push('block');
+        else {
+          const limb = projectile ? 'fireball' : (MOVE_SOUND[move]?.[1] ?? `a known move, not ${move}`);
+          need.push(limb === 'fireball' ? 'fireballImpact' : `${limb}${heavy ? 'Heavy' : 'Light'}`);
+          if (counter) need.push('counter');
+          if (sounds.some((n) => n.startsWith('hurt'))) hurt.add(defender);
+        }
+      } else {
+        const [, , move, events] = e;
+        for (const ev of events) {
+          counts.events++;
+          if (ev === 'whoosh') {
+            counts.swings++;
+            // An attack cut short in the same frame has no move left; the game then uses the punch swing.
+            need.push(move ? (MOVE_SOUND[move]?.[0] ?? `a known move, not ${move}`) : 'punchSwing');
+          } else if (EVENT_SOUND[ev]) need.push(EVENT_SOUND[ev]);
+        }
+      }
+      for (const n of need) if (!sounds.includes(n)) problems.push(`${player}: ${JSON.stringify(e)} → ${sounds.join('+') || 'nothing'} (wanted ${n})`);
+    }
+  }
+
+  const moves = Object.keys(MOVE_SOUND);
+  const swingsHeard = ['punchSwing', 'kickSwing', 'heavySwing', 'dash', 'fireball'].filter((n) => heard.has(n));
+  const impactsHeard = ['punchLight', 'punchHeavy', 'kickLight', 'kickHeavy', 'fireballImpact'].filter((n) => heard.has(n));
+  t.check(
+    'every move and combo, for both fighters, asks for its own swing and impact',
+    problems.length === 0 && counts.swings >= 30 && counts.hits >= 30,
+    problems.length ? problems.slice(0, 4).join(' | ') : `${counts.swings} swings, ${counts.hits} hits, ${moves.length} moves`,
+  );
+  t.check('all swing and impact sounds were heard', swingsHeard.length === 5 && impactsHeard.length === 5, [...swingsHeard, ...impactsHeard].join(', '));
+  t.check(
+    'block, parry, counter, knockdown, get-up, jump, land and power-up sounds were heard',
+    ['block', 'parry', 'counter', 'thud', 'getUp', 'jump', 'land', 'powerup'].every((n) => heard.has(n)),
+    ['block', 'parry', 'counter', 'thud', 'getUp', 'jump', 'land', 'powerup'].filter((n) => !heard.has(n)).join(', ') || 'all',
+  );
+  t.check('both fighters react to being hit with their own voice', hurt.has('kaen') && hurt.has('yoru') && heard.has('hurtKaen') && heard.has('hurtYoru'), [...hurt].join(', '));
+  await page.close();
+  return t;
+}
+
+// ---------------------------------------------------------------- special-move themes
+/** Each fighter's special brings in their theme, the battle track drops under it and returns. */
+export async function specialMusic(browser, url) {
+  const t = new Suite('audio-themes');
+  const page = await openGame(browser, url, t);
+  await tap(page, 'ArrowDown', 60); // unlock audio
+  await page.waitForFunction(() => window.zaikora.audio.debug().prerender === 'done', null, { timeout: 30000 });
+  const rendered = await page.evaluate(() =>
+    [...window.zaikora.audio.themes.entries()].map(([name, b]) => {
+      const d = b.getChannelData(0);
+      const rms = (from, to) => Math.sqrt(d.slice(from * b.sampleRate, to * b.sampleRate).reduce((n, v) => n + v * v, 0) / ((to - from) * b.sampleRate));
+      return { name, body: rms(0.2, 3), end: rms(b.duration - 0.05, b.duration), peak: d.reduce((p, v) => Math.max(p, Math.abs(v)), 0) };
+    }),
+  );
+  t.check(
+    'both special themes are rendered: audible, not clipping, ending in silence',
+    rendered.length === 2 && rendered.every((r) => r.body > 0.03 && r.peak <= 0.851 && r.end < 0.002),
+    rendered.map((r) => `${r.name} rms ${r.body.toFixed(3)} end ${r.end.toFixed(4)}`).join(', '),
+  );
+
+  for (const player of ['kaen', 'yoru']) {
+    await startFight(page, { player });
+    await place(page, 400, 1000, 100, 0);
+    await wait(page, 150);
+    await tap(page, 'l', 450);
+    let d = await dbg(page);
+    t.check(`${player}'s special plays their theme and drops the battle music under it`, d.theme === player && d.track === 'battle' && d.gains.special < 0.35, `${d.theme}, battle at ${d.gains.special?.toFixed(2)}`);
+    const lvl = await level(page);
+    t.check(`…without clipping (${player})`, lvl.peak < 1 && lvl.rms > 0.01, `peak ${lvl.peak}, rms ${lvl.rms}`);
+    const back = await page
+      .waitForFunction(() => ((d) => d.theme === null && d.gains.special > 0.95)(window.zaikora.audio.debug()), null, { timeout: 8000 })
+      .then(() => true, () => false);
+    t.check(`…then the battle music swells back (${player})`, back);
+  }
+
+  // No energy, no theme.
+  await place(page, 400, 1000, 0, 0);
+  await tap(page, 'l', 200);
+  let d = await dbg(page);
+  t.check('a special without energy plays no theme', d.theme === null, `${d.theme}`);
+
+  // The CPU's special replaces the player's theme; leaving the fight cuts it.
+  await place(page, 400, 1000, 100, 100);
+  await tap(page, 'l', 700);
+  await setCpuFn(page, 'return { special: s.p2.state === "idle" && s.energy.get(s.p2) === 100 };');
+  await wait(page, 350);
+  d = await dbg(page);
+  t.check("the CPU's special takes the music over", d.theme === 'kaen', `${d.theme}`);
+  await page.evaluate(() => window.game.scene.getScene('FightScene').scene.start('MenuScene'));
+  await sceneActive(page, 'MenuScene');
+  await wait(page, 900);
+  d = await dbg(page);
+  t.check('leaving the fight cuts the theme and restores the music level', d.theme === null && d.gains.special > 0.95 && d.track === 'menu', `${d.theme}, ${d.gains.special}`);
+  await page.close();
   return t;
 }

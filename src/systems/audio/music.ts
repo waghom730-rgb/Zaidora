@@ -17,7 +17,9 @@ import {
 } from './synth';
 
 export type TrackName = 'menu' | 'select' | 'battle' | 'victory' | 'defeat';
-export type Inst = Drum | 'koto' | 'bass' | 'flute' | 'pad';
+export type Inst = Drum | 'koto' | 'bass' | 'flute' | 'pad' | 'brass';
+/** The short theme heard over the battle music when a fighter uses their special. */
+export type SpecialTheme = 'kaen' | 'yoru';
 
 export interface NoteEvent {
   /** 16th-note step from the start of the section. */
@@ -37,8 +39,8 @@ export interface Section {
   events: NoteEvent[];
 }
 
-export interface Track {
-  name: TrackName;
+export interface Track<Name extends string = TrackName> {
+  name: Name;
   title: string;
   bpm: number;
   /** Played once before the loop. */
@@ -369,6 +371,64 @@ const DEFEAT: Track = {
   ),
 };
 
+
+// ------------------------------------------------------------------ special-move themes
+
+// Two bars each at the battle theme's tempo and in its key. A special takes about 0.2 s to wind up,
+// which is two 16ths here: steps 0–1 are the drum roll and the big chord lands on step 2, as the move fires.
+
+/** Brass chords: [step, length, chord, octave, velocity]. */
+const brass = (...chords: Array<[number, number, string, number, number]>): NoteEvent[] =>
+  chords.map(([step, len, sym, octave, vel]) => ({ step, inst: 'brass' as const, notes: chordNotes(sym, octave), len, vel }));
+
+const bassNotes = (...notes: Array<[number, number, string]>): NoteEvent[] =>
+  notes.map(([step, len, n]) => ({ step, inst: 'bass' as const, notes: [noteToMidi(n)], len, vel: 0.9 }));
+
+// "Burning Fist" — Kaen. Brass stabs climbing over driving taiko.
+const KAEN_THEME: Track<SpecialTheme> = {
+  name: 'kaen',
+  title: 'Burning Fist',
+  bpm: BATTLE.bpm,
+  scale: D_MINOR,
+  lead: D_HIRAJOSHI,
+  level: 1,
+  loop: section(
+    2,
+    hits('taiko', 2, ['xXX...x.X.x.X.xx', 'X.....x.X.......'], 1),
+    hits('crash', 2, ['..X.............', 'X...............'], 0.8),
+    hits('gong', 1, '..x.............', 0.6),
+    brass([2, 4, 'Dm', 4, 1], [8, 3, 'Bb', 4, 0.85], [12, 3, 'C', 4, 0.9], [16, 12, 'Dm', 4, 1], [16, 12, 'D5', 3, 0.7]),
+    bassNotes([2, 5, 'D2'], [8, 3, 'Bb1'], [12, 3, 'C2'], [16, 12, 'D2']),
+    melody('koto', '. . . . A5 ~ F5 E5 D5 ~ F5 ~ E5 F5 A5 Bb5 | D6 ~ ~ ~ A5 ~ F5 ~ D5 ~ ~ ~ . . . .', 0.7),
+  ),
+};
+
+// "Unseen Blade" — Yoru. One cold strike, then a falling koto run and a lone flute over a low drone.
+const YORU_THEME: Track<SpecialTheme> = {
+  name: 'yoru',
+  title: 'Unseen Blade',
+  bpm: BATTLE.bpm,
+  scale: D_MINOR,
+  lead: D_HIRAJOSHI,
+  level: 1,
+  loop: section(
+    2,
+    hits('shime', 2, ['xXX.o.o.x.o.o.x.', 'X...o...........'], 0.8),
+    hits('taiko', 2, ['..X.........x...', 'X...............'], 1),
+    hits('gong', 1, '..X.............', 0.8),
+    brass([2, 10, 'D5', 3, 0.9], [16, 12, 'Dm', 3, 0.7]),
+    bassNotes([2, 13, 'D2'], [16, 13, 'D2']),
+    pad(['Dm'], 4, 0.6, 1),
+    melody('koto', '. . D6 ~ Bb5 A5 F5 E5 D5 ~ Bb4 A4 F4 ~ E4 ~ | D4 ~ ~ ~ . . . . . . . . . . . .', 0.8),
+    melody('flute', '. . . . . . A5 Bb5 | A5 ~ ~ ~ F5 ~ . .', 0.7),
+  ),
+};
+
+export const SPECIAL_THEMES: Record<SpecialTheme, Track<SpecialTheme>> = { kaen: KAEN_THEME, yoru: YORU_THEME };
+/** Extra time after a theme's last bar for its reverb and drums to die away. */
+const THEME_TAIL = 1;
+export const themeSeconds = (t: Track<SpecialTheme>): number => t.loop.bars * STEPS_PER_BAR * stepSeconds(t.bpm);
+
 export const TRACKS: Record<TrackName, Track> = { menu: MENU, select: SELECT, battle: BATTLE, victory: VICTORY, defeat: DEFEAT };
 
 // ------------------------------------------------------------------ mixing and instruments
@@ -392,6 +452,7 @@ const MIX: Record<Inst, Channel> = {
   bass: { gain: 0.55, pan: 0, send: 0.02 },
   flute: { gain: 0.32, pan: 0.15, send: 0.45 },
   pad: { gain: 0.18, pan: 0, send: 0.55 },
+  brass: { gain: 0.5, pan: 0, send: 0.4 },
 };
 
 function fluteNote(ctx: Ctx, out: AudioNode, t: number, midi: number, len: number, vel: number): void {
@@ -468,6 +529,33 @@ function padChord(ctx: Ctx, out: AudioNode, t: number, notes: number[], len: num
   });
 }
 
+/** Brass-like swell: two detuned saws through a low-pass that opens on the attack. */
+function brassNote(ctx: Ctx, out: AudioNode, t: number, midi: number, len: number, vel: number): void {
+  const f = mtof(midi);
+  const end = t + len;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 0.9;
+  filter.frequency.setValueAtTime(f * 1.5, t);
+  filter.frequency.linearRampToValueAtTime(Math.min(6500, f * 9), t + 0.05);
+  filter.frequency.exponentialRampToValueAtTime(f * 2.5, end + 0.1);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vel * 0.22, t + 0.02);
+  g.gain.linearRampToValueAtTime(vel * 0.14, t + Math.min(0.2, len));
+  g.gain.setTargetAtTime(0, end, 0.06);
+  filter.connect(g).connect(out);
+  for (const cents of [-7, 7]) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = f;
+    osc.detune.value = cents;
+    osc.connect(filter);
+    osc.start(t);
+    osc.stop(end + 0.4);
+  }
+}
+
 function playEvent(ctx: Ctx, out: AudioNode, ev: NoteEvent, t: number, stepSec: number): void {
   const len = ev.len * stepSec;
   switch (ev.inst) {
@@ -479,6 +567,9 @@ function playEvent(ctx: Ctx, out: AudioNode, ev: NoteEvent, t: number, stepSec: 
       break;
     case 'flute':
       fluteNote(ctx, out, t, ev.notes[0], len, ev.vel);
+      break;
+    case 'brass':
+      for (const m of ev.notes) brassNote(ctx, out, t, m, len, ev.vel);
       break;
     case 'pad':
       padChord(ctx, out, t, ev.notes, len, ev.vel);
@@ -510,7 +601,7 @@ export class SequenceCursor {
   loops = 0;
 
   constructor(
-    private readonly track: Track,
+    private readonly track: Track<string>,
     t0: number,
   ) {
     this.inIntro = !!track.intro;
@@ -576,7 +667,7 @@ export class TrackPlayer {
 
   constructor(
     private readonly ctx: Ctx,
-    readonly track: Track,
+    readonly track: Track<string>,
     out: AudioNode,
     reverb: AudioNode,
     t0: number,
@@ -707,7 +798,7 @@ export class MusicPlayer {
   }
 
   get playing(): TrackName | null {
-    return this.current?.track.name ?? null;
+    return (this.current?.track.name as TrackName | undefined) ?? null;
   }
 
   /** Players with live audio nodes (the current one plus any still fading out). */
@@ -773,5 +864,19 @@ export function renderTrack(name: TrackName, seconds: number, sampleRate = 44100
   bus.connect(ctx.destination);
   const player = new TrackPlayer(ctx, TRACKS[name], bus, makeReverb(ctx, bus), 0, 0.02);
   player.schedule(seconds);
+  return ctx.startRendering();
+}
+
+/** Renders a special-move theme once, reverb included, so playing it mid-fight is a single buffer. */
+export function renderTheme(name: SpecialTheme, sampleRate: number): Promise<AudioBuffer> {
+  const theme = SPECIAL_THEMES[name];
+  const seconds = themeSeconds(theme);
+  const ctx = new OfflineAudioContext(2, Math.ceil((seconds + THEME_TAIL) * sampleRate), sampleRate);
+  const bus = ctx.createGain();
+  bus.gain.setValueAtTime(1, seconds);
+  bus.gain.linearRampToValueAtTime(0, seconds + THEME_TAIL);
+  bus.connect(ctx.destination);
+  const player = new TrackPlayer(ctx, theme, bus, makeReverb(ctx, bus), 0, 0.005);
+  player.schedule(seconds - 0.001);
   return ctx.startRendering();
 }

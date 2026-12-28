@@ -101,6 +101,9 @@ warning, and the generated version plays instead.
 | Rise (win) | 120 | D major, yo melody | 8 s fanfare, then a calm 16 s loop | taiko, gong, crash, flute, koto, pad, bass, shime |
 | Fallen Leaves (loss) | 70 | D minor, in-scale melody | 10.3 s falling flute line, then a quiet 13.7 s loop | pad, bass, koto, flute, taiko, gong |
 
+**Special-move themes** (added 2026-12-28): *Burning Fist* (Kaen) and *Unseen Blade* (Yoru), two bars
+each over the battle theme, which drops underneath. See [SMART_CPU.md](SMART_CPU.md).
+
 ### Effects: 34 sounds
 
 | Group | Sounds | When |

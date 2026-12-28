@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MOVES } from '../src/combat/moves';
+import { FIGHTERS } from '../src/entities/fighterDefs';
 import { DEFAULT_SETTINGS, VoiceGate, parseSettings, sceneMusic, volumeToGain } from '../src/systems/AudioManager';
-import { LATE, STEPS_PER_BAR, SequenceCursor, TRACKS, chordNotes, stepSeconds, type Track } from '../src/systems/audio/music';
+import { LATE, SPECIAL_THEMES, STEPS_PER_BAR, SequenceCursor, TRACKS, themeSeconds, chordNotes, stepSeconds, type Track } from '../src/systems/audio/music';
 import { SFX, SFX_NAMES, hurtSfx, impactSfx, swingSfx } from '../src/systems/audio/sfx';
 import { noteToMidi } from '../src/systems/audio/synth';
 
@@ -127,6 +128,22 @@ describe('music', () => {
     expect(TRACKS.battle.bpm).toBe(Math.max(...bpms));
     expect(TRACKS.defeat.bpm).toBe(Math.min(...bpms));
   });
+});
+
+describe('special-move themes', () => {
+  for (const theme of Object.values(SPECIAL_THEMES)) {
+    it(`"${theme.title}" fits over the battle theme and lands its big chord as the move fires`, () => {
+      expect(theme.bpm).toBe(TRACKS.battle.bpm);
+      const { events } = theme.loop;
+      const bad = events.flatMap((e) => e.notes.filter((n) => !(e.lead ? theme.lead : TRACKS.battle.scale).includes(n % 12)).map((n) => `${e.inst}@${e.step}:${n}`));
+      expect(bad).toEqual([]);
+      expect(themeSeconds(theme)).toBeLessThan(4);
+      const first = events.find((e) => e.inst === 'brass');
+      const lands = (first?.step ?? 0) * stepSeconds(theme.bpm);
+      const fires = MOVES[FIGHTERS[theme.name].special].startup / 60;
+      expect(Math.abs(lands - fires)).toBeLessThan(0.05);
+    });
+  }
 });
 
 describe('music sequencing', () => {

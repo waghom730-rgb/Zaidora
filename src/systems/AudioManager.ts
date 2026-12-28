@@ -1,4 +1,4 @@
-import { MusicPlayer, panner, type TrackName } from './audio/music';
+import { MusicPlayer, SPECIAL_THEMES, panner, renderTheme, themeSeconds, type SpecialTheme, type TrackName } from './audio/music';
 import { SFX, SFX_NAMES, type Sfx } from './audio/sfx';
 
 export type { Sfx } from './audio/sfx';
@@ -45,6 +45,9 @@ const SFX_TRIM = 1;
 const MUSIC_TRIM = 1;
 /** Live-synthesis fallback level (its peaks aren't normalised like the pre-rendered buffers). */
 const LIVE_TRIM = 0.6;
+/** Peak level of a special-move theme, and how far the battle music drops underneath it. */
+const THEME_LEVEL = 0.85;
+const THEME_DIP = 0.2;
 
 // ------------------------------------------------------------------ duplicate protection
 
@@ -139,7 +142,7 @@ function loadSettings(): AudioSettings {
 
 /**
  * The one place ZAIKORA makes sound. Owns the Web Audio context and the mix
- * (master → limiter; effects bus; music bus → pause dip → K.O. dip), the volume settings,
+ * (master → limiter; effects bus; tracks → special dip → music bus → pause dip → K.O. dip), the volume settings,
  * duplicate protection, scene music and browser rules (autoplay, hidden tabs, interruptions).
  * Phaser's own sound system stays switched off.
  */
@@ -150,7 +153,11 @@ class AudioManager {
   private musicBus: GainNode | null = null;
   private pauseDip: GainNode | null = null;
   private koDip: GainNode | null = null;
+  /** Lowers the looping track (not the theme) while a special-move theme plays. */
+  private specialDip: GainNode | null = null;
   private player: MusicPlayer | null = null;
+  private readonly themes = new Map<SpecialTheme, AudioBuffer>();
+  private theme: { name: SpecialTheme; src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private readonly gate = new VoiceGate();
   private readonly buffers = new Map<Sfx, AudioBuffer[]>();
   private readonly nextVariant = new Map<Sfx, number>();
@@ -229,7 +236,9 @@ class AudioManager {
     this.pauseDip.connect(this.koDip);
     this.musicBus = ctx.createGain();
     this.musicBus.connect(this.pauseDip);
-    this.player = new MusicPlayer(ctx, this.musicBus);
+    this.specialDip = ctx.createGain();
+    this.specialDip.connect(this.musicBus);
+    this.player = new MusicPlayer(ctx, this.specialDip);
     // Settle any suspend/resume that raced a later change (M pressed twice quickly, a quick tab
     // switch), then start the wanted music once the clock runs.
     ctx.onstatechange = () => {
@@ -413,6 +422,9 @@ class AudioManager {
         }
         this.buffers.set(name, list);
       }
+      for (const name of Object.keys(SPECIAL_THEMES) as SpecialTheme[]) {
+        this.themes.set(name, normalise(await renderTheme(name, sr), THEME_LEVEL));
+      }
       this.prerender = 'done';
     } catch (e) {
       this.prerender = 'failed';
@@ -484,6 +496,47 @@ class AudioManager {
     player.play(name, fadeOut, fadeIn, this.trackFiles.get(name) ?? undefined);
   }
 
+  /**
+   * A fighter's special: their theme takes over, the battle track drops under it and swells back.
+   * A new special replaces the theme already playing. Part of the music, so it follows that volume.
+   */
+  specialTheme(name: SpecialTheme): void {
+    const ctx = this.ctx;
+    const buffer = this.themes.get(name);
+    if (!ctx || !buffer || !this.musicBus || !this.specialDip || this.settings.muted || ctx.state !== 'running') return;
+    try {
+      this.stopTheme(0.03);
+      const gain = ctx.createGain();
+      gain.connect(this.musicBus);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(gain);
+      const theme = { name, src, gain };
+      src.onended = () => {
+        gain.disconnect();
+        if (this.theme === theme) this.theme = null;
+      };
+      src.start();
+      this.theme = theme;
+      const dip = this.specialDip.gain;
+      const t = ctx.currentTime;
+      dip.cancelScheduledValues(t);
+      dip.setTargetAtTime(THEME_DIP, t, 0.03);
+      dip.setTargetAtTime(1, t + themeSeconds(SPECIAL_THEMES[name]) * 0.75, 0.35);
+    } catch (e) {
+      this.warnOnce(e);
+    }
+  }
+
+  private stopTheme(fade: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.theme) return;
+    const { src, gain } = this.theme;
+    this.theme = null;
+    gain.gain.setTargetAtTime(0, ctx.currentTime, fade);
+    src.stop(ctx.currentTime + fade * 6);
+  }
+
   /** Dips the music for a moment (a K.O.), then brings it back. */
   duckMusic(level: number, seconds: number): void {
     const ctx = this.ctx;
@@ -506,6 +559,11 @@ class AudioManager {
   sceneEnded(): void {
     this.stopGameSfx();
     this.setPaused(false);
+    this.stopTheme(0.08);
+    if (this.ctx && this.specialDip) {
+      this.specialDip.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.specialDip.gain.setTargetAtTime(1, this.ctx.currentTime, 0.1);
+    }
     if (this.ctx && this.koDip) {
       this.koDip.gain.cancelScheduledValues(this.ctx.currentTime);
       this.koDip.gain.setTargetAtTime(1, this.ctx.currentTime, 0.1);
@@ -522,6 +580,8 @@ class AudioManager {
       wanted: this.wanted,
       tracksAlive: this.player?.alive ?? 0,
       loops: this.player?.loops ?? 0,
+      theme: this.theme?.name ?? null,
+      themes: this.themes.size,
       voices: this.voices.length,
       gameVoices: this.voices.filter((v) => v.cat === 'game' && !v.done && v.end > now).length,
       ...this.stats,
@@ -533,6 +593,7 @@ class AudioManager {
         sfx: this.sfxBus?.gain.value ?? null,
         music: this.musicBus?.gain.value ?? null,
         pause: this.pauseDip?.gain.value ?? null,
+        special: this.specialDip?.gain.value ?? null,
         ko: this.koDip?.gain.value ?? null,
       },
     };
@@ -541,11 +602,11 @@ class AudioManager {
 
 /** Scales a rendered effect to its target peak, in place (a buffer can play in any context). */
 function normalise(buf: AudioBuffer, level: number): AudioBuffer {
-  const d = buf.getChannelData(0);
+  const channels = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
   let peak = 0;
-  for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+  for (const d of channels) for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
   const k = peak > 0 ? level / peak : 0;
-  for (let i = 0; i < d.length; i++) d[i] *= k;
+  for (const d of channels) for (let i = 0; i < d.length; i++) d[i] *= k;
   return buf;
 }
 
