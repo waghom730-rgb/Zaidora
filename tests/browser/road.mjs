@@ -330,14 +330,38 @@ async function journey(browser, url, t) {
   await page.close();
 }
 
+/** Signed in, with the real server and database behind it (needs TEST_MONGODB_URI). */
+async function account(browser, url, t, server) {
+  if (!server.api) return;
+  const page = await openGame(browser, url, t);
+  const who = `road${Date.now() % 1e8}`;
+  const made = await page.evaluate(async (name) => {
+    const { profile } = window.zaikora;
+    const r = await profile.register(name, 'hunter22');
+    for (const step of ['stranger', 'duel', 'chamber', 'warning', 'done']) await profile.advanceStory(step);
+    return r;
+  }, who);
+  await start(page, 'japan');
+  await finish(page, 'kai');
+  await skipWords(page);
+  await page.waitForFunction(() => window.game.scene.getScene('EncounterScene').choices.length > 0);
+  await page.reload();
+  await scene(page, 'MenuScene');
+  await wait(page, 400);
+  const label = await inScene(page, 'MenuScene', 'return s.items[0].text');
+  const back = await page.evaluate(() => [window.zaikora.profile.username, window.zaikora.profile.save.campaign.cleared.join(), window.zaikora.profile.save.coins]);
+  t.check('Signed in: a victory reaches the server and is there after a reload', made.ok && label.includes('1/40') && back[0] === who && back[1] === 'japan' && back[2] === 40, JSON.stringify([label, ...back]));
+  await page.close();
+}
+
 // Separate suites, so that they can run side by side.
-const suite = (name, ...parts) => async (browser, url) => {
+const suite = (name, ...parts) => async (browser, url, server) => {
   const t = new Suite(name);
-  for (const part of parts) await part(browser, url, t);
+  for (const part of parts) await part(browser, url, t, server);
   return t;
 };
 export const run = suite('road', firstSteps, phone);
 export const fights = suite('road-fights', rules);
-export const end = suite('road-end', ending);
+export const end = suite('road-end', ending, account);
 export const walk = suite('road-walk', journey);
 export const all = suite('road-all', everyone);
