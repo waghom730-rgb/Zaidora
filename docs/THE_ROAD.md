@@ -67,10 +67,12 @@ Stand-ins play every fight without the screen (`tests/roadSim.ts`), 60 games eac
 | Average | 82–95% | 52–62% | 93–100% |
 | Good | 92–100% | 78–92% | 98–100% |
 
+`node tests/browser/run.mjs road-walk` also walks the whole road in the real game, from a new save to an ending.
+
 These are stand-ins, not people. The numbers show the slope, not how it feels.
 
 ## Not done yet
 
 - Nobody has played it: not on a computer from start to end, and not on a real phone.
-- Music: the road shares the select and battle tracks.
+- Music: commanders have their own track, "The Order Stands". Masters use the battle theme, and the map shares the select theme.
 - The masters borrow the six bodies the game has. Faces, hair, clothes and builds differ; skeletons do not.

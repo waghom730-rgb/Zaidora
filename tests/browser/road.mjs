@@ -285,6 +285,51 @@ async function phone(browser, url, t) {
   await page.context().close();
 }
 
+/**
+ * The whole road from a new save to the ending: the map, every word, and every fight really fought, with the CPU playing
+ * Kai. Only the clock is cheated: the fights run many steps to a frame.
+ */
+async function journey(browser, url, t) {
+  const page = await openGame(browser, url, t);
+  const all = await order(page);
+  await seed(page, [], 'easy');
+  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('RoadScene', {}));
+  const done = await page.evaluate(async (ids) => {
+    const { EnemyAI } = await import('/src/systems/EnemyAI.ts');
+    const { scene } = window.game;
+    const key = (code) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, keyCode: { Enter: 13, Escape: 27 }[code] }));
+    const fights = {};
+    let odd = '';
+    const until = performance.now() + 100000;
+    let fought = null;
+    while (performance.now() < until) {
+      await new Promise((r) => setTimeout(r, 30));
+      const s = scene.getScenes(true)[0];
+      if (!s) continue;
+      const name = s.scene.key;
+      if (name === 'RoadScene' && !s.leaving) {
+        if (window.zaikora.profile.save.campaign.cleared.length === ids.length) break;
+        s.enter();
+      } else if (name === 'EncounterScene' && !s.leaving) {
+        if (s.lines.length) key('Escape');
+        else if (s.choices.length) s.pick(0);
+      } else if (name === 'FightScene') {
+        if (fought !== s.road) {
+          fought = s.road;
+          fights[s.foe.id] = (fights[s.foe.id] ?? 0) + 1;
+          s.demoAI = new EnemyAI(s.p1, s.p2, 2, { energy: (f) => s.energy.get(f), projectiles: () => s.combat.projectiles, timeLeft: () => s.timeLeft });
+          if (Object.keys(fights).length !== ids.indexOf(s.foe.id) + 1) odd ||= s.foe.id;
+        }
+        for (let i = 0; i < 900 && s.phase !== 'matchOver'; i++) s.step();
+      }
+    }
+    return { fights, odd, save: window.zaikora.profile.save.campaign };
+  }, all);
+  const tries = Object.values(done.fights).reduce((a, b) => a + b, 0);
+  t.check('The whole road can be walked, in order, from a new save to an ending', done.save.cleared.length === 40 && done.save.ending === 'preserve' && !done.odd, `${done.save.cleared.length} won in ${tries} fights ${done.odd} ${done.save.ending}`);
+  await page.close();
+}
+
 // Separate suites, so that they can run side by side.
 const suite = (name, ...parts) => async (browser, url) => {
   const t = new Suite(name);
@@ -294,4 +339,5 @@ const suite = (name, ...parts) => async (browser, url) => {
 export const run = suite('road', firstSteps, phone);
 export const fights = suite('road-fights', rules);
 export const end = suite('road-end', ending);
+export const walk = suite('road-walk', journey);
 export const all = suite('road-all', everyone);

@@ -59,6 +59,8 @@ describe('scene music', () => {
     expect(sceneMusic('CharacterSelectScene')).toBe('select');
     expect(sceneMusic('VersusScene')).toBeNull();
     expect(sceneMusic('FightScene')).toBe('battle');
+    expect(sceneMusic('FightScene', { road: 'japan' })).toBe('battle');
+    expect(sceneMusic('FightScene', { road: 'sovereign' })).toBe('commander');
     expect(sceneMusic('ResultScene', { outcome: 'win' })).toBe('victory');
     expect(sceneMusic('ResultScene', { outcome: 'lose' })).toBe('defeat');
     expect(sceneMusic('ResultScene', { outcome: 'draw' })).toBe('menu');

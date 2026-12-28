@@ -16,7 +16,7 @@ import {
   type Drum,
 } from './synth';
 
-export type TrackName = 'menu' | 'select' | 'battle' | 'victory' | 'defeat';
+export type TrackName = 'menu' | 'select' | 'battle' | 'commander' | 'victory' | 'defeat';
 export type Inst = Drum | 'koto' | 'bass' | 'flute' | 'pad' | 'brass';
 /** The short theme heard over the battle music when a fighter uses their special. */
 export type SpecialTheme = 'kaen' | 'yoru';
@@ -319,6 +319,39 @@ const BATTLE: Track = {
   ),
 };
 
+/** Commanders of the Order: the battle theme's tempo and key, but slower on its feet, with low brass and war drums. */
+const ORDER_A = ['Dm', 'Dm', 'Gm', 'Gm', 'Bb', 'Bb', 'A5', 'A5'];
+const ORDER_B = ['Dm', 'C', 'Bb', 'A5', 'Dm', 'C', 'Gm', 'A5'];
+const COMMANDER: Track = {
+  name: 'commander',
+  title: 'The Order Stands',
+  bpm: 144,
+  scale: D_MINOR,
+  lead: D_HIRAJOSHI,
+  level: 0.82,
+  intro: section(2, hits('taiko', 2, ['X.......X...X...', 'X...X...X.X.XXXX'], 0.9), pad(['Dm'], 4, 0.4, 0, 2)),
+  loop: section(
+    24,
+    pad([...ORDER_A, ...ORDER_B, ...ORDER_A], 4, 0.32),
+    bassLine(ORDER_A, '0 . . 0 . . 0 0', 0.66, 0),
+    bassLine(ORDER_B, '0 0 12 0 0 7 0 12', 0.6, 8),
+    bassLine(ORDER_A, '0 0 0 12 0 0 7 12', 0.62, 16),
+    arp(ORDER_B, '0 . 3 . 2 . 3 .', 0.28, 4, 8),
+    arp(ORDER_A, '0 2 3 2 4 3 2 3 0 2 3 2 5 4 3 2', 0.28, 4, 16),
+    hits('taiko', 8, ['X.....x.X.......', 'X.....x.X...x.x.'], 0.85, 0),
+    hits('taiko', 16, ['X.......x.......', 'X...........XxXx'], 0.8, 8),
+    hits('kick', 16, 'x...x...x...x...', 0.8, 8),
+    hits('clap', 16, '....x.......x...', 0.58, 8),
+    hits('shime', 24, '..o...o...o..oo.', 0.45),
+    hits('hat', 16, 'xoxoxoxoxoxoxoxo', 0.5, 8),
+    hits('crash', 24, ['X...............', EMPTY_BAR, EMPTY_BAR, EMPTY_BAR, EMPTY_BAR, EMPTY_BAR, EMPTY_BAR, EMPTY_BAR], 0.8),
+    melody('brass', ['D4 ~ ~ ~ ~ ~ E4 ~', 'F4 ~ ~ ~ ~ ~ ~ ~', 'D4 ~ ~ ~ ~ ~ Bb3 ~', 'D4 ~ ~ ~ ~ ~ ~ ~', 'F4 ~ ~ ~ ~ ~ E4 ~', 'D4 ~ ~ ~ Bb3 ~ ~ ~', 'A3 ~ ~ ~ ~ ~ ~ ~', 'E4 ~ ~ ~ ~ ~ . .'].join(' | '), 0.5, 0),
+    melody('flute', ['A5 ~ ~ ~ F5 ~ D5 ~', 'E5 ~ ~ ~ ~ ~ ~ ~', 'F5 ~ ~ ~ D5 ~ Bb4 ~', 'A4 ~ ~ ~ ~ ~ E5 ~', 'A5 ~ ~ ~ Bb5 ~ A5 ~', 'E5 ~ ~ ~ ~ ~ D5 E5', 'D5 ~ ~ ~ ~ ~ Bb4 ~', 'A4 ~ ~ ~ ~ ~ . .'].join(' | '), 0.55, 8),
+    melody('brass', ['D4 ~ ~ ~ ~ ~ E4 ~', 'F4 ~ ~ ~ A4 ~ ~ ~', 'Bb4 ~ ~ ~ ~ ~ A4 ~', 'D4 ~ ~ ~ ~ ~ ~ ~', 'F4 ~ ~ ~ ~ ~ E4 ~', 'D4 ~ ~ ~ F4 ~ ~ ~', 'E4 ~ ~ ~ ~ ~ ~ ~', 'A4 ~ ~ ~ ~ ~ . .'].join(' | '), 0.46, 16),
+    melody('flute', ['D5 ~ ~ E5 F5 ~ ~ ~', 'A5 ~ ~ ~ ~ ~ ~ ~', 'Bb5 ~ ~ ~ A5 ~ F5 ~', 'D5 ~ ~ ~ ~ ~ ~ ~', 'F5 ~ ~ ~ D5 ~ E5 ~', 'F5 ~ ~ ~ Bb5 ~ ~ ~', 'A5 ~ ~ ~ ~ ~ ~ ~', 'E5 ~ ~ ~ ~ ~ . .'].join(' | '), 0.5, 16),
+  ),
+};
+
 // "Rise" — after a win. A fanfare, then a calm loop while the rewards are read.
 const VICTORY_LOOP = ['D', 'G', 'Em', 'A', 'D', 'G', 'A', 'D'];
 const VICTORY: Track = {
@@ -429,7 +462,7 @@ export const SPECIAL_THEMES: Record<SpecialTheme, Track<SpecialTheme>> = { kaen:
 const THEME_TAIL = 1;
 export const themeSeconds = (t: Track<SpecialTheme>): number => t.loop.bars * STEPS_PER_BAR * stepSeconds(t.bpm);
 
-export const TRACKS: Record<TrackName, Track> = { menu: MENU, select: SELECT, battle: BATTLE, victory: VICTORY, defeat: DEFEAT };
+export const TRACKS: Record<TrackName, Track> = { menu: MENU, select: SELECT, battle: BATTLE, commander: COMMANDER, victory: VICTORY, defeat: DEFEAT };
 
 // ------------------------------------------------------------------ mixing and instruments
 
