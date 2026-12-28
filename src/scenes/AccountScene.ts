@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { api } from '../services/api';
+import { api, tokenStore } from '../services/api';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { textStyle } from '../ui/textStyles';
@@ -121,16 +121,26 @@ export class AccountScene extends Phaser.Scene {
       enter();
     });
 
-    api
-      .health()
-      .then((h) => {
-        srv.textContent = h.db ? '● Save server online' : `● Database unreachable — play as a guest for now (${h.dbError ?? 'offline'})`;
-        srv.style.color = h.db ? '#7dffb0' : '#ffb27a';
-      })
-      .catch(() => {
-        srv.textContent = '● Save server not running — play as a guest, or start it with `npm run server`';
-        srv.style.color = '#ffb27a';
-      });
+    // A free host puts the save server to sleep; the first visitor wakes it, which takes about a minute.
+    const giveUpAt = Date.now() + 90000;
+    let left = false;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (left = true));
+    const check = async (): Promise<void> => {
+      const h = await api.health().catch(() => null);
+      if (left) return;
+      const waiting = !h?.db && h?.dbError !== 'not set up' && Date.now() < giveUpAt;
+      srv.textContent = h?.db ? '● Save server online' : waiting ? '● Waking the save server, up to a minute. You can play as a guest now' : '● Accounts are offline. You can still play as a guest';
+      srv.style.color = h?.db ? '#7dffb0' : '#ffb27a';
+      if (waiting) setTimeout(() => !left && void check(), 4000);
+      // Still logged in from last time, and only the server was missing: carry on by itself.
+      if (!h?.db || this.busy || user.value || pass.value || !tokenStore.get()) return;
+      setBusy(true);
+      const r = await profile.restore();
+      if (left) return;
+      if (r.ok) enter();
+      else setBusy(false);
+    };
+    void check();
 
     this.cameras.main.fadeIn(350);
   }

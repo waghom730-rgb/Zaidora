@@ -41,7 +41,7 @@ export const tokenStore = {
   },
 };
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
   const token = tokenStore.get();
   let res: Response;
   try {
@@ -49,6 +49,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       method,
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
     });
   } catch {
     throw new ApiError(0, 'Cannot reach the save server');
@@ -75,7 +76,8 @@ export const api = {
   login: (username: string, password: string) =>
     request<{ token: string; player: PlayerInfo; save: SaveData }>('POST', '/api/login', { username, password }),
   logout: () => request<{ ok: boolean }>('POST', '/api/logout', {}),
-  me: () => request<{ player: PlayerInfo; save: SaveData }>('GET', '/api/me'),
+  /** Gives up after 8 seconds: it runs before the first screen, and a sleeping server takes a minute to answer. */
+  me: () => request<{ player: PlayerInfo; save: SaveData }>('GET', '/api/me', undefined, 8000),
   reportMatch: (report: MatchReport) => request<{ save: SaveData; rewards: Rewards }>('POST', '/api/matches', { report }),
   matches: (limit = 10) => request<{ matches: MatchRecord[] }>('GET', `/api/matches?limit=${limit}`),
   buyUpgrade: (id: string) => request<SaveResponse>('POST', '/api/upgrades/buy', { id }),

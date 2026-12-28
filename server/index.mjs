@@ -1,5 +1,5 @@
 // Entry point: `npm run server` (API only, for development) or `npm start` (build + game + API).
-// Configuration comes from .env (never committed): MONGODB_URI, MONGODB_DB, PORT.
+// Configuration comes from .env (never committed): MONGODB_URI, MONGODB_DB, PORT, TRUST_PROXY.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.mjs';
@@ -14,6 +14,7 @@ if (!process.env.MONGODB_URI) {
 const app = await createApp({
   mongoUri: process.env.MONGODB_URI,
   dbName: process.env.MONGODB_DB ?? 'zaikora',
+  trustProxy: process.env.TRUST_PROXY === '1',
   staticDir: process.argv.includes('--serve-game') ? path.join(root, 'dist') : null,
 });
 

@@ -134,6 +134,20 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect(doc?.endedAt).toBeInstanceOf(Date);
   });
 
+  it('limits login attempts per player address behind a proxy, and per account from anywhere', async () => {
+    const hosted = await createApp({ mongoUri: URI, dbName: DB, trustProxy: true, log: {} as Console });
+    await new Promise<void>((r) => hosted.server.listen(0, () => r()));
+    const at = `http://127.0.0.1:${(hosted.server.address() as AddressInfo).port}/api/login`;
+    const login = async (from: string, username: string) =>
+      (await fetch(at, { method: 'POST', headers: { 'X-Forwarded-For': `${from}, 10.0.0.1` }, body: JSON.stringify({ username, password: 'wrong-one' }) })).status;
+    for (let i = 0; i < 10; i++) expect(await login('1.1.1.1', `nobody_${i}`)).toBe(401);
+    expect(await login('1.1.1.1', 'nobody_x')).toBe(429);
+    expect(await login('2.2.2.2', 'nobody_x')).toBe(401);
+    for (let i = 0; i < 10; i++) await login(`3.3.3.${i}`, 'target');
+    expect(await login('4.4.4.4', 'TARGET')).toBe(429);
+    await hosted.close();
+  });
+
   it('logout invalidates the token', async () => {
     expect((await call('POST', '/api/logout', {}, token)).status).toBe(200);
     expect((await call('GET', '/api/me', undefined, token)).status).toBe(401);

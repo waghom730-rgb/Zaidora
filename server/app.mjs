@@ -32,8 +32,9 @@ const CONTENT_TYPES = {
 /**
  * Creates the server. It starts even if MongoDB is unreachable: the API answers 503 and keeps
  * retrying the connection, and the game still runs (guest mode) from the static files.
+ * `trustProxy`: set when hosted behind a proxy, where every request arrives from the proxy's own address.
  */
-export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null, log = console } = {}) {
+export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null, trustProxy = false, log = console } = {}) {
   let store = null;
   let lastDbError = mongoUri ? 'connecting' : 'MONGODB_URI is not set';
   let retryTimer = null;
@@ -53,20 +54,26 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
   }
   await connect();
 
-  const attempts = new Map(); // ip -> timestamps, for login/register rate limiting
+  const attempts = new Map(); // address or username -> timestamps, for login/register rate limiting
 
   function db() {
     if (!store) throw new HttpError(503, 'Save server is offline');
     return store;
   }
 
-  function rateLimit(req) {
-    const ip = req.socket.remoteAddress ?? 'unknown';
+  /** The player's address. Behind a proxy it is the first one forwarded; a caller can fake that, so logins are also limited per account. */
+  function address(req) {
+    const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
+    return forwarded || (req.socket.remoteAddress ?? 'unknown');
+  }
+
+  function rateLimit(key) {
     const now = Date.now();
-    const recent = (attempts.get(ip) ?? []).filter((t) => now - t < 60000);
+    if (attempts.size > 5000) for (const [k, times] of attempts) if (now - times.at(-1) >= 60000) attempts.delete(k);
+    const recent = (attempts.get(key) ?? []).filter((t) => now - t < 60000);
     if (recent.length >= 10) throw new HttpError(429, 'Too many attempts, wait a minute');
     recent.push(now);
-    attempts.set(ip, recent);
+    attempts.set(key, recent);
   }
 
   async function readJson(req) {
@@ -138,10 +145,10 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
   // ---------------------------------------------------------------- routes
 
   const routes = {
-    'GET /api/health': async () => ({ ok: true, db: !!store, dbError: store ? null : lastDbError }),
+    'GET /api/health': async () => ({ ok: true, db: !!store, dbError: store ? null : mongoUri ? 'not connected' : 'not set up' }),
 
     'POST /api/register': async (req) => {
-      rateLimit(req);
+      rateLimit(address(req));
       const { username, password } = await readJson(req);
       if (typeof username !== 'string' || !USERNAME_RE.test(username)) {
         throw new HttpError(400, 'Username: 3–20 letters, numbers or _');
@@ -163,9 +170,10 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
     },
 
     'POST /api/login': async (req) => {
-      rateLimit(req);
+      rateLimit(address(req));
       const { username, password } = await readJson(req);
       if (typeof username !== 'string' || typeof password !== 'string') throw new HttpError(400, 'Enter a username and password');
+      rateLimit(`user:${username.toLowerCase().slice(0, 20)}`);
       const player = await db().players.findOne({ usernameLower: username.toLowerCase() });
       if (!player || !(await verifyPassword(password, player.passwordHash))) throw new HttpError(401, 'Wrong username or password');
       await db().players.updateOne({ _id: player._id }, { $set: { lastLoginAt: new Date() } });

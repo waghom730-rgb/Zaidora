@@ -10,7 +10,7 @@ const scene = (page, key) => page.evaluate((k) => window.game.scene.isActive(k),
 async function forceMatch(page, outcome) {
   await page.evaluate((o) => {
     const s = window.game.scene.getScene('FightScene');
-    s.ai.getInput = () => ({ left: false, right: false, up: false, down: false, block: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, throw: false, dash: false, stylePrev: false, styleNext: false });
+    s.ai.getInput = () => ({ left: false, right: false, up: false, down: false, block: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, ultimate: false, throw: false, dash: false, stylePrev: false, styleNext: false });
     s.wins = o === 'win' ? [1, 0] : [0, 1];
     (o === 'win' ? s.p2 : s.p1).hp = 0;
     s.endRound('ko');
@@ -137,6 +137,14 @@ export async function run(browser, url, server) {
   await page.waitForFunction(() => window.game?.scene.isActive('MenuScene'), null, { timeout: 30000 });
   s = await save(page);
   t.check('Reloading keeps you logged in with your progress', s.ladder.stage === 1 && (await page.evaluate(() => window.zaikora.profile.online)));
+
+  // A host that puts the server to sleep answers with errors until it wakes.
+  await page.route('**/api/**', (r) => r.fulfill({ status: 502, body: 'waking' }));
+  await page.reload();
+  const waking = await page.waitForFunction(() => /Waking/.test(document.querySelector('#acct-srv')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false);
+  await page.unroute('**/api/**');
+  const back = await page.waitForFunction(() => window.game.scene.isActive('MenuScene') && window.zaikora.profile.online, null, { timeout: 15000 }).then(() => true, () => false);
+  t.check('With the server asleep it says so, then logs you back in by itself once it wakes', waking && back, `${waking} ${back}`);
 
   await page.evaluate(() => {
     const m = window.game.scene.getScene('MenuScene');
