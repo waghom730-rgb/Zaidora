@@ -65,6 +65,27 @@ export class DoubleTap {
   }
 }
 
+/** Frames allowed between the two buttons of a throw. */
+export const CHORD_FRAMES = 3;
+
+/** Spots light punch and light kick pressed together on a controller. Call once per step. */
+export class ThrowChord {
+  private readonly at = { punch: -1e9, kick: -2e9 };
+
+  press(punch: boolean, kick: boolean, now: number): boolean {
+    if (punch) this.at.punch = now;
+    if (kick) this.at.kick = now;
+    if (!(punch || kick) || Math.abs(this.at.punch - this.at.kick) > CHORD_FRAMES) return false;
+    this.clear();
+    return true;
+  }
+
+  clear(): void {
+    this.at.punch = -1e9;
+    this.at.kick = -2e9;
+  }
+}
+
 // ------------------------------------------------------------------ menus
 
 /** The key a controller button stands for in the menus. */

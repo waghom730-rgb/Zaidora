@@ -109,6 +109,19 @@ export class Effects {
     this.blockSparks.explode(36, x, y);
   }
 
+  /** A launcher landing: a flat ring at the feet and streaks going up with the body. */
+  launch(x: number, y: number, feetY: number): void {
+    this.ring(x, feetY - 4, 0xffffff, 6, 360, 0.3);
+    this.starBurst(x, y, 60, 0xffffff, 0xffe066, 240);
+    this.dustPuffs.explode(12, x, feetY);
+  }
+
+  /** A throw escaped: the two shoved apart. */
+  throwEscape(x: number, y: number): void {
+    this.ring(x, y, 0x7dffb0, 3.6, 260);
+    this.starBurst(x, y, 44, 0xffffff, 0x7dffb0, 180);
+  }
+
   dust(x: number, y: number, amount: number): void {
     this.dustPuffs.explode(amount, x, y);
   }

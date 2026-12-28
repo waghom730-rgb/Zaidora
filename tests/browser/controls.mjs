@@ -233,6 +233,21 @@ export async function run(browser, url) {
   t.check('Double-tapping the D-pad dashes', await saw(page, 0, 'dash'));
   await place(page, 400, 900);
   await wait(page, 200);
+  for (const [first, second, gap] of [[2, 1, 0], [2, 1, 30], [1, 2, 30]]) {
+    await place(page, 600, 660);
+    await wait(page, 250);
+    await set(first, true);
+    if (gap) await wait(page, gap);
+    await set(second, true);
+    await wait(page, 700);
+    await set(first, false);
+    await set(second, false);
+    s = await fightState(page);
+    t.check(`${first === 2 ? 'X then B' : 'B then X'}, ${gap} ms apart, throws`, s.hp2 === 88 && s.hits.length === 0, `hp ${s.hp2}, hits ${s.hits.length}`);
+    await wait(page, 1300);
+  }
+  await place(page, 400, 900);
+  await wait(page, 200);
   await btn(9, 200);
   t.check('Menu pauses', await fight(page, 'return s.paused;'));
   await btn(0, 200);

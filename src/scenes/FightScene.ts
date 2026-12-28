@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Arena } from '../arena/Arena';
 import { LADDER_ARENAS, type ArenaId } from '../arena/arenas';
-import { CombatManager, type HitEvent } from '../combat/CombatManager';
+import { CombatManager, type HitEvent, type ThrowEvent } from '../combat/CombatManager';
 import { ENERGY_RULES, EnergyManager } from '../combat/EnergyManager';
 import { MOVES } from '../combat/moves';
 import { STYLES, STYLE_IDS, SWITCH } from '../combat/styles';
@@ -30,7 +30,7 @@ import { hurtSfx, impactSfx, swingSfx, switchSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
 import { controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Notice } from '../systems/bindings';
 import { InputManager, onKeyPress } from '../systems/InputManager';
-import { DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode } from '../systems/Training';
+import { DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode, type Trial } from '../systems/Training';
 import { profile } from '../services/profile';
 import { AudioPanel } from '../ui/AudioPanel';
 import { HUD } from '../ui/HUD';
@@ -213,7 +213,6 @@ export class FightScene extends Phaser.Scene {
     // (Training uses plain stats, so what you practise matches the listed frame data.)
     this.p1.mods = this.wantsTraining ? { ...BASE_MODS } : profile.mods();
     this.p2.mods = this.mode === 'ladder' ? ladderCpuMods(this.stage) : { ...BASE_MODS };
-    this.p1.scaling = this.p2.scaling = this.lab;
     this.p1.opponent = this.p2;
     this.p2.opponent = this.p1;
     this.r1 = new FighterRig(this, this.p1, { layer: this.world });
@@ -320,7 +319,10 @@ export class FightScene extends Phaser.Scene {
     this.combat.separate();
     this.combat.constrainSeparation(MAX_SEPARATION);
     // Once the round is decided nothing more lands: a late hit could knock out the winner.
-    if (live) for (const hit of this.combat.resolveAttacks()) this.onHit(hit);
+    if (live) {
+      for (const hit of this.combat.resolveAttacks()) this.onHit(hit);
+      for (const t of this.combat.resolveThrows()) this.onThrow(t);
+    }
     if (this.training) this.stepTraining(this.training);
     this.checkSecondWind();
     this.drainEvents(this.p1);
@@ -332,7 +334,8 @@ export class FightScene extends Phaser.Scene {
     this.r1.tick();
     this.r2.tick();
     // Whoever is attacking draws in front.
-    const p1Front = this.p1.state === 'attack' || this.p2.state !== 'attack';
+    const attacking = (f: Fighter): boolean => f.state === 'attack' || f.state === 'throw';
+    const p1Front = attacking(this.p1) || !attacking(this.p2);
     this.r1.setDepth(p1Front ? DEPTH.fighterFront : DEPTH.fighter);
     this.r2.setDepth(p1Front ? DEPTH.fighter : DEPTH.fighterFront);
 
@@ -441,12 +444,48 @@ export class FightScene extends Phaser.Scene {
       this.hud.callout(attackerIndex, 'COUNTER', '#ff6a4d');
     }
 
+    if (h.launched) {
+      audio.play('launch', { pan });
+      this.fx.launch(h.defender.x, h.y, GROUND_Y);
+    }
+
     this.hud.setHealth(defenderIndex, h.defender.hp / h.defender.mods.maxHp);
     if (h.combo >= 2) this.hud.showCombo(attackerIndex, h.combo);
 
     if (h.attacker === this.p1) {
       this.stats.damageDealt += h.damage;
       this.stats.maxCombo = Math.max(this.stats.maxCombo, h.combo);
+    }
+  }
+
+  private onThrow(t: ThrowEvent): void {
+    const attacker = t.attacker === this.p1 ? 0 : 1;
+    const defender = attacker === 0 ? 1 : 0;
+    const pan = this.panAt(t.x);
+    this.energy.onThrow(t);
+    if (this.training) this.trainingThrow(this.training, t);
+    // No freeze on the grab or the escape: the escape is timed in real frames.
+    switch (t.kind) {
+      case 'grab':
+        audio.play('throwGrab', { pan });
+        break;
+      case 'escape':
+        audio.play('throwEscape', { pan });
+        this.fx.throwEscape(t.x, t.y);
+        this.hud.callout(defender, 'ESCAPED!', '#7dffb0');
+        break;
+      case 'slam':
+        this.lastDefender = t.defender;
+        this.hitstop = Math.max(this.hitstop, 10 + (t.ko ? 16 : 0));
+        audio.play('throwSlam', { pan });
+        audio.play(hurtSfx(t.defender.def.id), { pan });
+        this.fx.dust(t.defender.x, GROUND_Y, 14);
+        this.cameras.main.shake(200, 0.009);
+        this.hud.callout(attacker, 'THROW', '#ffb35a');
+        this.hud.setHealth(defender, t.defender.hp / t.defender.mods.maxHp);
+        if (t.attacker === this.p1) this.stats.damageDealt += t.damage;
+        else this.stats.damageTaken += t.damage;
+        break;
     }
   }
 
@@ -626,6 +665,7 @@ export class FightScene extends Phaser.Scene {
     this.phase = 'roundEnd';
     this.phaseTimer = 0;
     this.combat.clearProjectiles();
+    this.combat.releaseThrows();
     this.roundEndReason = reason;
     const { p1, p2 } = this;
 
@@ -790,7 +830,16 @@ export class FightScene extends Phaser.Scene {
     tr.calm[h.defender === this.p1 ? 0 : 1] = 0;
     tr.meter.onHit(h);
     if (this.demoAI) return;
-    const fresh = tr.tracker.onHit(h);
+    this.trialsDone(tr, tr.tracker.onHit(h));
+  }
+
+  private trainingThrow(tr: TrainingState, t: ThrowEvent): void {
+    tr.calm[t.defender === this.p1 ? 0 : 1] = 0;
+    tr.meter.onThrow(t);
+    if (!this.demoAI) this.trialsDone(tr, tr.tracker.onThrow(t));
+  }
+
+  private trialsDone(tr: TrainingState, fresh: Trial[]): void {
     if (!fresh.length) return;
     tr.store.save(this.lab ? 'lab' : this.playerId, tr.tracker.done);
     audio.play('roundWin');
@@ -890,10 +939,11 @@ export class FightScene extends Phaser.Scene {
       [`${k('heavy')}   ${k('heavyKick')}`, 'Heavy attack, heavy kick'],
       [k('dash'), `Dash or evade. Or double-tap ${k('left')} / ${k('right')}`],
       [k('special'), 'Special, when your energy is ready'],
+      [k('throw'), 'Throw someone who is guarding, or break free'],
     ];
     const c = this.add.container(0, 0, [box, this.add.text(cx, 182, lab ? 'STYLE LAB' : 'NEW CONTROLS', textStyle(52, '#ffd23f')).setOrigin(0.5)]);
     rows.forEach(([key, what], i) => {
-      const y = 254 + i * 40;
+      const y = 248 + i * 36;
       c.add([
         this.add.text(col, y, key, textStyle(22, '#ffd23f', plain)).setOrigin(1, 0.5),
         this.add.text(col + 30, y, what, textStyle(20, '#ffffff', plain)).setOrigin(0, 0.5),

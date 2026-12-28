@@ -2,7 +2,7 @@
  * Headless match simulation for tests: the same step order as FightScene.step,
  * minus rendering, hitstop and the round/timer flow.
  */
-import { CombatManager, type HitEvent } from '../src/combat/CombatManager';
+import { CombatManager, type HitEvent, type ThrowEvent } from '../src/combat/CombatManager';
 import { EnergyManager } from '../src/combat/EnergyManager';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { Fighter } from '../src/entities/Fighter';
@@ -18,11 +18,11 @@ export class Sim {
   readonly combat: CombatManager;
   readonly energy: EnergyManager;
   readonly hits: HitEvent[] = [];
+  readonly throws: ThrowEvent[] = [];
   time = 0;
 
   constructor(aId: FighterId | 'lab' = 'kaen', bId: FighterId = 'yoru', ax = 500, bx = 590) {
     this.a = new Fighter(aId === 'lab' ? LAB_FIGHTER : FIGHTERS[aId], ax, 1);
-    this.a.scaling = aId === 'lab';
     this.b = new Fighter(FIGHTERS[bId], bx, -1);
     this.a.opponent = this.b;
     this.b.opponent = this.a;
@@ -40,6 +40,10 @@ export class Sim {
     this.combat.separate();
     const hits = this.combat.resolveAttacks();
     for (const h of hits) this.energy.onHit(h);
+    for (const t of this.combat.resolveThrows()) {
+      this.energy.onThrow(t);
+      this.throws.push(t);
+    }
     for (const f of [this.a, this.b]) {
       for (const e of f.events) if (e === 'projectile') this.combat.spawnProjectile(f);
       f.events.length = 0;

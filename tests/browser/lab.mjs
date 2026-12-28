@@ -46,7 +46,7 @@ export async function run(browser, url) {
   await tap(page, 'Enter', 200);
   await waitForFight(page);
   let st = await state(page);
-  t.check('It starts in Karate, in practice with 13 combos listed', st.style === 'karate' && (await fight(page, 'return s.training.tracker.trials.length;')) === 13, st.style);
+  t.check('It starts in Karate, in practice with 13 combos and 4 more trials listed', st.style === 'karate' && (await fight(page, 'return s.training.tracker.trials.length;')) === 17, st.style);
   await fight(
     page,
     `s.__log = []; const onHit = s.onHit.bind(s); s.onHit = (h) => { s.__log.push([h.move.id, h.combo, h.damage]); onHit(h); };`,
@@ -119,8 +119,8 @@ export async function run(browser, url) {
   await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { difficulty: 'easy', player: 'kaen' }));
   await waitForFight(page);
   await tap(page, 'e', 200);
-  const normal = await fight(page, 'return { style: s.p1.style, scaling: s.p1.scaling, chips: !!s.hud.chips, state: s.p1.state };');
-  t.check('A normal fight has no styles, scaling or chips, and E does nothing', normal.style === null && !normal.scaling && !normal.chips && normal.state !== 'switch', JSON.stringify(normal));
+  const normal = await fight(page, 'return { style: s.p1.style, chips: !!s.hud.chips, state: s.p1.state };');
+  t.check('A normal fight has no styles or chips, and E does nothing', normal.style === null && !normal.chips && normal.state !== 'switch', JSON.stringify(normal));
 
   await page.close();
   return t;

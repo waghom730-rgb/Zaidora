@@ -162,8 +162,8 @@ describe('skeleton maths', () => {
 // ---------------------------------------------------------------- in play
 
 const STATES: FighterState[] = [
-  'intro', 'idle', 'crouch', 'switch', 'walk', 'run', 'dash', 'backdash', 'prejump', 'air', 'land', 'attack', 'block', 'blockstun',
-  'parry', 'parried', 'hitstun', 'knockdown', 'down', 'getup', 'ko', 'victory', 'lose',
+  'intro', 'idle', 'crouch', 'switch', 'throw', 'thrown', 'throwBreak', 'walk', 'run', 'dash', 'backdash', 'prejump', 'air', 'land', 'attack', 'block', 'blockstun',
+  'parry', 'parried', 'hitstun', 'launched', 'knockdown', 'down', 'getup', 'ko', 'victory', 'lose',
 ];
 
 describe('clip selection', () => {
@@ -188,7 +188,7 @@ describe('clip selection', () => {
   it('pushback, air and lying states never plant the feet; walking uses the gait', () => {
     const f = new Sim().a;
     const pose = clonePose(getAnimSet('kaen').stance);
-    for (const st of ['hitstun', 'blockstun', 'parried', 'dash', 'backdash', 'switch', 'knockdown'] as FighterState[]) {
+    for (const st of ['hitstun', 'blockstun', 'parried', 'dash', 'backdash', 'switch', 'thrown', 'throwBreak', 'launched', 'knockdown'] as FighterState[]) {
       f.state = st;
       expect(plantModes(f, pose, true), st).toEqual(['free', 'free']);
     }

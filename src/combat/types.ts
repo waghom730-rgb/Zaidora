@@ -8,7 +8,7 @@ export interface Box {
 
 /**
  * What a controller (keyboard or AI) wants a fighter to do this step.
- * Directions and block are "held"; punch/kick/heavy/heavyKick/special/dash/style are presses
+ * Directions and block are "held"; punch/kick/heavy/heavyKick/special/throw/dash/style are presses
  * (true only on the step they happen).
  */
 export interface FighterInput {
@@ -23,6 +23,8 @@ export interface FighterInput {
   heavy: boolean;
   heavyKick: boolean;
   special: boolean;
+  /** Grab a close opponent, or break free of a grab. */
+  throw: boolean;
   /** Dash toward the opponent, or evade (backstep) when holding back or no direction. */
   dash: boolean;
   /** Change martial art (fighters with styles only). */
@@ -41,6 +43,7 @@ export const EMPTY_INPUT: Readonly<FighterInput> = Object.freeze({
   heavy: false,
   heavyKick: false,
   special: false,
+  throw: false,
   dash: false,
   stylePrev: false,
   styleNext: false,

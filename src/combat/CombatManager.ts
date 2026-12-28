@@ -2,6 +2,7 @@ import { STAGE_LEFT, STAGE_RIGHT } from '../config';
 import type { Fighter } from '../entities/Fighter';
 import type { MoveData } from './moves';
 import { Projectile } from './Projectile';
+import { THROW } from './throwRules';
 import { boxesOverlap, overlapCenter, type Box } from './types';
 
 export interface HitEvent {
@@ -19,9 +20,22 @@ export interface HitEvent {
   ko: boolean;
   /** Combo length including this hit (0 when blocked). */
   combo: number;
+  /** This hit sent the defender into the air. */
+  launched: boolean;
   damage: number;
   /** True when a projectile (not a body attack) landed this hit. */
   projectile: boolean;
+  x: number;
+  y: number;
+}
+
+/** A throw's three moments. Throws are never part of a combo. */
+export interface ThrowEvent {
+  kind: 'grab' | 'escape' | 'slam';
+  attacker: Fighter;
+  defender: Fighter;
+  damage: number;
+  ko: boolean;
   x: number;
   y: number;
 }
@@ -148,12 +162,12 @@ export class CombatManager {
       if (!projectile) att.registerContact();
       const hitNumber = def.isBeingComboed ? att.combo + 1 : 1;
       const hpBefore = def.hp;
-      const outcome = def.receiveHit(move, att, projectile ? Math.sign(projectile.vx) : undefined, hitNumber);
+      const outcome = def.receiveHit(move, att, projectile ? Math.sign(projectile.vx) : undefined, hitNumber, !projectile && att.launching);
       const blocked = outcome.kind !== 'hit';
       const parried = outcome.kind === 'parry';
 
       att.combo = blocked ? 0 : hitNumber;
-      if (!blocked && !projectile) att.registerHit(hitNumber);
+      if (!blocked && !projectile) att.registerHit(hitNumber, !!outcome.launched);
 
       if (parried && !projectile) {
         att.staggerFromParry();
@@ -175,11 +189,69 @@ export class CombatManager {
         counter: outcome.counter,
         ko: def.hp <= 0,
         combo: att.combo,
+        launched: !!outcome.launched,
         damage: hpBefore - def.hp,
         projectile: !!projectile,
         x: at.x,
         y: at.y,
       };
     });
+  }
+
+  /** Grabs, escapes and slams. Call after resolveAttacks, so a strike landing on the same step wins. */
+  resolveThrows(): ThrowEvent[] {
+    const out: ThrowEvent[] = [];
+    const add = (kind: ThrowEvent['kind'], attacker: Fighter, defender: Fighter, damage = 0): void => {
+      out.push({ kind, attacker, defender, damage, ko: defender.hp <= 0, x: (attacker.x + defender.x) / 2, y: defender.y - 110 });
+    };
+    for (const [att, def] of [
+      [this.a, this.b],
+      [this.b, this.a],
+    ] as const) {
+      if (att.holding && def.state === 'thrown') {
+        if (def.escaping) {
+          this.pushApart(att, def);
+          add('escape', att, def);
+        } else if (att.stateTime >= THROW.slamAt) {
+          const damage = def.receiveThrow(att);
+          add('slam', att, def, damage);
+        } else this.hold(att, def);
+        continue;
+      }
+      const reach = (def.x - att.x) * att.facing;
+      if (!att.grabbing || reach < 0 || reach > THROW.range || !def.throwable) continue;
+      if (def.reaching) {
+        this.pushApart(att, def);
+        add('escape', att, def);
+      } else {
+        att.startHold();
+        def.startThrown(att);
+        add('grab', att, def);
+      }
+    }
+    return out;
+  }
+
+  /** The round ended mid-throw: both let go, nobody is hurt. */
+  releaseThrows(): void {
+    if (this.a.holding || this.b.holding) this.pushApart(this.a, this.b);
+  }
+
+  /** Draws the grabbed fighter to arm's length; against a wall the thrower gives way instead. */
+  private hold(att: Fighter, def: Fighter): void {
+    const want = att.x + att.facing * THROW.holdAt;
+    def.x = clampX(def.x + (want - def.x) * 0.35);
+    if (Math.abs(def.x - att.x) < THROW.holdAt) att.x = clampX(def.x - att.facing * Math.min(THROW.holdAt, Math.abs(def.x - att.x) + 3));
+  }
+
+  private pushApart(a: Fighter, b: Fighter): void {
+    const dir = Math.sign(a.x - b.x) || -a.facing;
+    const room = (f: Fighter, d: number): number => (d > 0 ? STAGE_RIGHT - f.x : f.x - STAGE_LEFT);
+    // Half each; whoever has a wall behind them leaves the rest to the other.
+    const half = THROW.breakPush / 2;
+    const ra = Math.min(half, room(a, dir));
+    const rb = Math.min(half, room(b, -dir));
+    a.startThrowBreak(dir, THROW.breakPush - rb);
+    b.startThrowBreak(-dir, THROW.breakPush - ra);
   }
 }

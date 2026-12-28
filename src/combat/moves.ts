@@ -68,6 +68,8 @@ export interface MoveData {
   readonly heavyCancel: boolean;
   /** Whether this move can cancel into the character's special when it connects. */
   readonly specialCancel: boolean;
+  /** Sends the defender into the air: when pressed with down held, or only on a counter hit. */
+  readonly launch?: 'down' | 'counter';
   readonly special?: SpecialData;
 }
 
@@ -204,6 +206,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     air: true,
     hitbox: { x: 42, y: -145, w: 48, h: 42 },
     energyGain: 5,
+    chain: { kick: 'airKick', heavy: 'airKick', heavyKick: 'airKick' },
   },
   airKick: {
     ...base,

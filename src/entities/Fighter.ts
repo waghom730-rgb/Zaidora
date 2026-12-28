@@ -2,7 +2,8 @@ import { BASE_MODS, type FighterMods } from '../../shared/progression.js';
 import { GROUND_Y, MAX_HP, PHYS, STAGE_LEFT, STAGE_RIGHT } from '../config';
 import { MOVES, type AttackButton, type MoveData, type MoveId } from '../combat/moves';
 import { EMPTY_INPUT, type Box, type FighterInput } from '../combat/types';
-import { COMBO_KNOCKDOWN_HIT, STYLES, SWITCH, comboScale, type StyleDef, type StyleMoves } from '../combat/styles';
+import { COMBO_DAMAGE_CAP, COMBO_KNOCKDOWN_HIT, STYLES, SWITCH, comboScale, type StyleDef, type StyleMoves } from '../combat/styles';
+import { LAUNCH, THROW } from '../combat/throwRules';
 import type { FighterDef } from './fighterDefs';
 
 export type FighterState =
@@ -18,12 +19,16 @@ export type FighterState =
   | 'land'
   | 'attack'
   | 'switch'
+  | 'throw'
+  | 'thrown'
+  | 'throwBreak'
   | 'block'
   | 'blockstun'
   | 'parry'
   | 'parried'
   | 'guardBroken'
   | 'hitstun'
+  | 'launched'
   | 'knockdown'
   | 'down'
   | 'getup'
@@ -54,6 +59,8 @@ export interface HitOutcome {
   guardBreak?: boolean;
   /** The hit landed on attack startup, a parry or guard-break stagger, or an evade's recovery: bonus damage and hitstun. */
   counter: boolean;
+  /** The hit sent the defender into the air, open to an air combo. */
+  launched?: boolean;
 }
 
 const BODY_W = 62;
@@ -105,8 +112,12 @@ export class Fighter {
   switchesUsed = 0;
   /** The current (or last) switch came off a hit. */
   comboSwitch = false;
-  /** Later hits of a combo do less damage (Style Lab only for now). */
-  scaling = false;
+  /** The current attack launches (pressed with down held). */
+  launching = false;
+  /** Holding a grabbed opponent (state 'throw'). */
+  holding = false;
+  /** Grabbed, and pressed throw in time to break free. */
+  escaping = false;
 
   /** Guard meter: drained by blocking, refilled by not blocking. */
   guard: number = PHYS.guardMax;
@@ -114,6 +125,8 @@ export class Fighter {
 
   /** Hits landed in the current combo. */
   combo = 0;
+  /** Damage counted toward the combo's cap. */
+  comboDamage = 0;
   /** Increments on every hit, block or parry received — lets the renderer restart reactions. */
   hitSerial = 0;
   /** Whether the last hit taken was aimed at the head (vs. the body). */
@@ -141,6 +154,14 @@ export class Fighter {
   private held: FighterInput = { ...EMPTY_INPUT };
   private buffer: { button: AttackButton; low: boolean; frames: number } | null = null;
   private dashBuffer = 0;
+  private throwBuffer = 0;
+  private jumpBuffer = 0;
+  /** The current attack launched its target: it can cancel into a jump. */
+  private launchLanded = false;
+  /** Hits taken since being launched. */
+  private airHits = 0;
+  /** Can't be grabbed until the clock passes this. */
+  private grabSafeUntil = -1;
   private styleBuffer: { step: 1 | -1; frames: number } | null = null;
   private readonly ownMoves: StyleMoves;
   /** A parry succeeds if a hit arrives while clock <= parryUntil. */
@@ -178,6 +199,9 @@ export class Fighter {
     this.stun = 0;
     this.buffer = null;
     this.dashBuffer = 0;
+    this.throwBuffer = 0;
+    this.jumpBuffer = 0;
+    this.grabSafeUntil = -1;
     this.styleBuffer = null;
     this.switchCooldown = 0;
     this.switchesUsed = 0;
@@ -205,6 +229,9 @@ export class Fighter {
       this.state === 'down' ||
       this.state === 'getup' ||
       this.state === 'ko' ||
+      // Nothing interrupts a throw once it has hold.
+      this.state === 'thrown' ||
+      this.holding ||
       (this.state === 'backdash' && this.stateTime <= this.evadeInvuln)
     );
   }
@@ -234,7 +261,34 @@ export class Fighter {
   }
 
   get isBeingComboed(): boolean {
-    return this.state === 'hitstun' || this.state === 'knockdown';
+    return this.state === 'hitstun' || this.state === 'launched' || this.state === 'knockdown';
+  }
+
+  /** Whether this step of the throw can grab. */
+  get grabbing(): boolean {
+    return this.state === 'throw' && !this.holding && this.stateTime >= THROW.startup && this.stateTime < THROW.startup + THROW.active;
+  }
+
+  /** Reaching for a grab: two throws at once cancel out. */
+  get reaching(): boolean {
+    return this.state === 'throw' && !this.holding && this.stateTime < THROW.startup + THROW.active;
+  }
+
+  /** Whether a throw in range would catch this fighter now. Jumping is safe from its first step. */
+  get throwable(): boolean {
+    if (!this.grounded || this.invulnerable || this.clock <= this.grabSafeUntil) return false;
+    switch (this.state) {
+      case 'hitstun':
+      case 'blockstun':
+      case 'throwBreak':
+      case 'prejump':
+      case 'intro':
+      case 'victory':
+      case 'lose':
+        return false;
+      default:
+        return true;
+    }
   }
 
   /** Bodies collide (push each other) unless one is on the floor or flying from a knockdown. */
@@ -250,6 +304,11 @@ export class Fighter {
   // ---------------------------------------------------------------- input
 
   setInput(input: FighterInput): void {
+    if (input.throw) {
+      if (this.state === 'thrown') this.escaping ||= this.stateTime < THROW.escapeFrames;
+      else this.throwBuffer = this.bufferFrames;
+    }
+    if (input.up && !this.held.up) this.jumpBuffer = this.bufferFrames;
     // A fresh block press opens a short parry window — unless one was opened very
     // recently, so mashing block doesn't keep a window permanently open.
     if (input.block && !this.held.block && this.clock - this.lastParryPress >= PHYS.parryLockout) {
@@ -276,6 +335,9 @@ export class Fighter {
     if (this.styleBuffer && this.state !== 'attack' && --this.styleBuffer.frames <= 0) this.styleBuffer = null;
     if (this.switchCooldown > 0 && this.state !== 'switch') this.switchCooldown--;
     if (this.dashBuffer > 0) this.dashBuffer--;
+    if (this.throwBuffer > 0) this.throwBuffer--;
+    if (this.jumpBuffer > 0) this.jumpBuffer--;
+    if (this.state === 'hitstun' || this.state === 'blockstun') this.grabSafeUntil = this.clock + THROW.stunGrace;
     if (this.guardRest > 0) this.guardRest--;
     else if (this.state !== 'block' && this.state !== 'blockstun') this.guard = Math.min(PHYS.guardMax, this.guard + PHYS.guardRegen);
 
@@ -291,6 +353,7 @@ export class Fighter {
       case 'run':
         this.faceOpponent();
         if (this.switchCooldown === 0 && this.trySwitch(false)) break;
+        if (this.tryThrow()) break;
         if (this.tryStartAttack()) break;
         if (this.tryDash(fwd, back)) break;
         if (inp.up) {
@@ -335,7 +398,7 @@ export class Fighter {
         const holding = fwd && !back && !inp.block && !inp.down;
         const end = holding ? PHYS.runSpeed : 0;
         this.vx = (end + ((this.style?.dashSpeed ?? PHYS.dashSpeed) - end) * Math.pow(1 - u, 0.7)) * this.facing;
-        if (this.stateTime >= PHYS.dashAttackFrom && this.tryStartAttack()) break;
+        if (this.stateTime >= PHYS.dashAttackFrom && (this.tryThrow() || this.tryStartAttack())) break;
         if (u >= 1) this.setState(holding ? 'run' : 'idle');
         break;
       }
@@ -363,7 +426,24 @@ export class Fighter {
         break;
 
       case 'attack':
+        if (this.replaceWithThrow()) break;
         this.updateAttack();
+        break;
+
+      case 'throw':
+        this.vx = 0;
+        if (this.stateTime === THROW.startup && !this.holding) this.events.push('whoosh');
+        if (this.stateTime >= (this.holding ? THROW.slamAt + THROW.slamRecovery : THROW.startup + THROW.active + THROW.recovery)) this.setState('idle');
+        break;
+
+      case 'thrown':
+        this.vx = 0;
+        // Never left hanging if the thrower is gone (training reset).
+        if (!this.opponent?.holding) this.setState('idle');
+        break;
+
+      case 'throwBreak':
+        if (--this.stun <= 0) this.setState('idle');
         break;
 
       case 'switch': {
@@ -412,6 +492,7 @@ export class Fighter {
         break;
 
       case 'intro':
+      case 'launched':
       case 'knockdown':
       case 'ko':
       case 'victory':
@@ -425,7 +506,13 @@ export class Fighter {
   setState(state: FighterState): void {
     this.state = state;
     this.stateTime = 0;
-    if (state !== 'attack') this.move = null;
+    this.holding = false;
+    this.escaping = false;
+    if (state !== 'attack') {
+      this.move = null;
+      this.launching = false;
+      this.launchLanded = false;
+    }
   }
 
   celebrate(): void {
@@ -464,7 +551,8 @@ export class Fighter {
   /** Changes style if one was asked for: quickly out of a hit, slower and exposed from standing. */
   private trySwitch(combo: boolean): boolean {
     const styles = this.def.styles;
-    if (!this.styleBuffer || !this.style || !styles) return false;
+    // Not while the opponent is in the air after a launch.
+    if (!this.styleBuffer || !this.style || !styles || this.opponent?.state === 'launched') return false;
     const i = styles.indexOf(this.style.id);
     this.style = STYLES[styles[(i + this.styleBuffer.step + styles.length) % styles.length]];
     this.styleBuffer = null;
@@ -475,6 +563,22 @@ export class Fighter {
     this.setState('switch');
     this.events.push('switch');
     return true;
+  }
+
+  private tryThrow(): boolean {
+    if (this.throwBuffer <= 0 || !this.grounded) return false;
+    this.throwBuffer = 0;
+    this.buffer = null;
+    this.vx = 0;
+    this.setState('throw');
+    return true;
+  }
+
+  /** The second button of a two-button throw arrived just after the first one's attack began. */
+  private replaceWithThrow(): boolean {
+    const m = this.move;
+    if (this.throwBuffer <= 0 || !m || m.air || m.heavy || m.special || this.moveFrame >= THROW.replaceFrames) return false;
+    return this.tryThrow();
   }
 
   private tryStartAttack(): boolean {
@@ -494,7 +598,7 @@ export class Fighter {
       this.airAttackUsed = true;
     }
     this.buffer = null;
-    this.startMove(MOVES[id]);
+    this.startMove(MOVES[id], low);
     return true;
   }
 
@@ -511,7 +615,7 @@ export class Fighter {
     return true;
   }
 
-  private startMove(m: MoveData): void {
+  private startMove(m: MoveData, low = false): void {
     // Attacks out of a dash or run keep some of the momentum (a running strike).
     const carried = this.state === 'dash' || this.state === 'run' ? this.vx * 0.6 : 0;
     this.setState('attack');
@@ -521,6 +625,8 @@ export class Fighter {
     this.moveConnected = false;
     this.moveLanded = false;
     this.moveHitDone = false;
+    this.launching = low && m.launch === 'down';
+    this.launchLanded = false;
     if (!m.air) this.vx = carried;
   }
 
@@ -547,6 +653,24 @@ export class Fighter {
       else if (this.moveFrame === m.startup + m.active) this.vx = Math.max(-5, Math.min(5, this.vx));
     }
 
+    // A launcher that hit can be chased into the air: toward them unless back is held.
+    if (this.launchLanded && (this.held.up || this.jumpBuffer > 0)) {
+      this.jumpBuffer = 0;
+      this.runJump = false;
+      this.jumpDir = (this.facing === 1 ? this.held.left : this.held.right) ? -1 : 1;
+      this.vx = 0;
+      this.setState('prejump');
+      return;
+    }
+
+    // Or followed from the ground, while they are up there.
+    if (this.launchLanded && this.buffer && (this.buffer.button === 'punch' || this.buffer.button === 'kick' || this.buffer.button === 'heavyKick')) {
+      const { button } = this.buffer;
+      this.buffer = null;
+      this.startMove(MOVES[this.moves[button]]);
+      return;
+    }
+
     // Combo switch: off a clean hit, never off a block, a miss or a special.
     if (this.moveLanded && !m.air && !sp && this.switchesUsed < SWITCH.perCombo && this.trySwitch(true)) return;
 
@@ -557,12 +681,13 @@ export class Fighter {
     }
 
     // Chain cancel: once the move connects, a buffered button flows into the next move.
-    if (this.moveConnected && this.buffer) {
-      const b = this.buffer.button;
-      const next = b === 'heavy' ? (m.heavyCancel ? this.moves.heavy : undefined) : m.chain[b];
+    // In the air only a clean hit chains (air punch into air kick).
+    if (this.buffer && (m.air ? this.moveLanded : this.moveConnected)) {
+      const { button: b, low } = this.buffer;
+      const next = m.chain[b] ?? (b === 'heavy' && m.heavyCancel ? this.moves.heavy : undefined);
       if (next) {
         this.buffer = null;
-        this.startMove(MOVES[next]);
+        this.startMove(MOVES[next], low);
         return;
       }
     }
@@ -613,6 +738,11 @@ export class Fighter {
       case 'knockdown':
         this.vx *= 0.3;
         this.setState(this.hp <= 0 ? 'ko' : 'down');
+        this.events.push('groundImpact');
+        break;
+      case 'launched':
+        this.vx *= 0.3;
+        this.setState('down');
         this.events.push('groundImpact');
         break;
       case 'parried':
@@ -671,18 +801,71 @@ export class Fighter {
   }
 
   /** The current move hit cleanly, as hit number `combo` of the combo. */
-  registerHit(combo: number): void {
+  registerHit(combo: number, launched: boolean): void {
     this.moveLanded = true;
+    this.launchLanded = launched;
     if (combo === 1) this.switchesUsed = 0;
+  }
+
+  // ---------------------------------------------------------------- throws (driven by the CombatManager)
+
+  /** This fighter's grab caught the opponent. */
+  startHold(): void {
+    this.setState('throw');
+    this.holding = true;
+    this.combo = 0;
+    this.vx = 0;
+  }
+
+  /** Grabbed: helpless until the slam, unless throw is pressed in time. */
+  startThrown(by: Fighter): void {
+    this.dropPlans();
+    this.setState('thrown');
+    this.vx = 0;
+    this.facing = by.facing === 1 ? -1 : 1;
+  }
+
+  /** Slammed to the floor. Returns the damage done. */
+  receiveThrow(by: Fighter): number {
+    const before = this.hp;
+    this.hp = Math.max(0, this.hp - Math.max(1, Math.round(THROW.damage * by.mods.damageMult)));
+    this.hitSerial++;
+    this.hitFlash = 5;
+    this.lastHitHeavy = true;
+    this.knockDown(by.facing, 4);
+    return before - this.hp;
+  }
+
+  /** A throw was escaped: pushed `distance` px back in direction `dir`, stunned as long as the other one. */
+  startThrowBreak(dir: number, distance: number): void {
+    this.dropPlans();
+    this.setState('throwBreak');
+    this.stun = THROW.breakFrames;
+    this.vx = (dir * distance * (1 - PHYS.friction)) / (1 - Math.pow(PHYS.friction, THROW.breakFrames));
+    this.grabSafeUntil = this.clock + THROW.breakFrames + THROW.stunGrace;
+  }
+
+  private dropPlans(): void {
+    this.buffer = null;
+    this.dashBuffer = 0;
+    this.throwBuffer = 0;
+    this.jumpBuffer = 0;
+    this.styleBuffer = null;
+  }
+
+  private knockDown(dir: number, speed: number): void {
+    const ko = this.hp <= 0;
+    this.setState('knockdown');
+    this.grounded = false;
+    this.vy = ko ? -13 : -9.5;
+    this.vx = (speed + (ko ? 3 : 0)) * dir;
   }
 
   /** This fighter's attack was parried: staggered and wide open for a counter. */
   staggerFromParry(): void {
     this.setState('parried');
     this.stun = PHYS.parriedFrames;
-    this.buffer = null;
-    this.dashBuffer = 0;
-    this.styleBuffer = null;
+    this.dropPlans();
     if (this.grounded) this.vx = -this.facing * 3;
     else this.vx *= 0.3;
   }
@@ -690,9 +873,9 @@ export class Fighter {
   /**
    * Applies an incoming attack and reports whether it hit, was blocked or was parried.
    * `pushDir` overrides the knockback direction (projectiles push along their flight);
-   * `hitNumber` is this hit's place in the attacker's combo.
+   * `hitNumber` is this hit's place in the attacker's combo; `launch` asks for a launch if it lands.
    */
-  receiveHit(move: MoveData, from: Fighter, pushDir?: number, hitNumber = 1): HitOutcome {
+  receiveHit(move: MoveData, from: Fighter, pushDir?: number, hitNumber = 1, launch = false): HitOutcome {
     const awayDir = pushDir ?? (Math.sign(this.x - from.x) || from.facing);
     const faceAttacker = (): void => {
       this.facing = awayDir === 1 ? -1 : 1;
@@ -717,6 +900,7 @@ export class Fighter {
       (this.state === 'block' ||
         this.state === 'blockstun' ||
         this.state === 'parry' ||
+        (this.held.block && this.state === 'throwBreak') ||
         (this.held.block && this.isActionable()));
     if (canBlock) {
       this.guard -= move.guardDamage * (this.style?.guardDrainMult ?? 1);
@@ -726,9 +910,7 @@ export class Fighter {
         this.setState('guardBroken');
         this.stun = PHYS.guardBreakFrames;
         this.vx = move.blockPush * 0.5 * awayDir;
-        this.buffer = null;
-        this.dashBuffer = 0;
-        this.styleBuffer = null;
+        this.dropPlans();
         faceAttacker();
         return { kind: 'block', counter: false, guardBreak: true };
       }
@@ -747,21 +929,34 @@ export class Fighter {
     let mult = from.mods.damageMult;
     if (move.special) mult *= from.mods.specialDamageMult;
     if (counter) mult *= PHYS.counterDamage * from.mods.counterDamageMult;
-    if (from.scaling) mult *= comboScale(hitNumber);
-    const damage = Math.max(1, Math.round(move.damage * mult));
+    if (hitNumber === 1) from.comboDamage = 0;
+    const scaled = move.damage * comboScale(hitNumber);
+    const base = Math.max(1, Math.round(scaled));
+    const counted = Math.min(base, COMBO_DAMAGE_CAP - from.comboDamage);
+    from.comboDamage += counted;
+    const damage = counted > 0 ? Math.max(1, Math.round(scaled * mult * (counted / base))) : 0;
     this.hp = Math.max(0, this.hp - damage);
     this.hitFlash = 5;
-    this.buffer = null;
-    this.dashBuffer = 0;
-    this.styleBuffer = null;
+    this.dropPlans();
     this.lastHitHeavy = move.heavy;
     const ko = this.hp <= 0;
 
-    if (ko || move.knockdown || !this.grounded || (from.scaling && hitNumber >= COMBO_KNOCKDOWN_HIT)) {
-      this.setState('knockdown');
+    const airborne = this.state === 'launched';
+    const last = ko || hitNumber >= COMBO_KNOCKDOWN_HIT;
+    if (!last && this.grounded && (launch || (counter && move.launch === 'counter'))) {
+      this.setState('launched');
       this.grounded = false;
-      this.vy = ko ? -13 : -9.5;
-      this.vx = (move.knockback * 0.7 + (ko ? 4 : 1)) * awayDir;
+      this.airHits = 0;
+      this.vy = -LAUNCH.up;
+      this.vx = LAUNCH.side * awayDir;
+      return { kind: 'hit', counter, launched: true };
+    }
+    if (!last && airborne && !move.knockdown && ++this.airHits < LAUNCH.maxHits) {
+      this.setState('launched');
+      this.vy = -LAUNCH.hitUp;
+      this.vx = LAUNCH.side * awayDir;
+    } else if (last || move.knockdown || !this.grounded) {
+      this.knockDown(awayDir, move.knockback * 0.7 + 1);
     } else {
       this.setState('hitstun');
       this.stun = move.hitstun + (counter ? PHYS.counterHitstun : 0);

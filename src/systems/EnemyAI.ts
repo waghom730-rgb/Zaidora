@@ -1,4 +1,5 @@
 import { PHYS, STAGE_LEFT, STAGE_RIGHT, type Difficulty } from '../config';
+import { THROW } from '../combat/throwRules';
 import { MOVES, type AttackButton, type MoveData } from '../combat/moves';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
@@ -37,6 +38,10 @@ interface Profile {
   awareness: number;
   /** Chance of stepping in and out of range to draw out an attack. */
   bait: number;
+  /** Chance of going for a throw against someone who keeps blocking. */
+  throws: number;
+  /** Chance of having guessed that a throw was coming, and so breaking free of it. */
+  escapes: number;
   thinkMin: number;
   thinkMax: number;
 }
@@ -60,6 +65,8 @@ const PROFILES: Record<Difficulty, Profile> = {
     learn: 0,
     awareness: 0,
     bait: 0,
+    throws: 0.05,
+    escapes: 0.05,
     thinkMin: 30,
     thinkMax: 60,
   },
@@ -81,6 +88,8 @@ const PROFILES: Record<Difficulty, Profile> = {
     learn: 0.35,
     awareness: 0.5,
     bait: 0.05,
+    throws: 0.25,
+    escapes: 0.2,
     thinkMin: 20,
     thinkMax: 45,
   },
@@ -102,6 +111,8 @@ const PROFILES: Record<Difficulty, Profile> = {
     learn: 0.7,
     awareness: 1,
     bait: 0.14,
+    throws: 0.45,
+    escapes: 0.35,
     thinkMin: 12,
     thinkMax: 30,
   },
@@ -110,10 +121,11 @@ const PROFILES: Record<Difficulty, Profile> = {
 /**
  * Each fighter's temperament, on top of the difficulty: Kaen keeps coming forward, Yoru waits,
  * slips out of range and punishes mistakes. Multiplies the difficulty profile, so Easy stays easy.
+ * The two attack rates are what keeps Hard Kaen vs Hard Yoru near 50-50: re-count after changing them.
  */
 const STYLES: Record<FighterId, Partial<Record<'aggression' | 'dash' | 'evade' | 'punish' | 'bait' | 'jumpiness', number>> & { retreat: number }> = {
-  kaen: { aggression: 1.1, dash: 1.3, evade: 0.6, bait: 0.5, retreat: 0.5 },
-  yoru: { evade: 1.5, punish: 1.15, bait: 1.7, retreat: 1.3 },
+  kaen: { dash: 1.3, evade: 0.6, bait: 0.5, retreat: 0.5 },
+  yoru: { aggression: 1.05, evade: 1.5, punish: 1.15, bait: 1.7, retreat: 1.3 },
 };
 
 function profileFor(difficulty: Difficulty, id: FighterId): Profile {
@@ -124,6 +136,12 @@ function profileFor(difficulty: Difficulty, id: FighterId): Profile {
 }
 
 type Plan = 'approach' | 'retreat' | 'hold' | 'jumpIn' | 'dashIn' | 'bait';
+
+/** How long someone has to be seen guarding before it counts as "keeps blocking", and how often to think again. */
+const GUARD_SEEN = 14;
+const GUARD_AGAIN = 90;
+/** Within this range a throw is a danger worth guessing about. */
+const THROW_DANGER = 130;
 
 /** Closer to a wall than this counts as being in the corner. */
 const CORNER = 110;
@@ -183,6 +201,14 @@ export class EnemyAI {
   /** Whether we've already guessed what the opponent will do as they get up. */
   private wakeupGuessed = false;
 
+  /** Steps the opponent has been seen in guard, steps since they left it, and whether we've decided to throw them (null = not yet). */
+  private guardSeen = 0;
+  private guardGone = 0;
+  private throwPlan: boolean | null = null;
+  /** The step on which we'd break a throw: guessed when they come close, before any throw exists. 0 = caught out, null = no guess yet. */
+  private escapeOn: number | null = null;
+  private wasThrown = false;
+
   constructor(
     private readonly me: Fighter,
     private readonly op: Fighter,
@@ -214,6 +240,10 @@ export class EnemyAI {
     this.jumpTarget = null;
     this.parryTarget = null;
     this.delay = this.p.reaction;
+    this.guardSeen = this.guardGone = 0;
+    this.throwPlan = null;
+    this.escapeOn = null;
+    this.wasThrown = false;
   }
 
   getInput(): FighterInput {
@@ -243,6 +273,16 @@ export class EnemyAI {
       this.reads.observe(view);
       this.rememberOutcome();
     }
+    this.watchGuard(view);
+
+    // Grabbed: only an earlier guess helps, there is no time to react.
+    if (me.state === 'thrown') {
+      this.wasThrown = true;
+      input.throw = this.escapeOn !== null && this.escapeOn > 0 && me.stateTime === this.escapeOn;
+      return input;
+    }
+    this.guessEscape(dist);
+
     // Down low, they duck under a jab: kick instead.
     const ducking = view.state === 'crouch' || !!view.move?.low;
     const cornered = this.roomBehind(me, toward) < CORNER;
@@ -405,9 +445,11 @@ export class EnemyAI {
       this.delay = p.reaction + randInt(0, p.jitter);
     }
 
-    // Punish a parried attacker or an evade's recovery — big openings, so use the heavy.
+    // Punish a parried attacker, a throw that missed or an evade's recovery — big openings, so use the heavy.
     const opOpen =
-      op.state === 'parried' || (op.state === 'backdash' && !op.invulnerable && op.stateTime > p.reaction);
+      op.state === 'parried' ||
+      (op.state === 'throw' && !op.invulnerable && op.stateTime > THROW.startup + p.reaction) ||
+      (op.state === 'backdash' && !op.invulnerable && op.stateTime > p.reaction);
     if (opOpen && dist < 160 && this.cooldown === 0 && roll(p.aggression * 0.5)) {
       input.heavy = true;
       this.queue = this.canSpecial() && roll(p.special * 0.5) ? ['special'] : [];
@@ -436,6 +478,17 @@ export class EnemyAI {
       this.antiAirPlan = false;
       input.punch = true;
       this.cooldown = 30;
+      return input;
+    }
+
+    // They won't stop guarding: walk up and throw them.
+    if (this.throwPlan && !seenThreat && (view.state === 'block' || view.state === 'blockstun')) {
+      if (dist > THROW.range - 6) input[toward] = true;
+      else if (view.state === 'block' && this.cooldown === 0) {
+        this.throwPlan = false;
+        input.throw = true;
+        this.cooldown = 20;
+      }
       return input;
     }
 
@@ -514,6 +567,26 @@ export class EnemyAI {
     return input;
   }
 
+  /** Decides, once per spell of guarding (and again if it goes on and on), whether to throw them. */
+  private watchGuard(view: Snapshot): void {
+    if (view.state === 'block' || view.state === 'blockstun') {
+      this.guardGone = 0;
+      if (++this.guardSeen === GUARD_SEEN || this.guardSeen % GUARD_AGAIN === 0) this.throwPlan ||= roll(this.p.throws);
+    } else if (++this.guardGone > 15) {
+      this.guardSeen = 0;
+      this.throwPlan = null;
+    }
+  }
+
+  /** Guesses, as they come close, whether a throw is next. Someone who throws a lot is easier to guess. */
+  private guessEscape(dist: number): void {
+    if (dist > THROW_DANGER || this.wasThrown) this.escapeOn = null;
+    this.wasThrown = false;
+    if (dist > THROW_DANGER || this.escapeOn !== null) return;
+    const { escapes, learn } = this.p;
+    this.escapeOn = roll(Math.min(0.7, escapes + learn * this.reads.habit('neutral', 'throw') * 0.4)) ? randInt(1, THROW.escapeFrames - 2) : 0;
+  }
+
   /** Free floor behind a fighter, given which way the other one is. */
   private roomBehind(f: Fighter, towardOther: 'left' | 'right'): number {
     return towardOther === 'right' ? f.x - STAGE_LEFT : STAGE_RIGHT - f.x;
@@ -542,10 +615,11 @@ export class EnemyAI {
     return this.me.hp / this.me.mods.maxHp - this.op.hp / this.op.mods.maxHp;
   }
 
-  /** Blocks less as its own guard runs out, rather than block into a break. */
+  /** Blocks less as its own guard runs out, rather than block into a break, and less against someone who throws. */
   private guardTrust(): number {
     const g = this.me.guard / PHYS.guardMax;
-    return g < 0.4 ? 1 - (0.4 - g) * 1.5 * this.p.awareness : 1;
+    const thrower = 1 - this.p.learn * this.reads.habit('neutral', 'throw') * 0.35;
+    return (g < 0.4 ? 1 - (0.4 - g) * 1.5 * this.p.awareness : 1) * thrower;
   }
 
   /** 0..1: how much it wants to play safe — nearly beaten, or protecting a lead as time runs out. */

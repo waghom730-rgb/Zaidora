@@ -4,9 +4,9 @@ import { MOVES, type MoveId } from '../src/combat/moves';
 import { STYLE_MOVES } from '../src/combat/styleMoves';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import type { FighterId } from '../src/entities/fighterDefs';
-import { ACTIONS, controlLines, defaultControls, keyName, keysFor, parseControls, rebind, setControls, withBuffer } from '../src/systems/bindings';
+import { ACTIONS, controlLines, defaultControls, keyName, padLabel, keysFor, parseControls, rebind, setControls, withBuffer } from '../src/systems/bindings';
 import { EnemyAI } from '../src/systems/EnemyAI';
-import { DOUBLE_TAP_FRAMES, DoubleTap, PadMenus, readPad, type PadLike } from '../src/systems/gamepad';
+import { CHORD_FRAMES, DOUBLE_TAP_FRAMES, DoubleTap, PadMenus, ThrowChord, readPad, type PadLike } from '../src/systems/gamepad';
 import { MOVE_IDS } from '../shared/progression.js';
 import { Sim, input, playChain, seededRandom, type Press } from './sim';
 
@@ -185,7 +185,7 @@ describe('key layout', () => {
 
   it('is the confirmed one', () => {
     expect(ACTIONS.map((a) => `${a} ${keyName(s.keys[a])}`)).toEqual([
-      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'stylePrev Q', 'styleNext E',
+      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'throw F', 'stylePrev Q', 'styleNext E',
     ]);
   });
 
@@ -208,7 +208,7 @@ describe('key layout', () => {
   });
 
   it('survives saving; damaged or clashing layouts fall back to the defaults', () => {
-    const r = rebind(withBuffer(s, 14), 'keys', 'dash', 70);
+    const r = rebind(withBuffer(s, 14), 'keys', 'dash', 71);
     if (!r.ok) throw new Error(r.reason);
     const mine = { ...r.settings, doubleTap: false };
     expect(parseControls(JSON.stringify(mine))).toEqual(mine);
@@ -231,15 +231,41 @@ describe('key layout', () => {
     expect(new Set(Object.values(now.pad)).size).toBe(ACTIONS.length);
   });
 
+  it('a layout saved before throws keeps its keys, and a controller throws with punch + kick', () => {
+    const old = JSON.parse(JSON.stringify(s));
+    delete old.keys.throw;
+    delete old.pad.throw;
+    expect(parseControls(JSON.stringify(old))).toEqual(s);
+    old.keys.kick = 70; // F, now also the usual key for throw
+    old.pad.kick = 11;
+    const now = parseControls(JSON.stringify(old));
+    expect([now.keys.kick, keyName(now.keys.throw)]).toEqual([70, 'R']);
+    expect(padLabel(now, 'throw')).toBe('X + R3');
+    const own = rebind(s, 'pad', 'throw', 11);
+    expect(own.ok && padLabel(parseControls(JSON.stringify(own.settings)), 'throw')).toBe('R3');
+  });
+
   it('keeps the buffer between 6 and 16 frames', () => {
     expect([withBuffer(s, 2).buffer, withBuffer(s, 99).buffer, parseControls('{"buffer":500}').buffer, parseControls('{"buffer":"x"}').buffer]).toEqual([6, 16, 16, 10]);
   });
 
   it('help text and trials show the keys in use', () => {
-    const r = rebind(s, 'keys', 'block', 70);
+    const r = rebind(s, 'keys', 'block', 71);
     if (r.ok) setControls(r.settings);
-    expect(controlLines()[1]).toContain('F guard');
+    expect(controlLines()[1]).toContain('G guard');
     expect(keysFor('punch', 'punch', 'heavy')).toBe('J  J  K');
+  });
+});
+
+describe('two-button throw', () => {
+  it('punch and kick up to 3 frames apart, in either order, throw once; further apart they stay attacks', () => {
+    for (let gap = 0; gap <= 6; gap++) {
+      for (const first of ['punch', 'kick'] as const) {
+        const c = new ThrowChord();
+        const got = Array.from({ length: 12 }, (_, t) => c.press(t === (first === 'punch' ? 2 : 2 + gap), t === (first === 'kick' ? 2 : 2 + gap), t));
+        expect(got.filter(Boolean).length, `${first} first, ${gap} apart`).toBe(gap <= CHORD_FRAMES ? 1 : 0);
+      }
+    }
   });
 });
 

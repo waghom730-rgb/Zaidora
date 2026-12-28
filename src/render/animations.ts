@@ -1,3 +1,4 @@
+import { THROW } from '../combat/throwRules';
 import { MOVES, type MoveData, type MoveId } from '../combat/moves';
 import type { StyleMoveId } from '../combat/styleMoves';
 import type { FighterId } from '../entities/fighterDefs';
@@ -80,6 +81,12 @@ export interface AnimSet {
   airFlipB: Clip;
   /** Changing martial art: a short gesture that settles into the new stance. */
   switch: Clip;
+  /** Reaching for a grab, and coming back from a miss. */
+  throw: Clip;
+  /** Holding on: pull in, turn the hips under, heave. The slam lands on THROW.slamAt. */
+  throwHold: Clip;
+  /** Held by the other fighter. */
+  thrown: Clip;
   block: Clip;
   blockstun: Clip;
   /** Successful parry: the guard sweeps the attack aside. */
@@ -90,6 +97,8 @@ export interface AnimSet {
   hitBody: Clip;
   /** Heavy hit: a big stagger. */
   hitHeavy: Clip;
+  /** Knocked up into the air, open to an air combo. */
+  launched: Clip;
   knockdown: Clip;
   down: Clip;
   getup: Clip;
@@ -445,6 +454,20 @@ export function sharedClips(stance: Pose, style: Style): Omit<AnimSet, PerCharac
   // Braking out of a run: weight thrown back over a skidding front foot.
   const brake = P({ lean: -8, head: 8, squash: 0.95, armF: [80, 50], armB: [40, 90], legF: [66, -40], legB: [-4, -70] });
 
+  // Throw: both hands shoot out at collar height, then pull in, dip under and heave over the hip.
+  const reach = P({ lean: 24, bodyX: 12, head: -8, armF: [84, 6], armB: [72, 14] });
+  const pull = P({ lean: 2, bodyX: -4, head: 4, squash: 0.95, armF: [58, 72], armB: [50, 80] });
+  const under = P({ lean: 26, bodyX: 6, head: 6, squash: 0.92, armF: [80, 50], armB: [70, 60] });
+  const heave = P({ lean: 46, bodyX: 14, head: -14, armF: [112, -8], armB: [98, 0] });
+  // Held by the collar, then swept off the feet.
+  const held = P({ lean: 14, head: 16, armF: [70, 70], armB: [55, 85], legF: [30, -40], legB: [-20, -14] });
+  const dragged = withPose(held, { lean: 28, head: 22, bodyX: -4, legF: [16, -30], legB: [-34, -12] });
+  const swept = P({ lean: -34, head: -18, rootRot: -12, lift: 26, armF: [-70, 30], armB: [-100, 20], legF: [76, -30], legB: [48, -46] });
+  // Launched: bent back over the blow, limbs trailing below, then tipping over on the way down.
+  const popped = P({ lean: -34, head: -34, rootRot: -8, armF: [20, 40], armB: [-20, 40], legF: [36, -30], legB: [-6, -44] });
+  const hang = withPose(popped, { lean: -46, head: -30, rootRot: -24, armF: [-60, 30], armB: [-90, 24], legF: [58, -40], legB: [26, -58] });
+  const tipping = withPose(knock1, { lying: 0.35, rootRot: -34 });
+
   // Changing martial art: a tiny hop, so both feet can land in the new stance from anywhere.
   const hopIn = P({ ...style.switchIn, lift: 9 });
 
@@ -469,6 +492,14 @@ export function sharedClips(stance: Pose, style: Style): Omit<AnimSet, PerCharac
       keys: [K(0, evadeCrouch), K(4, evadeHop, 'out'), K(12, evadeFall, 'io'), K(16, evadeLand, 'in'), K(24, stance, 'io')],
     },
     switch: { keys: [K(0, hopIn), K(4, hopIn), K(10, stance, 'out')] },
+    throw: {
+      keys: [K(0, P({ lean: 10, armF: [40, 100], armB: [30, 110] })), K(THROW.startup, reach, 'in'), K(THROW.startup + THROW.active, reach), K(16, withPose(reach, { lean: 30, bodyX: 14, armF: [70, 40], armB: [56, 54] }), 'out'), K(THROW.startup + THROW.active + THROW.recovery, stance, 'io')],
+    },
+    throwHold: {
+      keys: [K(0, reach), K(6, pull, 'out'), K(12, under, 'io'), K(THROW.slamAt, heave, 'in'), K(THROW.slamAt + 5, withPose(heave, { lean: 52, armF: [88, -6], armB: [74, 2] }), 'out'), K(THROW.slamAt + THROW.slamRecovery, stance, 'io')],
+    },
+    thrown: { keys: [K(0, held), K(8, dragged, 'io'), K(12, dragged), K(THROW.slamAt, swept, 'in')] },
+    launched: { keys: [K(0, popped), K(8, hang, 'out'), K(22, withPose(hang, { rootRot: -30 }), 'io'), K(36, tipping, 'io')] },
     block: { keys: [K(0, block)] },
     blockstun: { keys: [K(0, blockRecoil), K(7, block, 'out')] },
     parry: {

@@ -3,7 +3,7 @@
 **Date:** 2026-12-28 · **Branch:** `feature/style-switch`, from `main` at `60315a8` ·
 **Scope:** section 4 of [the production bible](COMBAT_VISUAL_PRODUCTION_BIBLE.md). No throws, launchers, ultimate or Kai.
 
-**Status:** built and tested on this Mac. The gate is five people playing for 15 minutes each (section 5).
+**Status:** in `main` (`6d0db21`). The gate is five people playing for 15 minutes each (section 5).
 
 ## 1. What was built
 

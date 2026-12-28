@@ -328,7 +328,7 @@ describe('inputs', () => {
   it('EMPTY_INPUT has every action released', () => {
     expect(Object.values(EMPTY_INPUT).every((v) => v === false)).toBe(true);
     expect(Object.keys(EMPTY_INPUT).sort()).toEqual(
-      ['block', 'dash', 'down', 'heavy', 'heavyKick', 'kick', 'left', 'punch', 'right', 'special', 'styleNext', 'stylePrev', 'up'].sort(),
+      ['block', 'dash', 'down', 'heavy', 'heavyKick', 'kick', 'left', 'punch', 'right', 'special', 'styleNext', 'stylePrev', 'throw', 'up'].sort(),
     );
   });
 });

@@ -66,7 +66,8 @@ Share of rounds the CPU wins against scripted players (180 rounds per cell, show
 | Varied play | 22 / 16% | 28 / 21% | 60 / 63% | 66 / 69% |
 | Blocks everything, punishes | 0 / 0% | 0 / 0% | 0 / 0% | 0 / 1% |
 
-Hard Kaen against Hard Yoru is 54–46 over 200 rounds. Easy still loses every round to a jab masher.
+Hard Kaen against Hard Yoru was 54–46 over 200 rounds here. Later rules moved it, and stage 4 re-tuned it; `tests/gate.test.ts` now
+keeps it between 45 and 55%. The CPU's throws and escapes are in [STAGE4_COMBAT_DEPTH.md](STAGE4_COMBAT_DEPTH.md). Easy still loses every round to a jab masher.
 These are scripted players, not people, so the feel still needs a human check.
 
 ## 6. Tests

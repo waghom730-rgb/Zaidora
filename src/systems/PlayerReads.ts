@@ -73,11 +73,11 @@ export function openingKind(m: MoveData): Choices['neutral'] {
 /** Situations tracked, with the choices recorded for each. */
 interface Choices {
   /** How they start an exchange. */
-  neutral: 'jab' | 'kick' | 'heavy' | 'special' | 'jump';
+  neutral: 'jab' | 'kick' | 'heavy' | 'special' | 'jump' | 'throw';
   /** What they do right after coming into range. */
-  entry: 'attack' | 'guard' | 'jump' | 'wait';
+  entry: 'attack' | 'throw' | 'guard' | 'jump' | 'wait';
   /** What they do right after getting up. */
-  wakeup: 'attack' | 'guard' | 'jump' | 'wait';
+  wakeup: 'attack' | 'throw' | 'guard' | 'jump' | 'wait';
   /** Whether they finish a connecting string with a big, unsafe move. */
   string: 'finisher' | 'stop';
   /** How they deal with the AI's attacks. */
@@ -123,7 +123,10 @@ export class PlayerReads {
     const attacked = s.state === 'attack' && s.serial !== p.serial;
     const cancelled = attacked && p.state === 'attack';
 
+    const threw = s.state === 'throw' && p.state !== 'throw';
+
     if (jumped) this.note('neutral', 'jump');
+    if (threw) this.note('neutral', 'throw');
     if (attacked && !cancelled && s.move && !s.move.air) {
       this.note('neutral', openingKind(s.move));
     }
@@ -138,17 +141,16 @@ export class PlayerReads {
     } else if (!this.episode && s.grounded && s.dist < ENTRY_RANGE && p.dist >= ENTRY_RANGE && s.closing > 1) {
       this.episode = { kind: 'entry', left: EPISODE_STEPS };
     }
-    if (this.episode) this.followEpisode(this.episode, s, attacked, jumped);
+    if (this.episode) this.followEpisode(this.episode, s, attacked ? 'attack' : threw ? 'throw' : jumped ? 'jump' : null);
   }
 
-  private followEpisode(e: { kind: 'entry' | 'wakeup'; left: number }, s: Snapshot, attacked: boolean, jumped: boolean): void {
-    let choice: Choices['entry'] | null = null;
-    if (attacked) choice = 'attack';
-    else if (jumped) choice = 'jump';
+  private followEpisode(e: { kind: 'entry' | 'wakeup'; left: number }, s: Snapshot, did: 'attack' | 'throw' | 'jump' | null): void {
+    let choice: Choices['entry'] | null = did;
+    if (choice) e.left = 0;
     else if (s.state === 'block' || s.state === 'blockstun') choice = 'guard';
     else if (--e.left <= 0) choice = 'wait';
     // Hit before they could choose anything: says nothing about their habits.
-    const interrupted = s.state === 'hitstun' || s.state === 'knockdown' || s.state === 'ko';
+    const interrupted = s.state === 'hitstun' || s.state === 'thrown' || s.state === 'launched' || s.state === 'knockdown' || s.state === 'ko';
     if (choice) this.note(e.kind, choice);
     if (choice || interrupted) this.episode = null;
   }

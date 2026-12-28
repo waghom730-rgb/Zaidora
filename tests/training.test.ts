@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARENAS, ARENA_IDS, LADDER_ARENAS } from '../src/arena/arenas';
-import type { HitEvent } from '../src/combat/CombatManager';
+import type { HitEvent, ThrowEvent } from '../src/combat/CombatManager';
 import { MOVES, type MoveId } from '../src/combat/moves';
 import { Fighter } from '../src/entities/Fighter';
 import { FIGHTERS, LAB_FIGHTER, type FighterId } from '../src/entities/fighterDefs';
@@ -20,12 +20,12 @@ describe('training trials', () => {
     }
   });
 
-  it('the Style Lab lists its 13 combos, and each is completed by landing it', () => {
+  it('the Style Lab lists its 13 combos, two launcher follow-ups and the throws, and each combo is completed by landing it', () => {
     const me = new Fighter(LAB_FIGHTER, 500, 1);
     const op = new Fighter(FIGHTERS.yoru, 600, -1);
     const trials = trialsFor(LAB_FIGHTER);
-    expect(trials.map((t) => t.id)).toEqual(Array.from({ length: 13 }, (_, i) => `r${i + 1}`));
-    for (const trial of trials) {
+    expect(trials.map((t) => t.id)).toEqual([...Array.from({ length: 13 }, (_, i) => `r${i + 1}`), 'air1', 'air2', 'throw', 'escape']);
+    for (const trial of trials.filter((t) => t.route)) {
       const tracker = new TrialTracker(me);
       const fresh = trial.route!.flatMap((m, i) => tracker.onHit(hit(me, op, m, { combo: i + 1 })));
       expect(fresh.map((t) => t.id)).toEqual([trial.id]);
@@ -52,6 +52,25 @@ describe('training trials', () => {
     tracker.onHit(hit(me, op, 'jab', { counter: true, combo: 1 }));
     tracker.onHit(hit(me, op, 'roundhouse', { blocked: true, guardBreak: true }));
     expect([...tracker.done].sort()).toEqual(['break', 'counter', 'parry']);
+  });
+
+  it('throwing counts for the thrower, escaping for the one who was grabbed', () => {
+    const [me, op] = pair();
+    const ev = (kind: ThrowEvent['kind'], attacker: Fighter, defender: Fighter): ThrowEvent => ({ kind, attacker, defender, damage: 0, ko: false, x: 0, y: 0 });
+    const tracker = new TrialTracker(me);
+    for (const e of [ev('grab', me, op), ev('escape', me, op), ev('slam', op, me)]) tracker.onThrow(e);
+    expect(tracker.done.size).toBe(0);
+    tracker.onThrow(ev('slam', me, op));
+    tracker.onThrow(ev('escape', op, me));
+    expect([...tracker.done].sort()).toEqual(['escape', 'throw']);
+  });
+
+  it('the throwing dummy walks right up, then throws', () => {
+    const [me, op] = pair();
+    op.x = 590;
+    expect(dummyInput('throw', op, me, 100)).toMatchObject({ left: true, throw: false });
+    op.x = 565;
+    expect(dummyInput('throw', op, me, 100)).toMatchObject({ left: false, throw: true });
   });
 
   it('progress is kept per player and fighter, and bad data is ignored', () => {

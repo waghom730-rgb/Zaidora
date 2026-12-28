@@ -76,7 +76,7 @@ describe('CPU opponent', () => {
   it('Hard uses the new tools: heavies, dashes, and its special', () => {
     const states = new Set<string>();
     const moves = new Set<string>();
-    for (let seed = 1; seed <= 6; seed++) {
+    for (let seed = 1; seed <= 20; seed++) {
       for (const [ia, ib] of [
         ['kaen', 'yoru'],
         ['yoru', 'kaen'],

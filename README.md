@@ -6,7 +6,7 @@ repository is the early prototype of that game.
 
 A playable 1v1 browser fighting game: two original, fully animated fighters, three arenas,
 movement (walk, dash, run, evade), jumping (with flips), punches, kicks, heavy attacks,
-blocking, parries and counter hits, chain combos, knockdowns,
+blocking, parries and counter hits, throws and escapes, chain combos, knockdowns,
 health bars with fighter portraits, a round timer, best-of-3 rounds with a 3-2-1 countdown,
 character select, a VS screen, a CPU opponent with three difficulty levels, and victory/defeat
 screens.
@@ -24,15 +24,17 @@ screens.
 
 Choose one with W / S on character select; each Arcade Ladder stage has its own.
 
-**Training** (main menu) — no clock or knockouts, a move list of 13 trials that tick off as you land
+**Training** (main menu) — no clock or knockouts, a move list of 15 trials that tick off as you land
 them, and the damage, startup and frame advantage of your last attack. `1` changes the dummy (stands,
-blocks, jumps, attacks, fights back), `2` switches endless energy, `T` resets, `Tab` hides the list.
+blocks, jumps, attacks, throws, fights back), `2` switches endless energy, `T` resets, `Tab` hides the list.
 Nothing done here counts toward records or rewards.
 
 **Style Lab** (main menu) — an early test of style switching. One fighter, three martial arts: Karate
 (powerful, straight), Capoeira (always moving, wide kicks) and Kalaripayattu (low, long reach). `Q` and `E`
-switch between them, also in the middle of a combo as a hit lands, up to twice. 13 combos to land, practice
-only. Rules and numbers: [docs/STAGE3_STYLES.md](docs/STAGE3_STYLES.md).
+switch between them, also in the middle of a combo as a hit lands, up to twice. `S + K` in Capoeira
+and Kalaripayattu launches the opponent into the air: jump after them, or follow from the ground. 13 combos and two
+launcher follow-ups to land, practice only. Rules and numbers: [docs/STAGE3_STYLES.md](docs/STAGE3_STYLES.md) and
+[docs/STAGE4_COMBAT_DEPTH.md](docs/STAGE4_COMBAT_DEPTH.md).
 
 ## Run it
 
@@ -101,6 +103,7 @@ server's IP address (Atlas → Network Access).
 | I         | RT                | Heavy kick (roundhouse)         |
 | L         | RB                | Special (costs energy)          |
 | Space     | LB                | Guard (hold) · **tap just before a hit lands = parry** |
+| F         | X + B together    | Throw a close opponent · **pressed when grabbed = escape** |
 | Q / E     | D-pad up / LT     | Previous / next martial art (Style Lab only) |
 | Shift     | L3                | Dash (holding forward; keep holding to run) · Evade (holding back or no direction) |
 | ESC       | Menu              | Pause (Q or View from pause = quit to menu) |
@@ -122,6 +125,9 @@ tapping Shift five times opens Sticky Keys and a web page can't stop that: use d
 - Jump in with `U`, land, then start a combo.
 - End a combo with `L`: jab, straight, front kick, low kick or heavy can cancel into the special on hit
   (`J, J, K, L` is the longest route — 4 hits).
+- In the air, a `J` that hits can go straight into `U`.
+
+From its 4th hit on, a combo does less and less damage, and one combo stops at 50 (upgrades and counter hits add to that).
 
 **Heavies (K)** — slow, high-damage strikes, unsafe if blocked (−12, punishable), so
 use them to finish a confirmed combo or to punish:
@@ -144,6 +150,9 @@ damage, +12 energy, and the attacker is staggered for 28 frames — free time fo
 Fireballs can be parried too. Mashing doesn't work: a new parry window can only open 24 frames
 after the last one. **Counter hits** — hitting an opponent during their attack startup, a parry
 stagger or an evade's recovery deals 25% more damage with extra hitstun (shown as COUNTER).
+
+**Throws** — `F` next to an opponent beats guarding: 12 damage and a knockdown. It loses to a faster strike, and anyone
+jumping or evading is safe. A miss leaves you open for half a second. Grabbed? Press `F` within 8 frames to break free.
 
 **Energy & specials** — the meter under your health bar fills when your attacks land
 (a little when you block, and more when you parry). Each segment pays for one special (50 of 100):
@@ -184,7 +193,7 @@ stagger or an evade's recovery deals 25% more damage with extra hitstun (shown a
   sparks (fire / shadow slash), intro and victory auras, cinematic KO zoom.
 - **Camera.** The fight camera zooms in and tracks the fighters; the HUD is drawn by a
   separate unzoomed camera.
-- **Audio.** Five original music tracks, a theme for each fighter's special and 38 sound effects, all generated in code with Web Audio
+- **Audio.** Five original music tracks, a theme for each fighter's special and 42 sound effects, all generated in code with Web Audio
   (no audio files). Master, music and effects volume in **SOUND** on the main menu and on the pause
   screen. See [docs/AUDIO_SYSTEM.md](docs/AUDIO_SYSTEM.md).
 - Swapping in hand-drawn sprite sheets later only touches `render/` — combat code and
@@ -221,7 +230,8 @@ src/
 ├── combat/
 │   ├── moves.ts             Frame data, chain routes, energy gains, specials
 │   ├── styles.ts, styleMoves.ts  The three martial arts: rules, traits and frame data
-│   ├── CombatManager.ts     Hit detection, blocking, combos, projectiles, body separation
+│   ├── throwRules.ts        Throw, launch and air-combo numbers
+│   ├── CombatManager.ts     Hit detection, blocking, throws, combos, projectiles, body separation
 │   ├── EnergyManager.ts     Energy rules: earning, spending, refusing specials
 │   ├── Projectile.ts        Flying attacks (Fireball)
 │   └── types.ts             Box, FighterInput, overlap helpers
@@ -252,6 +262,8 @@ tests/
 ├── combat.test.ts           Chains, no-infinite checks, heavies, parry, dash / run / evade
 ├── controls.test.ts         Crouch, low kick, key and controller layouts, unchanged frame data
 ├── styles.test.ts           Style switching, the 13 combos, traits, damage scaling
+├── depth.test.ts            Throws and escapes, launchers, air combos, scaling, the CPU's throws
+├── gate.test.ts             Searches for infinites and combos over 50 damage; keeps Hard Kaen vs Hard Yoru even
 └── ai.test.ts               Seeded CPU-vs-CPU rounds: stability, difficulty ordering, move usage
 ```
 
@@ -274,6 +286,7 @@ set `CHROME_PATH` to use another Chromium). It starts its own dev server and che
 - **controls** — crouch, low and heavy kick, double-tap, remapping across a reload, and a simulated controller
   from the menu to the fight and back.
 - **lab** — the Style Lab: switching, a combo through all three styles, trials, nothing leaking into normal fights.
+- **depth** — throws, escapes, launchers and air combos, played with real keys.
 - **specials** — energy costs and refusal, energy gains, Fireball (single hit, block, jump,
   cleanup, special cancel, punishable) and Shadow Dash (hit, block, travel distance).
 - **stability** — seven matches in a row without leaking listeners, projectiles, objects or

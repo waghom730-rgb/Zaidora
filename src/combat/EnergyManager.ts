@@ -1,5 +1,6 @@
 import type { Fighter } from '../entities/Fighter';
-import type { HitEvent } from './CombatManager';
+import type { HitEvent, ThrowEvent } from './CombatManager';
+import { THROW } from './throwRules';
 
 /** All energy tuning in one place. Per-move gains live in moves.ts (energyGain). */
 export const ENERGY_RULES = {
@@ -45,6 +46,10 @@ export class EnergyManager {
   /** Energy earned, scaled by the fighter's Focus upgrade. */
   private earn(f: Fighter, amount: number): void {
     this.add(f, amount * f.mods.energyGainMult);
+  }
+
+  onThrow(t: ThrowEvent): void {
+    if (t.kind === 'slam') this.earn(t.attacker, THROW.energyGain);
   }
 
   onHit(h: HitEvent): void {

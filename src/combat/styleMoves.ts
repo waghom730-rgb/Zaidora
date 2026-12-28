@@ -135,6 +135,7 @@ export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
     knockdown: true,
     heavy: true,
     energyGain: 9,
+    launch: 'counter',
   },
   kaDragon: {
     ...base,
@@ -219,6 +220,7 @@ export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
     heavy: true,
     energyGain: 9,
     specialCancel: true,
+    launch: 'down',
   },
   caCompass: {
     ...base,
@@ -342,6 +344,7 @@ export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
     heavy: true,
     energyGain: 9,
     specialCancel: true,
+    launch: 'down',
   },
   klLeap: {
     ...base,

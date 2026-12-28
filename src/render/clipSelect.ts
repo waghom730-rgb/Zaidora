@@ -60,6 +60,12 @@ export function selectClip(f: Fighter, A: AnimSet, travel: Travel): ClipChoice {
       return { key: 'crouch', clip: A.crouch, blend: 4 };
     case 'switch':
       return { key: 'switch', clip: A.switch, blend: 3 };
+    case 'throw':
+      return f.holding ? { key: 'throwHold', clip: A.throwHold, blend: 2 } : { key: 'throw', clip: A.throw, blend: 2 };
+    case 'thrown':
+      return { key: 'thrown', clip: A.thrown, blend: 3 };
+    case 'throwBreak':
+      return { key: 'throwBreak', clip: A.blockstun, blend: 1 };
     case 'block':
       return { key: 'block', clip: A.block, blend: 3 };
     case 'blockstun':
@@ -70,6 +76,8 @@ export function selectClip(f: Fighter, A: AnimSet, travel: Travel): ClipChoice {
         clip: f.lastHitHeavy ? A.hitHeavy : f.lastHitHigh ? A.hitHigh : A.hitBody,
         blend: 0,
       };
+    case 'launched':
+      return { key: `launched${f.hitSerial}`, clip: A.launched, blend: 1 };
     case 'knockdown':
       return { key: 'knockdown', clip: A.knockdown, blend: 1 };
     case 'down':
@@ -115,7 +123,7 @@ const GAIT: [PlantMode, PlantMode] = ['gait', 'gait'];
 
 /**
  * Foot planting per state: [front, back] (see PlantMode). Pushback states (hitstun, blockstun,
- * parried), dashes, skids, the hop of a style switch, the air and lying on the floor leave the feet to the animation.
+ * parried, a broken throw), being held, dashes, skids, the hop of a style switch, the air and lying on the floor leave the feet to the animation.
  */
 export function plantModes(f: Fighter, pose: Pose, grounded: boolean): [PlantMode, PlantMode] {
   if (!grounded || pose.lying > 0.05 || Math.abs(pose.rootRot % 360) > 1) return FREE;
@@ -129,6 +137,7 @@ export function plantModes(f: Fighter, pose: Pose, grounded: boolean): [PlantMod
     case 'parry':
     case 'prejump':
     case 'getup':
+    case 'throw':
       return STEP;
     case 'land':
       return f.vx !== 0 ? FREE : STEP;

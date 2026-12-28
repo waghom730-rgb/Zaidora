@@ -3,8 +3,7 @@
 **Covers:** the new controls, style switching, throws, launchers, damage scaling, the first ultimate, Kai's hand-drawn
 art, and "The First Duel" (Japan exploration, the Karate master, The Gatekeeper).
 **Status, 2026-12-28:** stage 1 is in `main` except the laptop speed test. Stage 2 is in `main`.
-Stage 3 is built on `feature/style-switch` and waits for its play test. Everything from stage 4 on is still a
-specification.
+Stage 3 is in `main`; its five-person play test is still open. Stage 4 is in `main`. Everything from stage 5 on is still a specification.
 **Based on:** branch `feature/guard-break` at `21b7892`.
 **Parent document:** [ZAIKORA_Game_Design_Bible.md](ZAIKORA_Game_Design_Bible.md) holds the story, the 30 masters
 and the long-term plan. For the systems listed above, this document is the more specific one.
@@ -255,6 +254,8 @@ These apply to every fighter, including Kaen and Yoru, from stage 4.
 - Round to the nearest whole number, minimum 1. Multiply with counter-hit and upgrade bonuses.
 - An ultimate used in a combo never scales below 50%.
 - The 14th hit always knocks down.
+- **Limit:** one combo without an ultimate does at most 50, before counter-hit and upgrade bonuses. Added in stage 4: several
+  heavies in the first three hits could reach 58.
 - **Arcade effect:** the longest grounded chain today is jab, straight, heavy, special. Its fourth hit loses about 2 damage.
 - Stage 3 needs scaling to judge switching, so build it then, active only in the Style Lab.
 
@@ -271,7 +272,7 @@ These apply to every fighter, including Kaen and Yoru, from stage 4.
 | Can't grab | Anyone in hitstun or blockstun or within 5 f after it, getting up, airborne, or on the floor |
 | Escape | Defender presses F within 8 f of the grab: both are pushed 60 px apart, no damage |
 
-A throw can't be parried, and it never starts or extends a combo.
+A throw can't be parried, and it never starts or extends a combo. Two throws at once cancel out.
 
 ### 5.3 Launchers and air combos
 
@@ -283,7 +284,7 @@ with the same frame data. Plain K keeps its ground hitstun, so the routes in 4.4
 |---|---|
 | New state | `launched`: airborne and can be hit. Today's `knockdown` is invulnerable, so it can't be reused |
 | Launch | Upward speed 15, sideways 2. Reaches about 118 px |
-| Follow-up jump | A launcher that hits can cancel into a jump |
+| Follow-ups | A launcher that hits can cancel into a jump, or into J, U or I on the ground |
 | Air chain | Air punch cancels into air kick on hit, once per jump |
 | Limit | 3 hits after the launch. The third, or any knockdown move, ends it |
 | Each air hit | Upward speed resets to 7, sideways to 2 |
@@ -296,7 +297,8 @@ with the same frame data. Plain K keeps its ground hitstun, so the routes in 4.4
 | Grounded heavy kick | 12 f late |
 | Lead punch, lead punch, heavy kick | 8 f late on each press |
 
-These were run with a stand-in launcher: 12 / 5 / 20, knockback 2.2. Repeat them with the real moves in stage 4. Style
+These were run with a stand-in launcher: 12 / 5 / 20, knockback 2.2. Results with the real moves are in
+[STAGE4_COMBAT_DEPTH.md](STAGE4_COMBAT_DEPTH.md): Kalaripayattu's ground string is J U I instead of J J I. Style
 switches are not allowed after a launch in this version.
 
 ### 5.4 Defence summary
@@ -309,7 +311,7 @@ switches are not allowed after a launch in this version.
 | Jump | Throws, fireballs, slow attacks | Anti-air kicks |
 | Throw | Blocking | Fast strikes, jumping |
 
-Document fix: the README lists heavies as "about −10" on block. The code gives −12.
+Heavies are −12 on block.
 
 ### 5.5 Energy
 
@@ -691,9 +693,11 @@ rethink the mechanic before building anything on top of it.
 
 ### Stage 4: throws, launchers, scaling (`feature/combat-depth`)
 
-- [ ] Throws and escapes, for players and the CPU.
-- [ ] Launchers, the air chain and the hit limit.
-- [ ] Scaling for every fighter.
+- [x] Throws and escapes, for players and the CPU.
+- [x] Launchers, the air chain and the hit limit.
+- [x] Scaling for every fighter.
+
+What was built and checked: [STAGE4_COMBAT_DEPTH.md](STAGE4_COMBAT_DEPTH.md).
 
 **Gate:** no infinite combo in a 10,000-sequence random search, and no route without the ultimate over 50 damage.
 Hard Kaen against Hard Yoru stays between 45–55 and 55–45 over 200 rounds.

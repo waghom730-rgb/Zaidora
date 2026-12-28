@@ -99,5 +99,7 @@ export const SWITCH = {
 const SCALE = [1, 1, 1, 0.8, 0.65, 0.55, 0.45, 0.4, 0.35] as const;
 /** Damage multiplier for the n-th hit of a combo. */
 export const comboScale = (hit: number): number => SCALE[Math.max(1, hit) - 1] ?? 0.3;
-/** With scaling on, this hit of a combo always knocks down. */
+/** This hit of a combo always knocks down. */
 export const COMBO_KNOCKDOWN_HIT = 14;
+/** The most one combo can do, before upgrades and counter-hit bonuses. Hits beyond it still land. */
+export const COMBO_DAMAGE_CAP = 50;

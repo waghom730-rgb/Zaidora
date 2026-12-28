@@ -204,6 +204,8 @@ export class FighterRig {
       case 'hitstun':
       case 'parried':
       case 'guardBroken':
+      case 'thrown':
+      case 'launched':
       case 'knockdown':
       case 'down':
       case 'ko':
@@ -211,6 +213,8 @@ export class FighterRig {
         return 'hurt';
       case 'parry':
         return 'shout';
+      case 'throw':
+        return f.holding ? 'shout' : 'normal';
       case 'getup':
         return this.clipTime < 8 ? 'hurt' : 'normal';
       case 'attack': {

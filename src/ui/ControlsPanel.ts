@@ -7,6 +7,7 @@ import {
   controls,
   defaultControls,
   keyName,
+  padLabel,
   padName,
   rebind,
   setControls,
@@ -18,7 +19,7 @@ import { textStyle } from './textStyles';
 
 const CX = GAME_WIDTH / 2;
 const ROWS = [...ACTIONS, 'buffer', 'doubleTap', 'reset'] as const;
-const ROW_H = 28;
+const ROW_H = 26.5;
 const TOP = 150;
 const COL: Record<Device, number> = { keys: CX + 60, pad: CX + 250 };
 const HINT = 'W/S choose    A/D keyboard or controller    ENTER change    ESC back';
@@ -71,7 +72,7 @@ export class ControlsPanel {
   open(): void {
     this.row = 0;
     this.device = firstPad() ? 'pad' : 'keys';
-    this.say('Controller names are Xbox ones. The left stick also moves and crouches.');
+    this.say('Xbox button names. The left stick also moves and crouches.');
     this.layer.setVisible(true);
     this.refresh();
   }
@@ -185,7 +186,7 @@ export class ControlsPanel {
         keys.setText(value).setColor(on ? '#ffd23f' : '#ffffff');
         return;
       }
-      for (const [d, cell, name] of [['keys', keys, keyName(s.keys[row])], ['pad', pad, padName(s.pad[row])]] as const) {
+      for (const [d, cell, name] of [['keys', keys, keyName(s.keys[row])], ['pad', pad, padLabel(s, row)]] as const) {
         const here = on && this.device === d;
         cell.setText(here && this.waiting ? '…' : here ? `[ ${name} ]` : `${name}`).setColor(here ? '#ffd23f' : '#d9d2ea');
       }

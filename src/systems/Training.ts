@@ -1,6 +1,7 @@
 // Training mode's rules: the practice dummy, the move-list trials and the frame readout.
 // No Phaser code, so all of it is tested headlessly.
-import type { HitEvent } from '../combat/CombatManager';
+import type { HitEvent, ThrowEvent } from '../combat/CombatManager';
+import { THROW } from '../combat/throwRules';
 import { MOVES, type MoveId } from '../combat/moves';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import type { Fighter } from '../entities/Fighter';
@@ -11,17 +12,18 @@ import { STYLE_ROUTES, routeKeys, routeMoves } from './styleRoutes';
 
 // ------------------------------------------------------------------ dummy
 
-export const DUMMY_MODES = ['stand', 'block', 'jump', 'attack', 'cpu'] as const;
+export const DUMMY_MODES = ['stand', 'block', 'jump', 'attack', 'throw', 'cpu'] as const;
 export type DummyMode = (typeof DUMMY_MODES)[number];
 export const DUMMY_LABEL: Record<DummyMode, string> = {
   stand: 'STANDS',
   block: 'BLOCKS',
   jump: 'JUMPS',
   attack: 'ATTACKS',
+  throw: 'THROWS',
   cpu: 'FIGHTS BACK',
 };
 
-/** Steps between the attacking dummy's punches: slow and steady, so parries can be practised. */
+/** Steps between the attacking (or throwing) dummy's tries: slow and steady, so defence can be practised. */
 const ATTACK_EVERY = 100;
 
 /** Input for the practice dummy ('cpu' is handled by the real AI, not here). */
@@ -33,6 +35,10 @@ export function dummyInput(mode: DummyMode, me: Fighter, op: Fighter, t: number)
     const dist = Math.abs(op.x - me.x);
     if (dist > 118) input[op.x > me.x ? 'right' : 'left'] = true;
     else if (t % ATTACK_EVERY === 0) input[(t / ATTACK_EVERY) % 2 ? 'heavy' : 'punch'] = true;
+  }
+  else if (mode === 'throw') {
+    if (Math.abs(op.x - me.x) > THROW.range - 8) input[op.x > me.x ? 'right' : 'left'] = true;
+    else if (t % ATTACK_EVERY === 0) input.throw = true;
   }
   return input;
 }
@@ -48,20 +54,31 @@ export interface Trial {
   /** The exact combo to land, first hit to last. */
   route?: readonly MoveId[];
   /** Or any single event. */
-  event?: 'parry' | 'counter' | 'guardBreak';
+  event?: 'parry' | 'counter' | 'guardBreak' | 'throw' | 'escape';
 }
 
 /** The trials for a fighter, showing the player's own keys. Ids are saved, so they never change. */
 export function trialsFor(def: FighterDef): Trial[] {
   // The Style Lab: the 13 combos, named by their number and the style they start in.
+  const throws: Trial[] = [
+    { id: 'throw', name: 'Throw', keys: `${keyFor('throw')}, up close`, event: 'throw' },
+    { id: 'escape', name: 'Escape a throw', keys: `${keyFor('throw')} when grabbed`, event: 'escape' },
+  ];
   if (def.styles) {
-    return STYLE_ROUTES.map((r, i) => ({
+    const combos = STYLE_ROUTES.map((r, i): Trial => ({
       id: `r${i + 1}`,
       name: `${i + 1}  ${STYLES[r.parts[0].style].short}`,
       keys: routeKeys(r),
       clear: `Combo ${i + 1} clear`,
       route: routeMoves(r),
     }));
+    const lift = `${keyFor('down')} + ${keyFor('heavy')}`;
+    return [
+      ...combos,
+      { id: 'air1', name: 'CAPOEIRA  Air combo', keys: `${lift}  ›  ${keyFor('up')}  ›  ${keysFor('punch', 'kick')}`, clear: 'Air combo', route: ['caArmada', 'airPunch', 'airKick'] },
+      { id: 'air2', name: 'KALARI  Launch and follow', keys: `${lift}  ›  ${keysFor('punch', 'kick', 'heavyKick')}`, clear: 'Launch and follow', route: ['klLunge', 'klPalm', 'klHigh', 'klLeap'] },
+      ...throws,
+    ];
   }
   const heavy = MOVES[def.heavy].name;
   return [
@@ -78,6 +95,7 @@ export function trialsFor(def: FighterDef): Trial[] {
     { id: 'break', name: 'Break a guard', keys: 'hit a blocker', event: 'guardBreak' },
     { id: 'parry', name: 'Parry', keys: `tap ${keyFor('block')} on impact`, event: 'parry' },
     { id: 'counter', name: 'Counter hit', keys: 'hit an attacker', event: 'counter' },
+    ...throws,
   ];
 }
 
@@ -111,7 +129,18 @@ export class TrialTracker {
       if (h.blocked) this.chain = [];
       else this.chain = h.combo > 1 ? [...this.chain, h.move.id] : [h.move.id];
     }
-    const landed = mine && !h.blocked ? this.chain.join() : '';
+    return this.finish(mine && !h.blocked ? this.chain.join() : '', events);
+  }
+
+  /** Feed every throw event. */
+  onThrow(t: ThrowEvent): Trial[] {
+    const mine = t.attacker === this.player;
+    if (mine) this.chain = [];
+    if (mine && t.kind === 'slam') return this.finish('', new Set(['throw']));
+    return !mine && t.kind === 'escape' ? this.finish('', new Set(['escape'])) : [];
+  }
+
+  private finish(landed: string, events: ReadonlySet<string>): Trial[] {
     const fresh = this.trials.filter((t) => !this.done.has(t.id) && (t.route ? t.route.join() === landed : !!t.event && events.has(t.event)));
     for (const t of fresh) this.done.add(t.id);
     return fresh;
@@ -155,7 +184,7 @@ export interface Readout {
   move: string;
   startup: number;
   damage: number;
-  result: 'hit' | 'blocked' | 'parried' | 'guard break';
+  result: 'hit' | 'blocked' | 'parried' | 'guard break' | 'escaped';
   /** Steps the player can act before the dummy (negative = the dummy acts first); null until known, or for knockdowns. */
   advantage: number | null;
 }
@@ -185,10 +214,16 @@ export class FrameMeter {
     this.freeMe = this.freeOp = -1;
   }
 
+  onThrow(t: ThrowEvent): void {
+    if (t.attacker !== this.me || t.kind === 'grab') return;
+    this.last = { move: 'Throw', startup: THROW.startup, damage: t.damage, result: t.kind === 'slam' ? 'hit' : 'escaped', advantage: null };
+    this.t = 91; // a knockdown or an even reset: nobody is ahead
+  }
+
   /** Call once per simulated step, after hits are resolved. */
   step(): void {
     if (!this.last || this.last.advantage !== null || ++this.t > 90) return;
-    if (this.op.state === 'knockdown') {
+    if (this.op.state === 'knockdown' || this.op.state === 'launched') {
       this.t = 91; // a knockdown resets the exchange
       return;
     }

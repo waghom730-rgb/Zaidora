@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import type { FighterInput } from '../combat/types';
 import { ACTIONS, controls, type Action, type ControlSettings } from './bindings';
-import { DoubleTap, firstPad, readPad } from './gamepad';
+import { DoubleTap, ThrowChord, firstPad, readPad } from './gamepad';
 
 /** Actions that are presses (true for one step) rather than held state. */
-const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'heavyKick', 'special', 'dash', 'stylePrev', 'styleNext'] as const satisfies readonly Action[];
+const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'heavyKick', 'special', 'throw', 'dash', 'stylePrev', 'styleNext'] as const satisfies readonly Action[];
 type PressAction = (typeof PRESS_ACTIONS)[number];
 const DIRECTIONS = ['left', 'right'] as const;
 
@@ -18,10 +18,13 @@ export class InputManager {
   private readonly pressed = new Set<PressAction>();
   private readonly handlers: Array<{ key: Phaser.Input.Keyboard.Key; fn: () => void }> = [];
   private readonly tapper = new DoubleTap();
+  private readonly chord = new ThrowChord();
   /** Direction taps since the last step, in order. */
   private taps: Array<(typeof DIRECTIONS)[number]> = [];
   private padBefore: Record<Action, boolean> | null = null;
   private step = 0;
+  /** Down was held when an attack key went down. A slow frame may only look after both are released. */
+  private lowPress = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -38,7 +41,12 @@ export class InputManager {
         this.handlers.push({ key, fn });
       }
     };
-    for (const a of PRESS_ACTIONS) on(a, () => this.pressed.add(a));
+    for (const a of PRESS_ACTIONS) {
+      on(a, () => {
+        this.pressed.add(a);
+        this.lowPress ||= this.keys.down.some((k) => k.isDown);
+      });
+    }
     for (const d of DIRECTIONS) on(d, () => this.taps.push(d));
   }
 
@@ -49,7 +57,13 @@ export class InputManager {
     if (now) {
       // The first look at a controller only records what is held, so nothing fires by itself.
       const before = this.padBefore ?? now;
-      for (const a of PRESS_ACTIONS) if (now[a] && !before[a]) this.pressed.add(a);
+      const fresh = new Set(PRESS_ACTIONS.filter((a) => now[a] && !before[a]));
+      if (this.chord.press(fresh.has('punch'), fresh.has('kick'), this.step)) {
+        fresh.delete('punch');
+        fresh.delete('kick');
+        fresh.add('throw');
+      }
+      for (const a of fresh) this.pressed.add(a);
       for (const d of DIRECTIONS) if (now[d] && !before[d]) this.taps.push(d);
     }
     this.padBefore = now;
@@ -60,18 +74,20 @@ export class InputManager {
       left: held('left'),
       right: held('right'),
       up: held('up'),
-      down: held('down'),
+      down: held('down') || this.lowPress,
       block: held('block'),
       punch: this.pressed.has('punch'),
       kick: this.pressed.has('kick'),
       heavy: this.pressed.has('heavy'),
       heavyKick: this.pressed.has('heavyKick'),
       special: this.pressed.has('special'),
+      throw: this.pressed.has('throw'),
       dash: this.pressed.has('dash'),
       stylePrev: this.pressed.has('stylePrev'),
       styleNext: this.pressed.has('styleNext'),
     };
     this.pressed.clear();
+    this.lowPress = false;
     this.taps = [];
     return input;
   }
@@ -79,8 +95,10 @@ export class InputManager {
   /** Forgets presses made so far (new round, pause). A controller button still held won't count as new. */
   clear(): void {
     this.pressed.clear();
+    this.lowPress = false;
     this.taps = [];
     this.tapper.clear();
+    this.chord.clear();
     this.padBefore = null;
   }
 

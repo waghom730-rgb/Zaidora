@@ -316,7 +316,7 @@ describe('combo scaling', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 25].map(comboScale)).toEqual([1, 1, 1, 0.8, 0.65, 0.55, 0.45, 0.4, 0.35, 0.3, 0.3]);
   });
 
-  it('is off for normal fights: the fourth hit of a chain does its full damage', () => {
+  it('counts in every fight: the fourth hit of a chain does 80%', () => {
     const sim = new Sim('kaen', 'yoru');
     sim.energy.add(sim.a, 100);
     const chain: AttackButton[] = ['punch', 'punch', 'heavy', 'special'];
@@ -328,7 +328,7 @@ describe('combo scaling', () => {
       serial = sim.a.moveSerial;
       return input({ [chain[i++]]: true });
     });
-    expect(sim.hits.map((h) => h.damage)).toEqual([5, 8, 14, 10]);
+    expect(sim.hits.map((h) => h.damage)).toEqual([5, 8, 14, 8]);
   });
 
   it('the 14th hit knocks down', () => {

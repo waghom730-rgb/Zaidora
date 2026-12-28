@@ -104,7 +104,7 @@ warning, and the generated version plays instead.
 **Special-move themes** (added 2026-12-28): *Burning Fist* (Kaen) and *Unseen Blade* (Yoru), two bars
 each over the battle theme, which drops underneath. See [SMART_CPU.md](SMART_CPU.md).
 
-### Effects: 38 sounds
+### Effects: 42 sounds
 
 | Group | Sounds | When |
 |---|---|---|
@@ -114,6 +114,7 @@ each over the battle theme, which drops underneath. See [SMART_CPU.md](SMART_CPU
 | Specials | fireball launch, fireball impact, Shadow Dash, power-up | special start, projectile spawn, projectile hit |
 | Bodies | step, jump, land, knockdown, get-up, hit reaction (Kaen, Yoru) | fighter events; get-up is a new one-line event in `Fighter.ts` (sound only) |
 | Styles | switch to Karate (wood block), Capoeira (berimbau-like twang), Kalaripayattu (low hand drum) | the `switch` event, Style Lab only |
+| Throws and launches | grab (cloth snap), slam (body thud), escape (short slap), launch (rising whoosh over the hit) | throw events; a hit that launches |
 | Match | VS slam, round call, 3-2-1, FIGHT!, round won, round lost, time up, K.O., READY | round flow, on exact frames |
 | Menus | move, confirm, back, denied | menu cursor, confirm, Escape, not enough energy / can't buy |
 

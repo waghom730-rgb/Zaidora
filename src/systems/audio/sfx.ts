@@ -33,6 +33,10 @@ export type Sfx =
   | 'switchKarate'
   | 'switchCapoeira'
   | 'switchKalari'
+  | 'throwGrab'
+  | 'throwSlam'
+  | 'throwEscape'
+  | 'launch'
   | 'denied'
   | 'ko'
   // Match flow
@@ -370,6 +374,55 @@ export const SFX: Record<Sfx, SfxSpec> = {
       tone(c, o, t, { f0: 150, f1: 78, dur: 0.32, vol: 1 });
       tone(c, o, t, { type: 'triangle', f0: 236, f1: 170, dur: 0.12, vol: 0.3 });
       noise(c, o, t, { filter: 'lowpass', f0: 900, f1: 300, dur: 0.05, vol: 0.5 });
+    },
+    { max: 2 },
+  ),
+  // ---------------------------------------------------------------- throws and launches
+  // Cloth snapping tight.
+  throwGrab: spec(
+    'game',
+    0.26,
+    0.6,
+    (c, o, t) => {
+      noise(c, o, t, { filter: 'bandpass', f0: 1400, f1: 3400, q: 1, dur: 0.07, vol: 0.5, attack: 0.02 });
+      noise(c, o, t + 0.06, { filter: 'highpass', f0: 2600, dur: 0.05, vol: 0.7, offset: 0.4 });
+      tone(c, o, t + 0.05, { f0: 180, f1: 90, dur: 0.12, vol: 0.45 });
+    },
+    { max: 1 },
+  ),
+  // A whole body thrown down: deeper and longer than a heavy hit.
+  throwSlam: spec(
+    'game',
+    0.6,
+    0.92,
+    (c, o, t) => {
+      tone(c, o, t, { f0: 120, f1: 34, dur: 0.42, vol: 1 });
+      noise(c, o, t, { filter: 'lowpass', f0: 1800, f1: 120, dur: 0.3, vol: 0.8 });
+      noise(c, o, t + 0.02, { filter: 'bandpass', f0: 520, f1: 240, q: 1.4, dur: 0.3, vol: 0.4, offset: 0.6 });
+    },
+    { max: 1 },
+  ),
+  // One short, dry slap.
+  throwEscape: spec(
+    'game',
+    0.24,
+    0.7,
+    (c, o, t) => {
+      noise(c, o, t, { filter: 'bandpass', f0: 2400, f1: 1200, q: 0.8, dur: 0.06, vol: 0.9 });
+      tone(c, o, t, { type: 'triangle', f0: 520, f1: 260, dur: 0.09, vol: 0.4 });
+      noise(c, o, t + 0.05, { filter: 'highpass', f0: 3000, dur: 0.08, vol: 0.2, offset: 0.7 });
+    },
+    { max: 1 },
+  ),
+  // The hit itself plays as usual; this rises away over it.
+  launch: spec(
+    'game',
+    0.55,
+    0.62,
+    (c, o, t) => {
+      noise(c, o, t, { filter: 'bandpass', f0: 380, f1: 3200, q: 1.3, dur: 0.42, vol: 0.6, attack: 0.05 });
+      tone(c, o, t, { f0: 130, f1: 420, dur: 0.34, vol: 0.3, attack: 0.02 });
+      tone(c, o, t, { f0: 90, f1: 45, dur: 0.2, vol: 0.7 });
     },
     { max: 2 },
   ),
