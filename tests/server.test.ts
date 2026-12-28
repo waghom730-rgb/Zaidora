@@ -137,6 +137,21 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect((await call('GET', '/api/me', undefined, token)).body.save.story).toEqual({ step: 'duel' });
   });
 
+  it('keeps the road: in order, paid once, only when signed in, and back after a new login', async () => {
+    expect((await call('POST', '/api/road/clear', { id: 'japan' })).status).toBe(401);
+    expect((await call('POST', '/api/road/clear', { id: 'gatekeeper' }, token)).status).toBe(400);
+    expect((await call('POST', '/api/road/clear', { id: { $gt: '' } }, token)).status).toBe(400);
+    const first = await call('POST', '/api/road/clear', { id: 'japan' }, token);
+    expect(first.body.rewards).toMatchObject({ coins: 40, xp: 60 });
+    const again = await call('POST', '/api/road/clear', { id: 'japan' }, token);
+    expect(again.body.rewards).toMatchObject({ coins: 0, xp: 0 });
+    expect(again.body.save.coins).toBe(first.body.save.coins);
+    expect((await call('POST', '/api/road/ending', { ending: 'share' }, token)).status).toBe(400);
+    expect((await call('POST', '/api/road/ending', { ending: 'share' })).status).toBe(401);
+    const login = await call('POST', '/api/login', { username: 'Tester_1', password: 'hunter22' });
+    expect(login.body.save.campaign).toEqual({ cleared: ['japan'], ending: null });
+  });
+
   it('two simultaneous saves both land (no lost updates)', async () => {
     const before = (await call('GET', '/api/me', undefined, token)).body.save.stats.matches;
     await Promise.all([call('POST', '/api/matches', win(), token), call('POST', '/api/matches', win(), token)]);

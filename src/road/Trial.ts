@@ -1,0 +1,370 @@
+// The rules of one fight on the road, and a commander's phases. Pure: FightScene steps it and shows what it reports.
+import { MOVES, type MoveData } from '../combat/moves';
+import type { StyleId } from '../combat/styles';
+import type { HitEvent, ThrowEvent } from '../combat/CombatManager';
+import type { FighterInput } from '../combat/types';
+import { STAGE_LEFT, STAGE_RIGHT } from '../config';
+import type { Fighter } from '../entities/Fighter';
+import type { Foe, Phase, Rule, RuleId } from './types';
+
+/** Steps both fighters stand apart while a commander changes phase, and the health Kai gets back. */
+export const PHASE_BREAK = 90;
+export const PHASE_HEAL = 15;
+/** The ground glows for this long before it strikes. */
+export const PULSE_WARNING = 60;
+const WARD_HITS = 3;
+/** The attack that does nothing: the third in a row. */
+const SEEN_AT = 3;
+const MEND_AFTER = 240;
+const MEND_EVERY = 20;
+/** Out of this range the ghost fades. */
+const GHOST_RANGE = 250;
+/**
+ * Everyone on the road punishes someone who only attacks: after this many attacks thrown while they were free to
+ * act, with no breath or guard between them, they parry the next and strike back. Combos that land never count.
+ */
+const RUSH_BREATH = 30;
+/** Attacks without a breath, landed or not, after which a combo is a flurry: they then expect more of the same for a while, and guard it. A throw goes through. */
+const FLURRY = 6;
+const WARY_FOR = 50;
+const WARY_RANGE = 170;
+export const TIME_LIMIT = { master: 99, boss: 150 } as const;
+
+/** The shock in the ground. It can be jumped, or guarded. */
+const QUAKE: MoveData = { ...MOVES.lowKick, name: 'Shock', hitstun: 22, blockstun: 12, guardDamage: 12, knockback: 3, blockPush: 2 };
+
+export type TrialEvent =
+  | { k: 'phase'; phase: Phase; index: number }
+  | { k: 'glow' }
+  | { k: 'quake'; hit: 'hit' | 'block' | 'miss' }
+  | { k: 'gate'; closed: boolean }
+  | { k: 'opened' }
+  | { k: 'closed' }
+  | { k: 'ward'; style: StyleId | null }
+  | { k: 'seen' }
+  | { k: 'rage' }
+  | { k: 'wind'; dir: 1 | -1 }
+  | { k: 'rushed' };
+
+export class Trial {
+  readonly events: TrialEvent[] = [];
+  index = 0;
+  /** Steps left of the break between two phases. */
+  pause = 0;
+  /** The martial art the ward has closed to. */
+  warded: StyleId | null = null;
+  /** The martial art that has been sealed for this phase. */
+  sealed: StyleId | null = null;
+  /** The stance only a throw can open. */
+  gateClosed = false;
+  /** Steps a fortress stays open. */
+  open = 0;
+  raging = false;
+  windDir: 1 | -1 = 1;
+  /** Steps until the ground strikes, while it glows. */
+  glow = 0;
+  /** How visible the opponent is. */
+  visible = 1;
+
+  private rules = new Map<RuleId, Rule>();
+  private clock = 0;
+  private gateTimer = 0;
+  private quiet = 0;
+  private streak: { style: StyleId | null; hits: number } = { style: null, hits: 0 };
+  private repeat: { move: string; hits: number } = { move: '', hits: 0 };
+  private readonly landed = new Map<StyleId, number>();
+  private shifting = false;
+  private readonly strength: number;
+  private rush = 0;
+  private breath = 0;
+  private run = 0;
+  private seenMove = 0;
+  /** Has just raised a guard against a rush. */
+  private turned = false;
+  /** Steps left of expecting the next attack. */
+  private wary = 0;
+  private wasHurt = false;
+
+  constructor(
+    private readonly kai: Fighter,
+    private readonly him: Fighter,
+    readonly foe: Foe,
+    private readonly addEnergy: (f: Fighter, amount: number) => void,
+    /** Attacks in a rush that are let through. */
+    private readonly patience = 3,
+    /** Chance of guarding against more of the same after a combo. */
+    private readonly caution = 0.5,
+  ) {
+    this.strength = him.mods.damageMult;
+    him.damageRule = (d, move, from) => this.taken(d, move, from);
+    kai.damageRule = (d, move) => this.given(d, move);
+    him.armourRule = (move) => this.shrugs(move);
+    this.begin(0);
+  }
+
+  get phase(): Phase | null {
+    return this.foe.phases?.[this.index] ?? null;
+  }
+  get active(): readonly Rule[] {
+    return [...this.rules.values()];
+  }
+  get seconds(): number {
+    const h = this.foe.rules.find((r) => r.k === 'hourglass');
+    return h?.k === 'hourglass' ? h.seconds : this.foe.phases ? TIME_LIMIT.boss : TIME_LIMIT.master;
+  }
+  /** Running out of time is always a loss when that is the rule. */
+  get mustBeatClock(): boolean {
+    return this.foe.rules.some((r) => r.k === 'hourglass');
+  }
+  get fortified(): boolean {
+    return this.rules.has('fortress') && this.open <= 0;
+  }
+  /** The next attack in this rush will be parried. */
+  get rushing(): boolean {
+    return this.rush >= this.patience;
+  }
+  private rule<K extends RuleId>(k: K): Extract<Rule, { k: K }> | undefined {
+    return this.rules.get(k) as Extract<Rule, { k: K }> | undefined;
+  }
+
+  private begin(index: number): void {
+    this.index = index;
+    const phase = this.foe.phases?.[index];
+    this.rules = new Map([...this.foe.rules, ...(phase?.rules ?? [])].map((r) => [r.k, r]));
+    this.clock = 0;
+    this.glow = 0;
+    this.gateTimer = 0;
+    this.gateClosed = false;
+    this.open = 0;
+    this.quiet = 0;
+    this.warded = null;
+    this.streak = { style: null, hits: 0 };
+    this.repeat = { move: '', hits: 0 };
+    this.sealed = this.rules.has('seal') ? this.favourite() : null;
+    this.raging = false;
+    this.him.mods.damageMult = this.strength;
+    this.him.mods.counterDamageMult = this.rule('punish')?.damage ?? 1;
+    this.him.mods.energyGainMult = this.rule('charged')?.rate ?? 1;
+  }
+
+  /** The art Kai has landed the most hits with, or the one he is using. */
+  private favourite(): StyleId | null {
+    let best: StyleId | null = this.kai.style?.id ?? null;
+    let most = 0;
+    for (const [id, n] of this.landed) if (n > most) [best, most] = [id, n];
+    return best;
+  }
+
+  /** The health this phase ends at. */
+  private get floor(): number {
+    const next = this.foe.phases?.[this.index + 1];
+    return next ? Math.ceil(this.him.mods.maxHp * next.at) : 0;
+  }
+
+  // ---------------------------------------------------------------- damage
+
+  private taken(damage: number, move: MoveData | null, from: Fighter): number {
+    if (this.pause > 0) return 0;
+    this.quiet = 0;
+    const style = from.style?.id ?? null;
+    let k = 1;
+    if (!move) {
+      if (this.gateClosed) {
+        k = 1.5;
+        this.openGate();
+      }
+      if (this.rules.has('fortress')) this.breakOpen();
+    } else {
+      if (this.gateClosed) return 0;
+      if (style) this.landed.set(style, (this.landed.get(style) ?? 0) + 1);
+      if (this.rules.has('ward')) k *= this.ward(style);
+      if (this.rules.has('seen')) k *= this.repeated(move);
+      if (this.sealed && style === this.sealed) k *= 0.2;
+      if (this.fortified) k *= 0.25;
+    }
+    let dealt = k === 0 ? 0 : Math.max(1, Math.round(damage * k));
+    const { floor } = this;
+    if (floor > 0 && this.him.hp - dealt <= floor) {
+      dealt = this.him.hp - floor;
+      this.nextPhase();
+    }
+    return dealt;
+  }
+
+  private given(damage: number, move: MoveData | null): number {
+    if (this.pause > 0) return 0;
+    if (!move) return Math.round(damage * (this.rule('grip')?.damage ?? 1));
+    const drain = this.rule('drain');
+    if (drain) this.addEnergy(this.kai, -drain.amount);
+    return damage;
+  }
+
+  private shrugs(move: MoveData): boolean {
+    return this.gateClosed || (this.rules.has('armour') && !move.heavy && !move.special && !move.knockdown);
+  }
+
+  private ward(style: StyleId | null): number {
+    if (this.warded && style === this.warded) return 0.5;
+    if (this.warded) {
+      this.warded = null;
+      this.events.push({ k: 'ward', style: null });
+    }
+    this.streak = this.streak.style === style ? { style, hits: this.streak.hits + 1 } : { style, hits: 1 };
+    if (this.streak.hits >= WARD_HITS && style) {
+      this.warded = style;
+      this.streak = { style: null, hits: 0 };
+      this.events.push({ k: 'ward', style });
+    }
+    return 1;
+  }
+
+  private repeated(move: MoveData): number {
+    this.repeat = this.repeat.move === move.id ? { move: move.id, hits: this.repeat.hits + 1 } : { move: move.id, hits: 1 };
+    if (this.repeat.hits < SEEN_AT) return 1;
+    this.events.push({ k: 'seen' });
+    return 0;
+  }
+
+  private breakOpen(): void {
+    const f = this.rule('fortress');
+    if (!f) return;
+    if (this.open <= 0) this.events.push({ k: 'opened' });
+    this.open = f.open;
+  }
+
+  private openGate(): void {
+    this.gateClosed = false;
+    this.gateTimer = 0;
+    this.events.push({ k: 'gate', closed: false });
+  }
+
+  private nextPhase(): void {
+    this.begin(this.index + 1);
+    this.pause = PHASE_BREAK;
+    this.kai.hp = Math.min(this.kai.mods.maxHp, this.kai.hp + PHASE_HEAL);
+    this.events.push({ k: 'phase', phase: this.phase!, index: this.index });
+  }
+
+  onHit(h: HitEvent): void {
+    if (this.turned && h.parried && h.defender === this.him) this.events.push({ k: 'rushed' });
+    if ((h.defender === this.him && h.guardBreak) || (h.defender === this.kai && h.parried && !h.projectile)) this.breakOpen();
+  }
+  onThrow(_t: ThrowEvent): void {
+    this.quiet = 0;
+  }
+
+  // ---------------------------------------------------------------- every step
+
+  step(): void {
+    const { kai, him } = this;
+    if (this.pause > 0) {
+      this.pause--;
+      return;
+    }
+    this.clock++;
+    this.quiet++;
+    this.shifting = false;
+
+    const pulse = this.rule('pulse');
+    if (pulse) this.stepPulse(pulse.every, pulse.damage);
+
+    const gate = this.rule('gate');
+    if (gate) this.stepGate(gate.every, gate.hold);
+
+    if (this.open > 0 && --this.open === 0) this.events.push({ k: 'closed' });
+
+    const share = him.hp / him.mods.maxHp;
+    const rage = this.rule('rage');
+    if (rage && !this.raging && share <= rage.at) {
+      this.raging = true;
+      him.mods.damageMult = this.strength * rage.damage;
+      this.events.push({ k: 'rage' });
+    }
+
+    const ceiling = Math.floor(him.mods.maxHp * (this.phase?.at ?? 1));
+    if (this.rules.has('mend') && him.hp > 0 && this.quiet >= MEND_AFTER && this.clock % MEND_EVERY === 0) him.hp = Math.min(ceiling, him.hp + 1);
+
+    const charged = this.rule('charged');
+    if (charged) this.addEnergy(him, (charged.rate - 1) * 0.1);
+
+    const shift = this.rule('shift');
+    if (shift && this.clock % shift.every === 0) this.shifting = true;
+
+    const wind = this.rule('wind');
+    if (wind) {
+      if (this.clock % wind.every === 1) {
+        if (this.clock > 1) this.windDir = this.windDir === 1 ? -1 : 1;
+        this.events.push({ k: 'wind', dir: this.windDir });
+      }
+      if (kai.state !== 'thrown' && !kai.holding && !kai.cinematic) kai.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, kai.x + this.windDir * wind.force));
+    }
+
+    const hidden = this.rules.has('ghost') && Math.abs(kai.x - him.x) > GHOST_RANGE && him.state !== 'hitstun' && him.state !== 'knockdown';
+    this.visible += ((hidden ? 0.08 : 1) - this.visible) * 0.07;
+  }
+
+  private stepPulse(every: number, damage: number): void {
+    if (this.glow > 0) {
+      if (--this.glow > 0) return;
+      const { kai } = this;
+      let hit: 'hit' | 'block' | 'miss' = 'miss';
+      if (kai.grounded && !kai.invulnerable && !kai.cinematic && kai.state !== 'hitstun') {
+        const r = kai.receiveHit({ ...QUAKE, damage }, this.him);
+        hit = r.kind === 'hit' ? 'hit' : 'block';
+      }
+      this.events.push({ k: 'quake', hit });
+    } else if (this.clock % every === 0) {
+      this.glow = PULSE_WARNING;
+      this.events.push({ k: 'glow' });
+    }
+  }
+
+  private stepGate(every: number, hold: number): void {
+    this.gateTimer++;
+    if (this.gateClosed) {
+      this.him.guard = Math.max(this.him.guard, 100);
+      if (this.gateTimer >= hold) this.openGate();
+    } else if (this.gateTimer >= every && this.him.isActionable()) {
+      this.gateClosed = true;
+      this.gateTimer = 0;
+      this.events.push({ k: 'gate', closed: true });
+    }
+  }
+
+  /** What the rules make of the CPU's input. */
+  steer(input: FighterInput): FighterInput {
+    if (this.gateClosed) {
+      return { ...input, block: true, left: false, right: false, up: false, down: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, throw: false, dash: false };
+    }
+    const hurt = this.him.state === 'hitstun' || this.him.state === 'down' || this.him.state === 'getup';
+    if (this.wasHurt && !hurt) this.wary = this.run >= FLURRY && Math.random() < this.caution ? WARY_FOR : 0;
+    else if (this.wary > 0) this.wary--;
+    this.wasHurt = hurt;
+    const answer = this.answerRush() ?? (this.wary > 0 && this.kai.state === 'attack' && Math.abs(this.kai.x - this.him.x) < WARY_RANGE ? { block: true } : null);
+    if (answer) return { ...input, left: false, right: false, up: false, down: false, punch: false, kick: false, heavyKick: false, special: false, throw: false, dash: false, heavy: false, block: false, ...answer };
+    return this.shifting ? { ...input, styleNext: true } : input;
+  }
+
+  /** The guard goes up just as the attack arrives, then the answer follows. Null leaves the CPU to fight as it likes. */
+  private answerRush(): Partial<FighterInput> | null {
+    const { kai, him } = this;
+    const m = kai.state === 'attack' ? kai.move : null;
+    if (this.turned && kai.state === 'parried') {
+      // Being parried is not a breath: the next careless attack is turned aside as well.
+      this.rush = this.patience;
+      this.turned = him.state !== 'attack';
+      return this.turned ? { heavy: true } : null;
+    }
+    this.turned = false;
+    this.breath = m || !kai.isActionable() ? 0 : this.breath + 1;
+    if (this.breath >= RUSH_BREATH || kai.state === 'block') this.rush = this.run = 0;
+    if (m && kai.moveSerial !== this.seenMove) {
+      this.run++;
+      if (him.isActionable() || him.state === 'blockstun') this.rush++;
+    }
+    if (m) this.seenMove = kai.moveSerial;
+    if (this.rush <= this.patience || !m || m.ultimate || !him.isActionable() || kai.moveFrame >= m.startup) return null;
+    this.turned = kai.moveFrame >= m.startup - 3;
+    return { block: this.turned };
+  }
+}

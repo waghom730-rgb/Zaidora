@@ -330,4 +330,4 @@ Run one suite with e.g. `npm run test:browser -- specials`, or point at a runnin
 4. **Enemy intelligence** — ~~reaction jitter, evades, dash-ins, heavy punishes, fireball
    parries, spacing, reading the player's patterns~~ ✅ (see [docs/SMART_CPU.md](docs/SMART_CPU.md))
 5. **Complete game** — ~~character select~~ ✅, ~~VS screen, countdown, HUD portraits~~ ✅, ~~character art & animation~~ ✅, ~~three arenas, training mode, achievements,
-   music and sound, progression~~ ✅ (see [docs/PHASE2_CONTENT.md](docs/PHASE2_CONTENT.md)), more fighters, story mode
+   music and sound, progression~~ ✅ (see [docs/PHASE2_CONTENT.md](docs/PHASE2_CONTENT.md)), more fighters, ~~story mode~~ ✅ (Chapter 1: [docs/CHAPTER1_THE_FIRST_DUEL.md](docs/CHAPTER1_THE_FIRST_DUEL.md); the road: [docs/THE_ROAD.md](docs/THE_ROAD.md))

@@ -26,6 +26,8 @@ const GUARD_Y = 124;
 const CX = GAME_WIDTH / 2;
 /** Top of the story duel's goal. */
 const GOAL_Y = 214;
+/** Top of the rule banner of a fight on the road. */
+const RULE_Y = 212;
 
 /** Per-channel scale of a 0xRRGGBB colour (k < 1 darkens). */
 const shade = (c: number, k: number): number => {
@@ -366,6 +368,31 @@ export class HUD {
     this.subtitle.setText('CHAPTER 1');
   }
 
+  private road = false;
+
+  /** A fight on the road: one round, against a master or commander. */
+  setRoad(title: string, subtitle: string): void {
+    this.road = true;
+    this.winMarks.setVisible(false);
+    this.roundText.setText(title);
+    this.subtitle.setText(subtitle);
+  }
+
+  private ruleShown = '';
+
+  /** The rule of the fight, under the clock: its name, what to do about it, and in colour when it matters right now. */
+  setRule(name: string, about: string, urgent: boolean): void {
+    const now = `${name}|${about}|${urgent}`;
+    if (now === this.ruleShown) return;
+    this.ruleShown = now;
+    const g = this.goalBox.clear();
+    this.goalText.setText(about ? `${name}\n${about}` : name).setFontSize(urgent ? 22 : isTouch() ? 18 : 15).setColor(urgent ? '#ffd23f' : '#ffffff').setY(RULE_Y).setVisible(true);
+    const w = this.goalText.width + 28;
+    const h = this.goalText.height + 8;
+    g.fillStyle(0x0c0716, about || urgent ? 0.78 : 0.5).fillRoundedRect(CX - w / 2, RULE_Y - 4, w, h, 9);
+    g.lineStyle(2, urgent ? 0xffd23f : 0xc8b6ff, urgent ? 0.95 : 0.35).strokeRoundedRect(CX - w / 2, RULE_Y - 4, w, h, 9);
+  }
+
   private goalShown = '';
 
   /** What the exchange asks for, with one mark per time it has to be done. */
@@ -393,6 +420,7 @@ export class HUD {
   }
 
   setRound(round: number): void {
+    if (this.road) return;
     this.roundText.setText(this.duel ? 'THE FIRST DUEL' : this.practice ? 'TRAINING' : `ROUND ${round}`);
   }
 

@@ -97,6 +97,8 @@ export function sceneMusic(scene: string, data?: unknown): TrackName | null | un
     case 'ProfileScene':
       return 'menu';
     case 'StoryScene':
+    case 'RoadScene':
+    case 'EncounterScene':
     case 'HeroSelectScene':
     case 'CharacterSelectScene':
       return 'select';

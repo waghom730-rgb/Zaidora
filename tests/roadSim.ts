@@ -1,0 +1,111 @@
+// Plays a fight on the road without the screen, with a stand-in for the player.
+import { BASE_MODS, type Difficulty } from '../shared/progression.js';
+import { CombatManager } from '../src/combat/CombatManager';
+import { EnergyManager } from '../src/combat/EnergyManager';
+import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
+import { Fighter } from '../src/entities/Fighter';
+import { KAI, STORY_KAI } from '../src/entities/fighterDefs';
+import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, patienceFor, regionIndex, skillFor, strengthFor } from '../src/road';
+import { Trial } from '../src/road/Trial';
+import { EnemyAI } from '../src/systems/EnemyAI';
+
+export type Bot = (kai: Fighter, him: Fighter, ai: EnemyAI, t: number, trial: Trial) => FighterInput;
+
+/** Presses attack buttons without looking. */
+export const masher: Bot = (_k, _h, _ai, t) => ({ ...EMPTY_INPUT, right: t % 90 < 40, punch: t % 11 === 0, kick: t % 17 === 0, heavy: t % 37 === 0, special: t % 61 === 0 });
+
+/** Plays like the CPU, and heeds the rules. `sense` is how often they stop when told not to rush. */
+export function player(sense: number): Bot {
+  let hold = 0;
+  let seen = false;
+  return (kai, him, ai, t, trial) => {
+    let i = { ...ai.getInput() };
+    const gap = Math.abs(kai.x - him.x);
+    if (trial.rushing && !seen) hold = Math.random() < sense ? 32 : 0;
+    seen = trial.rushing;
+    if (hold > 0) {
+      hold--;
+      i = { ...EMPTY_INPUT, block: gap < 150 };
+    }
+    const spent = kai.style && (trial.warded === kai.style.id || trial.sealed === kai.style.id);
+    if (t % 240 === 0 || (spent && t % 30 === 0)) i.styleNext = true;
+    if (trial.glow > 0 && trial.glow < 14) i.up = true;
+    if ((trial.gateClosed || trial.fortified) && gap < 100 && t % 40 === 0) i.throw = true;
+    if (trial.gateClosed) {
+      i.block = false;
+      if (gap > 90) i[him.x > kai.x ? 'right' : 'left'] = true;
+    }
+    return i;
+  };
+}
+
+/** Two fighters and the rules between them, as FightScene sets them up. */
+export function meet(id: string, difficulty: Difficulty = 'normal') {
+  const foe = roadFoe(id);
+  const region = regionIndex(id);
+  const kai = new Fighter(region >= ULTIMATE_AFTER ? KAI : STORY_KAI, 440, 1);
+  const him = new Fighter(foeDef(foe), 840, -1);
+  kai.opponent = him;
+  him.opponent = kai;
+  kai.mods = { ...BASE_MODS, maxHp: 100 + 4 * region };
+  him.mods = { ...BASE_MODS, maxHp: foe.hp, damageMult: strengthFor(foe, difficulty) };
+  kai.resetForRound(440, 1);
+  him.resetForRound(840, -1);
+  const combat = new CombatManager(kai, him);
+  const energy = new EnergyManager([kai, him]);
+  const trial = new Trial(kai, him, foe, (f, n) => energy.add(f, n), patienceFor(foe, difficulty), cautionFor(foe));
+  const step = (a: FighterInput, b: FighterInput): void => {
+    const rest = trial.pause > 0;
+    kai.setInput(rest ? EMPTY_INPUT : a);
+    him.setInput(rest ? EMPTY_INPUT : trial.steer(b));
+    if (combat.cinematic) {
+      for (const h of combat.stepCinematic()) {
+        energy.onHit(h);
+        trial.onHit(h);
+      }
+      return;
+    }
+    kai.update();
+    him.update();
+    combat.stepProjectiles();
+    combat.separate();
+    for (const h of combat.resolveAttacks()) {
+      energy.onHit(h);
+      trial.onHit(h);
+    }
+    for (const t of combat.resolveThrows()) {
+      energy.onThrow(t);
+      trial.onThrow(t);
+    }
+    trial.step();
+    for (const f of [kai, him]) {
+      for (const e of f.events) {
+        if (e === 'projectile') combat.spawnProjectile(f);
+        else if (e === 'ultimate') combat.startUltimate(f);
+      }
+      f.events.length = 0;
+    }
+    combat.pruneProjectiles();
+  };
+  return { foe, kai, him, combat, energy, trial, step };
+}
+
+export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal'): { win: boolean; seconds: number } {
+  const m = meet(id, difficulty);
+  const { kai, him, trial } = m;
+  const senses = { energy: (f: Fighter) => m.energy.get(f), projectiles: () => m.combat.projectiles };
+  const cpu = new EnemyAI(him, kai, skillFor(m.foe, difficulty), senses);
+  const me = new EnemyAI(kai, him, level, senses);
+  let t = 0;
+  for (; t < trial.seconds * 60 && kai.hp > 0 && him.hp > 0; t++) {
+    m.step(bot(kai, him, me, t, trial), cpu.getInput());
+    trial.events.length = 0;
+  }
+  const ahead = !trial.mustBeatClock && kai.hp / kai.mods.maxHp > him.hp / him.mods.maxHp;
+  return { win: kai.hp > 0 && (him.hp <= 0 || ahead), seconds: t / 60 };
+}
+export function winRate(id: string, bot: Bot, level: number, games: number, difficulty: Difficulty = 'normal'): number {
+  let wins = 0;
+  for (let i = 0; i < games; i++) if (play(id, bot, level, difficulty).win) wins++;
+  return wins / games;
+}

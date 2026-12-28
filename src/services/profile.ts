@@ -108,6 +108,7 @@ class Profile {
     this.endSession();
     this.sessionId = null;
     this.era++;
+    this.unsaved = [];
     if (this.online) await api.logout().catch(() => undefined);
     tokenStore.set(null);
     store.set(GUEST_FLAG, null);
@@ -166,7 +167,7 @@ class Profile {
       const era = this.era;
       try {
         const { save } = await remote();
-        if (era === this.era) this.save = P.sanitizeSave(save);
+        if (era === this.era) this.save = this.received(save);
         return { ok: true };
       } catch (e) {
         return { ok: false, error: message(e) };
@@ -186,6 +187,49 @@ class Profile {
   equipOutfit = (fighter: P.FighterId, id: P.OutfitId | 'default') =>
     this.mutate(() => api.equipOutfit(fighter, id), (s) => P.equipOutfit(s, fighter, id));
   advanceStory = (step: P.StoryStep) => this.mutate(() => api.advanceStory(step), (s) => P.advanceStory(s, step));
+  chooseEnding = (ending: P.EndingId) => this.mutate(() => api.chooseEnding(ending), (s) => P.chooseEnding(s, ending));
+
+  /** Victories on the road that the server hasn't taken yet, oldest first. */
+  private unsaved: string[] = [];
+
+  /** A save from the server, with the victories it is still missing. */
+  private received(save: P.SaveData): P.SaveData {
+    let s = P.sanitizeSave(save);
+    this.unsaved = this.unsaved.filter((id) => !s.campaign.cleared.includes(id));
+    for (const id of this.unsaved) {
+      const r = P.clearRoad(s, id);
+      if (r.ok) s = r.save;
+    }
+    return s;
+  }
+
+  /**
+   * Records a victory on the road. If the server can't be reached, the road still opens for this visit, and the
+   * victory is sent again with the next one.
+   */
+  async clearRoad(id: string): Promise<{ error: string | null; rewards: P.RoadRewards | null }> {
+    const local = P.clearRoad(this.save, id);
+    if (!local.ok) return { error: local.error, rewards: null };
+    this.save = local.save;
+    if (!this.online) {
+      this.persistGuest();
+      return { error: null, rewards: local.rewards };
+    }
+    if (local.rewards.xp > 0 && !this.unsaved.includes(id)) this.unsaved.push(id);
+    const era = this.era;
+    try {
+      for (const next of [...this.unsaved]) {
+        const r = await api.clearRoad(next);
+        if (era !== this.era) break;
+        this.unsaved = this.unsaved.filter((k) => k !== next);
+        this.save = this.received(r.save);
+      }
+      return { error: null, rewards: local.rewards };
+    } catch (e) {
+      return { error: `Not saved yet: ${message(e)}`, rewards: local.rewards };
+    }
+  }
+
   equipStyles = (loadout: readonly P.StyleId[]) =>
     this.mutate(() => api.equipStyles(loadout), (s) => P.equipStyles(s, loadout));
   saveSettings = (settings: Partial<P.SaveData['settings']>) =>
@@ -197,7 +241,7 @@ class Profile {
       const era = this.era;
       try {
         const r = await api.reportMatch(report);
-        if (era === this.era) this.save = P.sanitizeSave(r.save);
+        if (era === this.era) this.save = this.received(r.save);
         return { ok: true, rewards: r.rewards };
       } catch (e) {
         // Show what the match would have earned, but be honest that it wasn't saved.

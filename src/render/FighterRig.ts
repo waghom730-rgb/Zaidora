@@ -171,6 +171,11 @@ export class FighterRig {
     this.refreshTint();
   }
 
+  /** Fades the whole character, hair and cloth included. */
+  setAlpha(alpha: number): void {
+    for (const o of [this.root, this.backG, this.frontG, this.trailG]) o.setAlpha(alpha);
+  }
+
   /** A plain black shape, for the ultimate's two-tone first frames. */
   setSilhouette(on: boolean): void {
     if (on === this.silhouette) return;

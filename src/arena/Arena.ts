@@ -3,10 +3,15 @@ import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { paintDojo } from './dojo';
 import { paintRuins } from './ruins';
 import { ARENAS, paintKalari, paintRoda, type ArenaId } from './arenas';
+import { PLACES, paintPlace } from '../road/places';
 
-const arenaKey = (id: ArenaId): string => `arena-${id}`;
+/** An arena, or one of the road's places (`road:` and its fighter's id). */
+export type StageId = ArenaId | `road:${string}`;
+const roadPlace = (id: StageId) => (id.startsWith('road:') ? PLACES[id.slice(5)] : undefined);
+
+export const arenaKey = (id: StageId): string => `arena-${id}`;
 /** Painted above screen resolution so it stays sharp under the fight camera's zoom. */
-const ARENA_RES = 1.5;
+export const ARENA_RES = 1.5;
 
 /** Deterministic PRNG so the painted background is identical every run. */
 function seeded(seed: number): () => number {
@@ -18,17 +23,26 @@ function seeded(seed: number): () => number {
 }
 
 /** Paints a stage background into a canvas texture, the first time that arena is needed. */
-export function createArenaTexture(scene: Phaser.Scene, id: ArenaId = 'dojo'): void {
+export function createArenaTexture(scene: Phaser.Scene, id: StageId = 'dojo'): void {
   if (scene.textures.exists(arenaKey(id))) return;
+  const place = roadPlace(id);
   const tex = scene.textures.createCanvas(arenaKey(id), GAME_WIDTH * ARENA_RES, GAME_HEIGHT * ARENA_RES);
   if (!tex) return;
   const ctx = tex.getContext();
   ctx.scale(ARENA_RES, ARENA_RES);
-  if (id === 'kalari') paintKalari(ctx, seeded(21));
+  if (place) paintPlace(ctx, place, seeded([...id].reduce((n, ch) => n * 31 + ch.charCodeAt(0), 7)));
+  else if (id === 'kalari') paintKalari(ctx, seeded(21));
   else if (id === 'roda') paintRoda(ctx, seeded(33));
   else if (id === 'ruins') paintRuins(ctx, seeded(58));
   else paintDojo(ctx, seeded(7));
   tex.refresh();
+}
+
+/** Takes the road's places out of memory again, except the one still in use: thirty-seven of them would be too many to keep. */
+export function forgetPlaces(scene: Phaser.Scene, keep?: StageId): void {
+  for (const key of scene.textures.getTextureKeys()) {
+    if (key.startsWith('arena-road:') && key !== (keep && arenaKey(keep))) scene.textures.remove(key);
+  }
 }
 
 /** Small generated textures used by particles and glows. */
@@ -74,8 +88,8 @@ export function createFxTextures(scene: Phaser.Scene): void {
 export class Arena {
   private readonly parts: Phaser.GameObjects.GameObject[] = [];
 
-  constructor(scene: Phaser.Scene, layer?: Phaser.GameObjects.Layer, id: ArenaId = 'dojo') {
-    const def = ARENAS[id];
+  constructor(scene: Phaser.Scene, layer?: Phaser.GameObjects.Layer, id: StageId = 'dojo') {
+    const def = roadPlace(id) ?? ARENAS[id as ArenaId];
     createArenaTexture(scene, id);
     const track = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       this.parts.push(o);

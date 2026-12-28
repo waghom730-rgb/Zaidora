@@ -7,7 +7,7 @@ const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.g
 const active = (page, key) => page.waitForFunction((k) => window.game?.scene.isActive(k), key, { timeout: 12000 });
 const saw = (page, i, value) => fight(page, `return s.__trace.some((r) => r[${i}] === '${value}');`);
 
-async function openPhone(browser, url, suite, { width = 844, height = 390, seen = true, guest = true } = {}) {
+export async function openPhone(browser, url, suite, { width = 844, height = 390, seen = true, guest = true } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const page = await context.newPage();
   page.on('pageerror', (e) => suite.pageErrors.push(e.message));
@@ -23,7 +23,7 @@ async function openPhone(browser, url, suite, { width = 844, height = 390, seen 
 }
 
 /** Taps a point given in the game's own 1280 x 720 units. */
-async function tapGame(page, x, y) {
+export async function tapGame(page, x, y) {
   const r = await page.evaluate(() => {
     const b = document.querySelector('canvas').getBoundingClientRect();
     return { x: b.x, y: b.y, w: b.width, h: b.height };
@@ -49,7 +49,7 @@ const middle = async (page, selector) => {
   );
   return at.jsonValue();
 };
-const tapKey = async (page, code) => {
+export const tapKey = async (page, code) => {
   const at = await middle(page, `.touch-key[data-code="${code}"]`);
   await page.touchscreen.tap(at.x, at.y);
 };
@@ -96,7 +96,7 @@ async function chapter(browser, url, t) {
   await act('new');
   await tapKey(page, 'Enter');
   await wait(page, 150);
-  const whole = await story('return s.index === 0 && s.typed === s.lines[0].beat.text.length;');
+  const whole = await story('return s.index === 0 && s.dialogue.typed === s.lines[0].beat.text.length;');
   await tapKey(page, 'Enter');
   await wait(page, 150);
   t.check('Story: NEXT finishes the line, then goes on by exactly one', whole && (await story('return s.index;')) === 1, String(await story('return s.index;')));
@@ -110,7 +110,7 @@ async function chapter(browser, url, t) {
   for (let i = 0; i < 80 && (await story("return s.at === 'new' && !s.leaving;")); i++) {
     await tapKey(page, 'Enter').catch(() => {});
     await wait(page, 60);
-    const bad = await story("return s.line.y + s.line.height > s.frame.y + s.frame.h ? s.line.text : '';");
+    const bad = await story("return s.dialogue.line.y + s.dialogue.line.height > s.dialogue.frame.y + s.dialogue.frame.h ? s.dialogue.line.text : '';");
     if (bad) over.push(bad);
   }
   await act('stranger');
@@ -161,7 +161,7 @@ async function chapter(browser, url, t) {
   }
   await act('done');
   await shot(page, 'story-end');
-  await tapGame(page, 760, 390 + 2 * 84);
+  await tapGame(page, 760, 356 + 3 * 84);
   await active(page, 'MenuScene');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('zaikora.guestSave')).story.step);
   t.check('The whole chapter was played by touch and saved', saved === 'done', saved);

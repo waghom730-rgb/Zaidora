@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { FighterDef } from '../entities/fighterDefs';
 import type { C } from './artKit';
 import { paintForearm, paintShin, paintThigh, paintTorso, paintUpperArm } from './bodyArt';
+import { paintExtra } from '../road/extras';
 import { paintHead } from './headArt';
 
 /**
@@ -64,8 +65,23 @@ export function paintCharacter(scene: Phaser.Scene, def: FighterDef): void {
   paintPart(scene, partKey(id, 'thigh'), 40, 76, 20, 16, (c) => paintThigh(c, def));
   paintPart(scene, partKey(id, 'shin'), 50, 78, 20, 16, (c) => paintShin(c, def));
   paintPart(scene, partKey(id, 'torso'), 66, 114, 33, 76, (c) => paintTorso(c, def));
-  for (const e of EXPRESSIONS) {
-    paintPart(scene, headKey(id, e), 86, 92, 46, 80, (c) => paintHead(c, def, e));
+  for (const e of EXPRESSIONS) paintFace(scene, def, e);
+}
+
+/** Only the face: enough for the cards on the road's map. */
+export function paintFace(scene: Phaser.Scene, def: FighterDef, e: Expression = 'normal'): void {
+  paintPart(scene, headKey(def.artKey ?? def.id, e), 86, 92, 46, 80, (c) => {
+    paintHead(c, def, e);
+    for (const x of def.extras ?? []) paintExtra(c, x, e);
+  });
+}
+
+/** Takes a character's textures away again (the road paints its forty faces only when they are needed). */
+export function forgetCharacter(scene: Phaser.Scene, def: Pick<FighterDef, 'id' | 'artKey'>): void {
+  const id = def.artKey ?? def.id;
+  for (const key of [...(['upper', 'fore', 'thigh', 'shin', 'torso'] as const).map((p) => partKey(id, p)), ...EXPRESSIONS.map((e) => headKey(id, e))]) {
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+    origins.delete(key);
   }
 }
 

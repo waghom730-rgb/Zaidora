@@ -1,0 +1,391 @@
+import Phaser from 'phaser';
+import type { EndingId, RoadRewards } from '../../shared/progression.js';
+import { Arena } from '../arena/Arena';
+import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fighterDefs';
+import { paintCharacter } from '../render/CharacterArt';
+import type { Posture } from '../render/postures';
+import { ENDINGS, FAREWELL, REGIONS, ULTIMATE_AFTER, commandersBeaten, foe as roadFoe, foeDef, isBoss, kaiFor, placeOf, regionIndex } from '../road';
+import { forgetRoad } from '../road/memory';
+import type { Foe, Line, Speaker } from '../road/types';
+import { profile } from '../services/profile';
+import { audio } from '../systems/AudioManager';
+import { keyFor } from '../systems/bindings';
+import { onKeyPress } from '../systems/InputManager';
+import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { DialogueBox } from '../ui/DialogueBox';
+import { tapZone } from '../ui/tapZone';
+import { textStyle } from '../ui/textStyles';
+import type { FightData } from './FightScene';
+import type { RoadData } from './RoadScene';
+import { Showcase } from './showcase';
+
+export interface EncounterData {
+  /** Who Kai meets. */
+  id: string;
+  at: 'before' | 'after' | 'lost';
+}
+
+const CX = GAME_WIDTH / 2;
+const SCALE = 1.7;
+/** Mira or Ren stands a step behind Kai. */
+const SPOTS = { kai: 400, friend: 180, guest: GAME_WIDTH - 390 } as const;
+const LISTENING = 0xb9b3c8;
+
+type Role = Exclude<Speaker, 'narrator'>;
+const POSTURE: Record<Role, Posture | null> = { kai: 'easy', mira: 'easy', ren: 'easy', devran: 'handsBehind', stranger: 'armsFolded', sovereign: 'handsBehind', foe: 'easy' };
+const NAMES: Record<Role, string> = { kai: 'KAI', mira: 'MIRA', ren: 'REN', devran: 'MASTER DEVRAN', stranger: 'STRANGER', sovereign: 'SOVEREIGN', foe: '' };
+const spotOf = (r: Role): keyof typeof SPOTS => (r === 'kai' ? 'kai' : r === 'mira' || r === 'ren' ? 'friend' : 'guest');
+
+interface Actor {
+  layer: Phaser.GameObjects.Layer;
+  show: Showcase;
+  color: string;
+}
+interface Choice {
+  label: string;
+  about?: string;
+  run(): void;
+}
+
+/** A meeting on the road: what is said before the fight, and what follows it. */
+export class EncounterScene extends Phaser.Scene implements TouchScene {
+  private foe!: Foe;
+  private at: EncounterData['at'] = 'before';
+  private dialogue!: DialogueBox;
+  private lines: readonly Line[] = [];
+  private index = -1;
+  /** Runs when the last line has been read, or the scene is skipped. */
+  private then: () => void = () => {};
+  private leaving = false;
+  private readonly actors = new Map<Role, Actor>();
+  private guest: Role | null = null;
+  private friend: Role | null = null;
+  private title!: Phaser.GameObjects.Text;
+  private hint!: Phaser.GameObjects.Text;
+  private panel: Phaser.GameObjects.GameObject[] = [];
+  private choices: Choice[] = [];
+  private choice = 0;
+  private choiceTexts: Phaser.GameObjects.Text[] = [];
+  private saving: Promise<{ error: string | null; rewards: RoadRewards | null }> | null = null;
+  /** Kai learned his ultimate with this victory. */
+  private awakened = false;
+
+  constructor() {
+    super('EncounterScene');
+  }
+
+  init(data: EncounterData): void {
+    this.foe = roadFoe(data.id);
+    this.at = data.at;
+    this.lines = [];
+    this.index = -1;
+    this.leaving = false;
+    this.actors.clear();
+    this.guest = this.friend = null;
+    this.panel = [];
+    this.choices = [];
+    this.saving = null;
+    this.awakened = false;
+  }
+
+  create(): void {
+    const { foe } = this;
+    forgetRoad(this, foe);
+    paintCharacter(this, foeDef(foe));
+    new Arena(this, this.add.layer().setDepth(1), placeOf(foe));
+    this.dialogue = new DialogueBox(this);
+    this.title = this.add.text(36, 28, '', textStyle(22, '#ffd23f')).setDepth(DEPTH.hud);
+    this.hint = this.add.text(GAME_WIDTH - 24, GAME_HEIGHT - 10, '', textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.2 })).setOrigin(1, 1).setAlpha(0.8).setDepth(DEPTH.hud + 3);
+
+    onKeyPress(this, (e) => this.onKey(e));
+    this.input.on('pointerdown', () => {
+      audio.unlock();
+      if (this.lines.length) this.advance();
+    });
+    this.begin();
+    this.cameras.main.fadeIn(450);
+  }
+
+  private begin(): void {
+    const { foe } = this;
+    const region = REGIONS[regionIndex(foe.id)];
+    const place = `${foe.from}  ·  ${foe.place}`;
+    if (this.at === 'before') {
+      const meet = () => this.read(place, foe.before, () => this.fight(), true);
+      const started = [...region.masters, region.boss].some((f) => profile.save.campaign.cleared.includes(f.id));
+      if (started) meet();
+      else this.read(region.title, region.intro, meet);
+      return;
+    }
+    if (this.at === 'lost') {
+      this.read(place, [['foe', foe.lost]], () => this.lostMenu(), true);
+      return;
+    }
+    // Winning is saved before anything is said.
+    const before = commandersBeaten(profile.save);
+    this.saving = profile.clearRoad(foe.id);
+    this.awakened = before < ULTIMATE_AFTER && commandersBeaten(profile.save) >= ULTIMATE_AFTER;
+    this.read(place, foe.after, () => void this.reward(), true);
+  }
+
+  // ------------------------------------------------------------------ lines
+
+  private read(title: string, lines: readonly Line[], then: () => void, foeHere = false): void {
+    this.clearPanel();
+    this.title.setText(title.toUpperCase());
+    this.hint.setText(isTouch() ? '' : 'ENTER  next      ESC  skip').setColor('#ffffff');
+    for (const a of this.actors.values()) a.layer.setVisible(false);
+    this.friend = null;
+    this.guest = foeHere ? 'foe' : null;
+    this.show('kai');
+    if (this.guest) this.show(this.guest);
+    this.lines = lines;
+    this.index = -1;
+    this.then = then;
+    if (lines.length) this.next();
+    else this.endLines();
+  }
+
+  private def(role: Role): FighterDef {
+    switch (role) {
+      case 'kai':
+        return kaiFor(profile.save);
+      case 'mira':
+      case 'ren':
+        return HEROES[role];
+      case 'devran':
+        return INSTRUCTOR;
+      case 'stranger':
+        return STRANGER;
+      case 'sovereign':
+        return foeDef(roadFoe('sovereign'));
+      case 'foe':
+        return foeDef(this.foe);
+    }
+  }
+
+  private show(role: Role): Actor {
+    let a = this.actors.get(role);
+    if (!a) {
+      const def = this.def(role);
+      if (role === 'sovereign') paintCharacter(this, def);
+      const spot = spotOf(role);
+      const layer = this.add.layer().setDepth(spot === 'friend' ? 3 : 4);
+      const shadow = this.add.graphics().setDepth(DEPTH.shadow);
+      layer.add(shadow);
+      const show = new Showcase(this, shadow, layer);
+      show.add(def, SPOTS[spot], spot === 'guest' ? -1 : 1, spot === 'friend' ? SCALE * 0.94 : SCALE, DEPTH.fighter);
+      show.rigs[0].setPosture(POSTURE[role]);
+      show.rigs[0].snap();
+      a = { layer, show, color: def.uiColor };
+      this.actors.set(role, a);
+    }
+    a.layer.setVisible(true);
+    return a;
+  }
+
+  private next(): void {
+    const [who, text] = this.lines[++this.index];
+    // The Sovereign is the foe of the last fight, not a second figure beside them.
+    const role: Role | null = who === 'narrator' ? null : who === 'sovereign' && this.guest === 'foe' && this.foe.id === 'sovereign' ? 'foe' : who;
+    if (role && role !== 'kai') {
+      const spot = spotOf(role) === 'friend' ? 'friend' : 'guest';
+      const there = this[spot];
+      if (there !== role) {
+        if (there) this.actors.get(there)?.layer.setVisible(false);
+        this[spot] = role;
+        this.show(role);
+      }
+    }
+    for (const [id, a] of this.actors) a.show.rigs[0].setDimmed(role !== null && id !== role, LISTENING);
+    const color = role ? this.actors.get(role)!.color : '#ffd23f';
+    this.dialogue.say(role === 'foe' ? this.foe.name : role ? NAMES[role] : '', color, text);
+  }
+
+  private advance(): void {
+    if (this.leaving || !this.lines.length) return;
+    if (!this.dialogue.done) return this.dialogue.finish();
+    audio.play('select');
+    if (this.index + 1 < this.lines.length) this.next();
+    else this.endLines();
+  }
+
+  private endLines(): void {
+    this.lines = [];
+    this.dialogue.hide();
+    this.then();
+  }
+
+  update(_time: number, delta: number): void {
+    for (const a of this.actors.values()) if (a.layer.visible) a.show.update(delta);
+    this.dialogue.update(delta);
+  }
+
+  // ------------------------------------------------------------------ after the words
+
+  private fight(): void {
+    const data: FightData = { road: this.foe.id, difficulty: profile.save.settings.difficulty };
+    this.go('FightScene', data);
+  }
+
+  private toRoad(): void {
+    const data: RoadData = this.at === 'after' ? {} : { at: this.foe.id };
+    this.go('RoadScene', data);
+  }
+
+  private clearPanel(): void {
+    this.panel.forEach((o) => o.destroy());
+    this.panel = [];
+    this.choices = [];
+    this.choiceTexts = [];
+  }
+
+  private put<T extends Phaser.GameObjects.GameObject & { setDepth(d: number): unknown }>(o: T): T {
+    o.setDepth(DEPTH.hud + 2);
+    this.panel.push(o);
+    return o;
+  }
+
+  private card(heading: string, color: string, top: number, height: number): void {
+    const g = this.put(this.add.graphics());
+    g.fillStyle(0x07040f, 0.5).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    g.fillStyle(0x120a22, 0.96).fillRoundedRect(CX - 400, top, 800, height, 18);
+    g.lineStyle(3, Phaser.Display.Color.HexStringToColor(color).color, 0.85).strokeRoundedRect(CX - 400, top, 800, height, 18);
+    const t = this.put(this.add.text(CX, top + 54, heading, textStyle(46, color)).setOrigin(0.5));
+    if (t.width > 740) t.setScale(740 / t.width);
+  }
+
+  private menu(choices: Choice[], top: number): void {
+    const gap = isTouch() ? 78 : choices.some((c) => c.about) ? 72 : 52;
+    this.choices = choices;
+    this.choice = 0;
+    const plates = this.put(this.add.graphics());
+    this.choiceTexts = choices.map((c, i) => {
+      const y = top + i * gap;
+      if (isTouch()) {
+        plates.fillStyle(0x24163c, 0.95).fillRoundedRect(CX - 300, y - 34, 600, 68, 14);
+        plates.lineStyle(2, 0xc8b6ff, 0.45).strokeRoundedRect(CX - 300, y - 34, 600, 68, 14);
+      }
+      this.panel.push(tapZone(this, CX, y, 600, gap - 6, () => this.pick(i)).setDepth(DEPTH.hud + 3));
+      if (c.about) this.put(this.add.text(CX, y + 19, c.about, textStyle(16, '#ffcf9a', { italic: false, strokeRatio: 0.2 })).setOrigin(0.5));
+      return this.put(this.add.text(CX, y - (c.about ? 9 : 0), c.label, textStyle(26)).setOrigin(0.5));
+    });
+    this.hint.setText(isTouch() ? '' : choices.length > 1 ? 'W / S  choose      ENTER  confirm' : 'ENTER  continue').setColor('#ffffff');
+    this.refreshMenu();
+  }
+
+  private refreshMenu(): void {
+    this.choiceTexts.forEach((t, i) => t.setColor(i === this.choice ? '#ffd23f' : '#ffffff').setScale(i === this.choice ? 1.06 : 1));
+  }
+
+  private pick(i: number): void {
+    const c = this.choices[i];
+    if (this.leaving || !c) return;
+    this.choice = i;
+    this.refreshMenu();
+    audio.play('confirm');
+    c.run();
+  }
+
+  private lostMenu(): void {
+    const { difficulty } = profile.save.settings;
+    this.card('NOT YET', '#c8b6ff', 170, isTouch() ? 392 : 330);
+    this.put(this.add.text(CX, 278, `"${this.foe.lost}"`, { ...textStyle(18, '#ffffff', { strokeRatio: 0.15 }), align: 'center', wordWrap: { width: 720 } }).setOrigin(0.5));
+    const again: Choice[] = [{ label: 'TRY AGAIN', run: () => this.fight() }];
+    if (difficulty !== 'easy') {
+      again.push({
+        label: 'TRY AGAIN ON EASY',
+        run: () => {
+          profile.save.settings.difficulty = 'easy';
+          void profile.saveSettings({ difficulty: 'easy' });
+          this.fight();
+        },
+      });
+    }
+    this.menu([...again, { label: 'BACK TO THE ROAD', run: () => this.toRoad() }], isTouch() ? 350 : 360);
+  }
+
+  /** What the victory brought. The saving may still be under way. */
+  private async reward(): Promise<void> {
+    const saved = await this.saving;
+    if (!this.scene.isActive() || this.leaving) return;
+    const { foe } = this;
+    const boss = isBoss(foe);
+    const r = saved?.rewards;
+    this.card(boss ? 'COMMANDER DEFEATED' : `THE SEAL OF ${foe.from}`, foe.ui, 150, 400);
+    audio.play('roundWin');
+    this.put(this.add.text(CX, 262, `"${foe.lesson}"`, { ...textStyle(24, '#ffffff', { strokeRatio: 0.15 }), align: 'center', wordWrap: { width: 700 } }).setOrigin(0.5));
+    const lines: Array<[string, string]> = [];
+    if (r && r.xp > 0) lines.push([`+${r.coins} coins      +${r.xp} XP${r.levelUps ? '      LEVEL UP!' : ''}`, '#ffd23f']);
+    else lines.push(['A rematch: nothing to earn but practice', '#c8b6ff']);
+    if (r && r.xp > 0 && boss) lines.push(['Kai has grown hardier: +4 health on the road', '#7dffb0']);
+    if (this.awakened) lines.push([`THE FIRST PULSE WAKES: Inferno Dragon  ${keyFor('ultimate')}  when energy is full`, '#ff9a5a']);
+    if (saved?.error) lines.push([saved.error, '#ff9a8a']);
+    lines.forEach(([t, color], i) => this.put(this.add.text(CX, 342 + i * 34, t, textStyle(19, color, { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));
+    this.menu([{ label: 'CONTINUE', run: () => this.outro() }], 506);
+  }
+
+  private outro(): void {
+    if (this.foe.id === 'sovereign') return this.chooseEnding();
+    const region = REGIONS[regionIndex(this.foe.id)];
+    if (!isBoss(this.foe)) return this.toRoad();
+    this.read(region.title, region.outro, () => this.toRoad());
+  }
+
+  private chooseEnding(): void {
+    this.clearPanel();
+    this.card('WHAT BECOMES OF THE SEALS?', '#ffd23f', 150, 400);
+    this.menu(ENDINGS.map((e) => ({ label: e.title, about: e.about, run: () => void this.end(e.id) })), 300);
+  }
+
+  private async end(id: EndingId): Promise<void> {
+    const ending = ENDINGS.find((e) => e.id === id)!;
+    const saving = profile.chooseEnding(id);
+    this.read(ending.title, [...ending.lines, ...FAREWELL], () => {
+      void saving.then((r) => {
+        if (!this.scene.isActive() || this.leaving) return;
+        this.card('THE ROAD OF THIRTY SEALS', '#ffd23f', 170, 330);
+        this.put(this.add.text(CX, 292, ending.title, textStyle(30, '#7dffb0')).setOrigin(0.5));
+        this.put(this.add.text(CX, 348, r.ok ? 'Thank you for walking it with Kai.' : `Ending not saved: ${r.error}`, textStyle(20, r.ok ? '#ffffff' : '#ff9a8a', { italic: false, strokeRatio: 0.2 })).setOrigin(0.5));
+        this.menu([{ label: 'CONTINUE', run: () => this.go('RoadScene', { at: 'sovereign' }) }], 440);
+      });
+    });
+  }
+
+  // ------------------------------------------------------------------ input
+
+  private go(scene: string, data: object): void {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.cameras.main.fadeOut(400, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(scene, data));
+  }
+
+  touchKeys(): TouchKey[] {
+    if (this.leaving || !this.lines.length) return [];
+    return [{ label: 'SKIP', code: 'Escape' }, { label: 'NEXT', code: 'Enter', main: true }];
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    audio.unlock();
+    if (e.repeat || this.leaving) return;
+    const yes = e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ';
+    if (this.lines.length) {
+      if (yes) this.advance();
+      else if (e.code === 'Escape') {
+        audio.play('select');
+        this.endLines();
+      }
+      return;
+    }
+    if (!this.choices.length) return;
+    const step = e.code === 'KeyW' || e.code === 'ArrowUp' ? -1 : e.code === 'KeyS' || e.code === 'ArrowDown' ? 1 : 0;
+    if (step) {
+      this.choice = (this.choice + step + this.choices.length) % this.choices.length;
+      audio.play('select');
+      this.refreshMenu();
+    } else if (yes) this.pick(this.choice);
+    else if (e.code === 'Escape' && this.at === 'lost') this.toRoad();
+  }
+}

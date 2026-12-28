@@ -3,6 +3,7 @@ import { DIFFICULTIES, LADDER, type Difficulty } from '../../shared/progression.
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { KAEN, YORU, withOutfit } from '../entities/fighterDefs';
+import { FOES } from '../road';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
@@ -149,7 +150,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     const L = profile.save.ladder;
     switch (id) {
       case 'story':
-        return { new: 'STORY', done: 'STORY  ·  CHAPTER 1 COMPLETE' }[profile.save.story.step as string] ?? 'STORY  ·  CONTINUE';
+        if (profile.save.story.step === 'done') return `STORY  ·  THE ROAD  ${profile.save.campaign.cleared.length}/${FOES.size}`;
+        return profile.save.story.step === 'new' ? 'STORY' : 'STORY  ·  CONTINUE';
       case 'ladder':
         return `ARCADE LADDER  ·  STAGE ${L.stage + 1}/${LADDER.length}`;
       case 'versus':
@@ -177,7 +179,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     const L = profile.save.ladder;
     switch (id) {
       case 'story':
-        return 'Chapter 1, The First Duel: Kai, three martial arts, and a stranger behind a mask.';
+        return profile.save.story.step === 'done' ? 'The Road of Thirty Seals: thirty masters, ten commanders, one question.' : 'Chapter 1, The First Duel: Kai, three martial arts, and a stranger behind a mask.';
       case 'ladder':
         return `10 fights, harder each stage. Lose and you restart from your checkpoint (stage ${L.checkpoint + 1}).${L.clears ? `  Cleared ${L.clears}×.` : ''}`;
       case 'versus':
@@ -191,7 +193,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
       case 'profile':
         return 'Your level, records, fighting habits and achievements.';
       case 'difficulty':
-        return 'CPU strength for Versus matches (the ladder sets its own).';
+        return 'CPU strength for Versus matches and the road (the ladder sets its own).';
       case 'sound':
         return `Volume, and softer screen effects: no flashes or shake.${isTouch() ? '' : ' M turns sound on or off anywhere.'}`;
       case 'controls':
@@ -260,7 +262,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   private activate(id: ItemId): void {
     switch (id) {
       case 'story':
-        return this.go('StoryScene', {});
+        return this.go(profile.save.story.step === 'done' ? 'RoadScene' : 'StoryScene', {});
       case 'ladder':
         return this.go('CharacterSelectScene', { mode: 'ladder' });
       case 'versus':

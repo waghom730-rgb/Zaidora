@@ -51,7 +51,7 @@ function wraps(c: C, base: string, shade: string, y0: number, y1: number, w: num
 
 export function paintUpperArm(c: C, def: FighterDef): void {
   const L = def.look;
-  const m = BULK[def.id];
+  const m = def.build ?? BULK[def.id];
   switch (def.id) {
     case 'kaen':
       bareUpperArm(c, def, m);
@@ -139,7 +139,7 @@ export function paintUpperArm(c: C, def: FighterDef): void {
 
 export function paintForearm(c: C, def: FighterDef): void {
   const L = def.look;
-  const m = BULK[def.id];
+  const m = def.build ?? BULK[def.id];
   const bare = () =>
     form(c, foreArm(m), L.skin, L.skinShade, 3, () => crease(c, 2, 5, 5.4, 11, 2.6, 19, 0.9, mix(L.skinShade, '#5a2418', 0.2)));
   switch (def.id) {

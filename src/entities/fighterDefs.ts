@@ -1,5 +1,7 @@
-import type { MoveId } from '../combat/moves';
+import type { MoveData, MoveId } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
+import type { Extra } from '../road/extras';
+import type { Temper } from '../road/types';
 
 export type FighterId = 'kaen' | 'yoru';
 /** The three protagonists: the story and the Style Lab. They never appear in match reports. */
@@ -73,6 +75,16 @@ export interface FighterDef {
   look: FighterLook;
   /** Martial arts this fighter can switch between; their moves replace the ones above. */
   styles?: readonly StyleId[];
+  /** Stands and walks like this martial art while keeping the moves above (the road's masters). */
+  stance?: StyleId;
+  /** Changes to the special attack. Its timing and reach stay the move's own, which the animation is built on. */
+  signature?: Partial<Pick<MoveData, 'damage' | 'guardDamage' | 'knockback' | 'hitstun' | 'lunge' | 'knockdown'>>;
+  /** Thickness of the shoulders and limbs; the body's own when missing. */
+  build?: number;
+  /** The CPU's habits, in place of the body's own. */
+  temper?: Temper;
+  /** Headgear, beards and masks painted over the head. */
+  extras?: readonly Extra[];
 }
 
 export const KAEN: FighterDef = {

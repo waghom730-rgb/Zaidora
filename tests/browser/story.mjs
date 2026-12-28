@@ -140,6 +140,8 @@ export async function run(browser, url) {
   await wait(page, 500);
   await shot(page, '6-end');
 
+  t.check('The road comes next', await page.evaluate(() => window.game.scene.getScene('StoryScene').choices[0].label === 'TAKE THE ROAD'));
+  await tap(page, 's', 100);
   await tap(page, 'Enter');
   await isScene(page, 'FightScene');
   t.check('Only the rematch is running', (await activeScenes(page)).join() === 'FightScene', (await activeScenes(page)).join());
@@ -148,6 +150,7 @@ export async function run(browser, url) {
   await live(page);
   await page.evaluate(() => { const s = window.game.scene.getScene('FightScene'); s.p1.hp = 0; s.p1.setState('ko'); });
   await act(page, 'done');
+  await tap(page, 's', 100);
   await tap(page, 's', 100);
   await tap(page, 'Enter');
   await act(page, 'new');

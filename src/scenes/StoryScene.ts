@@ -14,6 +14,7 @@ import { audio } from '../systems/AudioManager';
 import { reducedEffects } from '../systems/effectsSetting';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { DialogueBox } from '../ui/DialogueBox';
 import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
 import type { Posture } from '../render/postures';
@@ -27,11 +28,6 @@ export interface StoryData {
 }
 
 const CX = GAME_WIDTH / 2;
-const BOX = { x: 120, y: 536, w: GAME_WIDTH - 240, h: 134, font: 22 };
-/** By touch: above the row of buttons, with letters that read on a phone. */
-const TOUCH_BOX = { x: 90, y: 458, w: GAME_WIDTH - 180, h: 154, font: 28 };
-/** Letters shown per second. */
-const TYPE_SPEED = 62;
 const SCALE = 1.7;
 const KAI_X = 390;
 const GUEST_X = GAME_WIDTH - 390;
@@ -57,12 +53,11 @@ interface Actor {
 /** Plays the story: pictures and dialogue, one line at a time. Every line and act can be skipped. */
 export class StoryScene extends Phaser.Scene implements TouchScene {
   private at: StoryStep = 'new';
-  private frame = BOX;
   private lost: number | undefined;
   private act: Act | undefined;
   private lines: Array<{ shot: Shot; beat: Beat }> = [];
   private index = -1;
-  private typed = 0;
+  private dialogue!: DialogueBox;
   private leaving = false;
   private menu = false;
   private menuIndex = 0;
@@ -75,8 +70,6 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
   private panel!: Phaser.GameObjects.Image;
   private glows: Phaser.GameObjects.Image[] = [];
   private box!: Phaser.GameObjects.Graphics;
-  private nameText!: Phaser.GameObjects.Text;
-  private line!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
   private card!: Phaser.GameObjects.Text;
   private actTitle!: Phaser.GameObjects.Text;
@@ -89,11 +82,9 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
   init(data: StoryData): void {
     this.at = data.at ?? profile.save.story.step;
     this.lost = data.lost;
-    this.frame = isTouch() ? TOUCH_BOX : BOX;
     this.act = actAt(this.at);
     this.lines = [];
     this.index = -1;
-    this.typed = 0;
     this.leaving = false;
     this.menu = false;
     this.menuIndex = 0;
@@ -123,8 +114,7 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
 
     this.box = this.add.graphics().setDepth(DEPTH.hud);
     const text = (x: number, y: number, style: Phaser.Types.GameObjects.Text.TextStyle) => this.add.text(x, y, '', style).setDepth(DEPTH.hud + 1);
-    this.nameText = text(this.frame.x + 28, this.frame.y - 20, textStyle(24));
-    this.line = text(this.frame.x + 30, this.frame.y + 24, { ...textStyle(this.frame.font, '#ffffff', { italic: false, strokeRatio: 0.12 }), wordWrap: { width: this.frame.w - 60 } }).setLineSpacing(6);
+    this.dialogue = new DialogueBox(this);
     this.hint = text(GAME_WIDTH - 24, GAME_HEIGHT - 10, textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.2 })).setOrigin(1, 1).setAlpha(0.75);
     this.card = text(CX, 230, textStyle(84, '#ffd23f')).setOrigin(0.5);
     this.actTitle = text(36, 28, textStyle(22, '#ffd23f'));
@@ -182,7 +172,6 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     const { shot, beat } = this.lines[i];
     if (shot !== this.lines[this.index]?.shot) this.stage(shot);
     this.index = i;
-    this.typed = 0;
 
     // Whoever isn't speaking steps back into shadow.
     for (const [id, a] of Object.entries(this.actors)) {
@@ -193,16 +182,7 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     if (beat.cue) this.play(beat.cue);
 
     const v = VOICES[beat.who];
-    this.drawBox(v.color);
-    this.nameText.setText(v.name).setColor(v.color);
-    this.line.setText('');
-  }
-
-  private drawBox(color: string): void {
-    const { x, y, w, h } = this.frame;
-    this.box.clear();
-    this.box.fillStyle(0x0c0716, 0.9).fillRoundedRect(x, y, w, h, 16);
-    this.box.lineStyle(3, Phaser.Display.Color.HexStringToColor(color).color, 0.8).strokeRoundedRect(x, y, w, h, 16);
+    this.dialogue.say(v.name, v.color, beat.text);
   }
 
   /** Sets the scene for a run of lines: the place or picture, and who is there. */
@@ -323,23 +303,13 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
       }
     }
     for (const a of Object.values(this.actors)) if (a.layer.visible) a.show.update(delta);
-    const b = this.lines[this.index]?.beat;
-    if (!b || this.typed >= b.text.length) return;
-    this.typed = Math.min(b.text.length, this.typed + (delta / 1000) * TYPE_SPEED);
-    // Wrap by the whole line, so words don't jump to the next row as they appear.
-    const wrapped = this.line.getWrappedText(b.text).join('\n');
-    this.line.setText(wrapped.slice(0, Math.floor(this.typed)));
+    this.dialogue.update(delta);
   }
 
   /** Finishes the line being typed, or goes to the next one. */
   private advance(): void {
-    const b = this.lines[this.index]?.beat;
-    if (this.leaving || !b) return;
-    if (this.typed < b.text.length) {
-      this.typed = b.text.length;
-      this.line.setText(this.line.getWrappedText(b.text).join('\n'));
-      return;
-    }
+    if (this.leaving || !this.lines[this.index]) return;
+    if (!this.dialogue.done) return this.dialogue.finish();
     audio.play('select');
     if (this.index + 1 < this.lines.length) this.show(this.index + 1);
     else void this.finish();
@@ -360,6 +330,7 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
   // ------------------------------------------------------------------ after the chapter
 
   private readonly choices = [
+    { label: 'TAKE THE ROAD', run: () => this.go('RoadScene', {}) },
     { label: 'FIGHT THE STRANGER AGAIN', run: () => this.go('FightScene', { story: true, rematch: true }) },
     { label: 'PLAY THE CHAPTER AGAIN', run: () => this.go('StoryScene', { at: 'new' }) },
     { label: 'MAIN MENU', run: () => this.go('MenuScene', {}) },
@@ -374,7 +345,7 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     this.add.text(CX, 268, `Next:  ${CHAPTER.next}`, textStyle(22, '#ffcf9a', { italic: false })).setOrigin(0.5).setDepth(DEPTH.hud + 1);
     const gap = isTouch() ? 84 : 54;
     this.menuTexts = this.choices.map((c, i) => {
-      const [x, y] = [CX + 120, 390 + i * gap];
+      const [x, y] = [CX + 120, (isTouch() ? 356 : 380) + i * gap];
       if (isTouch()) {
         this.box.fillStyle(0x120a22, 0.85).fillRoundedRect(x - 280, y - 36, 560, 72, 14);
         this.box.lineStyle(2, 0xc8b6ff, 0.45).strokeRoundedRect(x - 280, y - 36, 560, 72, 14);

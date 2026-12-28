@@ -192,4 +192,7 @@ export function getStyleAnimSet(id: StyleId): AnimSet {
 }
 
 /** The clips a fighter uses now: their martial art's, or their own. */
-export const animSetFor = (f: Fighter): AnimSet => (f.style ? getStyleAnimSet(f.style.id) : getAnimSet(f.def.id));
+export const animSetFor = (f: Fighter): AnimSet => {
+  const id = f.style?.id ?? f.def.stance;
+  return id ? getStyleAnimSet(id) : getAnimSet(f.def.id);
+};

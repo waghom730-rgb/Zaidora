@@ -59,12 +59,22 @@ export interface SaveData {
   queued: ConsumableId[];
   /** The act of Chapter 1 that plays next. */
   story: { step: StoryStep };
+  /** The Road of Thirty Seals: who has been beaten, and what became of the seals. */
+  campaign: { cleared: string[]; ending: EndingId | null };
   /** `loadout`: the styles in slots 1, 2 and 3. */
   styles: { loadout: StyleId[] };
   settings: { difficulty: Difficulty; muted: boolean };
   stats: Stats;
   createdAt: number;
   updatedAt: number;
+}
+
+export type EndingId = 'preserve' | 'share' | 'release';
+export interface RoadRewards {
+  coins: number;
+  xp: number;
+  levelUps: number;
+  skillPoints: number;
 }
 
 export interface FighterMods {
@@ -143,6 +153,11 @@ export function equipOutfit(save: SaveData, fighter: string, id: string, now?: n
 export function equipStyles(save: SaveData, loadout: readonly string[], now?: number): Result<{ save: SaveData }>;
 export function queueConsumable(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function advanceStory(save: SaveData, step: string, now?: number): Result<{ save: SaveData }>;
+export const ROAD: ReadonlyArray<readonly string[]>;
+export const ENDING_IDS: readonly EndingId[];
+export function roadOpen(save: SaveData, id: string): boolean;
+export function clearRoad(save: SaveData, id: string, now?: number): Result<{ save: SaveData; rewards: RoadRewards }>;
+export function chooseEnding(save: SaveData, ending: string, now?: number): Result<{ save: SaveData }>;
 export function updateSettings(save: SaveData, settings: Partial<SaveData['settings']>, now?: number): Result<{ save: SaveData }>;
 export function recordSessionStart(save: SaveData, now?: number): SaveData;
 export function recordSessionEnd(save: SaveData, durationSec: number, now?: number): SaveData;
