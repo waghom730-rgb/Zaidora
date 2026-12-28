@@ -6,6 +6,9 @@ import { KAEN, YORU, withOutfit } from '../entities/fighterDefs';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
+import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { FULL_SCREEN, canGoFullScreen } from '../ui/TouchControls';
+import { tapZone } from '../ui/tapZone';
 import { controlLines } from '../systems/bindings';
 import { AudioPanel } from '../ui/AudioPanel';
 import { ControlsPanel } from '../ui/ControlsPanel';
@@ -17,7 +20,7 @@ const CX = GAME_WIDTH / 2;
 type ItemId = 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
 const ITEMS: ItemId[] = ['ladder', 'versus', 'training', 'lab', 'dojo', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
 
-export class MenuScene extends Phaser.Scene {
+export class MenuScene extends Phaser.Scene implements TouchScene {
   private selected = 0;
   private items: Phaser.GameObjects.Text[] = [];
   private cursor!: Phaser.GameObjects.Text;
@@ -66,10 +69,10 @@ export class MenuScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(DEPTH.hud);
 
-    this.items = ITEMS.map((_, i) => this.add.text(CX, 222 + i * 31, '', textStyle(24)).setOrigin(0.5).setDepth(DEPTH.hud));
-    this.cursor = this.add.text(0, 0, '▶', textStyle(24, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.buildItems();
+    this.cursor = this.add.text(0, 0, '▶', textStyle(24, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud).setVisible(!isTouch());
     this.tweens.add({ targets: this.cursor, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
-    this.hint = this.add.text(CX, 536, '', textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.hint = this.add.text(CX, isTouch() ? 604 : 536, '', textStyle(isTouch() ? 19 : 15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
 
     this.help = this.add
       .text(CX, 640, controlLines().join('\n'), textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.3 }))
@@ -77,6 +80,7 @@ export class MenuScene extends Phaser.Scene {
       .setAlign('center')
       .setLineSpacing(6)
       .setAlpha(0.85)
+      .setVisible(!isTouch())
       .setDepth(DEPTH.hud);
 
     this.buildSoundLayer();
@@ -90,14 +94,44 @@ export class MenuScene extends Phaser.Scene {
     this.cameras.main.fadeIn(400);
   }
 
+  /** One column for the keyboard. By touch, two columns of buttons big enough for a thumb. */
+  private buildItems(): void {
+    const big = isTouch();
+    const half = Math.ceil(ITEMS.length / 2);
+    const plates = this.add.graphics().setDepth(DEPTH.hud - 1);
+    this.items = ITEMS.map((_, i) => {
+      const x = big ? CX + (i < half ? -205 : 205) : CX;
+      const y = big ? 238 + (i % half) * 76 : 222 + i * 31;
+      const [w, h] = big ? [396, 66] : [440, 30];
+      if (big) {
+        plates.fillStyle(0x120a22, 0.85).fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
+        plates.lineStyle(2, 0xc8b6ff, 0.45).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 14);
+      }
+      tapZone(this, x, y, w, h, () => this.tapItem(i));
+      return this.add.text(x, y, '', textStyle(big ? 20 : 24)).setOrigin(0.5).setDepth(DEPTH.hud);
+    });
+  }
+
+  private tapItem(i: number): void {
+    if (this.starting || this.soundLayer.visible || this.controlsPanel.visible) return;
+    this.selected = i;
+    this.activate(ITEMS[i]);
+    this.refreshMenu();
+  }
+
+  touchKeys(): TouchKey[] {
+    if (this.soundLayer.visible || this.controlsPanel.visible) return [{ label: 'BACK', code: 'Escape' }];
+    return canGoFullScreen() ? [{ label: 'FULL SCREEN', code: FULL_SCREEN }] : [];
+  }
+
   private buildSoundLayer(): void {
     const dim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x07040f, 0.82).setOrigin(0);
     const box = this.add.graphics();
     box.fillStyle(0x120a22, 0.97).fillRoundedRect(CX - 330, 168, 660, 424, 18);
     box.lineStyle(3, 0xffd23f, 0.7).strokeRoundedRect(CX - 330, 168, 660, 424, 18);
     const title = this.add.text(CX, 230, 'SETTINGS', textStyle(64, '#ffd23f')).setOrigin(0.5);
-    this.soundPanel = new AudioPanel(this, CX, 330);
-    const back = this.add.text(CX, 560, 'ESC  back', textStyle(18, '#ffffff', { italic: false })).setOrigin(0.5).setAlpha(0.85);
+    this.soundPanel = new AudioPanel(this, CX, isTouch() ? 305 : 330);
+    const back = this.add.text(CX, 560, 'ESC  back', textStyle(18, '#ffffff', { italic: false })).setOrigin(0.5).setAlpha(0.85).setVisible(!isTouch());
     this.soundLayer = this.add.container(0, 0, [dim, box, title, this.soundPanel.container, back]).setDepth(DEPTH.overlay).setVisible(false);
   }
 
@@ -155,9 +189,9 @@ export class MenuScene extends Phaser.Scene {
       case 'difficulty':
         return 'CPU strength for Versus matches (the ladder sets its own).';
       case 'sound':
-        return 'Volume, and softer screen effects: no flashes or shake. M turns sound on or off anywhere.';
+        return `Volume, and softer screen effects: no flashes or shake.${isTouch() ? '' : ' M turns sound on or off anywhere.'}`;
       case 'controls':
-        return 'Change any key or controller button, the input buffer and double-tap dash.';
+        return isTouch() ? 'Button size, the input buffer and double-tap dash.' : 'Change any key or controller button, the input buffer and double-tap dash.';
       case 'logout':
         return profile.online ? `Signed in as ${profile.username} — progress is saved online.` : 'Create an account to keep progress on any device.';
     }

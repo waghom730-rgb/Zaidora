@@ -1,0 +1,332 @@
+// The game on a phone: menus by tapping, a fight with two thumbs, pausing, turning the phone, and the smallest screen.
+import { Suite, fightState, installHooks, place, setCpuFn, wait, waitForFight } from './harness.mjs';
+
+const SHOTS = process.env.SHOTS;
+const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/touch-${name}.png` });
+const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.game.scene.getScene('FightScene')), body);
+const active = (page, key) => page.waitForFunction((k) => window.game?.scene.isActive(k), key, { timeout: 12000 });
+const saw = (page, i, value) => fight(page, `return s.__trace.some((r) => r[${i}] === '${value}');`);
+
+async function openPhone(browser, url, suite, { width = 844, height = 390, seen = true, guest = true } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => suite.pageErrors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) suite.pageErrors.push(m.text());
+  });
+  if (seen) await page.addInitScript(() => ['touch', 'lab'].forEach((n) => localStorage.setItem(`zaikora.${n}Seen`, '1')));
+  if (guest) await page.addInitScript(() => localStorage.setItem('zaikora.guest', '1'));
+  await page.goto(url);
+  await active(page, guest ? 'MenuScene' : 'AccountScene');
+  await wait(page, 600);
+  return page;
+}
+
+/** Taps a point given in the game's own 1280 x 720 units. */
+async function tapGame(page, x, y) {
+  const r = await page.evaluate(() => {
+    const b = document.querySelector('canvas').getBoundingClientRect();
+    return { x: b.x, y: b.y, w: b.width, h: b.height };
+  });
+  await page.touchscreen.tap(r.x + (x / 1280) * r.w, r.y + (y / 720) * r.h);
+}
+const tapItem = async (page, id) => {
+  const at = await page.evaluate((label) => {
+    const t = window.game.scene.getScene('MenuScene').items.find((i) => i.text.startsWith(label));
+    return { x: t.x, y: t.y };
+  }, id);
+  await tapGame(page, at.x, at.y);
+};
+/** Where an element is once it is on screen, looked up in one go: the row of buttons can be rebuilt at any moment. */
+const middle = async (page, selector) => {
+  const at = await page.waitForFunction(
+    (q) => {
+      const r = document.querySelector(q)?.getBoundingClientRect();
+      return r?.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+    },
+    selector,
+    { timeout: 8000 },
+  );
+  return at.jsonValue();
+};
+const tapKey = async (page, code) => {
+  const at = await middle(page, `.touch-key[data-code="${code}"]`);
+  await page.touchscreen.tap(at.x, at.y);
+};
+const tapPause = async (page) => {
+  const at = await middle(page, '.touch-pause');
+  await page.touchscreen.tap(at.x, at.y);
+};
+
+/** A finger that stays down: real pointer events on whatever is under it. */
+const finger = (page, type, id, x, y) =>
+  page.evaluate(
+    ([type, id, x, y]) => {
+      const held = (window.__held ??= new Map());
+      const el = type === 'pointerdown' ? document.elementFromPoint(x, y) : held.get(id);
+      if (type === 'pointerdown') {
+        held.set(id, el);
+        el.setPointerCapture = () => {}; // the browser only captures pointers it made itself
+      }
+      el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    },
+    [type, id, x, y],
+  );
+const button = async (page, action) => {
+  const at = await middle(page, `.touch-button[data-action="${action}"]`);
+  return [at.x, at.y];
+};
+async function press(page, action, gap = 0, id = 7) {
+  const [x, y] = await button(page, action);
+  await finger(page, 'pointerdown', id, x, y);
+  await wait(page, 50);
+  await finger(page, 'pointerup', id, x, y);
+  if (gap) await wait(page, gap);
+}
+
+export async function run(browser, url) {
+  const t = new Suite('touch');
+
+  // ---------------------------------------------------------------- signing in
+  let page = await openPhone(browser, url, t, { guest: false });
+  await shot(page, 'account');
+  const form = await page.evaluate(() => {
+    const i = document.querySelector('#acct-user').getBoundingClientRect();
+    return { h: i.height, focused: document.activeElement?.id ?? '' };
+  });
+  t.check('The sign-in form is full size and the keyboard stays down', form.h >= 38 && form.focused !== 'acct-user', JSON.stringify(form));
+  await page.locator('#acct-guest').scrollIntoViewIfNeeded();
+  await page.locator('#acct-guest').tap();
+  await active(page, 'MenuScene');
+  t.check('Playing as a guest leaves no form behind', !(await page.$('.account-sheet')));
+  await page.context().close();
+
+  // ---------------------------------------------------------------- menus
+  page = await openPhone(browser, url, t, { seen: false });
+  await shot(page, 'menu');
+  await tapItem(page, 'SETTINGS');
+  await wait(page, 300);
+  await shot(page, 'settings');
+  await tapGame(page, 640 - 125 + 250 * 0.3, 305);
+  await wait(page, 200);
+  const vol = await page.evaluate(() => window.zaikora.audio.volumes.master);
+  t.check('A tap on a slider sets it', Math.abs(vol - 0.3) < 0.06, String(vol));
+  await tapKey(page, 'Escape');
+  await wait(page, 200);
+  await tapItem(page, 'CONTROLS');
+  await wait(page, 300);
+  const size = () => page.evaluate(() => document.querySelector('.touch').style.getPropertyValue('--size'));
+  const before = await size();
+  await tapGame(page, 900, 190);
+  await wait(page, 200);
+  await shot(page, 'controls');
+  t.check('The button size can be changed', Number(await size()) > Number(before), `${before} to ${await size()}`);
+  await tapGame(page, 700, 190);
+  await tapKey(page, 'Escape');
+  await wait(page, 300);
+  await tapItem(page, 'DOJO');
+  await active(page, 'DojoScene');
+  await wait(page, 500);
+  await tapGame(page, 640 - 330 + 440, 156);
+  await wait(page, 200);
+  await tapGame(page, 640, 254);
+  await wait(page, 200);
+  await shot(page, 'dojo');
+  const dojo = await page.evaluate(() => {
+    const s = window.game.scene.getScene('DojoScene');
+    return `${s.tab}/${s.selected}`;
+  });
+  t.check('Dojo tabs and rows are chosen by tapping', dojo === '2/1' && !!(await page.$('.touch-key[data-code="KeyU"]')), dojo);
+  await tapKey(page, 'Escape');
+  await active(page, 'MenuScene');
+  await wait(page, 500);
+  await tapItem(page, 'PROFILE');
+  await active(page, 'ProfileScene');
+  await wait(page, 400);
+  await shot(page, 'profile');
+  await tapKey(page, 'Tab');
+  await wait(page, 300);
+  await shot(page, 'awards');
+  t.check('Achievements open with a tap', await page.evaluate(() => window.game.scene.getScene('ProfileScene').awards.visible));
+  await tapKey(page, 'Escape');
+  await active(page, 'MenuScene');
+  await wait(page, 500);
+
+  // ---------------------------------------------------------------- into a fight, by taps alone
+  await tapItem(page, 'VERSUS');
+  await active(page, 'CharacterSelectScene');
+  await wait(page, 600);
+  await tapGame(page, 880, 450);
+  await wait(page, 300);
+  await tapKey(page, 'ArrowDown');
+  await wait(page, 300);
+  await shot(page, 'select');
+  const pick = await page.evaluate(() => {
+    const s = window.game.scene.getScene('CharacterSelectScene');
+    return `${s.selected} ${s.arenaId}`;
+  });
+  t.check('Tap a fighter, change the arena', /^1 (?!dojo)/.test(pick), pick);
+  await tapKey(page, 'Enter');
+  await active(page, 'VersusScene');
+  await wait(page, 900);
+  await shot(page, 'versus');
+  await tapKey(page, 'Enter');
+  await active(page, 'FightScene');
+  await wait(page, 700);
+  await shot(page, 'notice');
+  t.check('The touch controls are explained once', await fight(page, "return !!s.notice && s.noticeKind === 'touch';"));
+  await tapKey(page, 'Enter');
+  await waitForFight(page);
+  await installHooks(page);
+
+  // ---------------------------------------------------------------- the stick
+  await place(page, 400, 900);
+  await finger(page, 'pointerdown', 1, 150, 300);
+  await finger(page, 'pointermove', 1, 200, 300);
+  await wait(page, 500);
+  let s = await fightState(page);
+  await shot(page, 'walk');
+  t.check('The stick walks', s.x1 > 440 && s.p1 === 'walk', `x ${s.x1}, ${s.p1}`);
+  await finger(page, 'pointermove', 1, 200, 390);
+  await finger(page, 'pointermove', 1, 200, 389);
+  await wait(page, 200);
+  s = await fightState(page);
+  t.check('Pulling it down crouches', s.p1 === 'crouch', s.p1);
+  await place(page, 600, 690);
+  await wait(page, 100);
+  await press(page, 'kick', 500);
+  s = await fightState(page);
+  t.check('Two thumbs at once: crouch and kick is the low kick', s.hits[0]?.move === 'lowKick', s.hits.map((h) => h.move).join());
+  await finger(page, 'pointerup', 1, 200, 389);
+  await place(page, 400, 900);
+  await wait(page, 300);
+  await finger(page, 'pointerdown', 1, 150, 300);
+  await finger(page, 'pointermove', 1, 150, 240);
+  await finger(page, 'pointerup', 1, 150, 240);
+  await wait(page, 150);
+  t.check('A quick flick up jumps', await saw(page, 0, 'air'));
+  await place(page, 400, 900);
+  await wait(page, 400);
+  for (let i = 0; i < 2; i++) {
+    await finger(page, 'pointerdown', 1, 150, 300);
+    await finger(page, 'pointermove', 1, 190, 300);
+    await wait(page, 40);
+    await finger(page, 'pointerup', 1, 190, 300);
+    await wait(page, 40);
+  }
+  await wait(page, 200);
+  t.check('Two flicks dash', await saw(page, 0, 'dash'));
+
+  // ---------------------------------------------------------------- the buttons
+  await place(page, 600, 690);
+  await wait(page, 300);
+  await press(page, 'punch', 90);
+  await press(page, 'punch', 90);
+  await press(page, 'heavy', 900);
+  s = await fightState(page);
+  t.check('P P HP is a three-hit combo', s.hits.length === 3 && s.hits[0].move === 'jab', s.hits.map((h) => h.move).join('>'));
+  await place(page, 600, 690);
+  await setCpuFn(page, 'return { punch: s.p2.state === "idle" };');
+  const [gx, gy] = await button(page, 'block');
+  await finger(page, 'pointerdown', 2, gx, gy);
+  await wait(page, 1200);
+  s = await fightState(page);
+  await shot(page, 'guard');
+  t.check('Holding GUARD keeps blocking', ['block', 'blockstun'].includes(s.p1) && s.hits.some((h) => h.blocked || h.parried) && s.hp1 === 100, `${s.p1}, hp ${s.hp1}`);
+  await finger(page, 'pointerup', 2, gx, gy);
+  await place(page, 400, 800, 0);
+  await wait(page, 200);
+  const dim = () => page.evaluate(() => document.querySelector('[data-action="special"]').classList.contains('dim'));
+  const empty = await dim();
+  await place(page, 400, 800, 100);
+  await wait(page, 200);
+  t.check('SP lights up when the energy is there', empty && !(await dim()));
+  await press(page, 'special', 200);
+  t.check('SP does the special', (await fightState(page)).e1 < 100);
+  t.check('Only buttons this fighter has are shown', !(await page.isVisible('[data-action="ultimate"]')) && !(await page.isVisible('[data-action="styleNext"]')));
+
+  // ---------------------------------------------------------------- pausing
+  await place(page, 400, 900);
+  await finger(page, 'pointerdown', 1, 150, 300);
+  await finger(page, 'pointermove', 1, 200, 300);
+  await wait(page, 100);
+  await tapPause(page);
+  await wait(page, 300);
+  await shot(page, 'pause');
+  t.check('The pause button pauses', await fight(page, 'return s.paused;'));
+  await tapKey(page, 'Escape');
+  await wait(page, 400);
+  s = await fightState(page);
+  t.check('Resuming doesn\'t keep walking by itself', !(await fight(page, 'return s.paused;')) && s.p1 === 'idle', s.p1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await wait(page, 400);
+  await shot(page, 'upright');
+  t.check('Holding the phone upright pauses and says so', (await fight(page, 'return s.paused;')) && (await page.isVisible('.touch-turn')));
+  await page.setViewportSize({ width: 844, height: 390 });
+  await wait(page, 400);
+  const wide = await page.evaluate(() => Math.round(document.querySelector('canvas').getBoundingClientRect().width));
+  t.check('Turned back, the game fills the screen again', !(await page.isVisible('.touch-turn')) && wide === 693, `${wide} px wide`);
+  await tapKey(page, 'Escape');
+  await wait(page, 200);
+
+  // ---------------------------------------------------------------- a finished match
+  await fight(page, 's.wins = [1, 0]; s.p2.hp = 0;');
+  await active(page, 'ResultScene');
+  await page.waitForSelector('.touch-key[data-code="KeyC"]');
+  await wait(page, 700);
+  await shot(page, 'result');
+  await tapKey(page, 'Enter');
+  await active(page, 'FightScene');
+  await waitForFight(page);
+  t.check('A rematch is one tap', await fight(page, 'return s.round === 1 && s.wins[0] === 0;'));
+  await tapPause(page);
+  await tapKey(page, 'KeyQ');
+  await active(page, 'MenuScene');
+  await wait(page, 600);
+
+  // ---------------------------------------------------------------- the Style Lab, and a real keyboard
+  await page.evaluate(() => localStorage.setItem('zaikora.labSeen', '1'));
+  await tapItem(page, 'STYLE LAB');
+  await waitForFight(page);
+  await wait(page, 300);
+  await shot(page, 'lab');
+  const style = () => fight(page, 'return s.p1.style.id;');
+  const first = await style();
+  await press(page, 'styleNext', 400);
+  t.check('The Style Lab switches styles by button', (await style()) !== first && (await page.isVisible('[data-action="ultimate"]')));
+  const dummy = await fight(page, 'return s.training.dummy;');
+  await tapKey(page, 'Digit1');
+  await tapKey(page, 'Tab');
+  await wait(page, 200);
+  await shot(page, 'lab-list');
+  t.check('The dummy and the combo list have buttons', (await fight(page, 'return s.training.dummy;')) !== dummy && (await fight(page, 'return s.training.panel.list.visible;')));
+  await tapKey(page, 'Tab');
+  await page.keyboard.press('d');
+  await wait(page, 200);
+  t.check('A real keyboard hides the buttons', !(await page.isVisible('.touch')));
+  await page.touchscreen.tap(420, 200);
+  await wait(page, 200);
+  t.check('A touch brings them back', await page.isVisible('.touch'));
+  await page.context().close();
+
+  // ---------------------------------------------------------------- small and large screens: nothing overlaps or falls off
+  for (const [name, width, height] of [['small phone', 667, 375], ['small phone in a browser', 667, 320], ['tablet', 1180, 820]]) {
+    page = await openPhone(browser, url, t, { width, height });
+    await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { training: true, lab: true }));
+    await waitForFight(page);
+    await wait(page, 300);
+    await shot(page, name.replaceAll(' ', '-'));
+    const bad = await page.evaluate(() => {
+      const els = [...document.querySelectorAll('.touch-button, .touch-key, .touch-ring, .touch-pause')].filter((e) => e.offsetParent);
+      const box = els.map((e) => ({ n: e.textContent || 'stick', ...e.getBoundingClientRect().toJSON() }));
+      const out = box.filter((b) => b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight).map((b) => `${b.n} off screen`);
+      box.forEach((a, i) => box.slice(i + 1).forEach((b) => {
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.push(`${a.n} over ${b.n}`);
+      }));
+      return out;
+    });
+    t.check(`Every button fits on a ${name}`, bad.length === 0, bad.join(', '));
+    await page.context().close();
+  }
+  return t;
+}

@@ -1,6 +1,8 @@
 // The player's controls: which key and controller button does what, the input buffer and
 // double-tap dash. No Phaser code, so all of it is tested headlessly. Kept on this device.
 
+import { TOUCH_NAMES, isTouch } from './touch';
+
 export const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'heavy', 'kick', 'heavyKick', 'block', 'dash', 'special', 'ultimate', 'throw', 'stylePrev', 'styleNext'] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -170,14 +172,15 @@ export function setControls(s: ControlSettings): void {
   }
 }
 
-/** The key for an action as shown on screen, e.g. "J". */
-export const keyFor = (a: Action): string => keyName(controls().keys[a]) ?? '?';
+/** The key for an action as shown on screen, e.g. "J". By touch, the name on its button. */
+export const keyFor = (a: Action): string => (isTouch() ? TOUCH_NAMES[a] : (keyName(controls().keys[a]) ?? '?'));
 /** Several keys in a row, e.g. "J  J  K". */
 export const keysFor = (...actions: Action[]): string => actions.map(keyFor).join('  ');
 
 /** The controls as two lines of help text. */
 export function controlLines(styles = false): [string, string] {
   const k = keyFor;
+  if (isTouch()) return ['Left thumb: move, jump, crouch. Flick twice to dash', `Right thumb: ${k('punch')} punch   ${k('kick')} kick   ${k('heavy')} heavy punch   ${k('heavyKick')} heavy kick   ${k('special')} special`];
   return [
     `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('down')} crouch    ${k('punch')} punch    ${k('kick')} kick    ${k('heavy')} heavy    ${k('heavyKick')} heavy kick    ${k('special')} special    ${k('throw')} throw${styles ? `    ${k('stylePrev')} / ${k('styleNext')} style    ${k('ultimate')} ultimate` : ''}`,
     `${k('block')} guard (tap as a hit lands = parry; too long breaks it)    ${k('dash')} dash / evade    ESC pause    M mute`,
@@ -187,7 +190,7 @@ export function controlLines(styles = false): [string, string] {
 // ------------------------------------------------------------------ one-time notices
 
 /** The new controls, before a first fight; how switching works, before a first visit to the Style Lab. */
-export type Notice = 'controls' | 'lab';
+export type Notice = 'controls' | 'touch' | 'lab';
 
 export function noticeSeen(n: Notice): boolean {
   try {

@@ -5,15 +5,236 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #07060c;
 }
 
 #game {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
 }
 
 canvas {
   display: block;
   outline: none;
+  touch-action: none;
+}
+
+/* ---------------------------------------------------------------- touch (see ui/TouchControls.ts) */
+
+.touch,
+.touch-turn {
+  display: none;
+  position: fixed;
+  inset: 0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-weight: 800;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch {
+  /* Everything is measured in --u, so the buttons keep their size next to the thumb on any phone. */
+  --u: calc(clamp(2.9px, 1vh, 6px) * var(--size, 1));
+  z-index: 10;
+  pointer-events: none;
+}
+
+.is-touch .touch {
+  display: block;
+}
+
+.touch > * {
+  touch-action: none;
+}
+
+.touch-stick-area,
+.touch-pad,
+.touch-pause {
+  display: none;
+  position: absolute;
+  pointer-events: auto;
+}
+
+.fighting .touch-stick-area,
+.fighting .touch-pad,
+.fighting .touch-pause {
+  display: block;
+}
+
+.touch-stick-area {
+  left: 0;
+  bottom: 0;
+  width: 42%;
+  height: 72%;
+}
+
+.touch-ring {
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 24 * var(--u));
+  top: calc(100% - 25 * var(--u));
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  margin: calc(-17 * var(--u)) 0 0 calc(-17 * var(--u));
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  background: rgba(12, 8, 24, 0.3);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.touch-ring.on {
+  opacity: 1;
+}
+
+.touch-knob {
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  background: rgba(255, 210, 63, 0.7);
+}
+
+.touch-pad {
+  right: 0;
+  bottom: 0;
+  width: calc(env(safe-area-inset-right) + 69 * var(--u));
+  height: calc(56 * var(--u));
+}
+
+.touch-button {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + (3 + 16.5 * var(--col)) * var(--u));
+  bottom: calc((5 + 16.5 * var(--row)) * var(--u));
+  width: calc(15 * var(--u));
+  height: calc(15 * var(--u));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--tint);
+  border-radius: 50%;
+  background: rgba(12, 8, 24, 0.5);
+  color: var(--tint);
+  font-size: calc(6 * var(--u));
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.touch-button[data-action='block'],
+.touch-button[data-action='dash'],
+.touch-button[data-action='throw'] {
+  font-size: calc(3.2 * var(--u));
+}
+
+.touch-button.dim {
+  opacity: 0.4;
+}
+
+.touch-button.on {
+  background: var(--tint);
+  color: #1a1322;
+  opacity: 1;
+}
+
+.touch-button[hidden] {
+  display: none;
+}
+
+.touch-pause {
+  left: 50%;
+  width: 44px;
+  height: 36px;
+  margin-left: -22px;
+  line-height: 36px;
+  text-align: center;
+  font-size: 14px;
+  border-radius: 10px;
+  background: rgba(12, 8, 24, 0.6);
+}
+
+.touch-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) * 0.5 + 6px);
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 96vw;
+}
+
+.fighting .touch-bar {
+  gap: 5px;
+  flex-wrap: wrap;
+  /* Between the stick and the buttons. */
+  left: calc(50% - 14 * var(--u));
+  max-width: calc(100vw - 118 * var(--u));
+}
+
+.touch-key {
+  pointer-events: auto;
+  min-width: 44px;
+  height: 42px;
+  line-height: 42px;
+  padding: 0 18px;
+  box-sizing: border-box;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 15px;
+  border-radius: 12px;
+  background: rgba(28, 20, 48, 0.94);
+  box-shadow: inset 0 0 0 1.5px rgba(200, 182, 255, 0.5);
+}
+
+.touch-key.main {
+  background: linear-gradient(#ffd23f, #ff9a2e);
+  color: #1a1020;
+}
+
+.touch-key:active {
+  filter: brightness(1.4);
+}
+
+.fighting .touch-key {
+  height: 32px;
+  line-height: 32px;
+  padding: 0 8px;
+  font-size: 10px;
+  border-radius: 8px;
+  opacity: 0.85;
+}
+
+@media (orientation: portrait) {
+  .is-touch:not(.is-account) .touch-turn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    font-size: 24px;
+    background: #07060c;
+    z-index: 30;
+  }
+}
+
+/* The sign-in form at its real size, scrolling above the phone's keyboard. */
+.account-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.account-sheet > * {
+  margin: auto;
+  flex: none;
+  max-width: 100%;
 }

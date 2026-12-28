@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH } from '../config';
 import { DUMMY_LABEL, type DummyMode, type Readout, type TrialTracker } from '../systems/Training';
+import { isTouch } from '../systems/touch';
 import { textStyle } from './textStyles';
 
 const Y = 186;
@@ -22,24 +23,36 @@ export class TrainingPanel {
     private readonly lab = false,
   ) {
     const W = lab ? 380 : 292;
-    const X = GAME_WIDTH - W - 18;
     const small = (x: number, y: number, size: number, color = '#ffffff') =>
       scene.add.text(x, y, '', textStyle(size, color, { italic: false, strokeRatio: 0.25 }));
-    const h = 40 + tracker.trials.length * ROW + 8;
     const box = scene.add.graphics();
-    box.fillStyle(0x0c0818, 0.72).fillRoundedRect(X, Y, W, h, 10);
-    box.lineStyle(1.5, 0xffd23f, 0.5).strokeRoundedRect(X, Y, W, h, 10);
-    this.title = small(X + 10, Y + 9, 15, '#ffd23f');
-    this.list = scene.add.container(0, 0, [box, this.title]).setDepth(DEPTH.hud);
+    this.list = scene.add.container(0, 0, [box]).setDepth(DEPTH.hud);
+    // By touch it opens over the whole screen in two columns, large enough to read on a phone.
+    const big = isTouch();
+    const perColumn = big ? Math.ceil(tracker.trials.length / 2) : tracker.trials.length;
+    const colW = big ? 590 : W;
+    const left = big ? GAME_WIDTH / 2 - colW : GAME_WIDTH - W - 18;
+    const top = big ? 150 : Y;
+    const rowH = big ? 46 : ROW;
+    const size = big ? 17 : 12;
+    const h = 40 + perColumn * rowH + 8;
+    box.fillStyle(0x0c0818, big ? 0.95 : 0.72).fillRoundedRect(left, top, big ? colW * 2 : W, h, 10);
+    box.lineStyle(1.5, 0xffd23f, 0.5).strokeRoundedRect(left, top, big ? colW * 2 : W, h, 10);
+    this.title = small(left + 10, top + 9, big ? 20 : 15, '#ffd23f');
+    this.list.add(this.title);
     tracker.trials.forEach((t, i) => {
-      const y = Y + 38 + i * ROW;
-      const row = { name: small(X + 10, y, 12), keys: small(X + W - 10, y, 12, '#ffcf9a').setOrigin(1, 0) };
+      const x = left + Math.floor(i / perColumn) * colW;
+      const y = top + (big ? 46 : 38) + (i % perColumn) * rowH;
+      const pad = big ? 14 : 10;
+      const row = { name: small(x + pad, y, size), keys: small(x + colW - pad, y, size, '#ffcf9a').setOrigin(1, 0) };
       row.keys.setText(t.keys);
       this.rows.push(row);
       this.list.add([row.name, row.keys]);
     });
     this.readout = small(24, lab ? 330 : 186, 14).setLineSpacing(4).setDepth(DEPTH.hud);
     this.settings = small(GAME_WIDTH / 2, 652, 14, '#ffd23f').setOrigin(0.5).setDepth(DEPTH.hud);
+    this.settings.setVisible(!isTouch());
+    this.list.setVisible(!isTouch());
     layer.add([this.list, this.readout, this.settings]);
   }
 
@@ -62,6 +75,10 @@ export class TrainingPanel {
   /** Out of the way while the ultimate plays. */
   setQuiet(quiet: boolean): void {
     this.list.setAlpha(quiet ? 0 : 1);
+  }
+
+  get open(): boolean {
+    return this.list.visible;
   }
 
   toggle(): void {

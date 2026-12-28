@@ -14,6 +14,7 @@ import { profile } from './services/profile';
 import { audio, sceneMusic } from './systems/AudioManager';
 import { installPadMenus } from './systems/padKeys';
 import { saveMuteSetting } from './ui/AudioPanel';
+import { installTouchControls } from './ui/TouchControls';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO, // WebGL, with Canvas fallback
@@ -50,8 +51,18 @@ game.events.once(Phaser.Core.Events.READY, () => {
   }
 });
 
+// When a phone turns, Phaser fits the picture to the old screen size, notes the new one, and then sees
+// nothing left to do: the game would stay tiny. Fitting it again puts that right.
+game.scale.on(Phaser.Scale.Events.RESIZE, () => {
+  const { parentSize, displaySize } = game.scale;
+  const fits = Math.min(parentSize.width, (parentSize.height * GAME_WIDTH) / GAME_HEIGHT);
+  if (Math.abs(displaySize.width - fits) > 1) setTimeout(() => game.scale.refresh());
+});
+
 // A controller works the menus and the pause screen by standing in for keys.
 installPadMenus(game);
+// On a phone or tablet: a stick, attack buttons, and buttons for each screen.
+installTouchControls(game);
 
 // Open the game with ?perf in the address to measure this computer's speed.
 if (new URLSearchParams(location.search).has('perf')) void import('./systems/PerfTest').then((m) => m.runPerfTest(game));

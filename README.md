@@ -93,6 +93,11 @@ server's IP address (Atlas → Network Access).
 
 **Online:** Vercel for the game, Render for the save server: [docs/DEPLOY.md](docs/DEPLOY.md).
 
+## On a phone
+
+`npm start` also prints an address to open on a phone on the same Wi-Fi. Hold it sideways: a stick on the left, attacks on the right.
+Details: [docs/PHONE.md](docs/PHONE.md).
+
 ## Controls
 
 | Key       | Controller (Xbox) | Action                          |

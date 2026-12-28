@@ -1,18 +1,7 @@
 import Phaser from 'phaser';
 import type { FightScene } from '../scenes/FightScene';
-import { firstPad, padMenus, type MenuKey, type PadContext } from './gamepad';
-
-const KEY_CODES: Record<MenuKey, number> = {
-  ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Enter: 13, Escape: 27, KeyQ: 81, KeyU: 85, KeyC: 67, Tab: 9,
-};
-
-function press(code: MenuKey): void {
-  for (const type of ['keydown', 'keyup']) {
-    const e = new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true });
-    Object.defineProperty(e, 'keyCode', { value: KEY_CODES[code] }); // Phaser reads the old property
-    window.dispatchEvent(e);
-  }
-}
+import { firstPad, padMenus, type PadContext } from './gamepad';
+import { pressKey } from './pressKey';
 
 function contextOf(game: Phaser.Game): PadContext {
   // The sign-in form needs a keyboard and mouse.
@@ -26,6 +15,6 @@ function contextOf(game: Phaser.Game): PadContext {
 export function installPadMenus(game: Phaser.Game): void {
   game.events.on(Phaser.Core.Events.PRE_STEP, () => {
     const pad = firstPad();
-    for (const key of padMenus.update(pad, pad ? contextOf(game) : 'off')) press(key);
+    for (const key of padMenus.update(pad, pad ? contextOf(game) : 'off')) pressKey(key);
   });
 }

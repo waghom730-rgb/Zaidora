@@ -12,11 +12,12 @@ import * as lab from './lab.mjs';
 import * as progression from './progression.mjs';
 import * as specials from './specials.mjs';
 import * as stability from './stability.mjs';
+import * as touch from './touch.mjs';
 import * as training from './training.mjs';
 import * as ultimate from './ultimate.mjs';
 
 const only = process.argv.slice(2);
-const suites = { flow, controls, specials, stability, progression, audio, cpu, training, lab, depth, ultimate, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
+const suites = { flow, controls, specials, stability, progression, audio, cpu, training, touch, lab, depth, ultimate, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
 
 const server = await startServer();
 const browser = await launchBrowser();

@@ -15,13 +15,19 @@ import {
   type Device,
 } from '../systems/bindings';
 import { firstPad, padMenus } from '../systems/gamepad';
+import { SIZES, buttonSize, isTouch, setButtonSize } from '../systems/touch';
+import { tapZone } from './tapZone';
 import { textStyle } from './textStyles';
 
 const CX = GAME_WIDTH / 2;
-const ROWS = [...ACTIONS, 'buffer', 'doubleTap', 'reset'] as const;
+const ALL_ROWS = [...ACTIONS, 'buttonSize', 'buffer', 'doubleTap', 'reset'] as const;
+type Row = (typeof ALL_ROWS)[number];
+const KEY_ROWS = ALL_ROWS.filter((r) => r !== 'buttonSize');
+const TOUCH_ROWS: readonly Row[] = ['buttonSize', 'buffer', 'doubleTap', 'reset'];
 const ROW_H = 25;
 const TOP = 150;
 const COL: Record<Device, number> = { keys: CX + 60, pad: CX + 250 };
+const isAction = (r: Row): r is (typeof ACTIONS)[number] => (ACTIONS as readonly Row[]).includes(r);
 const HINT = 'W/S choose    A/D keyboard or controller    ENTER change    ESC back';
 const PLAIN = { italic: false, strokeRatio: 0.25 };
 
@@ -31,6 +37,8 @@ export class ControlsPanel {
   private readonly labels: Phaser.GameObjects.Text[] = [];
   private readonly cells: Record<Device, Phaser.GameObjects.Text>[] = [];
   private readonly message: Phaser.GameObjects.Text;
+  /** By touch there are no keys to change, only a few settings. */
+  private readonly rows: readonly Row[] = isTouch() ? TOUCH_ROWS : KEY_ROWS;
   private row = 0;
   private device: Device = 'keys';
   /** Waiting for the new key or button. */
@@ -50,17 +58,19 @@ export class ControlsPanel {
       dim,
       box,
       scene.add.text(CX, 74, 'CONTROLS', textStyle(48, '#ffd23f')).setOrigin(0.5),
-      text(COL.keys, TOP - 32, 'KEYBOARD', 14, '#ffcf9a'),
-      text(COL.pad, TOP - 32, 'CONTROLLER', 14, '#ffcf9a'),
     ];
-    ROWS.forEach((_, i) => {
-      const y = TOP + i * ROW_H;
-      this.labels.push(text(CX - 340, y, '', 18).setOrigin(0, 0.5));
-      this.cells.push({ keys: text(COL.keys, y, '', 18), pad: text(COL.pad, y, '', 18) });
+    const big = isTouch();
+    if (!big) items.push(text(COL.keys, TOP - 32, 'KEYBOARD', 14, '#ffcf9a'), text(COL.pad, TOP - 32, 'CONTROLLER', 14, '#ffcf9a'));
+    this.rows.forEach((_, i) => {
+      const y = big ? 190 + i * 84 : TOP + i * ROW_H;
+      this.labels.push(text(CX - 340, y, '', big ? 26 : 18).setOrigin(0, 0.5));
+      this.cells.push({ keys: text(big ? CX + 190 : COL.keys, y, '', big ? 26 : 18), pad: text(COL.pad, y, '', 18) });
       items.push(this.labels[i], this.cells[i].keys, this.cells[i].pad);
+      if (big) items.push(tapZone(scene, CX, y, 760, 80, (p) => this.tap(i, p.x)));
     });
-    this.message = text(CX, 616, '', 17, '#ffcf9a');
-    items.push(this.message, text(CX, 656, HINT, 14, '#9a90b0'));
+    this.message = text(CX, big ? 540 : 616, '', 17, '#ffcf9a');
+    items.push(this.message);
+    if (!big) items.push(text(CX, 656, HINT, 14, '#9a90b0'));
     this.layer = scene.add.container(0, 0, items).setDepth(DEPTH.overlay).setVisible(false);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => padMenus.captureNext(null));
   }
@@ -72,9 +82,22 @@ export class ControlsPanel {
   open(): void {
     this.row = 0;
     this.device = firstPad() ? 'pad' : 'keys';
-    this.say('Xbox button names. The left stick also moves and crouches.');
+    this.say(isTouch() ? 'Tap a setting to change it' : 'Xbox button names. The left stick also moves and crouches.');
     this.layer.setVisible(true);
     this.refresh();
+  }
+
+  /** Left half of a value lowers it, right half raises it; anything else just switches. */
+  private tap(i: number, x: number): void {
+    this.row = i;
+    if (this.rows[i] === 'reset') this.reset();
+    else this.sideways(x < CX + 190 ? -1 : 1);
+    this.refresh();
+  }
+
+  private reset(): void {
+    setButtonSize('normal');
+    this.change(defaultControls(), 'Back to the original controls');
   }
 
   handleKey(e: KeyboardEvent): void {
@@ -84,7 +107,7 @@ export class ControlsPanel {
       else if (this.device === 'keys') this.assign(e.keyCode);
       return;
     }
-    const row = ROWS[this.row];
+    const row = this.rows[this.row];
     switch (e.code) {
       case 'Escape':
         audio.play('back');
@@ -92,12 +115,12 @@ export class ControlsPanel {
         return;
       case 'KeyW':
       case 'ArrowUp':
-        this.row = (this.row + ROWS.length - 1) % ROWS.length;
+        this.row = (this.row + this.rows.length - 1) % this.rows.length;
         audio.play('select');
         break;
       case 'KeyS':
       case 'ArrowDown':
-        this.row = (this.row + 1) % ROWS.length;
+        this.row = (this.row + 1) % this.rows.length;
         audio.play('select');
         break;
       case 'KeyA':
@@ -110,8 +133,8 @@ export class ControlsPanel {
       case 'Space':
       case 'KeyJ':
         if (e.repeat) return;
-        if (row === 'reset') this.change(defaultControls(), 'Back to the original controls');
-        else if (row === 'doubleTap') this.sideways(1);
+        if (row === 'reset') this.reset();
+        else if (row === 'doubleTap' || row === 'buttonSize') this.sideways(1);
         else if (row !== 'buffer') this.startWaiting();
         break;
       default:
@@ -121,11 +144,15 @@ export class ControlsPanel {
   }
 
   private sideways(dir: 1 | -1): void {
-    const row = ROWS[this.row];
+    const row = this.rows[this.row];
     const s = controls();
     if (row === 'buffer') this.change(withBuffer(s, s.buffer + dir), 'Higher makes combos easier to time, lower feels sharper. Normal is 10.');
-    else if (row === 'doubleTap') this.change({ ...s, doubleTap: !s.doubleTap }, 'Tapping a direction twice dashes or evades');
-    else if (row !== 'reset') {
+    else if (row === 'doubleTap') this.change({ ...s, doubleTap: !s.doubleTap }, isTouch() ? 'Flicking the stick twice dashes or evades' : 'Tapping a direction twice dashes or evades');
+    else if (row === 'buttonSize') {
+      setButtonSize(SIZES[(SIZES.indexOf(buttonSize()) + dir + SIZES.length) % SIZES.length]);
+      audio.play('select');
+      this.say('How big the stick and the fight buttons are');
+    } else if (row !== 'reset') {
       this.device = this.device === 'keys' ? 'pad' : 'keys';
       audio.play('select');
     }
@@ -152,7 +179,7 @@ export class ControlsPanel {
   }
 
   private assign(code: number): void {
-    const action = ROWS[this.row] as (typeof ACTIONS)[number];
+    const action = this.rows[this.row] as (typeof ACTIONS)[number];
     const r = rebind(controls(), this.device, action, code);
     if (!r.ok) {
       this.stopWaiting(r.reason, false);
@@ -176,13 +203,13 @@ export class ControlsPanel {
 
   private refresh(): void {
     const s = controls();
-    ROWS.forEach((row, i) => {
+    this.rows.forEach((row, i) => {
       const on = i === this.row;
       const { keys, pad } = this.cells[i];
-      const label = row === 'buffer' ? 'INPUT BUFFER' : row === 'doubleTap' ? 'DOUBLE-TAP DASH' : row === 'reset' ? 'RESET ALL' : ACTION_LABEL[row];
+      const label = row === 'buttonSize' ? 'BUTTON SIZE' : row === 'buffer' ? 'INPUT BUFFER' : row === 'doubleTap' ? 'DOUBLE-TAP DASH' : row === 'reset' ? 'RESET ALL' : ACTION_LABEL[row];
       this.labels[i].setText(`${on ? '▶ ' : '   '}${label}`).setColor(on ? '#ffd23f' : '#ffffff');
-      if (row === 'buffer' || row === 'doubleTap' || row === 'reset') {
-        const value = row === 'buffer' ? `<  ${s.buffer} frames  >` : row === 'doubleTap' ? (s.doubleTap ? 'ON' : 'OFF') : '';
+      if (!isAction(row)) {
+        const value = row === 'buttonSize' ? `<  ${buttonSize().toUpperCase()}  >` : row === 'buffer' ? `<  ${s.buffer} frames  >` : row === 'doubleTap' ? (s.doubleTap ? 'ON' : 'OFF') : '';
         keys.setText(value).setColor(on ? '#ffd23f' : '#ffffff');
         return;
       }

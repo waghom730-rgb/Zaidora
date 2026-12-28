@@ -1,0 +1,255 @@
+import Phaser from 'phaser';
+import type { FightScene } from '../scenes/FightScene';
+import { ACTIONS, type Action } from '../systems/bindings';
+import { firstPad } from '../systems/gamepad';
+import { pressKey } from '../systems/pressKey';
+import { TOUCH_NAMES, buttonSize, isTouch, setTouch, stickDirections, touchPad, type TouchKey, type TouchScene } from '../systems/touch';
+
+/** Fight buttons by column (from the right edge) and row (from the bottom). The thumb rests on P and K. */
+const LAYOUT: Array<{ action: Action; col: number; row: number; tint: string }> = [
+  { action: 'block', col: 0, row: 0, tint: '#7ec8ff' },
+  { action: 'kick', col: 1, row: 0, tint: '#ffffff' },
+  { action: 'punch', col: 2, row: 0, tint: '#ffffff' },
+  { action: 'dash', col: 3, row: 0, tint: '#7dffb0' },
+  { action: 'special', col: 0, row: 1, tint: '#ffd23f' },
+  { action: 'heavyKick', col: 1, row: 1, tint: '#ff9a5a' },
+  { action: 'heavy', col: 2, row: 1, tint: '#ff9a5a' },
+  { action: 'throw', col: 3, row: 1, tint: '#d9b3ff' },
+  { action: 'ultimate', col: 0, row: 2, tint: '#ffd23f' },
+  { action: 'styleNext', col: 1, row: 2, tint: '#ffffff' },
+  { action: 'stylePrev', col: 2, row: 2, tint: '#ffffff' },
+];
+const SCALE = { small: 0.86, normal: 1, large: 1.14 } as const;
+
+const div = (cls: string, parent: HTMLElement, text = ''): HTMLDivElement => {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.textContent = text;
+  parent.append(el);
+  return el;
+};
+
+/**
+ * The on-screen controls, as page elements over the whole screen, so on a wide phone they sit beside the game
+ * rather than on it. In a fight: a stick under the left thumb and the attacks under the right. Everywhere
+ * else: a row of buttons for what the scene offers (see TouchScene). Shown only while the player uses touch.
+ */
+class TouchControls {
+  private readonly root = div('touch', document.body);
+  private readonly stickArea = div('touch-stick-area', this.root);
+  private readonly ring = div('touch-ring', this.stickArea);
+  private readonly knob = div('touch-knob', this.ring);
+  private readonly pad = div('touch-pad', this.root);
+  private readonly pause = div('touch-pause', this.root, 'II');
+  private readonly bar = div('touch-bar', this.root);
+  private readonly buttons = new Map<Action, HTMLElement>();
+  private readonly fingers = new Map<number, Action>();
+  private stick: { id: number; x: number; y: number } | null = null;
+  private shown = '';
+  private hadPad = false;
+
+  constructor(private readonly game: Phaser.Game) {
+    div('touch-turn', document.body, 'Turn your phone sideways to play');
+    for (const { action, col, row, tint } of LAYOUT) {
+      const b = div('touch-button', this.pad, TOUCH_NAMES[action]);
+      b.dataset.action = action;
+      b.style.setProperty('--col', String(col));
+      b.style.setProperty('--row', String(row));
+      b.style.setProperty('--tint', tint);
+      this.buttons.set(action, b);
+    }
+    this.listenStick();
+    this.listenPad();
+    this.pause.addEventListener('pointerdown', () => pressKey('Escape'));
+    // The browser would otherwise scroll, zoom, or select the labels.
+    this.root.addEventListener('touchstart', (e) => e.cancelable && e.preventDefault(), { passive: false });
+    this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Whatever was used last decides what is on screen: a tap brings the buttons, a real key hides them.
+    setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
+    window.addEventListener('touchstart', () => setTouch(true), { capture: true, passive: true });
+    window.addEventListener('keydown', (e) => {
+      const typing = e.target instanceof HTMLInputElement; // a phone's own keyboard
+      if (e.isTrusted && !typing) setTouch(false);
+    });
+
+    // Leaving the game, or holding the phone upright, stops the fight instead of losing it.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.interrupt();
+    });
+    window.matchMedia?.('(orientation: portrait)').addEventListener?.('change', (e) => {
+      if (e.matches) this.interrupt();
+    });
+    window.addEventListener('blur', () => this.letGo());
+    game.scale.on(Phaser.Scale.Events.RESIZE, () => this.placePause());
+    this.placePause();
+    game.events.on(Phaser.Core.Events.PRE_STEP, () => this.update());
+  }
+
+  /** Under the clock, which moves with the picture. */
+  private placePause(): void {
+    const r = this.game.canvas.getBoundingClientRect();
+    this.pause.style.top = `${r.top + r.height * 0.19}px`;
+  }
+
+  private get fight(): FightScene | null {
+    return this.game.scene.isActive('FightScene') ? (this.game.scene.getScene('FightScene') as FightScene) : null;
+  }
+
+  private interrupt(): void {
+    this.letGo();
+    const f = this.fight;
+    if (isTouch() && f?.takesPad) pressKey('Escape');
+  }
+
+  // ------------------------------------------------------------------ thumbs
+
+  private listenStick(): void {
+    const area = this.stickArea;
+    area.addEventListener('pointerdown', (e) => {
+      if (this.stick) return;
+      // The stick appears under the thumb, wherever it lands.
+      this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      area.setPointerCapture(e.pointerId);
+      this.moveStick(e);
+    });
+    area.addEventListener('pointermove', (e) => this.moveStick(e));
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      area.addEventListener(type, (e) => {
+        if (this.stick?.id === e.pointerId) this.dropStick();
+      });
+    }
+  }
+
+  private moveStick(e: PointerEvent): void {
+    const s = this.stick;
+    if (s?.id !== e.pointerId) return;
+    const r = this.ring.offsetWidth / 2;
+    let dx = e.clientX - s.x;
+    let dy = e.clientY - s.y;
+    const len = Math.hypot(dx, dy);
+    if (len > r) {
+      // The stick follows a thumb that slides too far, so turning round is always a short move.
+      s.x += dx * (1 - r / len);
+      s.y += dy * (1 - r / len);
+      dx *= r / len;
+      dy *= r / len;
+    }
+    const box = this.stickArea.getBoundingClientRect();
+    this.ring.style.left = `${s.x - box.left}px`;
+    this.ring.style.top = `${s.y - box.top}px`;
+    this.ring.classList.add('on');
+    this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    touchPad.steer(stickDirections(dx, dy, r));
+  }
+
+  private dropStick(): void {
+    this.stick = null;
+    this.ring.classList.remove('on');
+    this.ring.style.left = this.ring.style.top = this.knob.style.transform = '';
+    touchPad.steer(new Set());
+  }
+
+  private listenPad(): void {
+    this.pad.addEventListener('pointerdown', (e) => {
+      const a = this.nearest(e.clientX, e.clientY);
+      if (!a) return;
+      this.pad.setPointerCapture(e.pointerId);
+      this.fingers.set(e.pointerId, a);
+      this.buttons.get(a)?.classList.add('on');
+      touchPad.press(a);
+    });
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      this.pad.addEventListener(type, (e) => {
+        const a = this.fingers.get(e.pointerId);
+        this.fingers.delete(e.pointerId);
+        if (a && ![...this.fingers.values()].includes(a)) {
+          this.buttons.get(a)?.classList.remove('on');
+          touchPad.release(a);
+        }
+      });
+    }
+  }
+
+  /** The button closest to a finger. Landing a little outside one still counts. */
+  private nearest(x: number, y: number): Action | null {
+    let best: Action | null = null;
+    let at = Infinity;
+    for (const [a, b] of this.buttons) {
+      const r = b.getBoundingClientRect();
+      if (!r.width) continue; // hidden
+      const d = Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2) / r.width;
+      if (d < at) [best, at] = [a, d];
+    }
+    return at < 0.85 ? best : null;
+  }
+
+  private letGo(): void {
+    this.dropStick();
+    this.fingers.clear();
+    for (const b of this.buttons.values()) b.classList.remove('on');
+    touchPad.reset();
+  }
+
+  // ------------------------------------------------------------------ what to show
+
+  private update(): void {
+    // Picking up a controller hides the buttons; the next touch brings them back.
+    const hasPad = !!firstPad();
+    if (hasPad && !this.hadPad) setTouch(false);
+    this.hadPad = hasPad;
+
+    const scenes = this.game.scene.getScenes(true);
+    const account = scenes.some((s) => s.scene.key === 'AccountScene');
+    const fight = this.fight;
+    const fighting = !!fight?.takesPad && !fight.readingList;
+    const keys = scenes.flatMap((s) => (s as Phaser.Scene & Partial<TouchScene>).touchKeys?.() ?? []);
+    const actions = fighting ? ACTIONS.filter((a) => fight.hasAction(a)) : [];
+    const view = JSON.stringify([isTouch(), account, fighting, actions, keys, buttonSize()]);
+    if (view !== this.shown) {
+      this.shown = view;
+      this.show(account, fighting, actions, keys);
+    }
+    const ready = fighting ? fight.readyActions : null;
+    for (const a of ['special', 'ultimate'] as const) this.buttons.get(a)?.classList.toggle('dim', !!ready && !ready[a]);
+  }
+
+  private show(account: boolean, fighting: boolean, actions: Action[], keys: TouchKey[]): void {
+    const body = document.body.classList;
+    const wasFighting = this.root.classList.contains('fighting');
+    body.toggle('is-touch', isTouch());
+    body.toggle('is-account', account);
+    this.root.classList.toggle('fighting', fighting);
+    this.root.style.setProperty('--size', String(SCALE[buttonSize()]));
+    if (wasFighting && !(fighting && isTouch())) this.letGo();
+    for (const [a, b] of this.buttons) b.hidden = !actions.includes(a);
+    this.bar.replaceChildren();
+    for (const k of keys) {
+      const b = div(`touch-key${k.main ? ' main' : ''}`, this.bar, k.label);
+      b.dataset.code = k.code;
+      // On release: only the end of a tap may open full screen or start sound on every phone.
+      b.addEventListener('pointerup', () => (k.code === FULL_SCREEN ? void goFullScreen() : pressKey(k.code)));
+    }
+  }
+}
+
+// ------------------------------------------------------------------ full screen
+
+/** The code of the button that opens full screen instead of pressing a key. */
+export const FULL_SCREEN = 'full-screen';
+
+/** iPhones only allow it for videos; there, "Add to Home Screen" does the same. */
+export const canGoFullScreen = (): boolean => !!document.fullscreenEnabled && !document.fullscreenElement;
+
+async function goFullScreen(): Promise<void> {
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
+  } catch {
+    // refused, or this device can't lock the screen: the game still works
+  }
+}
+
+export function installTouchControls(game: Phaser.Game): void {
+  new TouchControls(game);
+}
