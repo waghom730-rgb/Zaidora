@@ -338,9 +338,22 @@ async function account(browser, url, t, server) {
   const made = await page.evaluate(async (name) => {
     const { profile } = window.zaikora;
     const r = await profile.register(name, 'hunter22');
-    for (const step of ['stranger', 'duel', 'chamber', 'warning', 'done']) await profile.advanceStory(step);
+    for (const step of ['stranger', 'duel', 'chamber', 'warning']) await profile.advanceStory(step);
     return r;
   }, who);
+  // The last act of Chapter 1, with a server that takes three seconds.
+  await page.route('**/api/story/advance', async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  await page.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('StoryScene', { at: 'warning' }));
+  await scene(page, 'StoryScene');
+  await wait(page, 300);
+  await page.keyboard.press('Escape');
+  const told = await page.waitForFunction(() => window.game.scene.getScene('StoryScene').hint.text === 'Saving…', null, { timeout: 2500 }).then(() => true, () => false);
+  const closed = await page.waitForFunction(() => window.zaikora.profile.save.story.step === 'done', null, { timeout: 8000 }).then(() => true, () => false);
+  t.check('Chapter 1 says it is saving when the server is slow, then goes on', told && closed);
+  await page.waitForFunction(() => window.game.scene.getScene('StoryScene').menu, null, { timeout: 8000 });
   // A sleeping server: its answer is held back until the card has been seen.
   let wake;
   const awake = new Promise((r) => (wake = r));

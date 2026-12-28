@@ -321,7 +321,10 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     this.leaving = true;
     if (this.act.fight) return this.go('FightScene', { story: true, exchange: this.lost ?? 0 });
     const next = this.act.next;
+    // A server that was asleep can take a minute to answer.
+    const slow = this.time.delayedCall(700, () => this.hint.setText('Saving…'));
     const error = await this.save(next);
+    slow.remove();
     if (!this.scene.isActive()) return;
     // A failed save stays on screen for a moment before the story goes on.
     this.time.delayedCall(error ? 1600 : 0, () => this.go('StoryScene', { at: next }));
