@@ -11,7 +11,10 @@ import { profile } from '../services/profile';
 import { INTRO_CUE, clipLength, getAnimSet } from '../render/animations';
 import type { FighterRig } from '../render/FighterRig';
 import { audio } from '../systems/AudioManager';
+import { keyFor } from '../systems/bindings';
 import { onKeyPress } from '../systems/InputManager';
+import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
 import { Showcase } from './showcase';
 
@@ -25,7 +28,7 @@ interface Slot {
   texts: Phaser.GameObjects.Text[];
 }
 
-export class CharacterSelectScene extends Phaser.Scene {
+export class CharacterSelectScene extends Phaser.Scene implements TouchScene {
   private difficulty: Difficulty = 'normal';
   private selected = 0;
   private slots: Slot[] = [];
@@ -84,7 +87,7 @@ export class CharacterSelectScene extends Phaser.Scene {
         this.add.text(x, 168, def.name, textStyle(58, def.uiColor)).setOrigin(0.5).setDepth(DEPTH.hud),
         this.add.text(x, 210, def.style.toUpperCase(), textStyle(18, '#ffffff')).setOrigin(0.5).setDepth(DEPTH.hud),
         this.add
-          .text(x, 236, `SPECIAL  ·  ${def.specialName.toUpperCase()}  (L)`, textStyle(14, '#ffd23f', { italic: false, strokeRatio: 0.3 }))
+          .text(x, 236, `SPECIAL  ·  ${def.specialName.toUpperCase()}  (${keyFor('special')})`, textStyle(14, '#ffd23f', { italic: false, strokeRatio: 0.3 }))
           .setOrigin(0.5)
           .setDepth(DEPTH.hud),
         this.add
@@ -95,6 +98,7 @@ export class CharacterSelectScene extends Phaser.Scene {
           .setDepth(DEPTH.hud),
       ];
       this.slots.push({ id, fighter, rig, texts });
+      tapZone(this, x, 390, 420, 500, () => !this.confirmed && this.selected !== i && this.choose(i));
     });
 
     this.arenaText = this.add.text(GAME_WIDTH / 2, 560, '', textStyle(17, '#ffffff')).setOrigin(0.5).setAlign('center').setDepth(DEPTH.hud);
@@ -103,6 +107,7 @@ export class CharacterSelectScene extends Phaser.Scene {
       .text(GAME_WIDTH / 2, 700, `A / D  choose${this.mode === 'ladder' ? '' : '      W / S  arena'}      J / ENTER  confirm      ESC  back`, textStyle(16, '#ffffff', { italic: false }))
       .setOrigin(0.5, 1)
       .setAlpha(0.8)
+      .setVisible(!isTouch())
       .setDepth(DEPTH.hud);
     this.add.text(GAME_WIDTH / 2, 470, 'VS', textStyle(64, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud).setAlpha(0.85);
 
@@ -151,7 +156,7 @@ export class CharacterSelectScene extends Phaser.Scene {
 
   private refreshArena(): void {
     const a = ARENAS[this.arenaId];
-    const arrows = this.mode === 'ladder' ? '' : '▲\n';
+    const arrows = this.mode === 'ladder' || isTouch() ? '' : '▲\n';
     this.arenaText.setText(`${arrows}${a.name.toUpperCase()}\n${a.place}${arrows ? '\n▼' : ''}`);
   }
 
@@ -184,6 +189,18 @@ export class CharacterSelectScene extends Phaser.Scene {
     });
   }
 
+  private choose(i: number): void {
+    this.selected = i;
+    audio.play('select');
+    this.highlight();
+  }
+
+  touchKeys(): TouchKey[] {
+    if (this.confirmed) return [];
+    const arena = this.mode === 'ladder' ? [] : [{ label: 'ARENA ▸', code: 'ArrowDown' }];
+    return [{ label: 'BACK', code: 'Escape' }, ...arena, { label: this.training ? 'TRAIN' : 'FIGHT', code: 'Enter', main: true }];
+  }
+
   private onKey(e: KeyboardEvent): void {
     audio.unlock();
     if (this.confirmed) return;
@@ -192,9 +209,7 @@ export class CharacterSelectScene extends Phaser.Scene {
       case 'ArrowLeft':
       case 'KeyD':
       case 'ArrowRight':
-        this.selected = 1 - this.selected;
-        audio.play('select');
-        this.highlight();
+        this.choose(1 - this.selected);
         break;
       case 'KeyW':
       case 'ArrowUp':

@@ -25,5 +25,5 @@ If Render gives the service a different address, put that one in `vercel.json` a
 
 - Render's free plan sleeps after 15 quiet minutes and takes about a minute to wake. The sign-in screen says so and carries on by
   itself. Guests can play straight away, and the game works even if the save server is down.
-- The game needs a keyboard or a controller. There are no touch controls, so phones can open it but not play it.
+- Phones and tablets can play it with on-screen buttons ([PHONE.md](PHONE.md)). On an iPhone, "Add to Home Screen" gives full screen.
 - Logins are limited to 10 a minute per player address and per account.

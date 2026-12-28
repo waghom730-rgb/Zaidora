@@ -4,6 +4,7 @@ import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { api, tokenStore } from '../services/api';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
+import { isTouch } from '../systems/touch';
 import { textStyle } from '../ui/textStyles';
 
 const CX = GAME_WIDTH / 2;
@@ -79,7 +80,8 @@ export class AccountScene extends Phaser.Scene {
     msg.textContent = this.message;
     // Not if they are already typing: on a slow computer this can run late and would move the cursor mid-password.
     setTimeout(() => {
-      if (!form.contains(document.activeElement)) user.focus();
+      // On a phone it would throw the keyboard over the form before anything is read.
+      if (!isTouch() && !form.contains(document.activeElement)) user.focus();
     }, 50);
 
     const setBusy = (b: boolean) => {
@@ -120,6 +122,15 @@ export class AccountScene extends Phaser.Scene {
       profile.startGuest();
       enter();
     });
+
+    // The game is drawn small on a phone, too small to type in: there the form lies over it at its real size.
+    if (isTouch()) {
+      const sheet = document.createElement('div');
+      sheet.className = 'account-sheet';
+      sheet.append(form);
+      document.body.append(sheet);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sheet.remove());
+    }
 
     // A free host puts the save server to sleep; the first visitor wakes it, which takes about a minute.
     const giveUpAt = Date.now() + 90000;

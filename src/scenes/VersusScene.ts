@@ -11,6 +11,7 @@ import { INTRO_CUE, clipLength, getAnimSet } from '../render/animations';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
+import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { textStyle } from '../ui/textStyles';
 import type { FightData } from './FightScene';
 import { Showcase } from './showcase';
@@ -49,7 +50,7 @@ interface Streak {
  * their intro on their own colour panel; names, styles and intro lines slide in and the VS slams
  * down. Enter / J / Space skip it, Esc goes back to character select.
  */
-export class VersusScene extends Phaser.Scene {
+export class VersusScene extends Phaser.Scene implements TouchScene {
   private fight: FightData = {};
   private elapsed = 0;
   private leaving = false;
@@ -217,6 +218,7 @@ export class VersusScene extends Phaser.Scene {
       .text(GAME_WIDTH - 24, GAME_HEIGHT - BAR / 2, 'ENTER  fight     ESC  back', textStyle(12, '#ffffff', { italic: false, strokeRatio: 0.2 }))
       .setOrigin(1, 0.5)
       .setAlpha(0.6)
+      .setVisible(!isTouch())
       .setDepth(DEPTH.hud + 1);
   }
 
@@ -270,6 +272,11 @@ export class VersusScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ input
+
+  touchKeys(): TouchKey[] {
+    if (this.leaving || this.elapsed < SKIP_AFTER_MS) return [];
+    return [{ label: 'BACK', code: 'Escape' }, { label: 'FIGHT', code: 'Enter', main: true }];
+  }
 
   private onKey(e: KeyboardEvent): void {
     audio.unlock();

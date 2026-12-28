@@ -8,6 +8,7 @@ import { FIGHTERS, opponentOf, withOutfit, type FighterId } from '../entities/fi
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
+import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { textStyle } from '../ui/textStyles';
 import { Showcase } from './showcase';
 
@@ -25,7 +26,8 @@ export interface ResultData {
 
 const CX = GAME_WIDTH / 2;
 
-export class ResultScene extends Phaser.Scene {
+export class ResultScene extends Phaser.Scene implements TouchScene {
+  private again = 'Rematch';
   private result!: ResultData;
   private showcase!: Showcase;
   private leaving = false;
@@ -126,13 +128,23 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private promptText(ladder: Rewards['ladder']): string {
-    if (this.result.mode !== 'ladder') return 'ENTER  Rematch     C  Change fighter     D  Dojo     ESC  Menu';
     const next = ladder === 'advance' ? 'Next stage' : ladder === 'clear' ? 'New ladder run' : 'Retry';
-    return `ENTER  ${next}     C  Change fighter     D  Dojo     ESC  Menu`;
+    this.again = this.result.mode === 'ladder' ? next : 'Rematch';
+    return isTouch() ? '' : `ENTER  ${this.again}     C  Change fighter     D  Dojo     ESC  Menu`;
   }
 
   update(_time: number, delta: number): void {
     this.showcase.update(delta);
+  }
+
+  touchKeys(): TouchKey[] {
+    if (this.leaving || !this.saved) return [];
+    return [
+      { label: 'MENU', code: 'Escape' },
+      { label: 'DOJO', code: 'KeyD' },
+      { label: 'CHANGE FIGHTER', code: 'KeyC' },
+      { label: this.again.toUpperCase(), code: 'Enter', main: true },
+    ];
   }
 
   private onKey(e: KeyboardEvent): void {

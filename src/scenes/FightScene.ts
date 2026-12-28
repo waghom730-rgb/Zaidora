@@ -34,9 +34,10 @@ import { audio } from '../systems/AudioManager';
 import { hurtSfx, impactSfx, swingSfx, switchSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
 import { reducedEffects } from '../systems/effectsSetting';
-import { controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Notice } from '../systems/bindings';
+import { controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
 import { InputManager, onKeyPress } from '../systems/InputManager';
-import { DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode, type Trial } from '../systems/Training';
+import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { DUMMY_LABEL, DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode, type Trial } from '../systems/Training';
 import { profile } from '../services/profile';
 import { AudioPanel } from '../ui/AudioPanel';
 import { HUD } from '../ui/HUD';
@@ -124,7 +125,7 @@ const LIVE_AT = FIGHT_AT + 10;
 
 const specialCost = (f: Fighter): number => MOVES[f.moves.special].special?.energyCost ?? Infinity;
 
-export class FightScene extends Phaser.Scene {
+export class FightScene extends Phaser.Scene implements TouchScene {
   private difficulty: Difficulty = 'normal';
   private playerId: FighterId = 'kaen';
   private world!: Phaser.GameObjects.Layer;
@@ -286,7 +287,7 @@ export class FightScene extends Phaser.Scene {
 
     this.cameras.cameras.forEach((c) => c.fadeIn(350));
     this.startRound();
-    this.noticeKind = this.lab ? 'lab' : 'controls';
+    this.noticeKind = this.lab ? 'lab' : isTouch() ? 'touch' : 'controls';
     if ((this.lab || !this.training) && !noticeSeen(this.noticeKind)) {
       this.notice = this.buildNotice();
       this.render(0);
@@ -311,6 +312,37 @@ export class FightScene extends Phaser.Scene {
   /** Whether a controller is steering the fighter now (otherwise it works the menus). */
   get takesPad(): boolean {
     return !this.paused && !this.notice;
+  }
+
+  /** Whether the player's fighter can use this at all: styles and ultimates are not for everyone. */
+  hasAction(a: Action): boolean {
+    if (a === 'ultimate') return !!this.p1.def.ultimate;
+    return a === 'stylePrev' || a === 'styleNext' ? !!this.p1.def.styles : true;
+  }
+
+  /** Which energy moves the player can afford right now. */
+  get readyActions(): { special: boolean; ultimate: boolean } {
+    const e = this.energy.get(this.p1);
+    return { special: e >= specialCost(this.p1), ultimate: e >= ENERGY_RULES.max };
+  }
+
+  /** By touch the move list fills the screen, and the fight buttons step aside for it. */
+  get readingList(): boolean {
+    return isTouch() && !!this.training?.panel.open;
+  }
+
+  touchKeys(): TouchKey[] {
+    if (this.notice) return [{ label: this.lab ? 'START' : 'FIGHT', code: 'Enter', main: true }];
+    if (this.paused) return [{ label: 'QUIT TO MENU', code: 'KeyQ' }, { label: 'RESUME', code: 'Escape', main: true }];
+    const tr = this.training;
+    if (!tr) return [];
+    if (this.readingList) return [{ label: 'CLOSE', code: 'Tab', main: true }];
+    return [
+      { label: DUMMY_LABEL[tr.dummy], code: 'Digit1' },
+      { label: tr.fullEnergy ? 'ENERGY FULL' : 'ENERGY NORMAL', code: 'Digit2' },
+      { label: 'RESET', code: 'KeyT' },
+      { label: this.lab ? 'COMBOS' : 'MOVES', code: 'Tab' },
+    ];
   }
 
   private addWorld<T extends Phaser.GameObjects.GameObject>(o: T): T {
@@ -1131,11 +1163,11 @@ export class FightScene extends Phaser.Scene {
       [k('down'), `Crouch under punches. With ${k('kick')}: low kick`],
       [`${k('punch')}   ${k('kick')}`, 'Light punch, light kick'],
       [`${k('heavy')}   ${k('heavyKick')}`, 'Heavy attack, heavy kick'],
-      [k('dash'), `Dash or evade. Or double-tap ${k('left')} / ${k('right')}`],
+      [k('dash'), `Dash or evade. ${isTouch() ? 'Or flick the stick twice' : `Or double-tap ${k('left')} / ${k('right')}`}`],
       [k('special'), 'Special, when your energy is ready'],
       [k('throw'), 'Throw someone who is guarding, or break free'],
     ];
-    const c = this.add.container(0, 0, [box, this.add.text(cx, 182, lab ? 'STYLE LAB' : 'NEW CONTROLS', textStyle(52, '#ffd23f')).setOrigin(0.5)]);
+    const c = this.add.container(0, 0, [box, this.add.text(cx, 182, lab ? 'STYLE LAB' : isTouch() ? 'TOUCH CONTROLS' : 'NEW CONTROLS', textStyle(52, '#ffd23f')).setOrigin(0.5)]);
     rows.forEach(([key, what], i) => {
       const y = 248 + i * 36;
       c.add([
@@ -1143,8 +1175,8 @@ export class FightScene extends Phaser.Scene {
         this.add.text(col + 30, y, what, textStyle(20, '#ffffff', plain)).setOrigin(0, 0.5),
       ]);
     });
-    c.add(this.add.text(cx, 510, lab ? 'An early test: rough moves, practice only. Nothing here affects your progress.' : 'Change them any time: main menu, CONTROLS', textStyle(16, '#ffcf9a', plain)).setOrigin(0.5));
-    c.add(this.add.text(cx, 552, lab ? 'ENTER  Start' : 'ENTER  Fight', textStyle(24, '#ffffff', plain)).setOrigin(0.5));
+    c.add(this.add.text(cx, 510, lab ? 'An early test: rough moves, practice only. Nothing here affects your progress.' : isTouch() ? 'The left thumb moves, jumps and crouches. Button size: main menu, CONTROLS' : 'Change them any time: main menu, CONTROLS', textStyle(16, '#ffcf9a', plain)).setOrigin(0.5));
+    if (!isTouch()) c.add(this.add.text(cx, 552, lab ? 'ENTER  Start' : 'ENTER  Fight', textStyle(24, '#ffffff', plain)).setOrigin(0.5));
     return this.addUi(c.setDepth(DEPTH.overlay));
   }
 
@@ -1163,7 +1195,7 @@ export class FightScene extends Phaser.Scene {
     const lines = this.add
       .text(cx, 250, 'ESC   Resume          Q   Quit to menu', textStyle(26, '#ffffff', { italic: false }))
       .setOrigin(0.5);
-    this.pausePanel = new AudioPanel(this, cx, 330);
+    this.pausePanel = new AudioPanel(this, cx, isTouch() ? 270 : 330);
     const hint = this.add
       .text(cx, 642, '`   toggle hitbox view', textStyle(16, '#9a90b0', { italic: false }))
       .setOrigin(0.5);
@@ -1172,6 +1204,8 @@ export class FightScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlign('center')
       .setLineSpacing(8);
+    // By touch these are buttons (see touchKeys).
+    if (isTouch()) for (const t of [lines, hint, keys]) t.setVisible(false);
     this.pauseLayer = this.addUi(
       this.add
         .container(0, 0, [bg, title, lines, this.pausePanel.container, keys, hint])

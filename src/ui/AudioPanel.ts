@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { profile } from '../services/profile';
 import { audio, type VolumeKind } from '../systems/AudioManager';
 import { reducedEffects, setReducedEffects } from '../systems/effectsSetting';
+import { isTouch } from '../systems/touch';
+import { tapZone } from './tapZone';
 import { textStyle } from './textStyles';
 
 type Row = VolumeKind | 'mute' | 'screen';
@@ -14,7 +16,9 @@ const ROWS: { kind: Row; label: string }[] = [
 ];
 const STEP = 0.1;
 const BAR_W = 250;
-const ROW_H = 38;
+const KEY_ROW_H = 38;
+/** Rows a thumb can hit. */
+const TOUCH_ROW_H = 58;
 
 /**
  * Saves sound on/off with the player's account or guest save. Skipped when nobody is signed in
@@ -34,10 +38,11 @@ export function toggleMuteAndSave(): void {
 /**
  * Volume sliders (master, music, effects), the sound on/off switch and reduced screen effects, driven
  * by the keyboard: W/S or ↑/↓ choose a row, A/D or ←/→ change it, Enter flips a switch. Used by the main menu
- * and the pause screen; changes apply immediately and are remembered on this device.
+ * and the pause screen, and by tapping or dragging. Changes apply immediately and are remembered on this device.
  */
 export class AudioPanel {
   readonly container: Phaser.GameObjects.Container;
+  private readonly rowH = isTouch() ? TOUCH_ROW_H : KEY_ROW_H;
   private selected = 0;
   private readonly labels: Phaser.GameObjects.Text[] = [];
   private readonly values: Phaser.GameObjects.Text[] = [];
@@ -49,15 +54,18 @@ export class AudioPanel {
     this.bars = scene.add.graphics();
     items.push(this.bars);
     ROWS.forEach((row, i) => {
-      const label = scene.add.text(left, i * ROW_H, row.label, textStyle(22, '#ffffff', { italic: false })).setOrigin(0, 0.5);
-      const value = scene.add.text(BAR_W / 2 + 70, i * ROW_H, '', textStyle(20, '#ffffff', { italic: false })).setOrigin(0.5);
+      const label = scene.add.text(left, i * this.rowH, row.label, textStyle(22, '#ffffff', { italic: false })).setOrigin(0, 0.5);
+      const value = scene.add.text(BAR_W / 2 + 70, i * this.rowH, '', textStyle(20, '#ffffff', { italic: false })).setOrigin(0.5);
       this.labels.push(label);
       this.values.push(value);
-      items.push(label, value);
+      const zone = tapZone(scene, 0, i * this.rowH, 720, this.rowH, (p) => this.tap(i, p.x));
+      zone.on('pointermove', (p: Phaser.Input.Pointer) => p.isDown && this.slide(i, p.x));
+      items.push(label, value, zone);
     });
     const hint = scene.add
-      .text(0, ROWS.length * ROW_H + 6, 'W/S choose    A/D adjust    M sound on/off', textStyle(14, '#9a90b0', { italic: false }))
-      .setOrigin(0.5, 0);
+      .text(0, ROWS.length * this.rowH + 6, 'W/S choose    A/D adjust    M sound on/off', textStyle(14, '#9a90b0', { italic: false }))
+      .setOrigin(0.5, 0)
+      .setVisible(!isTouch());
     items.push(hint);
     this.container = scene.add.container(x, y, items);
 
@@ -123,6 +131,24 @@ export class AudioPanel {
     audio.play(kind === 'sfx' ? 'punchLight' : 'select');
   }
 
+  private tap(i: number, x: number): void {
+    this.selected = i;
+    if (!this.flip(ROWS[i].kind)) this.slide(i, x);
+    this.refresh();
+  }
+
+  /** Sets a slider to where the finger or mouse is on its bar. */
+  private slide(i: number, x: number): void {
+    const { kind } = ROWS[i];
+    const at = (x - this.container.x) / BAR_W + 0.5;
+    if (kind === 'mute' || kind === 'screen' || at < -0.15 || at > 1.15) return;
+    const next = Math.min(1, Math.max(0, Math.round(at / STEP) * STEP));
+    if (Math.abs(next - audio.volumes[kind]) < STEP / 2) return;
+    this.selected = i;
+    audio.setVolume(kind, next);
+    audio.play(kind === 'sfx' ? 'punchLight' : 'select');
+  }
+
   setVisible(visible: boolean): this {
     this.container.setVisible(visible);
     return this;
@@ -144,7 +170,7 @@ export class AudioPanel {
         return;
       }
       const v = s[row.kind];
-      const y = i * ROW_H - 7;
+      const y = i * this.rowH - 7;
       g.fillStyle(0x000000, 0.55).fillRect(-BAR_W / 2, y, BAR_W, 14);
       g.fillStyle(on ? 0xffd23f : 0xc8b6ff, s.muted ? 0.35 : 1).fillRect(-BAR_W / 2, y, BAR_W * v, 14);
       g.lineStyle(2, on ? 0xffd23f : 0x6b5f86, 1).strokeRect(-BAR_W / 2, y, BAR_W, 14);

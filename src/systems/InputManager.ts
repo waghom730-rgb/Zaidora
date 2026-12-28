@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { FighterInput } from '../combat/types';
 import { ACTIONS, CHORDS, controls, type Action, type ControlSettings } from './bindings';
 import { DoubleTap, PairChord, firstPad, readPad } from './gamepad';
+import { touchPad } from './touch';
 
 /** Actions that are presses (true for one step) rather than held state. */
 const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'heavyKick', 'special', 'ultimate', 'throw', 'dash', 'stylePrev', 'styleNext'] as const satisfies readonly Action[];
@@ -9,7 +10,7 @@ type PressAction = (typeof PRESS_ACTIONS)[number];
 const DIRECTIONS = ['left', 'right'] as const;
 
 /**
- * Turns the keyboard and a controller into one FighterInput per logic step, using the player's
+ * Turns the keyboard, a controller and the touch buttons into one FighterInput per logic step, using the player's
  * own layout (see bindings.ts). Keyboard presses are captured by key events (not polled), so a
  * tap is never missed even if it starts and ends between two logic steps.
  */
@@ -25,6 +26,8 @@ export class InputManager {
   private step = 0;
   /** Down was held when an attack key went down. A slow frame may only look after both are released. */
   private lowPress = false;
+  /** Touch presses of held actions count for one step even if they ended before it (a flick up, a tapped guard). */
+  private readonly quick = new Set<Action>();
 
   constructor(
     scene: Phaser.Scene,
@@ -69,9 +72,18 @@ export class InputManager {
       for (const d of DIRECTIONS) if (now[d] && !before[d]) this.taps.push(d);
     }
     this.padBefore = now;
+    const tapped = touchPad.take();
+    this.lowPress ||= tapped.low;
+    for (const a of tapped.presses) {
+      const press = PRESS_ACTIONS.find((p) => p === a);
+      const dir = DIRECTIONS.find((d) => d === a);
+      if (press) this.pressed.add(press);
+      if (dir) this.taps.push(dir);
+      if (a === 'up' || a === 'block') this.quick.add(a);
+    }
     if (this.settings.doubleTap) for (const d of this.taps) if (this.tapper.press(d, this.step)) this.pressed.add('dash');
 
-    const held = (a: Action): boolean => this.keys[a].some((k) => k.isDown) || !!now?.[a];
+    const held = (a: Action): boolean => this.keys[a].some((k) => k.isDown) || touchPad.held(a) || this.quick.has(a) || !!now?.[a];
     const input: FighterInput = {
       left: held('left'),
       right: held('right'),
@@ -91,6 +103,7 @@ export class InputManager {
     };
     this.pressed.clear();
     this.lowPress = false;
+    this.quick.clear();
     this.taps = [];
     return input;
   }
@@ -99,7 +112,9 @@ export class InputManager {
   clear(): void {
     this.pressed.clear();
     this.lowPress = false;
+    this.quick.clear();
     this.taps = [];
+    touchPad.take();
     this.tapper.clear();
     this.chords.throw.clear();
     this.chords.ultimate.clear();

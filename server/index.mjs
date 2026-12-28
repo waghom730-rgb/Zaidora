@@ -1,5 +1,6 @@
 // Entry point: `npm run server` (API only, for development) or `npm start` (build + game + API).
 // Configuration comes from .env (never committed): MONGODB_URI, MONGODB_DB, PORT, TRUST_PROXY.
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.mjs';
@@ -21,6 +22,13 @@ const app = await createApp({
 app.server.listen(port, () => {
   const what = process.argv.includes('--serve-game') ? 'game + API' : 'API';
   console.log(`ZAIKORA ${what} on http://localhost:${port}`);
+  if (!process.argv.includes('--serve-game')) return;
+  // The real network cards first (en0, eth0, wlan0...): virtual machines add addresses a phone can't reach.
+  const lan = Object.entries(os.networkInterfaces())
+    .filter(([name]) => /^(en|eth|wl|wi-?fi)/i.test(name))
+    .flatMap(([, list]) => list ?? [])
+    .filter((a) => a.family === 'IPv4' && !a.internal);
+  for (const a of lan) console.log(`On a phone on the same Wi-Fi: http://${a.address}:${port}`);
 });
 
 for (const sig of ['SIGINT', 'SIGTERM']) {

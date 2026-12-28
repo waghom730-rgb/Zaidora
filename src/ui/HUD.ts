@@ -5,6 +5,7 @@ import type { Fighter } from '../entities/Fighter';
 import type { FighterDef } from '../entities/fighterDefs';
 import { ART_RES, headKey, type Expression } from '../render/CharacterArt';
 import { controlLines, keyFor } from '../systems/bindings';
+import { isTouch } from '../systems/touch';
 import { EnergyBar } from './EnergyBar';
 import { HealthBar } from './HealthBar';
 import { StyleChips } from './StyleChips';
@@ -268,6 +269,7 @@ export class HUD {
       .setAlign('center')
       .setOrigin(0.5, 1)
       .setAlpha(0.7)
+      .setVisible(!isTouch()) // the buttons show their own names
       .setDepth(d);
   }
 

@@ -7,6 +7,7 @@ import { MOVES, type MoveId } from '../combat/moves';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
+import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { textStyle } from '../ui/textStyles';
 
 const CX = GAME_WIDTH / 2;
@@ -17,7 +18,7 @@ const fighterName = (id: string | null) => (id ? FIGHTERS[id as FighterId]?.name
 const moveName = (id: string | null) => (id ? MOVES[id as MoveId]?.name ?? id : '—');
 
 /** Progress, records and fighting habits, plus the most recent matches. */
-export class ProfileScene extends Phaser.Scene {
+export class ProfileScene extends Phaser.Scene implements TouchScene {
   private records: Phaser.GameObjects.Text[] = [];
   private awards!: Phaser.GameObjects.Container;
 
@@ -85,7 +86,7 @@ export class ProfileScene extends Phaser.Scene {
     });
 
     this.awards = this.buildAwards();
-    this.add.text(CX, 690, 'TAB  records / achievements      ESC  back', textStyle(16, '#ffffff', { italic: false })).setOrigin(0.5, 1).setAlpha(0.8).setDepth(DEPTH.hud);
+    this.add.text(CX, 690, 'TAB  records / achievements      ESC  back', textStyle(16, '#ffffff', { italic: false })).setOrigin(0.5, 1).setAlpha(0.8).setDepth(DEPTH.hud).setVisible(!isTouch());
     onKeyPress(this, (e) => {
       audio.unlock();
       if (e.code === 'Tab') {
@@ -102,6 +103,10 @@ export class ProfileScene extends Phaser.Scene {
     this.cameras.main.fadeIn(300);
   }
 
+  touchKeys(): TouchKey[] {
+    return [{ label: 'BACK', code: 'Escape' }, { label: this.awards.visible ? 'RECORDS' : 'ACHIEVEMENTS', code: 'Tab' }];
+  }
+
   /** The achievements page: two columns of cards with progress bars. */
   private buildAwards(): Phaser.GameObjects.Container {
     const list = achievements(profile.save);
@@ -112,7 +117,7 @@ export class ProfileScene extends Phaser.Scene {
     const h = 60;
     list.forEach((a, i) => {
       const x = i % 2 ? CX + 14 : CX - 14 - w;
-      const y = 176 + Math.floor(i / 2) * (h + 10);
+      const y = 176 + Math.floor(i / 2) * (h + (isTouch() ? 3 : 10)); // leaves room for the buttons below
       g.fillStyle(a.done ? 0x3a2c12 : 0x140e24, 0.92).fillRoundedRect(x, y, w, h, 8);
       g.lineStyle(1.5, a.done ? 0xffd23f : 0x5a5070, 0.9).strokeRoundedRect(x, y, w, h, 8);
       g.fillStyle(0x07040f, 1).fillRect(x + 330, y + 36, 190, 7);

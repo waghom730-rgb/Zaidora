@@ -17,6 +17,8 @@ import { FIGHTERS } from '../entities/fighterDefs';
 import { profile, type ActionResult } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
+import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
 
 const CX = GAME_WIDTH / 2;
@@ -37,7 +39,7 @@ interface Entry {
 }
 
 /** Spend progress: coins on upgrades and items, skill points on skills; change outfits. */
-export class DojoScene extends Phaser.Scene {
+export class DojoScene extends Phaser.Scene implements TouchScene {
   private tab = 0;
   private selected = 0;
   private busy = false;
@@ -66,19 +68,22 @@ export class DojoScene extends Phaser.Scene {
     this.resources = this.add.text(CX, 104, '', textStyle(17, '#ffffff', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
 
     this.tabTexts = TABS.map((t, i) => this.add.text(CX - 330 + i * 220, 156, t, textStyle(22)).setOrigin(0.5).setDepth(DEPTH.hud));
+    TABS.forEach((_, i) => tapZone(this, CX - 330 + i * 220, 156, 210, 56, () => this.openTab(i)));
+    for (let i = 0; i < 7; i++) tapZone(this, CX, LIST_Y + i * ROW_H, 800, ROW_H, () => this.tapRow(i));
     this.highlight = this.add.graphics().setDepth(DEPTH.hud - 1);
     this.rows = Array.from({ length: 7 }, (_, i) => ({
       left: this.add.text(CX - 380, LIST_Y + i * ROW_H, '', textStyle(20, '#ffffff', { italic: false })).setOrigin(0, 0.5).setDepth(DEPTH.hud),
       right: this.add.text(CX + 380, LIST_Y + i * ROW_H, '', textStyle(18, '#ffcf9a', { italic: false })).setOrigin(1, 0.5).setDepth(DEPTH.hud),
     }));
-    this.desc = this.add.text(CX, 540, '', textStyle(16, '#d9d2ea', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.desc = this.add.text(CX, 540, '', textStyle(isTouch() ? 19 : 16, '#d9d2ea', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
     this.status = this.add.text(CX, 584, '', textStyle(18, '#7dffb0', { italic: false })).setOrigin(0.5).setDepth(DEPTH.hud);
     this.add
       .text(CX, 690, 'W / S choose     A / D tab     ENTER buy · learn · wear     U use item     ESC back', textStyle(15, '#ffffff', { italic: false, strokeRatio: 0.3 }))
       .setOrigin(0.5, 1)
       .setAlpha(0.8)
+      .setVisible(!isTouch())
       .setDepth(DEPTH.hud);
-    if (!profile.online) {
+    if (!profile.online && !isTouch()) {
       this.add
         .text(CX, 630, 'Guest progress is saved on this device only — create an account to keep it everywhere.', textStyle(13, '#ffb27a', { italic: false, strokeRatio: 0.3 }))
         .setOrigin(0.5)
@@ -128,7 +133,7 @@ export class DojoScene extends Phaser.Scene {
           return {
             label: `${def.name}   ×${s.inventory[id]}${active ? '   (active next match)' : ''}`,
             right: `${def.price} coins`,
-            desc: `${def.desc}.  ENTER buys one, U uses one for your next match.`,
+            desc: `${def.desc}.  ${isTouch() ? 'BUY gets one, USE takes one into' : 'ENTER buys one, U uses one for'} your next match.`,
             run: () => profile.buyItem(id),
             done: `Bought ${def.name}`,
             use: () => profile.useItem(id),
@@ -146,11 +151,11 @@ export class DojoScene extends Phaser.Scene {
             const worn = s.outfits.equipped[fighter] === id;
             return {
               label: `${FIGHTERS[fighter].name} · ${name}`,
-              right: worn ? 'WEARING' : owned ? 'owned — ENTER to wear' : `${ITEMS[id as OutfitId].price} coins`,
+              right: worn ? 'WEARING' : owned ? isTouch() ? 'owned' : 'owned — ENTER to wear' : `${ITEMS[id as OutfitId].price} coins`,
               desc: id === 'default' ? `${FIGHTERS[fighter].name}'s original look` : `${ITEMS[id].desc}. Also unlocked by clearing the Arcade Ladder as ${FIGHTERS[fighter].name}.`,
               dim: worn,
               run: () => (owned ? profile.equipOutfit(fighter, id) : profile.buyItem(id as OutfitId)),
-              done: owned ? `${FIGHTERS[fighter].name} now wears ${name}` : `Bought ${name} — press ENTER again to wear it`,
+              done: owned ? `${FIGHTERS[fighter].name} now wears ${name}` : `Bought ${name} — press ${isTouch() ? 'WEAR' : 'ENTER again'} to wear it`,
             };
           });
         });
@@ -196,6 +201,33 @@ export class DojoScene extends Phaser.Scene {
     this.render();
   }
 
+  private openTab(i: number): void {
+    this.tab = i;
+    this.selected = 0;
+    this.status.setText('');
+    audio.play('select');
+    this.render();
+  }
+
+  /** Taps only choose, so nothing is bought by accident. */
+  private tapRow(i: number): void {
+    if (i >= this.entries().length) return;
+    this.selected = i;
+    audio.play('select');
+    this.render();
+  }
+
+  touchKeys(): TouchKey[] {
+    const e = this.entries()[this.selected];
+    const tab = TABS[this.tab];
+    const verb = tab === 'SKILLS' ? 'LEARN' : tab === 'OUTFITS' && e?.right === 'owned' ? 'WEAR' : 'BUY';
+    return [
+      { label: 'BACK', code: 'Escape' },
+      ...(e?.use ? [{ label: 'USE', code: 'KeyU' }] : []),
+      ...(e && !e.dim ? [{ label: verb, code: 'Enter', main: true }] : []),
+    ];
+  }
+
   private onKey(e: KeyboardEvent): void {
     audio.unlock();
     const entries = this.entries();
@@ -213,19 +245,13 @@ export class DojoScene extends Phaser.Scene {
       case 'KeyA':
       case 'ArrowLeft':
       case 'KeyQ':
-        this.tab = (this.tab + TABS.length - 1) % TABS.length;
-        this.selected = 0;
-        this.status.setText('');
-        audio.play('select');
-        break;
+        this.openTab((this.tab + TABS.length - 1) % TABS.length);
+        return;
       case 'KeyD':
       case 'ArrowRight':
       case 'KeyE':
-        this.tab = (this.tab + 1) % TABS.length;
-        this.selected = 0;
-        this.status.setText('');
-        audio.play('select');
-        break;
+        this.openTab((this.tab + 1) % TABS.length);
+        return;
       case 'Enter':
       case 'Space':
       case 'KeyJ': {

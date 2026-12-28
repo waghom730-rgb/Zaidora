@@ -13,6 +13,8 @@ import { SYMBOLS, panelTexture } from '../story/panels';
 import { audio } from '../systems/AudioManager';
 import { reducedEffects } from '../systems/effectsSetting';
 import { onKeyPress } from '../systems/InputManager';
+import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
 import { Showcase } from './showcase';
 
@@ -24,7 +26,9 @@ export interface StoryData {
 }
 
 const CX = GAME_WIDTH / 2;
-const BOX = { x: 120, y: 536, w: GAME_WIDTH - 240, h: 134 };
+const BOX = { x: 120, y: 536, w: GAME_WIDTH - 240, h: 134, font: 22 };
+/** By touch: above the row of buttons, with letters that read on a phone. */
+const TOUCH_BOX = { x: 90, y: 458, w: GAME_WIDTH - 180, h: 154, font: 28 };
 /** Letters shown per second. */
 const TYPE_SPEED = 62;
 const SCALE = 1.7;
@@ -47,8 +51,9 @@ interface Actor {
 }
 
 /** Plays the story: pictures and dialogue, one line at a time. Every line and act can be skipped. */
-export class StoryScene extends Phaser.Scene {
+export class StoryScene extends Phaser.Scene implements TouchScene {
   private at: StoryStep = 'new';
+  private frame = BOX;
   private lost: number | undefined;
   private act: Act | undefined;
   private lines: Array<{ shot: Shot; beat: Beat }> = [];
@@ -80,6 +85,7 @@ export class StoryScene extends Phaser.Scene {
   init(data: StoryData): void {
     this.at = data.at ?? profile.save.story.step;
     this.lost = data.lost;
+    this.frame = isTouch() ? TOUCH_BOX : BOX;
     this.act = actAt(this.at);
     this.lines = [];
     this.index = -1;
@@ -113,8 +119,8 @@ export class StoryScene extends Phaser.Scene {
 
     this.box = this.add.graphics().setDepth(DEPTH.hud);
     const text = (x: number, y: number, style: Phaser.Types.GameObjects.Text.TextStyle) => this.add.text(x, y, '', style).setDepth(DEPTH.hud + 1);
-    this.nameText = text(BOX.x + 28, BOX.y - 20, textStyle(24));
-    this.line = text(BOX.x + 30, BOX.y + 24, { ...textStyle(22, '#ffffff', { italic: false, strokeRatio: 0.12 }), wordWrap: { width: BOX.w - 60 } }).setLineSpacing(6);
+    this.nameText = text(this.frame.x + 28, this.frame.y - 20, textStyle(24));
+    this.line = text(this.frame.x + 30, this.frame.y + 24, { ...textStyle(this.frame.font, '#ffffff', { italic: false, strokeRatio: 0.12 }), wordWrap: { width: this.frame.w - 60 } }).setLineSpacing(6);
     this.hint = text(GAME_WIDTH - 24, GAME_HEIGHT - 10, textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.2 })).setOrigin(1, 1).setAlpha(0.75);
     this.card = text(CX, 230, textStyle(84, '#ffd23f')).setOrigin(0.5);
     this.actTitle = text(36, 28, textStyle(22, '#ffd23f'));
@@ -138,7 +144,7 @@ export class StoryScene extends Phaser.Scene {
       this.lines = shot.beats.map((beat) => ({ shot, beat }));
     } else this.lines = this.act.shots.flatMap((shot) => shot.beats.map((beat) => ({ shot, beat })));
     this.actTitle.setText(`ACT ${ACTS.indexOf(this.act) + 1}  ·  ${this.act.title}`);
-    this.hint.setText('ENTER  next      ESC  skip scene');
+    this.hint.setText(isTouch() ? '' : 'ENTER  next      ESC  skip scene');
     this.show(0);
   }
 
@@ -189,9 +195,10 @@ export class StoryScene extends Phaser.Scene {
   }
 
   private drawBox(color: string): void {
+    const { x, y, w, h } = this.frame;
     this.box.clear();
-    this.box.fillStyle(0x0c0716, 0.9).fillRoundedRect(BOX.x, BOX.y, BOX.w, BOX.h, 16);
-    this.box.lineStyle(3, Phaser.Display.Color.HexStringToColor(color).color, 0.8).strokeRoundedRect(BOX.x, BOX.y, BOX.w, BOX.h, 16);
+    this.box.fillStyle(0x0c0716, 0.9).fillRoundedRect(x, y, w, h, 16);
+    this.box.lineStyle(3, Phaser.Display.Color.HexStringToColor(color).color, 0.8).strokeRoundedRect(x, y, w, h, 16);
   }
 
   /** Sets the scene for a run of lines: the place or picture, and who is there. */
@@ -355,15 +362,17 @@ export class StoryScene extends Phaser.Scene {
     this.card.setText(CHAPTER.title).setFontSize(72).setPosition(CX, 190);
     this.actTitle.setPosition(CX, 118).setOrigin(0.5).setText('CHAPTER 1 COMPLETE');
     this.add.text(CX, 268, `Next:  ${CHAPTER.next}`, textStyle(22, '#ffcf9a', { italic: false })).setOrigin(0.5).setDepth(DEPTH.hud + 1);
-    this.menuTexts = this.choices.map((c, i) =>
-      this.add
-        .text(CX + 120, 390 + i * 54, c.label, textStyle(28))
-        .setOrigin(0.5)
-        .setDepth(DEPTH.hud + 1)
-        .setInteractive()
-        .on('pointerdown', () => this.choose(i)),
-    );
-    this.hint.setText('W / S  choose      ENTER  confirm').setColor('#ffffff');
+    const gap = isTouch() ? 84 : 54;
+    this.menuTexts = this.choices.map((c, i) => {
+      const [x, y] = [CX + 120, 390 + i * gap];
+      if (isTouch()) {
+        this.box.fillStyle(0x120a22, 0.85).fillRoundedRect(x - 280, y - 36, 560, 72, 14);
+        this.box.lineStyle(2, 0xc8b6ff, 0.45).strokeRoundedRect(x - 280, y - 36, 560, 72, 14);
+      }
+      tapZone(this, x, y, 560, gap - 6, () => this.choose(i));
+      return this.add.text(x, y, c.label, textStyle(28)).setOrigin(0.5).setDepth(DEPTH.hud + 1);
+    });
+    this.hint.setText(isTouch() ? '' : 'W / S  choose      ENTER  confirm').setColor('#ffffff');
     this.refreshMenu();
   }
 
@@ -386,6 +395,11 @@ export class StoryScene extends Phaser.Scene {
     this.leaving = true;
     this.cameras.main.fadeOut(400, 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(scene, data));
+  }
+
+  touchKeys(): TouchKey[] {
+    if (this.leaving || this.menu) return [];
+    return [{ label: 'SKIP SCENE', code: 'Escape' }, { label: 'NEXT', code: 'Enter', main: true }];
   }
 
   private onKey(e: KeyboardEvent): void {
