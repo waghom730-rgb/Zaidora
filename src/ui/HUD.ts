@@ -24,7 +24,7 @@ const GUARD_H = 5;
 const GUARD_Y = 124;
 const CX = GAME_WIDTH / 2;
 /** Top of the story duel's goal. */
-const GOAL_Y = 152;
+const GOAL_Y = 214;
 
 /** Per-channel scale of a 0xRRGGBB colour (k < 1 darkens). */
 const shade = (c: number, k: number): number => {
@@ -262,7 +262,7 @@ export class HUD {
     text(
       CX,
       706,
-      controlLines(!!this.chips).join('\n'),
+      controlLines(!!this.chips, p1.ultimate !== undefined).join('\n'),
       textStyle(12, '#ffffff', { italic: false, strokeRatio: 0.3 }),
     )
       .setAlign('center')
@@ -333,7 +333,7 @@ export class HUD {
   }
 
   setTime(seconds: number): void {
-    if (this.practice) return;
+    if (this.practice || this.duel) return;
     this.timerText.setText(String(Math.max(0, seconds)).padStart(2, '0'));
     this.timerText.setColor(seconds <= 10 ? '#ff5a4a' : '#ffffff');
     if (seconds <= 10 && seconds > 0) {

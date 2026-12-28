@@ -278,13 +278,13 @@ export const MASTER_KARATE: FighterDef = {
 };
 
 /**
- * Kai's teacher in the village. He only talks, so he borrows the master's body in indigo working
- * clothes. Whether they are the same man is the owner's to decide.
+ * Master Devran, Kai's teacher in the village. He only talks, so he borrows the Karate master's body
+ * in indigo working clothes. Whether they are the same man is the owner's to decide.
  */
 export const INSTRUCTOR: FighterDef = {
   ...MASTER_KARATE,
   artKey: 'instructor',
-  name: 'INSTRUCTOR',
+  name: 'DEVRAN',
   style: 'Teacher of the Village',
   uiColor: '#a9c4ea',
   look: {
@@ -301,7 +301,7 @@ export const INSTRUCTOR: FighterDef = {
   },
 };
 
-/** The masked fighter of Chapter 1. Who he is, and what he is called, is not decided. */
+/** The masked fighter of Chapter 1. He once belonged to the Order of Shadows, which the chapter never says. */
 export const STRANGER: FighterDef = {
   id: 'stranger',
   name: '???',

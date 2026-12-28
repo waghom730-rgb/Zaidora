@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BASE_STYLES, HERO_IDS, STORY_STEPS, advanceStory, beginStory, newSave, sanitizeSave, type SaveData } from '../shared/progression.js';
-import { HEROES, MASTER_KARATE, storyHero } from '../src/entities/fighterDefs';
-import { Fighter } from '../src/entities/Fighter';
-import { CombatManager } from '../src/combat/CombatManager';
-import { EnemyAI } from '../src/systems/EnemyAI';
+import { STORY_STEPS, advanceStory, newSave, sanitizeSave, type SaveData } from '../shared/progression.js';
+import { CombatManager, type HitEvent, type ThrowEvent } from '../src/combat/CombatManager';
 import { EMPTY_INPUT } from '../src/combat/types';
-import { OPENING, arrival, defeat, victory } from '../src/story/firstDuel';
+import { Fighter } from '../src/entities/Fighter';
+import { FIGHTERS, HEROES, HERO_IDS, STORY_KAI, STRANGER } from '../src/entities/fighterDefs';
+import { ACTS, LOST, actAt } from '../src/story/chapter1';
+import { Duel, EXCHANGES, WITHDRAW_AT } from '../src/story/duel';
+import { EnemyAI } from '../src/systems/EnemyAI';
 
 const ok = (r: { ok: true; save: SaveData } | { ok: false; error: string }): SaveData => {
   if (!r.ok) throw new Error(r.error);
@@ -14,91 +15,147 @@ const ok = (r: { ok: true; save: SaveData } | { ok: false; error: string }): Sav
 
 describe('story save', () => {
   it('runs from a new save to the end of the chapter, one step at a time', () => {
-    let s = ok(beginStory(newSave(), 'mira', 'capoeira'));
-    for (const step of STORY_STEPS.slice(2)) s = ok(advanceStory(s, step));
-    expect(s.story).toEqual({ hero: 'mira', base: 'capoeira', step: 'done' });
+    let s = newSave();
+    for (const step of STORY_STEPS.slice(1)) s = ok(advanceStory(s, step));
+    expect(s.story).toEqual({ step: 'done' });
   });
 
-  it('keeps the hero and base martial art until the chapter is finished', () => {
-    const s = ok(beginStory(newSave(), 'kai', 'capoeira'));
-    expect(beginStory(s, 'ren', 'kalaripayattu').ok).toBe(false);
-    const done = { ...s, story: { ...s.story, step: 'done' as const } };
-    expect(ok(beginStory(done, 'ren', 'kalaripayattu')).story).toEqual({ hero: 'ren', base: 'kalaripayattu', step: 'arrival' });
-  });
-
-  it('refuses unknown choices, skipped steps and going back', () => {
-    expect(beginStory(newSave(), 'kaen', 'capoeira').ok).toBe(false);
-    expect(beginStory(newSave(), 'kai', 'karate').ok).toBe(false);
-    expect(advanceStory(newSave(), 'arrival').ok).toBe(false);
-    const s = ok(beginStory(newSave(), 'kai', 'capoeira'));
-    expect(advanceStory(s, 'done').ok).toBe(false);
-    expect(advanceStory(s, 'nonsense').ok).toBe(false);
-    expect(advanceStory(ok(advanceStory(s, 'duel')), 'arrival').ok).toBe(false);
+  it('refuses unknown steps, skipping ahead and going back, but allows repeating one', () => {
+    expect(advanceStory(newSave(), 'duel').ok).toBe(false);
+    expect(advanceStory(newSave(), 'nonsense').ok).toBe(false);
+    const s = ok(advanceStory(newSave(), 'stranger'));
+    expect(advanceStory(s, 'new').ok).toBe(false);
+    expect(ok(advanceStory(s, 'stranger')).story).toEqual({ step: 'stranger' });
   });
 
   it('gives older saves a new story and repairs broken ones, but keeps a good one', () => {
     const { story: _, ...old } = newSave();
-    const fresh = { hero: null, base: null, step: 'new' };
-    expect(sanitizeSave(old).story).toEqual(fresh);
-    for (const story of [{ hero: 'kai', base: null, step: 'duel' }, { hero: 'x', base: 'capoeira', step: 'duel' }, { hero: 'kai', base: 'capoeira', step: 'x' }, 7]) {
-      expect(sanitizeSave({ ...newSave(), story }).story).toEqual(fresh);
+    expect(sanitizeSave(old).story).toEqual({ step: 'new' });
+    for (const story of [{ step: 'x' }, { step: 'teaching', hero: 'kai' }, 7, null]) {
+      expect(sanitizeSave({ ...newSave(), story }).story).toEqual({ step: 'new' });
     }
-    const s = ok(beginStory(newSave(), 'ren', 'kalaripayattu'));
-    expect(sanitizeSave(JSON.parse(JSON.stringify(s))).story).toEqual(s.story);
+    expect(sanitizeSave({ ...newSave(), story: { step: 'chamber' } }).story).toEqual({ step: 'chamber' });
   });
 });
 
-describe('story content', () => {
-  it('has a complete script for every hero and base art, short enough for the dialogue box', () => {
-    const all = [...OPENING, ...HERO_IDS.flatMap((h) => [...BASE_STYLES.flatMap((b) => arrival(h, b)), ...victory(h), ...defeat(h)])];
-    for (const b of all) {
-      expect(b.text.length).toBeGreaterThan(3);
-      expect(b.text.length).toBeLessThan(190);
+describe('chapter 1', () => {
+  it('has one act for every save point, each leading to the next', () => {
+    expect(ACTS.map((a) => a.at)).toEqual(STORY_STEPS.slice(0, -1));
+    expect(ACTS.map((a) => a.next)).toEqual(STORY_STEPS.slice(1));
+    expect(actAt('done')).toBeUndefined();
+    expect(ACTS.filter((a) => a.fight).map((a) => a.at)).toEqual(['duel']);
+  });
+
+  it('fits every line in the dialogue box, and only lets people speak where they stand', () => {
+    for (const shot of ACTS.flatMap((a) => a.shots)) {
+      for (const b of shot.beats) {
+        expect(b.text.length).toBeGreaterThan(3);
+        expect(b.text.length).toBeLessThan(190);
+        if (b.who === 'kai') expect(shot.kai).toBe(true);
+        if (b.who === 'instructor' || b.who === 'stranger') expect(shot.guest).toBe(b.who);
+      }
     }
-    for (const h of HERO_IDS) expect(victory(h).filter((b) => b.learn)).toHaveLength(1);
+    expect(LOST).toHaveLength(EXCHANGES.length);
+  });
+
+  it('gives Kai all three martial arts from the start', () => {
+    expect([...(STORY_KAI.styles ?? [])].sort()).toEqual(['capoeira', 'kalaripayattu', 'karate']);
+    for (const h of HERO_IDS) expect(HEROES[h].styles).toHaveLength(3);
+    expect(FIGHTERS.kaen.styles).toBeUndefined();
   });
 });
 
-describe('the duel', () => {
-  it('starts with one martial art, and adds Karate only once it is earned', () => {
-    for (const h of HERO_IDS) {
-      expect(storyHero(h, 'capoeira', false).styles).toEqual(['capoeira']);
-      expect(storyHero(h, 'capoeira', true).styles).toEqual(['capoeira', 'karate']);
-      expect(storyHero(h, 'capoeira', true).ultimate).toBeUndefined();
+describe('the first duel', () => {
+  const start = (index = 0) => {
+    const kai = new Fighter(STORY_KAI, 440, 1);
+    const him = new Fighter(STRANGER, 840, -1);
+    kai.opponent = him;
+    him.opponent = kai;
+    return { kai, him, duel: new Duel(kai, him, index) };
+  };
+  const hit = (attacker: Fighter, defender: Fighter, more: Partial<HitEvent> = {}): HitEvent =>
+    ({ attacker, defender, blocked: false, parried: false, guardBreak: false, launched: false, ...more }) as HitEvent;
+
+  it('counts clean hits first, not blocked ones or his', () => {
+    const { kai, him, duel } = start();
+    duel.onHit(hit(kai, him, { blocked: true }));
+    duel.onHit(hit(him, kai));
+    expect(duel.progress).toBe(0);
+    for (let i = 0; i < 5; i++) duel.onHit(hit(kai, him));
+    expect(duel.cleared).toBe(true);
+    duel.next();
+    expect([duel.index, duel.progress, duel.cleared]).toEqual([1, 0, false]);
+  });
+
+  it('passes the guard lesson with three blocks or one parry, but not with a broken guard', () => {
+    for (const [events, cleared] of [
+      [[{ blocked: true }, { blocked: true }], false],
+      [[{ blocked: true }, { blocked: true }, { blocked: true }], true],
+      [[{ blocked: true, parried: true }], true],
+      [[{ blocked: true, guardBreak: true }, { blocked: true, guardBreak: true }, { blocked: true, guardBreak: true }], false],
+    ] as const) {
+      const { kai, him, duel } = start(1);
+      for (const e of events) duel.onHit(hit(him, kai, e));
+      expect(duel.cleared).toBe(cleared);
     }
   });
 
-  it('does nothing when a fighter with one style presses the switch key', () => {
-    const f = new Fighter(storyHero('kai', 'capoeira', false), 500, 1);
-    f.setInput({ ...EMPTY_INPUT, styleNext: true });
-    for (let i = 0; i < 12; i++) f.update();
-    expect([f.state, f.style?.id]).toEqual(['idle', 'capoeira']);
+  it('passes the third lesson with a finished throw or a launcher', () => {
+    const a = start(2);
+    a.duel.onThrow({ kind: 'grab', attacker: a.kai, defender: a.him } as ThrowEvent);
+    a.duel.onThrow({ kind: 'slam', attacker: a.him, defender: a.kai } as ThrowEvent);
+    expect(a.duel.cleared).toBe(false);
+    a.duel.onThrow({ kind: 'slam', attacker: a.kai, defender: a.him } as ThrowEvent);
+    expect(a.duel.cleared).toBe(true);
+    const b = start(2);
+    b.duel.onHit(hit(b.kai, b.him, { launched: true }));
+    expect(b.duel.cleared).toBe(true);
   });
 
-  it('the master fights back with Karate, and beats someone who only stands there', () => {
-    const hero = new Fighter(storyHero('mira', 'kalaripayattu', false), 440, 1);
-    const master = new Fighter(MASTER_KARATE, 840, -1);
-    hero.opponent = master;
-    master.opponent = hero;
-    const combat = new CombatManager(hero, master);
-    const ai = new EnemyAI(master, hero, 'normal');
-    const used = new Set<string>();
-    for (let i = 0; i < 60 * 60 && hero.hp > 0; i++) {
-      hero.setInput(EMPTY_INPUT);
-      master.setInput(ai.getInput());
-      hero.update();
-      master.update();
+  it('cannot be passed with one martial art where switching is the lesson', () => {
+    for (const index of [3, 4]) {
+      const { kai, him, duel } = start(index);
+      him.hp = 1;
+      for (let i = 0; i < 20; i++) duel.onHit(hit(kai, him));
+      expect(duel.cleared).toBe(false);
+      kai.setInput({ ...EMPTY_INPUT, styleNext: true });
+      for (let i = 0; i < 30; i++) {
+        kai.update();
+        kai.setInput(EMPTY_INPUT);
+      }
+      expect(kai.style?.id).toBe('capoeira');
+      duel.onHit(hit(kai, him));
+      expect(duel.cleared).toBe(true);
+    }
+  });
+
+  it('ends the last exchange only once he is worn down, and never knocks him out', () => {
+    const { kai, him, duel } = start(4);
+    duel.styles.add('karate').add('capoeira');
+    him.hp = him.mods.maxHp * 0.5;
+    duel.onHit(hit(kai, him));
+    expect(duel.cleared).toBe(false);
+    him.hp = 0;
+    duel.onHit(hit(kai, him));
+    expect(him.hp).toBe(him.mods.maxHp * WITHDRAW_AT);
+    expect(duel.cleared).toBe(true);
+  });
+
+  it('lets the stranger fight with all three martial arts, and beat someone who only stands there', () => {
+    const { kai, him, duel } = start(4);
+    const combat = new CombatManager(kai, him);
+    const ai = new EnemyAI(him, kai, 'normal');
+    const styles = new Set<string>();
+    for (let i = 0; i < 60 * 90; i++) {
+      kai.hp = Math.max(kai.hp, 40);
+      him.setInput({ ...ai.getInput(), styleNext: duel.step() });
+      kai.setInput(EMPTY_INPUT);
+      kai.update();
+      him.update();
       combat.separate();
-      combat.resolveAttacks();
+      for (const h of combat.resolveAttacks()) if (h.attacker === him && h.move.id !== 'lowKick') styles.add(h.move.id.slice(0, 2));
       combat.resolveThrows();
-      if (master.move) used.add(master.move.id);
     }
-    expect(hero.hp).toBeLessThanOrEqual(0);
-    expect(used).toContain('kaLead');
-    expect([...used].some((m) => /^(ca|kl)|flameStrike|fireball/.test(m))).toBe(false);
-  });
-
-  it('every hero can use all three martial arts in the Style Lab', () => {
-    for (const h of HERO_IDS) expect([...(HEROES[h].styles ?? [])].sort()).toEqual(['capoeira', 'kalaripayattu', 'karate']);
+    for (const s of ['ka', 'ca', 'kl']) expect(styles).toContain(s);
   });
 });

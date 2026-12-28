@@ -176,10 +176,10 @@ export const keyFor = (a: Action): string => keyName(controls().keys[a]) ?? '?';
 export const keysFor = (...actions: Action[]): string => actions.map(keyFor).join('  ');
 
 /** The controls as two lines of help text. */
-export function controlLines(styles = false): [string, string] {
+export function controlLines(styles = false, ultimate = styles): [string, string] {
   const k = keyFor;
   return [
-    `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('down')} crouch    ${k('punch')} punch    ${k('kick')} kick    ${k('heavy')} heavy    ${k('heavyKick')} heavy kick    ${k('special')} special    ${k('throw')} throw${styles ? `    ${k('stylePrev')} / ${k('styleNext')} style    ${k('ultimate')} ultimate` : ''}`,
+    `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('down')} crouch    ${k('punch')} punch    ${k('kick')} kick    ${k('heavy')} heavy    ${k('heavyKick')} heavy kick    ${k('special')} special    ${k('throw')} throw${styles ? `    ${k('stylePrev')} / ${k('styleNext')} style` : ''}${ultimate ? `    ${k('ultimate')} ultimate` : ''}`,
     `${k('block')} guard (tap as a hit lands = parry; too long breaks it)    ${k('dash')} dash / evade    ESC pause    M mute`,
   ];
 }

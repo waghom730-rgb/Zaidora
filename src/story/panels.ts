@@ -243,14 +243,11 @@ function order(c: C): void {
 /** Where each symbol hangs in the chamber, for StoryScene to light it. */
 export const SYMBOLS = { karate: { x: 380, y: 210 }, capoeira: { x: 640, y: 180 }, kalaripayattu: { x: 900, y: 210 } } as const;
 
-/** The marks are abstract: a straight line, a turning circle and a flowing wave. */
+/** The marks are abstract, and echo the shapes on the style buttons: squares, a turning circle and a flowing wave. */
 function symbol(c: C, id: keyof typeof SYMBOLS, r: number): void {
   c.beginPath();
   if (id === 'karate') {
-    c.moveTo(0, -r);
-    c.lineTo(0, r);
-    c.moveTo(-r * 0.62, -r * 0.42);
-    c.lineTo(r * 0.62, -r * 0.42);
+    for (const k of [0.78, 0.3]) c.rect(-r * k, -r * k, r * k * 2, r * k * 2);
   } else if (id === 'capoeira') {
     for (let t = 0; t <= Math.PI * 4.4; t += 0.1) c.lineTo(Math.cos(t) * r * (0.08 + t * 0.067), Math.sin(t) * r * (0.08 + t * 0.067));
   } else {

@@ -34,7 +34,7 @@ const GUEST_X = GAME_WIDTH - 390;
 const VOICES: Record<Speaker, { name: string; color: string }> = {
   narrator: { name: '', color: '#ffd23f' },
   kai: { name: 'KAI', color: STORY_KAI.uiColor },
-  instructor: { name: 'INSTRUCTOR', color: INSTRUCTOR.uiColor },
+  instructor: { name: 'MASTER DEVRAN', color: INSTRUCTOR.uiColor },
   stranger: { name: 'STRANGER', color: STRANGER.uiColor },
   messenger: { name: 'SHADOW MESSENGER', color: '#ff9a8a' },
   sovereign: { name: 'SOVEREIGN', color: '#ff5a4a' },
@@ -129,6 +129,8 @@ export class StoryScene extends Phaser.Scene {
   }
 
   private begin(): void {
+    // Coming from the duel, winning it is saved before anything else.
+    void this.save(this.at);
     if (!this.act) return this.openMenu();
     if (this.lost !== undefined) {
       const [kai, stranger] = LOST[this.lost];

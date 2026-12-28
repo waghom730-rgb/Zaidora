@@ -1168,7 +1168,7 @@ export class FightScene extends Phaser.Scene {
       .text(cx, 642, '`   toggle hitbox view', textStyle(16, '#9a90b0', { italic: false }))
       .setOrigin(0.5);
     const keys = this.add
-      .text(cx, 580, controlLines(this.lab).join('\n'), textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 }))
+      .text(cx, 580, controlLines(this.lab || this.story, this.lab).join('\n'), textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 }))
       .setOrigin(0.5)
       .setAlign('center')
       .setLineSpacing(8);
