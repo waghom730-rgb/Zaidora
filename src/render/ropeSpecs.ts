@@ -8,8 +8,8 @@ export interface RopeSpec {
   space: 'head' | 'torso';
   anchor: V;
   front: boolean;
-  /** Drawn as a plait instead of a ribbon. */
-  braid?: boolean;
+  /** Drawn as a tail of hair ending in this colour, instead of a ribbon. */
+  tip?: number;
   w0: number;
   w1: number;
   color: number;
@@ -59,18 +59,24 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
     ];
   }
   if (def.id === 'mira') {
+    const cloth = (length: number, x: number, phase: number): RopeOptions => ({
+      segments: 6, length, gravity: 0.3, damping: 0.91, stiffness: 0.05, rest: { x, y: 1 }, flutter: 0.8, phase,
+    });
     return [
       {
         space: 'head',
-        anchor: { x: -17, y: -18 },
+        anchor: { x: -24, y: -52 },
         front: false,
-        braid: true,
-        w0: 10,
-        w1: 4.5,
+        tip: css(L.streak ?? L.hair[2]),
+        w0: 19,
+        w1: 2,
         color: css(L.hair[1]),
-        opts: { segments: 9, length: 62, gravity: 0.5, damping: 0.9, stiffness: 0.05, rest: { x: -0.45, y: 0.9 }, flutter: 0.35, phase: 31 },
+        opts: { segments: 10, length: 88, gravity: 0.4, damping: 0.92, stiffness: 0.03, rest: { x: -0.8, y: 0.45 }, flutter: 0.9, phase: 31 },
       },
-      ...belts(css(L.belt), 5, 30, 24),
+      { space: 'torso', anchor: { x: -11, y: 2 }, front: false, w0: 12, w1: 9, color: css(L.accent), opts: cloth(56, -0.8, 23) },
+      { space: 'torso', anchor: { x: -8, y: 2 }, front: false, w0: 8, w1: 6, color: css(L.belt), opts: cloth(62, -0.5, 47) },
+      { space: 'torso', anchor: { x: 10, y: -2 }, front: true, w0: 5, w1: 4.4, color: css(L.belt), opts: cloth(40, 0.05, 0) },
+      { space: 'torso', anchor: { x: 8, y: -2 }, front: true, w0: 5, w1: 4.4, color: css(L.belt), opts: cloth(30, -0.25, 61) },
     ];
   }
   if (def.id === 'ren') {

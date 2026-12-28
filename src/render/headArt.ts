@@ -1,5 +1,6 @@
 import type { CharacterId, FighterDef } from '../entities/fighterDefs';
 import type { Expression } from './CharacterArt';
+import { blossom } from './bodyArt';
 import { type C, type PathFn, crease, curve, darker, ellipse, form, ink, inkOf, inside, lighter, line, mix, roundRect, solid } from './artKit';
 
 // Heads in three-quarter view, facing +x. The neck base is at (0, 0); the chin is near y -8.
@@ -35,7 +36,7 @@ const EYES: Record<CharacterId, EyeStyle> = {
   kaen: { open: 5.6, tilt: 1.3, brow: 2.3, browTilt: 3 },
   yoru: { open: 4.2, tilt: 1.7, brow: 1.4, browTilt: 1.6 },
   kai: { open: 4.2, tilt: 1.6, brow: 2.3, browTilt: 2.8 },
-  mira: { open: 5.8, tilt: 1.6, brow: 1.3, browTilt: 1, lashes: true },
+  mira: { open: 5.2, tilt: 2.1, brow: 1.2, browTilt: 1.6, lashes: true },
   ren: { open: 6.4, tilt: 0.6, brow: 1.6, browTilt: 0.4 },
   masterKarate: { open: 3.7, tilt: 0.3, brow: 2.3, browTilt: 1.2 },
   stranger: { open: 3.4, tilt: 1, brow: 0, browTilt: 0 }, // Unused: his mask hides everything.
@@ -110,7 +111,7 @@ function features(c: C, def: FighterDef, e: Expression): void {
   crease(c, 10.8, -18.2, 12, -17.4, 13.1, -18.6, 0.5, cut);
   if (e === 'normal') {
     const smile = def.id === 'ren' ? 1.3 : def.id === 'kaen' ? 0.6 : 0;
-    if (def.id === 'mira') solid(c, curve(6.8, -13.4, 9, -15.2, 10.4, -14.3, 11.8, -15.1, 12.8, -13.6, 10, -11.4, 6.8, -13.4), '#b0524c');
+    if (def.id === 'mira') solid(c, curve(6.8, -13.4, 9, -15.2, 10.4, -14.3, 11.8, -15.1, 12.8, -13.6, 10, -11.4, 6.8, -13.4), '#c4605a');
     crease(c, 5.8, -13.6 - smile, 9.6, -12.9 + smile * 0.5, 13, -13.8, 0.5, '#3a1218');
     crease(c, 8.6, -11, 10, -10.6, 11.4, -11, 0.4, cut);
     return;
@@ -172,7 +173,7 @@ const jagged =
 const cap: PathFn = curve(15.2, -37, 16.4, -47, 6, -50.6, -8, -53, -14.6, -42, -19.4, -31, -13, -18, -11, -15, -8.6, -14.6, -8.4, -20, -8.6, -24, -7.4, -30.6, -3.4, -33.6, 5, -39, 15.2, -37);
 
 function backHair(c: C, def: FighterDef): void {
-  const [dark] = def.look.hair;
+  const [dark, , light] = def.look.hair;
   switch (def.id) {
     case 'kaen':
       // A mane of swept-back flames.
@@ -199,9 +200,13 @@ function backHair(c: C, def: FighterDef): void {
       hair(c, def, curve(-8, -49, -16, -52, -17, -58, -12, -62, -7, -57, -3, -53, -8, -49), -62, -48);
       break;
     case 'mira':
-      // Swept back to the root of a long braid.
-      hair(c, def, curve(10, -44, -4, -56, -15, -46, -22, -36, -19, -25, -17, -14, -10, -12.6, -5, -14, -3, -26, 4, -40, 10, -44), -54, -12, () =>
-        strands(c, dark, 1, [0, -46, -12, -42, -15, -24], [2, -42, -8, -38, -12, -18]),
+      // Pulled up into a high tail; the tail itself is a rope (ropeSpecs).
+      hair(c, def, curve(10, -44, -2, -55, -13, -53, -19, -44, -19.4, -34, -15, -24, -9, -18, -4, -26, 4, -40, 10, -44), -54, -18, () =>
+        strands(c, light, 0.8, [2, -40, -9, -43, -14, -50], [-6, -26, -14, -34, -15, -48]),
+      );
+      // The arch where the tail leaves its tie.
+      hair(c, def, curve(-10, -50, -10, -59, -18, -65, -28, -61, -31, -52, -25, -45, -20, -47, -15, -46, -10, -50), -64, -46, () =>
+        strands(c, light, 0.9, [-12, -52, -17, -60, -26, -57], [-13, -49, -19, -54, -26, -50]),
       );
       break;
     case 'ren':
@@ -258,13 +263,18 @@ function frontHair(c: C, def: FighterDef): void {
       break;
     case 'mira':
       paintCap();
-      // Centre-parted curtain fringe with a long lock in front of the ear.
-      hair(c, def, curve(7, -50, 16, -49, 18, -38, 18.8, -30, 16.8, -21, 15.4, -31, 8.6, -41.6, 3, -38, -1.8, -31, -5, -24, -4.4, -14, -9.4, -18, -9.4, -27, -9, -42, 7, -50), -52, -14, () => {
-        strands(c, dark, 0.9, [6, -47, -2, -42, -6, -22], [9, -46, 15, -42, 16.6, -29]);
-        strands(c, sheen, 0.8, [2, -47, -5, -42, -7, -33]);
+      // Loose fringe swept to one side; long locks frame the face and end in purple.
+      hair(c, def, jagged(-6, -44, -4, -54, 3, -57, 11, -54.6, 17.6, -47, 20.6, -36, 19.4, -21, 18, -11, 16.4, -24, 15.4, -35, 11.6, -42, 9.6, -33, 8, -39, 3.6, -28.6, 2.6, -37, -2.6, -29.4, -3.6, -34, -4.6, -20, -5.6, -6, -9.4, 1, -10, -14, -9.4, -30), -56, -8, () => {
+        strands(c, light, 0.8, [7, -54, 2, -46, 3.6, -33], [5, -55, -3, -47, -6, -26], [10, -53, 17, -46, 18, -26], [8, -53, 9, -46, 9.4, -37]);
+        const tip = def.look.streak ?? light;
+        solid(c, curve(-11, -8, -5, -13, -4, -4, -9.6, 3, -11, -8), tip);
+        solid(c, curve(16, -19, 20.6, -22, 19.6, -11, 17.4, -9, 16, -19), tip);
       });
-      // Copper hair clasp.
-      form(c, curve(-11, -46, -7, -50, -3.6, -47.4, -5, -43.4, -9, -41, -12, -43, -11, -46), def.look.trim, darker(def.look.trim, 0.42), 1.8);
+      // Red tie, two gold pins and a blossom where the tail begins.
+      line(c, [-17, -61, -4, -47.6], inkOf(darker(def.look.trim, 0.5)), 2.8);
+      line(c, [-17, -61, -4, -47.6], def.look.trim, 1.5);
+      form(c, curve(-15.6, -50.6, -12, -54.6, -8, -54, -6.4, -50, -10, -46.4, -14, -46.6, -15.6, -50.6), def.look.belt, def.look.beltShade, 1.8);
+      blossom(c, -8.4, -49, 5.6, 0.3);
       break;
     case 'ren':
       paintCap();
@@ -330,6 +340,11 @@ export function paintHead(c: C, def: FighterDef, e: Expression): void {
       crease(c, -3, -8, 0, -3, 3.4, 3, 0.7, L.skinShade);
     });
 
+  if (def.id === 'mira') {
+    // Her high collar closes round the lower neck.
+    form(c, curve(-6.4, -6, -5.6, -12.4, 0, -9.6, 6, -9, 6.6, -3, 6, 4, -6, 4, -6.4, -6), L.hands, L.handsShade, 2.6, () => line(c, [-6.6, -11.4, 0, -8.4, 7, -7.8], L.trim, 1.5));
+  }
+
   const skull = face(soft);
   form(c, skull, L.skin, L.skinShade, 6.5, () => {
     // Shadow the hair casts on the forehead, and a touch of warmth on the cheek.
@@ -359,8 +374,8 @@ export function paintHead(c: C, def: FighterDef, e: Expression): void {
   } else if (def.id === 'yoru') {
     form(c, ellipse(-17, -38, 3.2, 4.4, 0.3), '#3a3260', '#1b1630', 1.4);
   } else if (def.id === 'mira') {
-    // Drop earring.
-    form(c, curve(-6.8, -17.4, -9, -12.6, -6.8, -11.4, -4.6, -12.6, -6.8, -17.4), L.trim, darker(L.trim, 0.4), 0.8, undefined, 0.5);
+    // Gold stud.
+    solid(c, ellipse(-7.4, -18.6, 1.3, 1.3), L.trim);
   } else if (def.id === 'kai') {
     // An old cut slanting across the cheek, and a short one over it.
     const mark = mix(L.skinShade, '#8c2a20', 0.6);

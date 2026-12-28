@@ -29,7 +29,7 @@ export interface FighterLook {
   handsShade: string;
   /** Face mask (Yoru only). */
   mask?: string;
-  /** Locks of another colour (Kai only). */
+  /** Locks or tips of another colour (Kai, Mira). */
   streak?: string;
 }
 
@@ -184,29 +184,30 @@ export const MIRA: FighterDef = {
   ...HERO_BASE,
   id: 'mira',
   name: 'MIRA',
-  style: 'The Guardian',
-  blurb: ['Protects the old traditions', 'Patient, precise, unshaken', 'Opens in Kalaripayattu'],
+  style: 'The Harmonizer',
+  blurb: ['Keeps the martial paths in balance', 'Calm, intuitive, adaptable', 'Opens in Kalaripayattu'],
   vsLine: 'Power without balance is a danger.',
-  uiColor: '#8fe6d4',
+  uiColor: '#f7b9d3',
   styles: ['kalaripayattu', 'karate', 'capoeira'],
-  trailColor: 0x5fe0c8,
-  ghostColor: 0x1f9c8c,
+  trailColor: 0xf7a8cc,
+  ghostColor: 0xc05a92,
   look: {
-    skin: '#a9694a',
-    skinShade: '#74412f',
-    gi: '#1f8a80',
-    giShade: '#115450',
-    pants: '#efe6d6',
-    pantsShade: '#b3a592',
-    trim: '#d98a4e',
-    belt: '#c8414e',
-    beltShade: '#7e2130',
-    hair: ['#160f1c', '#38283e', '#6d4c66'],
-    iris: '#3fa38f',
-    accent: '#1f8a80',
-    accentShade: '#115450',
-    hands: '#2c4a5c',
-    handsShade: '#182b38',
+    skin: '#ecbd9c',
+    skinShade: '#b87c60',
+    gi: '#f5f3ef',
+    giShade: '#b3abb6',
+    pants: '#2e2b37',
+    pantsShade: '#18161f',
+    trim: '#d4af37',
+    belt: '#c22424',
+    beltShade: '#741318',
+    hair: ['#0e0c14', '#221d2c', '#443a55'],
+    streak: '#8a48e0',
+    iris: '#a8433a',
+    accent: '#6d28d9',
+    accentShade: '#3f1786',
+    hands: '#2a2732',
+    handsShade: '#15131a',
   },
 };
 

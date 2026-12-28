@@ -425,7 +425,9 @@ export class FighterRig {
     this.frontG.clear();
     for (const slot of this.ropes) {
       const color = this.silhouette ? INK : flash ? 0xffffff : this.dimmed ? multiply(slot.color, DIM_TINT) : slot.color;
-      (slot.braid ? braid : ribbon)(slot.front ? this.frontG : this.backG, slot.rope.pts, slot.w0, slot.w1, color);
+      const g = slot.front ? this.frontG : this.backG;
+      if (slot.tip === undefined) ribbon(g, slot.rope.pts, slot.w0, slot.w1, color);
+      else hairTail(g, slot.rope.pts, slot.w0, color, this.silhouette || flash ? color : this.dimmed ? multiply(slot.tip, DIM_TINT) : slot.tip);
     }
 
     this.trailG.clear();
@@ -501,20 +503,37 @@ function ribbon(g: Phaser.GameObjects.Graphics, pts: ReadonlyArray<V>, w0: numbe
   g.strokePoints(pts.slice(0, Math.ceil(n * 0.7)), false);
 }
 
-/** A plait: overlapping knots shrinking toward the tip. */
-function braid(g: Phaser.GameObjects.Graphics, rope: ReadonlyArray<V>, w0: number, w1: number, color: number): void {
-  // A knot between every two rope points keeps it closed when it swings out straight.
-  const pts = rope.flatMap((p, i) => (i ? [{ x: (p.x + rope[i - 1].x) / 2, y: (p.y + rope[i - 1].y) / 2 }, p] : [p]));
+/** The locks of a tail of hair: how long each is, where it lies across the tail, and how thick it is. */
+const LOCKS = [
+  { long: 0.74, across: 0.42, thick: 0.5 },
+  { long: 0.86, across: -0.4, thick: 0.55 },
+  { long: 1, across: 0.05, thick: 0.72 },
+] as const;
+
+/** A long tail of hair: three locks swaying together, each drawn out to a point in another colour. */
+function hairTail(g: Phaser.GameObjects.Graphics, rope: ReadonlyArray<V>, width: number, color: number, tip: number): void {
+  if (rope.length < 2) return;
+  const pts = new Phaser.Curves.Spline(rope.map((p) => new Phaser.Math.Vector2(p.x, p.y))).getPoints(20);
   const n = pts.length;
-  for (let pass = 0; pass < 2; pass++) {
-    for (let i = n - 1; i >= 0; i--) {
-      const w = w0 + (w1 - w0) * (i / (n - 1));
-      if (pass === 0) g.fillStyle(INK, 1).fillCircle(pts[i].x, pts[i].y, w / 2 + OUT);
-      else {
-        g.fillStyle(color, 1).fillCircle(pts[i].x, pts[i].y, w / 2);
-        g.lineStyle(1, INK, 0.55).lineBetween(pts[i].x - w * 0.4, pts[i].y - w * 0.15, pts[i].x + w * 0.3, pts[i].y + w * 0.35);
-      }
-    }
+  /** A point on a lock: `u` along it, `side` from -1 to 1 across it. */
+  const at = (k: (typeof LOCKS)[number], u: number, side: number): V => {
+    const i = Math.min(n - 1, Math.round(u * k.long * (n - 1)));
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(n - 1, i + 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const fan = k.across * width * (0.35 + 0.65 * Math.sin(u * Math.PI * 0.7)) + Math.sin(u * Math.PI * 1.7) * width * 0.2;
+    const w = fan + side * (width / 2) * k.thick * (0.85 + 0.35 * Math.sin(u * Math.PI)) * Math.sqrt(1 - u ** 2);
+    return { x: pts[i].x - ((b.y - a.y) / len) * w, y: pts[i].y + ((b.x - a.x) / len) * w };
+  };
+  const steps = (from: number): number[] => Array.from({ length: 9 }, (_, i) => from + ((1 - from) * i) / 8);
+  const outline = (k: (typeof LOCKS)[number], from: number): V[] => [...steps(from).map((u) => at(k, u, 1)), ...steps(from).reverse().map((u) => at(k, u, -1))];
+  g.lineStyle(OUT * 2, INK, 1);
+  for (const k of LOCKS) g.strokePoints(outline(k, 0), true, true);
+  for (const k of LOCKS) {
+    g.fillStyle(color, 1).fillPoints(outline(k, 0), true, true);
+    // The colour runs up into the dark hair in a point.
+    g.fillStyle(tip, 1).fillPoints([at(k, 0.5, 0.2), ...outline(k, 0.72)], true, true);
+    g.lineStyle(Math.max(1, width * 0.06), 0xffffff, 0.15).strokePoints(steps(0).slice(0, 7).map((u) => at(k, u, 0.35)), false);
   }
 }
 
