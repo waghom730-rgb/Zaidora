@@ -478,7 +478,7 @@ export const SFX_NAMES = Object.keys(SFX) as Sfx[];
 
 // ------------------------------------------------------------------ which sound a move makes
 
-const KICKS = new Set<string>(['frontKick', 'roundhouse', 'airKick']);
+const KICKS = new Set<string>(['frontKick', 'roundhouse', 'lowKick', 'airKick']);
 
 /** The swing heard as an attack reaches its active frames. */
 export function swingSfx(move: MoveData): Sfx {

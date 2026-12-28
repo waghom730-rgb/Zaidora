@@ -63,6 +63,13 @@ class Tally {
   }
 }
 
+/** Which kind of opening a ground attack is. */
+export function openingKind(m: MoveData): Choices['neutral'] {
+  if (m.special) return 'special';
+  if (m.heavy) return 'heavy';
+  return m.id === 'frontKick' || m.id === 'lowKick' ? 'kick' : 'jab';
+}
+
 /** Situations tracked, with the choices recorded for each. */
 interface Choices {
   /** How they start an exchange. */
@@ -118,8 +125,7 @@ export class PlayerReads {
 
     if (jumped) this.note('neutral', 'jump');
     if (attacked && !cancelled && s.move && !s.move.air) {
-      const m = s.move;
-      this.note('neutral', m.special ? 'special' : m.heavy ? 'heavy' : m.id === 'frontKick' ? 'kick' : 'jab');
+      this.note('neutral', openingKind(s.move));
     }
     // A light attack connected: did they go on to a slow finisher?
     if (cancelled && s.move?.heavy) this.note('string', 'finisher');

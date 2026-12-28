@@ -27,6 +27,18 @@ export interface FighterLook {
   mask?: string;
 }
 
+/** The ground normals a fighter opens with (chains from them live in the move data). */
+export interface Moveset {
+  punch: MoveId;
+  kick: MoveId;
+  /** Kick while crouching. */
+  lowKick: MoveId;
+  heavyKick: MoveId;
+}
+
+/** The shared normals every fighter has used so far. */
+export const BASIC_MOVESET: Moveset = { punch: 'jab', kick: 'frontKick', lowKick: 'lowKick', heavyKick: 'roundhouse' };
+
 export interface FighterDef {
   id: FighterId;
   /** Texture key prefix for this look (outfits get their own); defaults to `id`. */
@@ -40,9 +52,11 @@ export interface FighterDef {
   /** CSS color for names in the UI. */
   uiColor: string;
   fx: FxStyle;
-  /** Heavy attack on the U key. */
+  /** What the light punch, light kick and heavy kick buttons do on the ground. */
+  moveset: Moveset;
+  /** Heavy attack. */
   heavy: MoveId;
-  /** Energy special on the L key. */
+  /** Energy special. */
   special: MoveId;
   specialName: string;
   /** Swoosh trail and afterimage tints. */
@@ -59,6 +73,7 @@ export const KAEN: FighterDef = {
   vsLine: 'Feel the heat!',
   uiColor: '#ffb27a',
   fx: 'fire',
+  moveset: BASIC_MOVESET,
   heavy: 'flameStrike',
   special: 'fireball',
   specialName: 'Fireball',
@@ -91,6 +106,7 @@ export const YORU: FighterDef = {
   vsLine: "You won't see the strike.",
   uiColor: '#c3b0ff',
   fx: 'shadow',
+  moveset: BASIC_MOVESET,
   heavy: 'shadowSlash',
   special: 'shadowDash',
   specialName: 'Shadow Dash',

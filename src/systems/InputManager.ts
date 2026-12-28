@@ -1,81 +1,85 @@
 import Phaser from 'phaser';
 import type { FighterInput } from '../combat/types';
+import { ACTIONS, controls, type Action, type ControlSettings } from './bindings';
+import { DoubleTap, firstPad, readPad } from './gamepad';
 
-type Action = keyof FighterInput;
-export type KeyBindings = Record<Action, number[]>;
-
-/** Actions that are presses (captured by key events) rather than held state. */
-const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'special', 'dash'] as const;
+/** Actions that are presses (true for one step) rather than held state. */
+const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'heavyKick', 'special', 'dash'] as const satisfies readonly Action[];
 type PressAction = (typeof PRESS_ACTIONS)[number];
-const HELD_ACTIONS = ['left', 'right', 'up', 'block'] as const;
-
-const K = Phaser.Input.Keyboard.KeyCodes;
-
-export const P1_KEYS: KeyBindings = {
-  left: [K.A],
-  right: [K.D],
-  up: [K.W],
-  block: [K.S],
-  punch: [K.J],
-  kick: [K.K],
-  heavy: [K.U],
-  special: [K.L],
-  dash: [K.SPACE],
-};
+const DIRECTIONS = ['left', 'right'] as const;
 
 /**
- * Turns keyboard state into a FighterInput once per logic step.
- * Presses are captured by key events (not polled), so a tap is never missed
- * even if it starts and ends between two logic steps.
+ * Turns the keyboard and a controller into one FighterInput per logic step, using the player's
+ * own layout (see bindings.ts). Keyboard presses are captured by key events (not polled), so a
+ * tap is never missed even if it starts and ends between two logic steps.
  */
 export class InputManager {
   private readonly keys: Record<Action, Phaser.Input.Keyboard.Key[]>;
-  private readonly pressed: Record<PressAction, boolean> = {
-    punch: false,
-    kick: false,
-    heavy: false,
-    special: false,
-    dash: false,
-  };
+  private readonly pressed = new Set<PressAction>();
   private readonly handlers: Array<{ key: Phaser.Input.Keyboard.Key; fn: () => void }> = [];
+  private readonly tapper = new DoubleTap();
+  /** Direction taps since the last step, in order. */
+  private taps: Array<(typeof DIRECTIONS)[number]> = [];
+  private padBefore: Record<Action, boolean> | null = null;
+  private step = 0;
 
-  constructor(scene: Phaser.Scene, bindings: KeyBindings = P1_KEYS) {
+  constructor(
+    scene: Phaser.Scene,
+    private readonly settings: ControlSettings = controls(),
+  ) {
     const kb = scene.input.keyboard;
     if (!kb) throw new Error('Keyboard input is not available');
-    // enableCapture = true: Space etc. don't scroll the page.
-    const add = (codes: number[]) => codes.map((c) => kb.addKey(c, true, false));
     this.keys = {} as Record<Action, Phaser.Input.Keyboard.Key[]>;
-    for (const a of [...HELD_ACTIONS, ...PRESS_ACTIONS]) this.keys[a] = add(bindings[a]);
-    for (const a of PRESS_ACTIONS) {
-      const fn = (): void => {
-        this.pressed[a] = true;
-      };
+    // enableCapture = true: Space etc. don't scroll the page.
+    for (const a of ACTIONS) this.keys[a] = [kb.addKey(settings.keys[a], true, false)];
+    const on = (a: Action, fn: () => void): void => {
       for (const key of this.keys[a]) {
         key.on('down', fn);
         this.handlers.push({ key, fn });
       }
-    }
+    };
+    for (const a of PRESS_ACTIONS) on(a, () => this.pressed.add(a));
+    for (const d of DIRECTIONS) on(d, () => this.taps.push(d));
   }
 
   poll(): FighterInput {
-    const held = (a: Action) => this.keys[a].some((k) => k.isDown);
+    this.step++;
+    const pad = firstPad();
+    const now = pad ? readPad(pad, this.settings.pad) : null;
+    if (now) {
+      // The first look at a controller only records what is held, so nothing fires by itself.
+      const before = this.padBefore ?? now;
+      for (const a of PRESS_ACTIONS) if (now[a] && !before[a]) this.pressed.add(a);
+      for (const d of DIRECTIONS) if (now[d] && !before[d]) this.taps.push(d);
+    }
+    this.padBefore = now;
+    if (this.settings.doubleTap) for (const d of this.taps) if (this.tapper.press(d, this.step)) this.pressed.add('dash');
+
+    const held = (a: Action): boolean => this.keys[a].some((k) => k.isDown) || !!now?.[a];
     const input: FighterInput = {
       left: held('left'),
       right: held('right'),
       up: held('up'),
+      down: held('down'),
       block: held('block'),
-      punch: this.pressed.punch,
-      kick: this.pressed.kick,
-      heavy: this.pressed.heavy,
-      special: this.pressed.special,
-      dash: this.pressed.dash,
+      punch: this.pressed.has('punch'),
+      kick: this.pressed.has('kick'),
+      heavy: this.pressed.has('heavy'),
+      heavyKick: this.pressed.has('heavyKick'),
+      special: this.pressed.has('special'),
+      dash: this.pressed.has('dash'),
     };
-    this.clear();
+    this.pressed.clear();
+    this.taps = [];
     return input;
   }
 
+  /** Forgets presses made so far (new round, pause). A controller button still held won't count as new. */
   clear(): void {
-    for (const a of PRESS_ACTIONS) this.pressed[a] = false;
+    this.pressed.clear();
+    this.taps = [];
+    this.tapper.clear();
+    this.padBefore = null;
   }
 
   destroy(): void {

@@ -1,10 +1,10 @@
 import { PHYS, STAGE_LEFT, STAGE_RIGHT, type Difficulty } from '../config';
-import { MOVES, type AttackButton } from '../combat/moves';
+import { MOVES, type AttackButton, type MoveData } from '../combat/moves';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
-import type { Fighter } from '../entities/Fighter';
+import { CROUCH_H, type Fighter } from '../entities/Fighter';
 import type { FighterId } from '../entities/fighterDefs';
-import { PlayerReads, snapshot, type Snapshot } from './PlayerReads';
+import { PlayerReads, openingKind, snapshot, type Snapshot } from './PlayerReads';
 
 interface Profile {
   /** Frames between the player starting an attack and the AI "seeing" it. */
@@ -136,6 +136,8 @@ export interface AIContext {
   timeLeft?(): number;
 }
 
+/** Whether a standing attack comes down far enough to hit a crouching fighter. */
+const reachesLow = (m: MoveData): boolean => m.hitbox.y + m.hitbox.h > -CROUCH_H;
 const roll = (p: number): boolean => Math.random() < p;
 const randInt = (min: number, max: number): number => min + Math.floor(Math.random() * (max - min + 1));
 
@@ -241,6 +243,8 @@ export class EnemyAI {
       this.reads.observe(view);
       this.rememberOutcome();
     }
+    // Down low, they duck under a jab: kick instead.
+    const ducking = view.state === 'crouch' || !!view.move?.low;
     const cornered = this.roomBehind(me, toward) < CORNER;
     const opCornered = this.roomBehind(op, away) < CORNER;
 
@@ -280,7 +284,7 @@ export class EnemyAI {
       }
       if (this.replying && !incoming && dist < 146) {
         this.blockTimer = 0;
-        if (dist < 124) {
+        if (dist < 124 && !ducking) {
           input.punch = true;
           this.queue = roll(p.comboChance) ? ['punch', 'kick'] : ['punch'];
         } else {
@@ -458,7 +462,7 @@ export class EnemyAI {
       if (time >= 4 && dist < 150) {
         this.punishFor = view.serial;
         if (roll(p.punish)) {
-          this.punish(input, dist, time);
+          this.punish(input, dist, time, ducking);
           return input;
         }
       }
@@ -504,7 +508,7 @@ export class EnemyAI {
       input.left = false;
       input.right = false;
       input.up = false;
-      this.startCombo(input, dist);
+      this.startCombo(input, dist, ducking);
     }
 
     return input;
@@ -530,8 +534,7 @@ export class EnemyAI {
     const m = view.move;
     if (!m) return 0;
     if (m.air) return this.reads.habit('neutral', 'jump');
-    if (m.special) return this.reads.habit('neutral', 'special');
-    return this.reads.habit('neutral', m.heavy ? 'heavy' : m.id === 'frontKick' ? 'kick' : 'jab');
+    return this.reads.habit('neutral', openingKind(m));
   }
 
   /** Health lead over the opponent (-1..1). */
@@ -593,12 +596,14 @@ export class EnemyAI {
   }
 
   /** The best answer that still fits in the `time` steps left before they recover. */
-  private punish(input: FighterInput, dist: number, time: number): void {
+  private punish(input: FighterInput, dist: number, time: number, ducking: boolean): void {
     const { p, me } = this;
-    if (time >= MOVES[me.def.heavy].startup + 2 && dist < 140) {
+    // Yoru's slash goes over a low target, Kaen's haymaker doesn't.
+    const heavyReaches = !ducking || reachesLow(MOVES[me.def.heavy]);
+    if (heavyReaches && time >= MOVES[me.def.heavy].startup + 2 && dist < 140) {
       input.heavy = true;
       this.queue = this.canSpecial() && roll(p.special * 0.7) ? ['special'] : [];
-    } else if (dist < 125 || time < MOVES.frontKick.startup + 1) {
+    } else if (!ducking && (dist < 125 || time < MOVES.frontKick.startup + 1)) {
       input.punch = true;
       this.queue = roll(p.comboChance) ? ['punch', this.canSpecial() && roll(p.special * 0.6) ? 'special' : 'kick'] : ['punch'];
     } else {
@@ -648,9 +653,9 @@ export class EnemyAI {
     }
   }
 
-  private startCombo(input: FighterInput, dist: number): void {
+  private startCombo(input: FighterInput, dist: number, ducking: boolean): void {
     const options: AttackButton[][] =
-      dist > 128
+      dist > 128 || ducking
         ? [['kick', 'kick'], ['kick', 'heavy']]
         : [
             ['punch', 'punch', 'kick'],
@@ -664,7 +669,7 @@ export class EnemyAI {
     // Once their guard is worn down, go for the break instead.
     const wornDown = this.op.guard < PHYS.guardMax * 0.55;
     const poke = !wornDown && roll(this.p.learn * 1.3 * this.reads.habit('defence', 'block'));
-    const pick: AttackButton[] = poke ? ['punch'] : options[Math.floor(Math.random() * options.length)];
+    const pick: AttackButton[] = poke ? [ducking ? 'kick' : 'punch'] : options[Math.floor(Math.random() * options.length)];
     input[pick[0]] = true;
 
     this.queue = [];

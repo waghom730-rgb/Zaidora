@@ -25,14 +25,14 @@ export async function run(browser, url) {
   t.check('Training starts without a VS screen, in the chosen arena, with no clock', s.on && s.arena === 'kalari' && s.timer === '∞', `${s.arena} ${s.timer}`);
   t.check('Energy starts full', s.e1 === 100, String(s.e1));
 
-  // J, J, K on the standing dummy completes the first trial and fills the readout.
+  // J, J, U on the standing dummy completes the first trial and fills the readout.
   await place(page, 600, 690);
   await wait(page, 120);
   await tap(page, 'j', 110);
   await tap(page, 'j', 110);
-  await tap(page, 'k', 700);
+  await tap(page, 'u', 700);
   s = await training(page);
-  t.check('J, J, K ticks off "Knockdown string"', s.done.includes('jjk'), s.done.join());
+  t.check('J, J, U ticks off "Knockdown string"', s.done.includes('jjk'), s.done.join());
   t.check('The readout shows the last attack', s.last?.move === 'Roundhouse' || s.last?.damage > 0, JSON.stringify(s.last));
   await wait(page, 1600);
   s = await training(page);
@@ -55,7 +55,7 @@ export async function run(browser, url) {
   await page.evaluate(() => { const f = window.game.scene.getScene('FightScene').p2; f.guard = 5; f.guardRest = 999; });
   await wait(page, 500);
   await page.evaluate(() => { const f = window.game.scene.getScene('FightScene').p2; f.guard = 5; });
-  await tap(page, 'k', 500);
+  await tap(page, 'u', 500);
   s = await training(page);
   t.check('Breaking its guard counts as a trial', s.done.includes('break'), s.done.join());
   await tap(page, '2', 200);
@@ -64,10 +64,10 @@ export async function run(browser, url) {
   await tap(page, 'Tab', 200);
   s = await training(page);
   t.check('Tab hides the move list', s.list === false);
-  await tap(page, 'r', 300);
+  await tap(page, 't', 300);
   const x = await page.evaluate(() => window.game.scene.getScene('FightScene').p1.x);
   s = await training(page);
-  t.check('R puts both fighters back at the start, still in practice', x < 500 && s.phase === 'fight', `x ${x}`);
+  t.check('T puts both fighters back at the start, still in practice', x < 500 && s.phase === 'fight', `x ${x}`);
 
   // Trials are remembered, nothing is recorded, and the next real fight is normal.
   await tap(page, 'Escape', 300);

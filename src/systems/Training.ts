@@ -5,6 +5,7 @@ import { MOVES, type MoveId } from '../combat/moves';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import type { Fighter } from '../entities/Fighter';
 import type { FighterDef, FighterId } from '../entities/fighterDefs';
+import { keyFor, keysFor } from './bindings';
 
 // ------------------------------------------------------------------ dummy
 
@@ -46,19 +47,22 @@ export interface Trial {
   event?: 'parry' | 'counter' | 'guardBreak';
 }
 
+/** The trials for a fighter, showing the player's own keys. Ids are saved, so they never change. */
 export function trialsFor(def: FighterDef): Trial[] {
   const heavy = MOVES[def.heavy].name;
   return [
-    { id: 'jjk', name: 'Knockdown string', keys: 'J  J  K', route: ['jab', 'cross', 'roundhouse'] },
-    { id: 'jju', name: `Into ${heavy}`, keys: 'J  J  U', route: ['jab', 'cross', def.heavy] },
-    { id: 'jk', name: 'Quick knockdown', keys: 'J  K', route: ['jab', 'roundhouse'] },
-    { id: 'kk', name: 'Double kick', keys: 'K  K', route: ['frontKick', 'roundhouse'] },
-    { id: 'ku', name: `Kick into ${heavy}`, keys: 'K  U', route: ['frontKick', def.heavy] },
-    { id: 'air', name: 'Jump-in kick', keys: 'W, then K', route: ['airKick'] },
-    { id: 'special', name: def.specialName, keys: 'L', route: [def.special] },
-    { id: 'jjul', name: 'Full combo', keys: 'J  J  U  L', route: ['jab', 'cross', def.heavy, def.special] },
+    { id: 'jjk', name: 'Knockdown string', keys: keysFor('punch', 'punch', 'kick'), route: ['jab', 'cross', 'roundhouse'] },
+    { id: 'jju', name: `Into ${heavy}`, keys: keysFor('punch', 'punch', 'heavy'), route: ['jab', 'cross', def.heavy] },
+    { id: 'jk', name: 'Quick knockdown', keys: keysFor('punch', 'heavyKick'), route: ['jab', 'roundhouse'] },
+    { id: 'kk', name: 'Double kick', keys: keysFor('kick', 'heavyKick'), route: ['frontKick', 'roundhouse'] },
+    { id: 'ku', name: `Kick into ${heavy}`, keys: keysFor('kick', 'heavy'), route: ['frontKick', def.heavy] },
+    { id: 'air', name: 'Jump-in kick', keys: `${keyFor('up')}, then ${keyFor('kick')}`, route: ['airKick'] },
+    { id: 'low', name: 'Low kick', keys: `hold ${keyFor('down')} + ${keyFor('kick')}`, route: ['lowKick'] },
+    { id: 'lowHeavy', name: `Low kick into ${heavy}`, keys: `${keyFor('down')} + ${keyFor('kick')}  ${keyFor('heavy')}`, route: ['lowKick', def.heavy] },
+    { id: 'special', name: def.specialName, keys: keyFor('special'), route: [def.special] },
+    { id: 'jjul', name: 'Full combo', keys: keysFor('punch', 'punch', 'heavy', 'special'), route: ['jab', 'cross', def.heavy, def.special] },
     { id: 'break', name: 'Break a guard', keys: 'hit a blocker', event: 'guardBreak' },
-    { id: 'parry', name: 'Parry', keys: 'tap S on impact', event: 'parry' },
+    { id: 'parry', name: 'Parry', keys: `tap ${keyFor('block')} on impact`, event: 'parry' },
     { id: 'counter', name: 'Counter hit', keys: 'hit an attacker', event: 'counter' },
   ];
 }

@@ -214,6 +214,7 @@ describe('fairness', () => {
       // A jab and a straight-up jump don't move the player along the floor, so only the action differs.
       same(record(seed, { punch: true }), idle, 'jab');
       same(record(seed, { up: true }), idle, 'jump');
+      same(record(seed, { down: true }), idle, 'crouch');
     }
     expect(compared).toBeGreaterThan(200); // enough steps after the action were really compared
   });

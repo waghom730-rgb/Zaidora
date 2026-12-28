@@ -37,7 +37,7 @@ export class TrainingPanel {
       this.list.add([row.name, row.keys]);
     });
     this.readout = small(24, 186, 14).setLineSpacing(4).setDepth(DEPTH.hud);
-    this.settings = small(GAME_WIDTH / 2, 672, 14, '#ffd23f').setOrigin(0.5).setDepth(DEPTH.hud);
+    this.settings = small(GAME_WIDTH / 2, 652, 14, '#ffd23f').setOrigin(0.5).setDepth(DEPTH.hud);
     layer.add([this.list, this.readout, this.settings]);
   }
 
@@ -48,7 +48,7 @@ export class TrainingPanel {
       const ok = done.has(t.id);
       this.rows[i].name.setText(`${ok ? '✓' : '·'}  ${t.name}`).setColor(ok ? '#7dffb0' : '#ffffff');
     });
-    this.settings.setText(`1  DUMMY: ${DUMMY_LABEL[dummy]}      2  ENERGY: ${fullEnergy ? 'ALWAYS FULL' : 'NORMAL'}      R  RESET      TAB  MOVE LIST`);
+    this.settings.setText(`1  DUMMY: ${DUMMY_LABEL[dummy]}      2  ENERGY: ${fullEnergy ? 'ALWAYS FULL' : 'NORMAL'}      T  RESET      TAB  MOVE LIST`);
   }
 
   setReadout(r: Readout | null): void {

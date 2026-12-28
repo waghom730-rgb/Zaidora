@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH, ROUNDS_TO_WIN, type Difficulty } from '../config';
 import type { FighterDef } from '../entities/fighterDefs';
 import { ART_RES, headKey, type Expression } from '../render/CharacterArt';
+import { controlLines, keyFor } from '../systems/bindings';
 import { EnergyBar } from './EnergyBar';
 import { HealthBar } from './HealthBar';
 import { textStyle } from './textStyles';
@@ -179,7 +180,7 @@ export class HUD {
     const graphics = () => track(add.graphics());
     const ENERGY_W = 210;
     this.energyBars = [
-      new EnergyBar(scene, layer, COL_X + 4, 137, ENERGY_W, 10, 'left', `${p1.specialName.toUpperCase()} READY  ·  L`, p1.trailColor),
+      new EnergyBar(scene, layer, COL_X + 4, 137, ENERGY_W, 10, 'left', `${p1.specialName.toUpperCase()} READY  ·  ${keyFor('special')}`, p1.trailColor),
       new EnergyBar(scene, layer, GAME_WIDTH - COL_X - 4 - ENERGY_W, 137, ENERGY_W, 10, 'right', `${p2.specialName.toUpperCase()} READY`, p2.trailColor),
     ];
     this.bars = [
@@ -246,9 +247,10 @@ export class HUD {
     text(
       CX,
       706,
-      'A / D  move   W  jump   J  punch   K  kick   U  heavy   L  special   S  block (tap = parry, too long = guard break)   SPACE  dash / evade   ESC  pause',
-      textStyle(13, '#ffffff', { italic: false, strokeRatio: 0.3 }),
+      controlLines().join('\n'),
+      textStyle(12, '#ffffff', { italic: false, strokeRatio: 0.3 }),
     )
+      .setAlign('center')
       .setOrigin(0.5, 1)
       .setAlpha(0.7)
       .setDepth(d);

@@ -69,6 +69,8 @@ export interface AnimSet {
   backdash: Clip;
   prejump: Clip;
   land: Clip;
+  /** Held crouch: hips down by the heels, guard up. */
+  crouch: Clip;
   /** Braking out of a run: weight back, front foot skidding. */
   skid: Clip;
   airNeutral: Clip;
@@ -210,6 +212,12 @@ const ATTACK_KEYS: Record<MoveId, AttackKeys> = {
     strike: { lean: -28, bodyX: 4, head: -6, armF: [-25, 30], armB: [70, 40], legF: [116, -4], legB: [-14, 2] },
     follow: { lean: -30, bodyX: 4, head: -6, armF: [-30, 30], armB: [75, 40], legF: [120, -2], legB: [-14, 2] },
   },
+  // From the crouch: sits onto the back heel and shoots the front leg out along the floor.
+  lowKick: {
+    windup: { lean: 60, bodyX: -10, head: -32, armF: [40, 95], armB: [0, 100], legF: [108, -146], legB: [56, -132] },
+    strike: { lean: 48, bodyX: -12, head: -24, armF: [30, 90], armB: [-60, 30], legF: [79, -5], legB: [56, -132] },
+    follow: { lean: 46, bodyX: -11, head: -22, armF: [30, 90], armB: [-64, 28], legF: [80, -4], legB: [56, -132] },
+  },
   airPunch: {
     windup: { lean: 6, armF: [30, 115], armB: [25, 125], ...TUCK },
     approach: 1,
@@ -272,8 +280,8 @@ function mergeKeys(shared: AttackKeys, over: Partial<AttackKeys> | undefined): A
  *                     and returns to the base pose by the move's last frame
  * A spin (strike.turn = 2) keeps its full turn to the end; the rig wraps it when the next clip starts.
  */
-function attackClip(stance: Pose, airRest: Pose, m: MoveData, k: AttackKeys, rec: Recovery): Clip {
-  const base = m.air ? airRest : stance;
+function attackClip(stance: Pose, airRest: Pose, lowRest: Pose, m: MoveData, k: AttackKeys, rec: Recovery): Clip {
+  const base = m.air ? airRest : m.low ? lowRest : stance;
   const strike = withPose(base, k.strike);
   const spin = strike.turn;
   const at = (p: Partial<Pose>) => withPose(base, { ...p, turn: p.turn ?? (spin ? spin : 0) });
@@ -412,9 +420,10 @@ function sharedClips(stance: Pose, style: Style): Omit<AnimSet, PerCharacterClip
   const heavyRecoil = P({ lean: -36, head: -34, bodyX: -16, lift: 4, armF: [-30, 40], armB: [-60, 30], legF: [50, -40], legB: [-20, -10] });
 
   const airRest = airFall;
+  const lowRest = standAt(P({ lean: 64, bodyX: -12, head: -34, armF: [38, 92], armB: [14, 112] }), [30, -30], 42);
   const attacks = {} as Record<MoveId, Clip>;
   for (const id of Object.keys(MOVES) as MoveId[]) {
-    attacks[id] = attackClip(stance, airRest, MOVES[id], mergeKeys(ATTACK_KEYS[id], style.attacks[id]), style.recovery);
+    attacks[id] = attackClip(stance, airRest, lowRest, MOVES[id], mergeKeys(ATTACK_KEYS[id], style.attacks[id]), style.recovery);
   }
 
   // Landing: feet touch down with the legs still long, then the knees absorb the fall — the feet
@@ -432,6 +441,10 @@ function sharedClips(stance: Pose, style: Style): Omit<AnimSet, PerCharacterClip
   return {
     prejump: { keys: [K(0, dip), K(4, load, 'out')] },
     land: { keys: [K(0, touchDown), K(3, absorb, 'out'), K(8, settled, 'io')] },
+    crouch: {
+      keys: [K(0, lowRest), K(45, withPose(lowRest, { lean: 62, head: -32 }), 'io'), K(90, lowRest, 'io')],
+      loopFrom: 0,
+    },
     skid: { keys: [K(0, brake), K(5, withPose(brake, { lean: -2, squash: 0.92 }), 'out'), K(12, crouch, 'io')] },
     airNeutral: {
       keys: [K(0, airLaunch), K(8, airTuck, 'out'), K(22, airTuck), K(32, airFall, 'io')],

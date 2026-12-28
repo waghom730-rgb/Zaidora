@@ -8,7 +8,7 @@ export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 export const MODES = ['ladder', 'versus'];
 export const OUTCOMES = ['win', 'lose', 'draw'];
 export const MOVE_IDS = [
-  'jab', 'cross', 'frontKick', 'roundhouse', 'airPunch', 'airKick',
+  'jab', 'cross', 'frontKick', 'roundhouse', 'lowKick', 'airPunch', 'airKick',
   'flameStrike', 'shadowSlash', 'fireball', 'shadowDash',
 ];
 

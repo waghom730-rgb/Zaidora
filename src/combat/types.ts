@@ -8,17 +8,20 @@ export interface Box {
 
 /**
  * What a controller (keyboard or AI) wants a fighter to do this step.
- * Directions and block are "held"; punch/kick/heavy/special/dash are presses
+ * Directions and block are "held"; punch/kick/heavy/heavyKick/special/dash are presses
  * (true only on the step they happen).
  */
 export interface FighterInput {
   left: boolean;
   right: boolean;
   up: boolean;
+  /** Crouch: a lower hurtbox, no walking. With kick it gives the low kick. */
+  down: boolean;
   block: boolean;
   punch: boolean;
   kick: boolean;
   heavy: boolean;
+  heavyKick: boolean;
   special: boolean;
   /** Dash toward the opponent, or evade (backstep) when holding back or no direction. */
   dash: boolean;
@@ -28,10 +31,12 @@ export const EMPTY_INPUT: Readonly<FighterInput> = Object.freeze({
   left: false,
   right: false,
   up: false,
+  down: false,
   block: false,
   punch: false,
   kick: false,
   heavy: false,
+  heavyKick: false,
   special: false,
   dash: false,
 });

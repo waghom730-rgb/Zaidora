@@ -171,6 +171,7 @@ export const STRIKE_LIMB: Record<MoveId, StrikeLimb | null> = {
   cross: 'handB',
   frontKick: 'toeF',
   roundhouse: 'toeF',
+  lowKick: 'toeF',
   airPunch: 'handF',
   airKick: 'toeF',
   flameStrike: 'handB',

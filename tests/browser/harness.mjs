@@ -80,15 +80,17 @@ export class Suite {
 /**
  * Opens the game (each page gets fresh browser storage). By default it plays as a guest and
  * waits for the main menu; with { guest: false } it waits on the account screen instead.
+ * The one-time "new controls" notice counts as already seen unless { controlsSeen: false }.
  * Page errors are collected into the suite. Expected failed requests (no save server running)
  * are ignored.
  */
-export async function openGame(browser, url, suite, { guest = true } = {}) {
+export async function openGame(browser, url, suite, { guest = true, controlsSeen = true } = {}) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => suite.pageErrors.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) suite.pageErrors.push(m.text());
   });
+  if (controlsSeen) await page.addInitScript(() => localStorage.setItem('zaikora.controlsSeen', '1'));
   if (guest) await page.addInitScript(() => localStorage.setItem('zaikora.guest', '1'));
   await page.goto(url);
   const scene = guest ? 'MenuScene' : 'AccountScene';
@@ -147,7 +149,7 @@ export async function installHooks(page) {
       return;
     }
     s.__hooked = true;
-    const idle = { left: false, right: false, up: false, block: false, punch: false, kick: false, heavy: false, special: false, dash: false };
+    const idle = { left: false, right: false, up: false, down: false, block: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, dash: false };
     s.__idle = idle;
     s.__cpu = () => idle;
     s.__hits = [];

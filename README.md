@@ -85,32 +85,39 @@ server's IP address (Atlas → Network Access).
 
 ## Controls
 
-| Key       | Action                          |
-| --------- | ------------------------------- |
-| A / D     | Move left / right               |
-| W         | Jump (hold A/D to jump forward or back) |
-| J         | Punch                           |
-| K         | Kick                            |
-| U         | Heavy attack (character-specific) |
-| L         | Special (costs energy)          |
-| S         | Block (hold) · **tap just before a hit lands = parry** |
-| Space     | Dash (holding forward; keep holding to run) · Evade (holding back or no direction) |
-| ESC       | Pause (Q from pause = quit to menu) |
-| M         | Sound on / off (anywhere)       |
-| `         | Toggle hitbox debug view        |
+| Key       | Controller (Xbox) | Action                          |
+| --------- | ----------------- | ------------------------------- |
+| A / D     | Left stick, D-pad | Move left / right. **Double-tap** to dash or evade |
+| W         | A                 | Jump (hold A/D to jump forward or back) |
+| S         | Stick or D-pad down | Crouch: ducks jabs, straights and Shadow Slash |
+| J         | X                 | Light punch                     |
+| U         | B                 | Light kick · with S held: low kick |
+| K         | Y                 | Heavy attack (character-specific) |
+| I         | RT                | Heavy kick (roundhouse)         |
+| L         | RB                | Special (costs energy)          |
+| Space     | LB                | Guard (hold) · **tap just before a hit lands = parry** |
+| Shift     | L3                | Dash (holding forward; keep holding to run) · Evade (holding back or no direction) |
+| ESC       | Menu              | Pause (Q or View from pause = quit to menu) |
+| M         |                   | Sound on / off (anywhere)       |
+| `         |                   | Toggle hitbox debug view        |
+
+**CONTROLS** in the main menu changes any key or button (it refuses one that is already in use), the input
+buffer (6 to 16 frames, normally 10) and double-tap dash. The choices are kept on this device. On Windows,
+tapping Shift five times opens Sticky Keys and a web page can't stop that: use double-tap, or move the dash.
 
 **Combos** — press the next button as the previous hit connects:
 
-- `J, J, K` — Jab → Straight → Roundhouse (knockdown)
-- `J, J, U` — Jab → Straight → Heavy (big stagger)
-- `J, U` · `K, U` — Jab or Front Kick → Heavy
-- `K, K` — Front Kick → Roundhouse
-- `J, K` — Jab → Roundhouse
-- Jump in with `K`, land, then start a combo.
-- End a combo with `L`: jab, straight, front kick or heavy can cancel into the special on hit
-  (`J, J, U, L` is the longest route — 4 hits).
+- `J, J, I` (or `U`) — Jab → Straight → Roundhouse (knockdown)
+- `J, J, K` — Jab → Straight → Heavy (big stagger)
+- `J, K` · `U, K` — Jab or Front Kick → Heavy
+- `U, I` (or `U, U`) — Front Kick → Roundhouse
+- `J, I` (or `J, U`) — Jab → Roundhouse
+- `S + U, K` — Low Kick → Heavy
+- Jump in with `U`, land, then start a combo.
+- End a combo with `L`: jab, straight, front kick, low kick or heavy can cancel into the special on hit
+  (`J, J, K, L` is the longest route — 4 hits).
 
-**Heavies (U)** — slow, high-damage strikes, unsafe if blocked (−12, punishable), so
+**Heavies (K)** — slow, high-damage strikes, unsafe if blocked (−12, punishable), so
 use them to finish a confirmed combo or to punish:
 
 | Fighter | Heavy | Frames (startup / active / recovery) | Damage |
@@ -118,14 +125,15 @@ use them to finish a confirmed combo or to punish:
 | Kaen | **Flame Strike** — lunging rear-hand haymaker | 13 / 4 / 22 | 14 |
 | Yoru | **Shadow Slash** — gliding high-to-low blade-hand cut, longer reach | 11 / 5 / 21 | 12 |
 
-**Movement** — `Space` + forward dashes (~100 px, attacks can cancel it from frame 6); keep
+**Movement** — `Shift` + forward dashes (~100 px, attacks can cancel it from frame 6); keep
 holding forward to run. Attacks out of a dash or run keep some momentum, and a running jump
-goes further. `Space` + back (or no direction) evades: a backstep that is invulnerable for its
+goes further. `Shift` + back (or no direction) evades: a backstep that is invulnerable for its
 first 10 frames, then punishable.
 
-**Defence** — hold `S` to block. Every blocked hit drains your **guard meter** (the thin bar above
+**Defence** — hold `Space` to block, also straight out of a crouch. Crouching ducks high punches but not kicks,
+Kaen's heavy or either special. Every blocked hit drains your **guard meter** (the thin bar above
 your energy); at zero it breaks and you're wide open for 50 frames. It refills only while you aren't
-blocking, and a parry gives some back. Heavies break a full guard in 4 blocks, jabs in 13. Tap `S` within 6 frames of a hit landing to **parry**: no
+blocking, and a parry gives some back. Heavies break a full guard in 4 blocks, jabs in 13. Tap `Space` within 6 frames of a hit landing to **parry**: no
 damage, +12 energy, and the attacker is staggered for 28 frames — free time for a counter.
 Fireballs can be parried too. Mashing doesn't work: a new parry window can only open 24 frames
 after the last one. **Counter hits** — hitting an opponent during their attack startup, a parry
@@ -211,7 +219,9 @@ src/
 │   ├── Projectile.ts        Flying attacks (Fireball)
 │   └── types.ts             Box, FighterInput, overlap helpers
 ├── systems/
-│   ├── InputManager.ts      Keyboard → FighterInput
+│   ├── InputManager.ts      Keyboard + controller → FighterInput
+│   ├── bindings.ts          The player's keys, buttons, buffer and double-tap setting (saved on this device)
+│   ├── gamepad.ts, padKeys.ts  Reading a controller, and letting it work the menus
 │   ├── EnemyAI.ts           CPU opponent (easy / normal / hard profiles, fighter styles)
 │   ├── Training.ts          Practice dummy, trials and frame readout
 │   ├── PlayerReads.ts       The CPU's memory of the player's visible habits during a match
@@ -227,10 +237,11 @@ src/
 │   ├── Arena.ts             Shows an arena: background, lights, petals or dust; paints the dojo
 │   └── arenas.ts            The three arenas, the ladder's order, and the kalari and roda paintings
 ├── effects/Effects.ts       Hit sparks, fire / shadow styles, block flashes, dust, auras
-└── ui/                      HUD (portraits, countdown banner), health bars, sound settings and training panels, text styles
+└── ui/                      HUD (portraits, countdown banner), health bars, sound, controls and training panels, text styles
 tests/
 ├── sim.ts                   Headless match simulation (same step order as FightScene)
 ├── combat.test.ts           Chains, no-infinite checks, heavies, parry, dash / run / evade
+├── controls.test.ts         Crouch, low kick, key and controller layouts, unchanged frame data
 └── ai.test.ts               Seeded CPU-vs-CPU rounds: stability, difficulty ordering, move usage
 ```
 
@@ -250,6 +261,8 @@ set `CHROME_PATH` to use another Chromium). It starts its own dev server and che
 - **flow** — real key presses through menu → character select → VS screen → 3-2-1 countdown
   (no movement before FIGHT!) → fight (combo, heavy, dash, evade, time-over, KO rounds, HUD
   portraits) → results → change fighter → VS screen → Esc back → menu.
+- **controls** — crouch, low and heavy kick, double-tap, remapping across a reload, and a simulated controller
+  from the menu to the fight and back.
 - **specials** — energy costs and refusal, energy gains, Fireball (single hit, block, jump,
   cleanup, special cancel, punishable) and Shadow Dash (hit, block, travel distance).
 - **stability** — seven matches in a row without leaking listeners, projectiles, objects or

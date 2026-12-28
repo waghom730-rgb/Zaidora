@@ -1,11 +1,12 @@
 import type { Box } from './types';
 
-export type AttackButton = 'punch' | 'kick' | 'heavy' | 'special';
+export type AttackButton = 'punch' | 'kick' | 'heavy' | 'heavyKick' | 'special';
 export type MoveId =
   | 'jab'
   | 'cross'
   | 'frontKick'
   | 'roundhouse'
+  | 'lowKick'
   | 'airPunch'
   | 'airKick'
   | 'flameStrike'
@@ -50,6 +51,8 @@ export interface MoveData {
   readonly knockdown: boolean;
   readonly heavy: boolean;
   readonly air: boolean;
+  /** Done from a crouch: the attacker keeps the crouched hurtbox for the whole move. */
+  readonly low: boolean;
   /** Forward velocity during startup (steps into the attack). */
   readonly lunge: number;
   /** Hitbox relative to the fighter's feet, authored facing right (+x forward, -y up). */
@@ -58,7 +61,7 @@ export interface MoveData {
   readonly chain: Partial<Record<AttackButton, MoveId>>;
   /** Energy the attacker earns when this connects (a share of it when blocked). */
   readonly energyGain: number;
-  /** Whether this move can cancel into the character's heavy attack (U) when it connects. */
+  /** Whether this move can cancel into the character's heavy attack when it connects. */
   readonly heavyCancel: boolean;
   /** Whether this move can cancel into the character's special when it connects. */
   readonly specialCancel: boolean;
@@ -69,6 +72,7 @@ const base = {
   knockdown: false,
   heavy: false,
   air: false,
+  low: false,
   lunge: 0,
   chain: {},
   heavyCancel: false,
@@ -91,7 +95,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     blockPush: 3.5,
     hitstop: 6,
     hitbox: { x: 50, y: -150, w: 50, h: 34 },
-    chain: { punch: 'cross', kick: 'roundhouse' },
+    chain: { punch: 'cross', kick: 'roundhouse', heavyKick: 'roundhouse' },
     energyGain: 4,
     heavyCancel: true,
     specialCancel: true,
@@ -112,7 +116,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     hitstop: 8,
     lunge: 2.5,
     hitbox: { x: 55, y: -150, w: 56, h: 36 },
-    chain: { kick: 'roundhouse' },
+    chain: { kick: 'roundhouse', heavyKick: 'roundhouse' },
     energyGain: 6,
     heavyCancel: true,
     specialCancel: true,
@@ -133,7 +137,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     hitstop: 8,
     lunge: 1.5,
     hitbox: { x: 55, y: -114, w: 60, h: 40 },
-    chain: { kick: 'roundhouse' },
+    chain: { kick: 'roundhouse', heavyKick: 'roundhouse' },
     energyGain: 6,
     heavyCancel: true,
     specialCancel: true,
@@ -157,6 +161,27 @@ export const MOVES: Record<MoveId, MoveData> = {
     lunge: 2,
     hitbox: { x: 48, y: -154, w: 66, h: 50 },
     energyGain: 9,
+  },
+  /** From a crouch: quick, short and low. Little damage; it opens a combo from under a jab. */
+  lowKick: {
+    ...base,
+    id: 'lowKick',
+    name: 'Low Kick',
+    startup: 6,
+    active: 3,
+    recovery: 12,
+    damage: 5,
+    hitstun: 16,
+    blockstun: 11,
+    guardDamage: 8,
+    knockback: 3,
+    blockPush: 3,
+    hitstop: 6,
+    low: true,
+    hitbox: { x: 50, y: -40, w: 66, h: 30 },
+    energyGain: 4,
+    heavyCancel: true,
+    specialCancel: true,
   },
   airPunch: {
     ...base,
@@ -195,7 +220,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     energyGain: 6,
   },
 
-  // ---------------------------------------------------------------- heavies (U)
+  // ---------------------------------------------------------------- heavies (heavy button)
   // Slow, big-damage strikes with a heavy stagger on hit. Unsafe on block (−12),
   // so throwing one raw is a risk; chaining one from a confirmed hit is the safe way.
 
@@ -242,7 +267,7 @@ export const MOVES: Record<MoveId, MoveData> = {
     specialCancel: true,
   },
 
-  // ---------------------------------------------------------------- specials (L)
+  // ---------------------------------------------------------------- specials (special button)
   // Long startup and recovery so they can be read, blocked or jumped, and punished.
 
   /** Kaen: a flaming straight punch that launches a fireball. */

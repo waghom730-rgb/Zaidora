@@ -12,6 +12,7 @@ import { ResultScene } from './scenes/ResultScene';
 import { VersusScene } from './scenes/VersusScene';
 import { profile } from './services/profile';
 import { audio, sceneMusic } from './systems/AudioManager';
+import { installPadMenus } from './systems/padKeys';
 import { saveMuteSetting } from './ui/AudioPanel';
 
 const game = new Phaser.Game({
@@ -48,6 +49,9 @@ game.events.once(Phaser.Core.Events.READY, () => {
     scene.events.on(Phaser.Scenes.Events.SHUTDOWN, () => audio.sceneEnded());
   }
 });
+
+// A controller works the menus and the pause screen by standing in for keys.
+installPadMenus(game);
 
 // Open the game with ?perf in the address to measure this computer's speed.
 if (new URLSearchParams(location.search).has('perf')) void import('./systems/PerfTest').then((m) => m.runPerfTest(game));

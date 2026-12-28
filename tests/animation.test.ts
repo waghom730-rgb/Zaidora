@@ -42,7 +42,7 @@ describe('attack clips', () => {
         expect(clipLength(clip), moveId).toBe(m.startup + m.active + m.recovery);
         const end = clonePose(NEUTRAL);
         sampleClip(clip, clipLength(clip), end);
-        const base = m.air ? A.airNeutral.keys[A.airNeutral.keys.length - 1].p : A.stance;
+        const base = m.air ? A.airNeutral.keys[A.airNeutral.keys.length - 1].p : m.low ? A.crouch.keys[0].p : A.stance;
         expect(end.lean, moveId).toBeCloseTo(base.lean, 5);
         expect(end.legF[0], moveId).toBeCloseTo(base.legF[0], 5);
         expect(end.armF[1], moveId).toBeCloseTo(base.armF[1], 5);
@@ -78,6 +78,7 @@ describe('feet stay planted', () => {
       ['idle', A.idle, 120],
       ['block', A.block, 20],
       ['land', A.land, 8],
+      ['crouch', A.crouch, 90],
       ['prejump', A.prejump, 4],
       ['parry', A.parry, 14],
       ['intro', A.intro, 90],
@@ -161,7 +162,7 @@ describe('skeleton maths', () => {
 // ---------------------------------------------------------------- in play
 
 const STATES: FighterState[] = [
-  'intro', 'idle', 'walk', 'run', 'dash', 'backdash', 'prejump', 'air', 'land', 'attack', 'block', 'blockstun',
+  'intro', 'idle', 'crouch', 'walk', 'run', 'dash', 'backdash', 'prejump', 'air', 'land', 'attack', 'block', 'blockstun',
   'parry', 'parried', 'hitstun', 'knockdown', 'down', 'getup', 'ko', 'victory', 'lose',
 ];
 

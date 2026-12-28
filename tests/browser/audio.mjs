@@ -337,6 +337,7 @@ const MOVE_SOUND = {
   cross: ['punchSwing', 'punch'],
   airPunch: ['punchSwing', 'punch'],
   frontKick: ['kickSwing', 'kick'],
+  lowKick: ['kickSwing', 'kick'],
   airKick: ['kickSwing', 'kick'],
   roundhouse: ['heavySwing', 'kick'],
   flameStrike: ['heavySwing', 'punch'],
@@ -391,12 +392,13 @@ export async function moveSounds(browser, url) {
     const routes = [
       ['J', ['j']],
       ['J, J', ['j', 'j']],
-      ['J, J, K', ['j', 'j', 'k']],
-      ['K', ['k']],
-      ['K, K', ['k', 'k']],
+      ['J, J, U', ['j', 'j', 'u']],
       ['U', ['u']],
-      ['J, U', ['j', 'u']],
-      ['K, U', ['k', 'u']],
+      ['U, I', ['u', 'i']],
+      ['K', ['k']],
+      ['J, K', ['j', 'k']],
+      ['U, K', ['u', 'k']],
+      ['I', ['i']],
     ];
     for (const [, keys] of routes) {
       await close();
@@ -404,8 +406,14 @@ export async function moveSounds(browser, url) {
       for (const k of keys) await tap(page, k, 110);
       await wait(page, 1700); // let knockdowns finish (ground impact, get-up)
     }
+    // Low kick from a crouch.
+    await close();
+    await page.keyboard.down('s');
+    await wait(page, 120);
+    await tap(page, 'u', 700);
+    await page.keyboard.up('s');
     // Air punch and air kick: jump in place right next to the CPU.
-    for (const k of ['j', 'k']) {
+    for (const k of ['j', 'u']) {
       await place(page, 640, 700);
       await wait(page, 120);
       await tap(page, 'w', 140);

@@ -56,6 +56,8 @@ export function selectClip(f: Fighter, A: AnimSet, travel: Travel): ClipChoice {
       // Still sliding = stopping out of a run (a jump landing zeroes the speed).
       if (f.vx !== 0) return { key: 'skid', clip: A.skid, blend: 3 };
       return { key: 'land', clip: A.land, blend: 1 };
+    case 'crouch':
+      return { key: 'crouch', clip: A.crouch, blend: 4 };
     case 'block':
       return { key: 'block', clip: A.block, blend: 3 };
     case 'blockstun':
@@ -87,7 +89,7 @@ export function selectClip(f: Fighter, A: AnimSet, travel: Travel): ClipChoice {
 
 
 /** Moves that strike with the front leg (it must be free to leave the floor). */
-const FRONT_LEG: ReadonlySet<MoveId> = new Set<MoveId>(['frontKick', 'roundhouse']);
+const FRONT_LEG: ReadonlySet<MoveId> = new Set<MoveId>(['frontKick', 'roundhouse', 'lowKick']);
 /** A lunge longer than this is a step-in: the feet re-step instead of dragging. */
 const STEP_IN = 24;
 /** Lunging this fast (px/step) is a glide (suri-ashi): the feet slide with the body by design. */
@@ -104,6 +106,7 @@ export function plantModes(f: Fighter, pose: Pose, grounded: boolean): [PlantMod
   if (!grounded || pose.lying > 0.05 || Math.abs(pose.rootRot % 360) > 1) return FREE;
   switch (f.state) {
     case 'idle':
+    case 'crouch':
     case 'block':
     case 'intro':
     case 'victory':

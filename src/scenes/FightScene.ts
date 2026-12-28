@@ -27,6 +27,7 @@ import { FighterRig } from '../render/FighterRig';
 import { audio } from '../systems/AudioManager';
 import { hurtSfx, impactSfx, swingSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
+import { controlLines, controls, keyFor, markNewControlsSeen, newControlsSeen } from '../systems/bindings';
 import { InputManager, onKeyPress } from '../systems/InputManager';
 import { DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode } from '../systems/Training';
 import { profile } from '../services/profile';
@@ -127,6 +128,8 @@ export class FightScene extends Phaser.Scene {
   private fx!: Effects;
   private pauseLayer!: Phaser.GameObjects.Container;
   private pausePanel!: AudioPanel;
+  /** Shown once, before the player's first fight with the new keys. The fight waits behind it. */
+  private notice: Phaser.GameObjects.Container | null = null;
 
   private accumulator = 0;
   private hitstop = 0;
@@ -179,6 +182,7 @@ export class FightScene extends Phaser.Scene {
     this.round = 1;
     this.wins = [0, 0];
     this.paused = false;
+    this.notice = null;
     this.stats = newTelemetry();
     this.koFocus.t = 0;
   }
@@ -209,6 +213,7 @@ export class FightScene extends Phaser.Scene {
     this.r2 = new FighterRig(this, this.p2, { layer: this.world });
 
     this.controls = new InputManager(this);
+    this.p1.bufferFrames = controls().buffer;
     this.combat = new CombatManager(this.p1, this.p2);
     this.energy = new EnergyManager([this.p1, this.p2]);
     this.projectileViews.clear();
@@ -241,6 +246,15 @@ export class FightScene extends Phaser.Scene {
 
     this.cameras.cameras.forEach((c) => c.fadeIn(350));
     this.startRound();
+    if (!this.training && !newControlsSeen()) {
+      this.notice = this.buildNotice();
+      this.render(0);
+    }
+  }
+
+  /** Whether a controller is steering the fighter now (otherwise it works the menus). */
+  get takesPad(): boolean {
+    return !this.paused && !this.notice;
   }
 
   private addWorld<T extends Phaser.GameObjects.GameObject>(o: T): T {
@@ -261,7 +275,7 @@ export class FightScene extends Phaser.Scene {
   // ------------------------------------------------------------------ loop
 
   update(_time: number, delta: number): void {
-    if (this.paused) return;
+    if (this.paused || this.notice) return;
 
     // Fixed-step simulation: identical frame data at 30, 60 or 144 Hz.
     this.accumulator += Math.min(delta, 100) * (this.slowMo > 0 ? 0.35 : 1);
@@ -772,7 +786,7 @@ export class FightScene extends Phaser.Scene {
     if (tr) tr.panel.refresh(tr.dummy, tr.fullEnergy);
   }
 
-  /** 1 dummy, 2 energy, R reset, Tab move list. Returns true if the key was used. */
+  /** 1 dummy, 2 energy, T reset, Tab move list. Returns true if the key was used. */
   private trainingKey(code: string): boolean {
     const tr = this.training;
     if (!tr || this.paused) return false;
@@ -786,7 +800,7 @@ export class FightScene extends Phaser.Scene {
         tr.fullEnergy = !tr.fullEnergy;
         if (!tr.fullEnergy) for (const f of [this.p1, this.p2]) this.energy.add(f, -ENERGY_RULES.max);
         break;
-      case 'KeyR':
+      case 'KeyT':
         this.startRound();
         this.phase = 'fight';
         break;
@@ -805,6 +819,10 @@ export class FightScene extends Phaser.Scene {
 
   private onKey(e: KeyboardEvent): void {
     audio.unlock();
+    if (this.notice) {
+      if (['Enter', 'Space', 'Escape', 'KeyJ'].includes(e.code)) this.closeNotice();
+      return;
+    }
     // Paused: the sound settings take the arrow/WASD keys. (M, sound on/off, works everywhere.)
     if (this.paused && this.pausePanel.handleKey(e.code)) return;
     if (this.trainingKey(e.code)) return;
@@ -832,20 +850,62 @@ export class FightScene extends Phaser.Scene {
     else this.tweens.resumeAll();
   }
 
+  private buildNotice(): Phaser.GameObjects.Container {
+    const cx = GAME_WIDTH / 2;
+    const plain = { italic: false, strokeRatio: 0.25 };
+    const box = this.add.graphics();
+    box.fillStyle(0x07040f, 0.72).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    box.fillStyle(0x120a22, 0.97).fillRoundedRect(cx - 400, 130, 800, 460, 18);
+    box.lineStyle(3, 0xffd23f, 0.7).strokeRoundedRect(cx - 400, 130, 800, 460, 18);
+    const k = keyFor;
+    const rows: Array<[string, string]> = [
+      [k('block'), 'Guard. Tap it as a hit lands to parry'],
+      [k('down'), `Crouch under punches. With ${k('kick')}: low kick`],
+      [`${k('punch')}   ${k('kick')}`, 'Light punch, light kick'],
+      [`${k('heavy')}   ${k('heavyKick')}`, 'Heavy attack, heavy kick'],
+      [k('dash'), `Dash or evade. Or double-tap ${k('left')} / ${k('right')}`],
+      [k('special'), 'Special, when your energy is ready'],
+    ];
+    const c = this.add.container(0, 0, [box, this.add.text(cx, 182, 'NEW CONTROLS', textStyle(52, '#ffd23f')).setOrigin(0.5)]);
+    rows.forEach(([key, what], i) => {
+      const y = 254 + i * 40;
+      c.add([
+        this.add.text(cx - 210, y, key, textStyle(22, '#ffd23f', plain)).setOrigin(1, 0.5),
+        this.add.text(cx - 180, y, what, textStyle(20, '#ffffff', plain)).setOrigin(0, 0.5),
+      ]);
+    });
+    c.add(this.add.text(cx, 510, 'Change them any time: main menu, CONTROLS', textStyle(16, '#ffcf9a', plain)).setOrigin(0.5));
+    c.add(this.add.text(cx, 552, 'ENTER  Fight', textStyle(24, '#ffffff', plain)).setOrigin(0.5));
+    return this.addUi(c.setDepth(DEPTH.overlay));
+  }
+
+  private closeNotice(): void {
+    this.notice?.destroy();
+    this.notice = null;
+    markNewControlsSeen();
+    this.controls.clear();
+    audio.play('confirm');
+  }
+
   private buildPauseLayer(): void {
     const cx = GAME_WIDTH / 2;
     const bg = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x07040f, 0.72).setOrigin(0);
-    const title = this.add.text(cx, 200, 'PAUSED', textStyle(90, '#ffd23f')).setOrigin(0.5);
+    const title = this.add.text(cx, 150, 'PAUSED', textStyle(90, '#ffd23f')).setOrigin(0.5);
     const lines = this.add
-      .text(cx, 300, 'ESC   Resume          Q   Quit to menu', textStyle(26, '#ffffff', { italic: false }))
+      .text(cx, 250, 'ESC   Resume          Q   Quit to menu', textStyle(26, '#ffffff', { italic: false }))
       .setOrigin(0.5);
-    this.pausePanel = new AudioPanel(this, cx, 390);
+    this.pausePanel = new AudioPanel(this, cx, 330);
     const hint = this.add
-      .text(cx, 640, '`   toggle hitbox view', textStyle(16, '#9a90b0', { italic: false }))
+      .text(cx, 642, '`   toggle hitbox view', textStyle(16, '#9a90b0', { italic: false }))
       .setOrigin(0.5);
+    const keys = this.add
+      .text(cx, 580, controlLines().join('\n'), textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 }))
+      .setOrigin(0.5)
+      .setAlign('center')
+      .setLineSpacing(8);
     this.pauseLayer = this.addUi(
       this.add
-        .container(0, 0, [bg, title, lines, this.pausePanel.container, hint])
+        .container(0, 0, [bg, title, lines, this.pausePanel.container, keys, hint])
         .setDepth(DEPTH.overlay)
         .setVisible(false),
     );

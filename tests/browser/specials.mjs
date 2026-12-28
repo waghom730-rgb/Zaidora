@@ -20,7 +20,7 @@ export async function run(browser, url) {
   await setCpu(page, 'block');
   await wait(page, 250);
   await page.evaluate(() => (window.game.scene.getScene('FightScene').p2.guard = 20));
-  await tap(page, 'u', 330);
+  await tap(page, 'k', 330);
   const broke = await page.evaluate(() => {
     const f = window.game.scene.getScene('FightScene');
     return { state: f.p2.state, hp: f.p2.hp, shout: f.hud.callouts[0].text };
@@ -32,9 +32,9 @@ export async function run(browser, url) {
   await wait(page, 150);
   await tap(page, 'j', 110);
   await tap(page, 'j', 110);
-  await tap(page, 'k', 900);
+  await tap(page, 'u', 900);
   s = await fightState(page);
-  t.check('J, J, K combo earns 19 energy (4 + 6 + 9)', s.e1 === 19, `energy ${s.e1}`);
+  t.check('J, J, U combo earns 19 energy (4 + 6 + 9)', s.e1 === 19, `energy ${s.e1}`);
 
   await place(page, 600, 712);
   await setCpu(page, 'block');

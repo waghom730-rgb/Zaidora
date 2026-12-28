@@ -41,7 +41,7 @@ export async function run(browser, url) {
   let s = await fightState(page);
   t.check('Picking Yoru starts Yoru vs Kaen', s.p1name === 'YORU' && s.p2name === 'KAEN', `${s.p1name} vs ${s.p2name}`);
 
-  // Walk in with the real key, then J, J, K.
+  // Walk in with the real key, then J, J, U.
   await page.keyboard.down('d');
   for (let i = 0; i < 60 && Math.abs(s.x2 - s.x1) >= 115; i++) {
     await wait(page, 40);
@@ -50,38 +50,38 @@ export async function run(browser, url) {
   await page.keyboard.up('d');
   await tap(page, 'j', 110);
   await tap(page, 'j', 110);
-  await tap(page, 'k', 900);
+  await tap(page, 'u', 900);
   s = await fightState(page);
   const route = s.hits.map((h) => h.move).join('>');
   const dmg = s.hits.reduce((n, h) => n + h.dmg, 0);
-  t.check('J, J, K combo: jab > cross > roundhouse for 26', route === 'jab>cross>roundhouse' && dmg === 26, `${route} = ${dmg}`);
+  t.check('J, J, U combo: jab > cross > roundhouse for 26', route === 'jab>cross>roundhouse' && dmg === 26, `${route} = ${dmg}`);
 
-  // U = character heavy.
+  // K = character heavy.
   await place(page, 600, 700);
   await wait(page, 150);
-  await tap(page, 'u', 80);
+  await tap(page, 'k', 80);
   s = await fightState(page);
-  t.check('U starts the character heavy (Shadow Slash)', s.p1move === 'shadowSlash', String(s.p1move));
+  t.check('K starts the character heavy (Shadow Slash)', s.p1move === 'shadowSlash', String(s.p1move));
   await wait(page, 700);
 
-  // Space + forward = dash.
+  // Shift + forward = dash.
   await place(page, 400, 900);
   await wait(page, 150);
   await page.keyboard.down('d');
-  await tap(page, 'Space', 250);
+  await tap(page, 'Shift', 250);
   await page.keyboard.up('d');
   await wait(page, 200);
   s = await fightState(page);
   const dashed = await page.evaluate(() => window.game.scene.getScene('FightScene').__trace.some((r) => r[0] === 'dash'));
-  t.check('Space + D dashes forward', dashed && s.x1 - 400 > 80, `moved ${s.x1 - 400}px`);
+  t.check('Shift + D dashes forward', dashed && s.x1 - 400 > 80, `moved ${s.x1 - 400}px`);
 
-  // Space alone = evade (backstep).
+  // Shift alone = evade (backstep).
   await place(page, 600, 900);
   await wait(page, 150);
-  await tap(page, 'Space', 450);
+  await tap(page, 'Shift', 450);
   s = await fightState(page);
   const evaded = await page.evaluate(() => window.game.scene.getScene('FightScene').__trace.some((r) => r[0] === 'backdash'));
-  t.check('Space alone evades backwards', evaded && s.x1 < 600, `x ${s.x1}`);
+  t.check('Shift alone evades backwards', evaded && s.x1 < 600, `x ${s.x1}`);
 
   // Time-over with the CPU ahead: player slumps, CPU celebrates.
   await place(page, 440, 840);

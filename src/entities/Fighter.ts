@@ -7,6 +7,7 @@ import type { FighterDef } from './fighterDefs';
 export type FighterState =
   | 'intro'
   | 'idle'
+  | 'crouch'
   | 'walk'
   | 'run'
   | 'dash'
@@ -54,9 +55,13 @@ export interface HitOutcome {
 
 const BODY_W = 62;
 const STAND_H = 186;
+/** Crouching: low enough to go under a jab, a straight and Yoru's slash; everything else still hits. */
+export const CROUCH_H = 112;
 const PUSH_W = 56;
 /** The evade travels for this many frames, then holds still for the rest of its recovery. */
 const BACKDASH_TRAVEL = 16;
+/** When several attack buttons land on one step, the first of these wins. */
+const PRESS_ORDER: readonly AttackButton[] = ['special', 'heavyKick', 'heavy', 'punch', 'kick'];
 /** Run → stop: a short braking skid (uses the landing crouch). */
 const RUN_STOP_FRAMES = 5;
 
@@ -104,6 +109,8 @@ export class Fighter {
   hitFlash = 0;
   opponent: Fighter | null = null;
   readonly events: FighterEvent[] = [];
+  /** How long a press waits for its chance (a player setting; the CPU keeps the default). */
+  bufferFrames: number = PHYS.inputBufferFrames;
   /**
    * Pays for a special. Wired to the match's EnergyManager; without one (menus),
    * specials are unavailable.
@@ -116,7 +123,7 @@ export class Fighter {
   private landLag = 0;
   private runJump = false;
   private held: FighterInput = { ...EMPTY_INPUT };
-  private buffer: { button: AttackButton; frames: number } | null = null;
+  private buffer: { button: AttackButton; low: boolean; frames: number } | null = null;
   private dashBuffer = 0;
   /** A parry succeeds if a hit arrives while clock <= parryUntil. */
   private parryUntil = -1;
@@ -176,7 +183,18 @@ export class Fighter {
 
   /** Whether the fighter can start a new action right now. */
   isActionable(): boolean {
-    return this.state === 'idle' || this.state === 'walk' || this.state === 'block' || this.state === 'run';
+    return (
+      this.state === 'idle' ||
+      this.state === 'walk' ||
+      this.state === 'crouch' ||
+      this.state === 'block' ||
+      this.state === 'run'
+    );
+  }
+
+  /** Whether the body is down low (crouching, or in a move done from a crouch). */
+  get isLow(): boolean {
+    return this.state === 'crouch' || (this.state === 'attack' && !!this.move?.low);
   }
 
   get isBeingComboed(): boolean {
@@ -204,11 +222,9 @@ export class Fighter {
     }
     this.held = input;
     // Presses are buffered for a few frames so combos don't need frame-perfect timing.
-    if (input.special) this.buffer = { button: 'special', frames: PHYS.inputBufferFrames };
-    else if (input.heavy) this.buffer = { button: 'heavy', frames: PHYS.inputBufferFrames };
-    else if (input.punch) this.buffer = { button: 'punch', frames: PHYS.inputBufferFrames };
-    else if (input.kick) this.buffer = { button: 'kick', frames: PHYS.inputBufferFrames };
-    if (input.dash) this.dashBuffer = PHYS.inputBufferFrames;
+    const button = PRESS_ORDER.find((b) => input[b]);
+    if (button) this.buffer = { button, low: input.down, frames: this.bufferFrames };
+    if (input.dash) this.dashBuffer = this.bufferFrames;
   }
 
   // ---------------------------------------------------------------- simulation
@@ -229,6 +245,7 @@ export class Fighter {
     switch (this.state) {
       case 'idle':
       case 'walk':
+      case 'crouch':
       case 'block':
       case 'run':
         this.faceOpponent();
@@ -243,6 +260,11 @@ export class Fighter {
         }
         if (inp.block) {
           if (this.state !== 'block') this.setState('block');
+          this.vx = 0;
+          break;
+        }
+        if (inp.down) {
+          if (this.state !== 'crouch') this.setState('crouch');
           this.vx = 0;
           break;
         }
@@ -268,7 +290,7 @@ export class Fighter {
       case 'dash': {
         // Burst that eases down — into a run if forward is still held, else to a stop.
         const u = Math.min(1, this.stateTime / PHYS.dashFrames);
-        const holding = fwd && !back && !inp.block;
+        const holding = fwd && !back && !inp.block && !inp.down;
         const end = holding ? PHYS.runSpeed : 0;
         this.vx = (end + (PHYS.dashSpeed - end) * Math.pow(1 - u, 0.7)) * this.facing;
         if (this.stateTime >= PHYS.dashAttackFrom && this.tryStartAttack()) break;
@@ -373,7 +395,7 @@ export class Fighter {
     if (Math.abs(dx) > 2) this.facing = dx > 0 ? 1 : -1;
   }
 
-  /** Space: dash toward the opponent when holding forward; otherwise evade backwards. */
+  /** Dash toward the opponent when holding forward; otherwise evade backwards. */
   private tryDash(fwd: boolean, back: boolean): boolean {
     if (this.dashBuffer <= 0 || !this.grounded) return false;
     this.dashBuffer = 0;
@@ -389,17 +411,18 @@ export class Fighter {
 
   private tryStartAttack(): boolean {
     if (!this.buffer) return false;
-    const button = this.buffer.button;
+    const { button, low } = this.buffer;
     if (button === 'special') {
       this.buffer = null;
       return this.trySpecial();
     }
     let id: MoveId;
     if (this.grounded) {
-      id = button === 'punch' ? 'jab' : button === 'kick' ? 'frontKick' : this.def.heavy;
+      const set = this.def.moveset;
+      id = button === 'heavy' ? this.def.heavy : button === 'kick' && low ? set.lowKick : set[button];
     } else {
       if (this.airAttackUsed) return false;
-      // No separate air heavy: U in the air is the (bigger) air kick.
+      // No separate air heavies: both heavy buttons in the air are the (bigger) air kick.
       id = button === 'punch' ? 'airPunch' : 'airKick';
       this.airAttackUsed = true;
     }
@@ -549,8 +572,8 @@ export class Fighter {
     if (this.invulnerable) return [];
     const boxes: Box[] = [];
     if (this.grounded) {
-      const low = this.state === 'prejump' || this.state === 'land';
-      const h = low ? STAND_H - 26 : STAND_H;
+      const dipped = this.state === 'prejump' || this.state === 'land';
+      const h = this.isLow ? CROUCH_H : dipped ? STAND_H - 26 : STAND_H;
       boxes.push({ x: this.x - BODY_W / 2, y: this.y - h, w: BODY_W, h });
     } else {
       boxes.push({ x: this.x - BODY_W / 2, y: this.y - 196, w: BODY_W, h: 160 });

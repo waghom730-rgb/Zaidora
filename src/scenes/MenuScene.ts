@@ -6,14 +6,16 @@ import { KAEN, YORU, withOutfit } from '../entities/fighterDefs';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
+import { controlLines } from '../systems/bindings';
 import { AudioPanel } from '../ui/AudioPanel';
+import { ControlsPanel } from '../ui/ControlsPanel';
 import { textStyle } from '../ui/textStyles';
 import { Showcase } from './showcase';
 
 const CX = GAME_WIDTH / 2;
 
-type ItemId = 'ladder' | 'versus' | 'training' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'logout';
-const ITEMS: ItemId[] = ['ladder', 'versus', 'training', 'dojo', 'profile', 'difficulty', 'sound', 'logout'];
+type ItemId = 'ladder' | 'versus' | 'training' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
+const ITEMS: ItemId[] = ['ladder', 'versus', 'training', 'dojo', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
 
 export class MenuScene extends Phaser.Scene {
   private selected = 0;
@@ -25,6 +27,9 @@ export class MenuScene extends Phaser.Scene {
   /** The sound settings overlay (opened from the SOUND item). */
   private soundLayer!: Phaser.GameObjects.Container;
   private soundPanel!: AudioPanel;
+  /** The controls overlay (opened from the CONTROLS item). */
+  private controlsPanel!: ControlsPanel;
+  private help!: Phaser.GameObjects.Text;
 
   constructor() {
     super('MenuScene');
@@ -61,17 +66,13 @@ export class MenuScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(DEPTH.hud);
 
-    this.items = ITEMS.map((_, i) => this.add.text(CX, 226 + i * 38, '', textStyle(27)).setOrigin(0.5).setDepth(DEPTH.hud));
+    this.items = ITEMS.map((_, i) => this.add.text(CX, 224 + i * 34, '', textStyle(25)).setOrigin(0.5).setDepth(DEPTH.hud));
     this.cursor = this.add.text(0, 0, '▶', textStyle(24, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
     this.tweens.add({ targets: this.cursor, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
-    this.hint = this.add.text(CX, 525, '', textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.hint = this.add.text(CX, 536, '', textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
 
-    const controls = [
-      'A / D move    W jump    J punch    K kick    U heavy    L special',
-      'S block (tap as a hit lands = parry; blocking too long breaks your guard)    SPACE dash / evade    ESC pause    M mute',
-    ];
-    this.add
-      .text(CX, 640, controls.join('\n'), textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.3 }))
+    this.help = this.add
+      .text(CX, 640, controlLines().join('\n'), textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.3 }))
       .setOrigin(0.5)
       .setAlign('center')
       .setLineSpacing(6)
@@ -79,6 +80,7 @@ export class MenuScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     this.buildSoundLayer();
+    this.controlsPanel = new ControlsPanel(this, () => this.help.setText(controlLines().join('\n')));
     // M (sound on/off) works anywhere; keep the SOUND item's label in step.
     const off = audio.onChange(() => this.refreshMenu());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
@@ -126,6 +128,8 @@ export class MenuScene extends Phaser.Scene {
         return `DIFFICULTY   <  ${this.difficulty.toUpperCase()}  >`;
       case 'sound':
         return `SOUND  ·  ${audio.muted ? 'OFF' : `${Math.round(audio.volumes.master * 100)}%`}`;
+      case 'controls':
+        return 'CONTROLS';
       case 'logout':
         return profile.online ? 'LOG OUT' : 'SIGN IN / SWITCH';
     }
@@ -148,6 +152,8 @@ export class MenuScene extends Phaser.Scene {
         return 'CPU strength for Versus matches (the ladder sets its own).';
       case 'sound':
         return 'Master, music and effects volume. M turns sound on or off anywhere, even mid-fight.';
+      case 'controls':
+        return 'Change any key or controller button, the input buffer and double-tap dash.';
       case 'logout':
         return profile.online ? `Signed in as ${profile.username} — progress is saved online.` : 'Create an account to keep progress on any device.';
     }
@@ -172,6 +178,10 @@ export class MenuScene extends Phaser.Scene {
         audio.play('back');
         this.setSoundOpen(false);
       } else this.soundPanel.handleKey(e.code);
+      return;
+    }
+    if (this.controlsPanel.visible) {
+      this.controlsPanel.handleKey(e);
       return;
     }
     const id = ITEMS[this.selected];
@@ -222,6 +232,9 @@ export class MenuScene extends Phaser.Scene {
       case 'sound':
         audio.play('confirm');
         return this.setSoundOpen(true);
+      case 'controls':
+        audio.play('confirm');
+        return this.controlsPanel.open();
       case 'logout':
         this.starting = true;
         void profile.logout().then(() => this.go('AccountScene', {}, true));
