@@ -152,6 +152,15 @@ const KEYS: Record<Exclude<StyleMoveId, 'kaBreaker' | 'caLongTurn' | 'klStrike'>
     follow: { lean: 2, bodyX: 8, head: 10, squash: 1.03, armF: [162, 2], armB: [-54, 16], legF: [32, -32], legB: [-30, 0] },
   },
 
+  // ---------------------------------------------------------------- fusion
+  // Coiled Dragon: wound up low like the serpent, then the whole coil runs out through the rear fist, rising.
+  coiledDragon: {
+    windup: { lean: 38, bodyX: -10, head: -22, squash: 0.95, armF: [70, 30], armB: [-40, 100], legF: [84, -104], legB: [-10, -84] },
+    coil: { turn: 0.3, lean: 44, bodyX: -16, head: -26, squash: 0.92, armF: [60, 60], armB: [-84, 116], legF: [92, -116], legB: [4, -104] },
+    strike: { lean: 14, bodyX: 24, head: -4, squash: 1.02, armF: [-70, 60], armB: [106, -2], legF: [62, -58], legB: [-56, 2] },
+    follow: { lean: 10, bodyX: 26, head: 0, squash: 1.02, armF: [-76, 50], armB: [114, -2], legF: [60, -54], legB: [-56, 2] },
+  },
+
   // The ultimate's opening blow: fists gathered at the hip, then one straight punch.
   infernoDragon: {
     windup: { lean: -6, bodyX: -12, squash: 0.95, armF: [70, 60], armB: [-70, 120], legF: [56, -86], legB: [-22, -38] },

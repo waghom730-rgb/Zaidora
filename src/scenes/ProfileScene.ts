@@ -8,8 +8,9 @@ import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { FUSION_IDS } from '../combat/fusion';
 import { STYLES } from '../combat/styles';
-import { masteryView, rankName, rankReward } from '../ui/masteryText';
+import { fusionLines, masteryView, rankName, rankReward } from '../ui/masteryText';
 import { textStyle } from '../ui/textStyles';
 
 const CX = GAME_WIDTH / 2;
@@ -148,7 +149,7 @@ export class ProfileScene extends Phaser.Scene implements TouchScene {
     const c = this.add.container(0, 0).setDepth(DEPTH.hud).setVisible(false);
     const g = this.add.graphics();
     const plain = { italic: false, strokeRatio: 0.25 };
-    c.add([g, this.add.text(CX, 132, 'MASTERY', textStyle(20, '#ffcf9a')).setOrigin(0.5, 0)]);
+    c.add([g, this.add.text(CX, 114, 'MASTERY', textStyle(20, '#ffcf9a')).setOrigin(0.5, 0)]);
     save.styles.loadout.forEach((id, i) => {
       const v = masteryView(save, id);
       const x = 48 + i * 400;
@@ -171,6 +172,7 @@ export class ProfileScene extends Phaser.Scene implements TouchScene {
       const next = v.reward ? [`FOR ${rankName(v.rank + 1)}, IN THE STYLE LAB`, ...v.goals.map((goal) => `${goal.done ? '✓' : '·'}  ${goal.text}`)] : ['MASTER OF THIS STYLE'];
       c.add(this.add.text(x + 18, 500, next.join('\n'), textStyle(15, '#ffe9b0', plain)).setLineSpacing(8));
     });
+    c.add(this.add.text(CX, 154, FUSION_IDS.map((id) => fusionLines(save, id).join('   ')).join('\n'), textStyle(15, '#ffd23f', plain)).setOrigin(0.5));
     return c;
   }
 

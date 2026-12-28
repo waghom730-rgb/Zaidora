@@ -12,12 +12,12 @@ const lab = async (page) => {
   await waitForFight(page);
   await wait(page, 300);
 };
-/** Presses keys as soon as the hit before lands. */
-async function combo(page, keys) {
+/** Presses keys as soon as the hit before lands; from number `quick` on, without waiting. */
+async function combo(page, keys, quick = 99) {
   await place(page, 600, 690, 100);
   await fight(page, "s.__log = []; if (!s.__hooked) { s.__hooked = true; const on = s.onHit.bind(s); s.onHit = (h) => { s.__log.push(h.move.id); on(h); }; }");
   for (let i = 0; i < keys.length; i++) {
-    if (i) await page.waitForFunction((n) => window.game.scene.getScene('FightScene').__log.length >= n, i, { timeout: 3000, polling: 4 }).catch(() => {});
+    if (i && i < quick) await page.waitForFunction((n) => window.game.scene.getScene('FightScene').__log.length >= n, i, { timeout: 3000, polling: 4 }).catch(() => {});
     for (const k of keys[i]) await page.keyboard.down(k);
     await page.waitForTimeout(25);
     for (const k of keys[i]) await page.keyboard.up(k);
@@ -91,6 +91,32 @@ export async function run(browser, url) {
   }
   t.check('A Master has nothing left to open', /^MASTER\n/.test(await text()), await text());
 
+  // ---------------------------------------------------------------- fusion: the challenge, the move, the save
+  await wait(page, 1200);
+  if ((await fight(page, 'return s.p1.style.id;')) !== 'karate') await tap(page, '1', 1000);
+  t.check('Two Masters are shown the fusion challenge', /FUSION CHALLENGE\n5-hit combo: Karate and Kalaripayattu\n/.test(await text()), (await text()).replaceAll('\n', ' | '));
+  await shot(page, 'fusion-challenge');
+  log = await combo(page, [['k'], ['3'], ['l']], 2);
+  t.check('Before it, switching into L is the usual special', log.join() === 'kaLunge,klSerpent', log.join());
+  await fight(page, "s.earnMastery({ fusions: ['coiledDragon'] });");
+  await wait(page, 350);
+  t.check('Meeting the challenge opens Coiled Dragon', /^NEW  Coiled Dragon: K hits, switch KARATE ↔ KALARI, L\n/.test(await text()), await text());
+  await shot(page, 'fusion-open');
+  for (const [style, key, heavy] of [['karate', '3', 'kaLunge'], ['kalaripayattu', '1', 'klLunge']]) {
+    await wait(page, 1500);
+    if ((await fight(page, 'return s.p1.style.id;')) !== style) await tap(page, style === 'karate' ? '1' : '3', 1000);
+    log = await combo(page, [['k'], [key], ['l']], 2);
+    t.check(`K, ${key}, L from ${style} is Coiled Dragon`, log.join() === `${heavy},coiledDragon`, log.join());
+  }
+  for (const [name, frame] of [['coil', 9], ['strike', 15]]) {
+    await wait(page, 1500);
+    if ((await fight(page, 'return s.p1.style.id;')) !== 'karate') await tap(page, '1', 1000);
+    await fight(page, `const r = s.r1.tick.bind(s.r1), was = s.r1.tick; s.r1.tick = () => { r(); if (s.p1.move?.id === 'coiledDragon' && s.p1.moveFrame >= ${frame}) { s.r1.tick = was; s.setPaused(true); s.pauseLayer.setVisible(false); } };`);
+    await combo(page, [['k'], ['3'], ['l']], 2);
+    await shot(page, `fusion-${name}`);
+    await fight(page, 's.setPaused(false);');
+  }
+
   await tap(page, 'Escape', 200);
   await tap(page, 'q', 900);
   await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('ProfileScene'));
@@ -105,6 +131,7 @@ export async function run(browser, url) {
   await wait(page, 500);
   await lab(page);
   t.check('After a reload the ranks are still there', (await fight(page, 'return Object.values(s.p1.ranks).join();')) === '4,4,4');
+  t.check('and the fusion', (await fight(page, 'return s.p1.fusions.join();')) === 'coiledDragon');
   await page.close();
   return t;
 }

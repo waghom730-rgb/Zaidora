@@ -26,6 +26,14 @@ export const ROUTE_STYLES = {
   r7: ['karate', 'kalaripayattu'], r8: ['kalaripayattu', 'capoeira'], r9: ['karate', 'capoeira'], r10: ['capoeira', 'karate'],
   r11: ['karate', 'kalaripayattu'], r12: ['kalaripayattu', 'capoeira', 'karate'], r13: ['karate', 'capoeira', 'kalaripayattu'],
 };
+/**
+ * Fusions: which two styles, the rank both need, and the challenge that opens it:
+ * one combo of so many hits through both styles, against a CPU that fights back.
+ * The moves are in src/combat/fusion.ts. Curated on purpose: add one only with its own tests.
+ */
+export const FUSIONS = {
+  coiledDragon: { styles: ['karate', 'kalaripayattu'], rank: 4, hits: 5 },
+};
 /** The counted goals, with the most one report may add. */
 const MASTERY_LIMITS = { combos: 500, parries: 500, counters: 500, damage: 20000, streak: 5000 };
 const newMastery = () => Object.fromEntries(Object.keys(MASTERY_LIMITS).map((k) => [k, 0]));
@@ -129,7 +137,7 @@ export function newSave(now = Date.now()) {
     inventory: { energyTonic: 1, luckyCharm: 0 },
     outfits: { owned: [], equipped: Object.fromEntries(FIGHTER_IDS.map((f) => [f, 'default'])) },
     queued: [],
-    styles: { loadout: [...STYLE_IDS], routes: [], mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
+    styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
     settings: { difficulty: 'normal', muted: false },
     stats: newStats(),
     createdAt: now,
@@ -174,6 +182,7 @@ export function sanitizeSave(raw, now = Date.now()) {
 
   if (isLoadout(raw.styles?.loadout)) s.styles.loadout = [...raw.styles.loadout];
   if (Array.isArray(raw.styles?.routes)) s.styles.routes = Object.keys(ROUTE_STYLES).filter((id) => raw.styles.routes.includes(id));
+  if (Array.isArray(raw.styles?.fusions)) s.styles.fusions = Object.keys(FUSIONS).filter((id) => raw.styles.fusions.includes(id));
   for (const id of STYLE_IDS) {
     for (const k of Object.keys(MASTERY_LIMITS)) s.styles.mastery[id][k] = clampInt(raw.styles?.mastery?.[id]?.[k], 0, 1e6, 0);
   }
@@ -480,9 +489,18 @@ export function masteryRank(save, style) {
   return short < 0 ? MASTERY_GOALS.length : short;
 }
 
+/** How near a fusion is: 'unknown', 'clue' (one style is ready), 'challenge' (both are), 'unlocked'. */
+export function fusionState(save, id) {
+  const { styles, rank } = FUSIONS[id];
+  if (save.styles.fusions.includes(id)) return 'unlocked';
+  const ready = styles.filter((s) => masteryRank(save, s) >= rank).length;
+  return ready === styles.length ? 'challenge' : ready ? 'clue' : 'unknown';
+}
+
 /** Several gains as one. */
 export function sumMastery(list) {
-  const sum = { routes: [...new Set(list.flatMap((g) => g.routes ?? []))], styles: {} };
+  const all = (k) => [...new Set(list.flatMap((g) => g[k] ?? []))];
+  const sum = { routes: all('routes'), fusions: all('fusions'), styles: {} };
   for (const g of list) {
     for (const [id, counts] of Object.entries(g.styles ?? {})) {
       const m = (sum.styles[id] ??= {});
@@ -492,7 +510,7 @@ export function sumMastery(list) {
   return sum;
 }
 
-/** Adds what was earned: `routes` are combo ids, `styles` has counts per style. `streak` keeps the best. */
+/** Adds what was earned: `routes` are combo ids, `fusions` are challenges done (they only count once both styles are ready), `styles` has counts per style. `streak` keeps the best. */
 export function gainMastery(save, gains, now = Date.now()) {
   if (!gains || typeof gains !== 'object') return fail('missing gains');
   const s = clone(save);
@@ -505,6 +523,8 @@ export function gainMastery(save, gains, now = Date.now()) {
       m[k] = k === 'streak' ? Math.max(m[k], n) : Math.min(1e6, m[k] + n);
     }
   }
+  const done = Array.isArray(gains.fusions) ? gains.fusions : [];
+  s.styles.fusions = Object.keys(FUSIONS).filter((id) => s.styles.fusions.includes(id) || (done.includes(id) && fusionState(s, id) === 'challenge'));
   s.updatedAt = now;
   return { ok: true, save: s };
 }

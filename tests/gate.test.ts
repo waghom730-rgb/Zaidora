@@ -2,6 +2,7 @@
 // Combos are searched on every body, starting raw or from a jump, against someone who guards the moment they can.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMBO_DAMAGE_CAP, COMBO_KNOCKDOWN_HIT, STYLES, STYLE_IDS } from '../src/combat/styles';
+import { FUSION_IDS } from '../src/combat/fusion';
 import { EnemyAI } from '../src/systems/EnemyAI';
 import { Sim, input, seededRandom, type Press } from './sim';
 
@@ -36,7 +37,10 @@ function tryPlan(who: Who, p: Plan): Found {
   const s = new Sim(styled ? 'lab' : who, who === 'yoru' ? 'kaen' : 'yoru', x, x + p.gap);
   const { a } = s;
   if (styled) a.style = STYLES[STYLE_IDS[p.style]];
-  if (who === 'master') a.ranks = { karate: 4, capoeira: 4, kalaripayattu: 4 };
+  if (who === 'master') {
+    a.ranks = { karate: 4, capoeira: 4, kalaripayattu: 4 };
+    a.fusions = FUSION_IDS;
+  }
   s.energy.add(a, 100);
   s.b.hp = s.b.mods.maxHp = 1000;
   if (p.jump) {

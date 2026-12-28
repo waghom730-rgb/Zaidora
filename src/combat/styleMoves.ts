@@ -25,6 +25,7 @@ export type StyleMoveId =
   | 'caLongTurn'
   | 'klRise'
   | 'klStrike'
+  | 'coiledDragon'
   | 'infernoDragon';
 
 const base = {
@@ -514,6 +515,28 @@ export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
     knockdown: true,
     energyGain: 0,
     special: { kind: 'dash', energyCost: 75, dashSpeed: 17 },
+  },
+  // ---------------------------------------------------------------- fusion (fusion.ts)
+  // Out of a combo switch between Karate and Kalaripayattu (production bible, 11.6). Easy to punish on block.
+  coiledDragon: {
+    ...base,
+    id: 'coiledDragon',
+    name: 'Coiled Dragon',
+    startup: 13,
+    active: 6,
+    recovery: 30,
+    damage: 18,
+    hitstun: 0,
+    blockstun: 16,
+    guardDamage: 30,
+    knockback: 9,
+    blockPush: 8,
+    hitstop: 15,
+    hitbox: { x: 40, y: -160, w: 88, h: 70 },
+    knockdown: true,
+    heavy: true,
+    energyGain: 0,
+    special: { kind: 'dash', energyCost: 65, dashSpeed: 14 },
   },
   // ---------------------------------------------------------------- the ultimate, the same in every style
   infernoDragon: {

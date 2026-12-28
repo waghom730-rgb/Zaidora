@@ -76,4 +76,4 @@ trigger there.
 ## 4. Next
 
 1. **Mastery:** done in `feature/style-mastery`, see [STAGE7_MASTERY.md](STAGE7_MASTERY.md).
-2. **Fusion:** the recipe format and one tested recipe.
+2. **Fusion:** done in `feature/style-fusion`, see [STAGE8_FUSION.md](STAGE8_FUSION.md).

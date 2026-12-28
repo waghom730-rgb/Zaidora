@@ -14,7 +14,7 @@ Each style has its own rank. It grows in the Style Lab, by how you fight, not by
 | Apprentice | 8 three-hit combos and 2 parries | An extra attack on `S + I` |
 | Adept | 3 different listed combos and 3 counter hits | Light attacks flow into that attack |
 | Expert | 5 different listed combos and 300 damage to a CPU that fights back | A stronger special on `S + L` |
-| Master | All 7 listed combos that use the style, and 60 damage in a row to that CPU without being hit | Ready for fusion, which is the next milestone |
+| Master | All 7 listed combos that use the style, and 60 damage in a row to that CPU without being hit | Ready for fusion, see [STAGE8_FUSION.md](STAGE8_FUSION.md) |
 
 - "A CPU that fights back" is the lab's dummy set to fight, on Normal or Hard. Easy does not count.
 - A combo through several styles counts for each of them. Combos ticked off in the lab before this change count too.

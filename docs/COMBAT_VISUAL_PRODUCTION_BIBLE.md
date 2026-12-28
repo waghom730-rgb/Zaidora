@@ -575,6 +575,8 @@ inputs. Attacks dealing 14 or more have at least 20 f of startup and a unique po
 
 ### 11.6 The first fusion
 
+Built in the Style Lab as proposed here: [STAGE8_FUSION.md](STAGE8_FUSION.md). The name still needs approval.
+
 None of the design bible's recipes combine these three styles, so this slice needs a new one.
 
 | | |

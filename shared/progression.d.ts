@@ -44,8 +44,12 @@ export type StyleId = 'karate' | 'capoeira' | 'kalaripayattu';
 export const STYLE_IDS: StyleId[];
 export type MasteryCount = 'combos' | 'parries' | 'counters' | 'damage' | 'streak';
 export type MasteryGoal = MasteryCount | 'routes';
+export type FusionId = 'coiledDragon';
+export type FusionState = 'unknown' | 'clue' | 'challenge' | 'unlocked';
+export const FUSIONS: Record<FusionId, { styles: StyleId[]; rank: number; hits: number }>;
 export interface MasteryGains {
   routes?: string[];
+  fusions?: FusionId[];
   styles?: Partial<Record<StyleId, Partial<Record<MasteryCount, number>>>>;
 }
 export const MASTERY_RANKS: string[];
@@ -69,6 +73,7 @@ export interface SaveData {
     loadout: StyleId[];
     /** Listed combos landed at least once. */
     routes: string[];
+    fusions: FusionId[];
     mastery: Record<StyleId, Record<MasteryCount, number>>;
   };
   settings: { difficulty: Difficulty; muted: boolean };
@@ -153,6 +158,7 @@ export function equipOutfit(save: SaveData, fighter: string, id: string, now?: n
 export function equipStyles(save: SaveData, loadout: readonly string[], now?: number): Result<{ save: SaveData }>;
 export function masteryProgress(save: SaveData, style: StyleId): Record<MasteryGoal, number>;
 export function masteryRank(save: SaveData, style: StyleId): number;
+export function fusionState(save: SaveData, id: FusionId): FusionState;
 export function sumMastery(list: MasteryGains[]): MasteryGains;
 export function gainMastery(save: SaveData, gains: MasteryGains, now?: number): Result<{ save: SaveData }>;
 export function queueConsumable(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;

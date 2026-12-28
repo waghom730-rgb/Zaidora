@@ -4,6 +4,7 @@ import { LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import { CombatManager, type HitEvent, type ThrowEvent } from '../combat/CombatManager';
 import { ENERGY_RULES, EnergyManager } from '../combat/EnergyManager';
 import { MOVES } from '../combat/moves';
+import { RECIPES } from '../combat/fusion';
 import { STYLES, SWITCH, type StyleId } from '../combat/styles';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
@@ -38,7 +39,7 @@ import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { DUMMY_LABEL, DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode, type Trial } from '../systems/Training';
 import { profile } from '../services/profile';
 import { AudioPanel } from '../ui/AudioPanel';
-import { masteryLines, rankName, rankReward } from '../ui/masteryText';
+import { fusionHow, masteryLines, rankName, rankReward } from '../ui/masteryText';
 import { MasteryTracker } from '../systems/Mastery';
 import { LoadoutRow, SLOT_CODES } from '../ui/LoadoutRow';
 import { STYLE_ROUTES, routeKeys } from '../systems/styleRoutes';
@@ -233,6 +234,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const p2Def = FIGHTERS[opponentOf(this.playerId)];
     this.p1 = new Fighter(p1Def, START_X[0], 1);
     this.p1.equip(profile.save.styles.loadout, true);
+    this.p1.fusions = profile.withMastery.styles.fusions;
     this.p1.ranks = this.masteryRanks();
     this.p2 = new Fighter(p2Def, START_X[1], -1);
     // Upgrades, skills and queued items for the player; tougher CPUs further up the ladder.
@@ -653,6 +655,12 @@ export class FightScene extends Phaser.Scene implements TouchScene {
           audio.specialTheme(f.def.id);
           this.fx.aura(f.x, GROUND_Y, f.def.fx, 10);
           this.hud.portraitShout(f === this.p1 ? 0 : 1);
+          for (const r of Object.values(RECIPES)) {
+            if (r.move !== f.move?.id) continue;
+            // Both styles at once: their two colours, and its name.
+            for (const id of Object.keys(r.blend) as StyleId[]) this.fx.switchFlash(f.x, GROUND_Y, STYLES[id].color);
+            this.hud.callout(f === this.p1 ? 0 : 1, r.name.toUpperCase(), '#ffd23f');
+          }
           break;
         case 'projectile':
           if (this.phase !== 'fight') break;
@@ -977,14 +985,16 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (!g || !this.p1.style) return;
     profile.earnMastery(g);
     const before = this.p1.ranks;
+    const fused = profile.withMastery.styles.fusions.find((id) => !this.p1.fusions.includes(id));
     this.p1.ranks = this.masteryRanks();
+    this.p1.fusions = profile.withMastery.styles.fusions;
     const up = this.p1.loadout.find((id) => (this.p1.ranks[id] ?? 0) > (before[id] ?? 0));
-    if (up) {
-      const rank = this.p1.ranks[up] ?? 0;
+    if (up || fused) {
+      const rank = up ? (this.p1.ranks[up] ?? 0) : 0;
       audio.play('powerup');
-      this.hud.announce(`${STYLES[up].short}: ${rankName(rank)}`.toUpperCase(), { color: '#ffd23f', size: 36, hold: 1400 });
+      this.hud.announce((up ? `${STYLES[up].short}: ${rankName(rank)}` : `FUSION: ${RECIPES[fused!].name}`).toUpperCase(), { color: '#ffd23f', size: 36, hold: 1400 });
       // Above the goals and for a while: the banner and callouts are gone before anyone has read a key.
-      this.opened = `NEW  ${rankReward(up, rank)}`;
+      this.opened = `NEW  ${up ? rankReward(up, rank) : fusionHow(fused!)}`;
       this.openedTimer?.remove();
       this.openedTimer = this.time.delayedCall(6000, () => {
         this.opened = '';

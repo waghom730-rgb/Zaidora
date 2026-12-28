@@ -4,6 +4,8 @@ import { MOVES, type AttackButton, type MoveData, type MoveId } from '../combat/
 import { EMPTY_INPUT, type Box, type FighterInput } from '../combat/types';
 import { COMBO_DAMAGE_CAP, COMBO_KNOCKDOWN_HIT, STYLES, SWITCH, comboScale, type StyleDef, type StyleId, type StyleMoves } from '../combat/styles';
 import { RANK, TECHNIQUES } from '../combat/techniques';
+import { FUSION_WINDOW, RECIPES, fusionOf } from '../combat/fusion';
+import type { FusionId } from '../../shared/progression.js';
 import { LAUNCH, THROW } from '../combat/throwRules';
 import { ULTIMATE } from '../combat/ultimate';
 import type { FighterDef } from './fighterDefs';
@@ -173,6 +175,10 @@ export class Fighter {
   private slots: readonly StyleId[] = [];
   /** Mastery rank per style (see techniques.ts). Nothing here means Initiate: every usual move, no extras. */
   ranks: Partial<Record<StyleId, number>> = {};
+  /** Fusions this fighter has unlocked. */
+  fusions: readonly FusionId[] = [];
+  /** The style a combo switch just left, while the special button can still give a fusion. */
+  private leaving: { style: StyleId; until: number } | null = null;
   private readonly ownMoves: StyleMoves;
   /** A parry succeeds if a hit arrives while clock <= parryUntil. */
   private parryUntil = -1;
@@ -236,6 +242,7 @@ export class Fighter {
     this.cinematic = null;
     this.grabSafeUntil = -1;
     this.styleBuffer = null;
+    this.leaving = null;
     this.switchCooldown = 0;
     this.switchesUsed = 0;
     this.parryUntil = -1;
@@ -600,6 +607,7 @@ export class Fighter {
   private trySwitch(combo: boolean): boolean {
     // Not while the opponent is in the air after a launch.
     if (!this.styleBuffer || !this.style || this.opponent?.state === 'launched') return false;
+    this.leaving = combo ? { style: this.style.id, until: this.clock + FUSION_WINDOW } : null;
     this.style = STYLES[this.styleBuffer.to];
     this.styleBuffer = null;
     this.comboSwitch = combo;
@@ -631,7 +639,7 @@ export class Fighter {
     const m = this.move;
     if (this.ultimateBuffer <= 0 || !m || m.ultimate || this.moveFrame >= THROW.replaceFrames) return false;
     const { heavyKick, special } = this.moves;
-    if (![heavyKick, special, this.technique('variation'), this.technique('advanced')].includes(m.id)) return false;
+    if (![heavyKick, special, this.technique('variation'), this.technique('advanced'), ...this.fusions.map((id) => RECIPES[id].move)].includes(m.id)) return false;
     const paid = m.special?.energyCost ?? 0;
     this.spendEnergy(-paid);
     if (this.tryUltimate()) return true;
@@ -677,11 +685,17 @@ export class Fighter {
     return true;
   }
 
+  /** The fusion of the style just left and the one just entered. */
+  private fusionMove(): MoveId | null {
+    if (!this.leaving || !this.style || this.clock > this.leaving.until) return null;
+    return fusionOf(this.leaving.style, this.style.id, this.fusions)?.move ?? null;
+  }
+
   /** Starts this character's special if grounded and the energy can be paid. */
   private trySpecial(low = false): boolean {
     const usual = MOVES[this.moves.special];
     if (!this.grounded || !usual.special) return false;
-    const extra = low ? this.technique('advanced') : null;
+    const extra = low ? this.technique('advanced') : this.fusionMove();
     const m = extra && this.spendEnergy(MOVES[extra].special?.energyCost ?? Infinity) ? MOVES[extra] : usual;
     if (m === usual && !this.spendEnergy(usual.special.energyCost)) {
       this.events.push('noEnergy');
@@ -696,6 +710,7 @@ export class Fighter {
     // Attacks out of a dash or run keep some of the momentum (a running strike).
     const carried = this.state === 'dash' || this.state === 'run' ? this.vx * 0.6 : 0;
     this.setState('attack');
+    this.leaving = null;
     this.move = m;
     this.moveFrame = 0;
     this.moveSerial++;

@@ -137,6 +137,16 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect((await call('POST', '/api/styles/mastery', { gains })).status).toBe(401);
   });
 
+  it('opens a fusion only for a Master of both styles', async () => {
+    const send = async (gains: object) => (await call('POST', '/api/styles/mastery', { gains }, token)).body.save.styles.fusions;
+    expect(await send({ fusions: ['coiledDragon'] })).toEqual([]);
+    const all = { combos: 9, parries: 9, counters: 9, damage: 900, streak: 90 };
+    const routes = Array.from({ length: 13 }, (_, i) => `r${i + 1}`);
+    expect(await send({ routes, styles: { karate: all, kalaripayattu: all } })).toEqual([]);
+    expect(await send({ fusions: ['coiledDragon', 'nonsense'] })).toEqual(['coiledDragon']);
+    expect((await call('GET', '/api/me', undefined, token)).body.save.styles.fusions).toEqual(['coiledDragon']);
+  });
+
   it('two simultaneous saves both land (no lost updates)', async () => {
     const before = (await call('GET', '/api/me', undefined, token)).body.save.stats.matches;
     await Promise.all([call('POST', '/api/matches', win(), token), call('POST', '/api/matches', win(), token)]);
