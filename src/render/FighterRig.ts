@@ -7,6 +7,8 @@ import { Rope, type RopeOptions } from './Rope';
 import { ropeSpecs, type RopeSpec } from './ropeSpecs';
 import { add, rot, type V } from './skeleton';
 import { STRIKE_LIMB } from './strikeLimb';
+import { cinematicLimb, contactAt } from './ultimateShow';
+import { reducedEffects } from '../systems/effectsSetting';
 
 const DEG = Math.PI / 180;
 const BACK_TINT = 0xa49cb8;
@@ -87,6 +89,7 @@ export class FighterRig {
   private expression: Expression = 'normal';
   private flashing = false;
   private dimmed = false;
+  private silhouette = false;
   /** White "impact frame" flash: brief, so the hurt face and recoil read during hitstop. */
   private flashUntil = 0;
   private seenHitSerial = 0;
@@ -160,11 +163,18 @@ export class FighterRig {
     this.refreshTint();
   }
 
+  /** A plain black shape, for the ultimate's two-tone first frames. */
+  setSilhouette(on: boolean): void {
+    if (on === this.silhouette) return;
+    this.silhouette = on;
+    this.refreshTint();
+  }
+
   private refreshTint(): void {
     for (const name of ORDER) {
       const img = this.parts[name];
-      if (this.flashing) {
-        img.setTintFill(0xffffff);
+      if (this.flashing || this.silhouette) {
+        img.setTintFill(this.silhouette ? INK : 0xffffff);
         continue;
       }
       const base = name.endsWith('B') ? BACK_TINT : 0xffffff;
@@ -200,6 +210,8 @@ export class FighterRig {
 
   private pickExpression(): Expression {
     const f = this.f;
+    if (f.cinematic?.role === 'target') return 'hurt';
+    if (f.cinematic?.role === 'striker') return 'shout';
     switch (f.state) {
       case 'hitstun':
       case 'parried':
@@ -301,8 +313,9 @@ export class FighterRig {
     const f = this.f;
     const m = f.move;
     const inWindow = f.state === 'attack' && m && f.moveFrame >= m.startup - 2 && f.moveFrame <= m.startup + m.active + 1;
-    if (inWindow && m) {
-      this.trail.push(this.toWorld(this[STRIKE_LIMB[m.id]]));
+    const limb = f.cinematic ? cinematicLimb(f.cinematic.role === 'striker' ? f.cinematic.shot : 0) : inWindow && m ? STRIKE_LIMB[m.id] : null;
+    if (limb) {
+      this.trail.push(this.toWorld(this[limb]));
       if (this.trail.length > (f.style?.id === 'capoeira' ? 11 : 7)) this.trail.shift();
     } else if (this.trail.length) {
       this.trail.shift();
@@ -312,6 +325,10 @@ export class FighterRig {
 
   private maybeGhost(): void {
     const f = this.f;
+    if (f.cinematic) {
+      if (f.cinematic.role === 'striker' && contactAt(f.cinematic.shot + 1) >= 0) this.spawnGhost();
+      return;
+    }
     const m = f.move;
     const dashing = m?.special?.kind === 'dash' && f.movePhase === 'active';
     if (dashing) {
@@ -395,7 +412,7 @@ export class FighterRig {
     const now = this.scene.time.now;
     if (this.f.hitSerial !== this.seenHitSerial) {
       this.seenHitSerial = this.f.hitSerial;
-      if (this.f.state !== 'blockstun') this.flashUntil = now + 70;
+      if (this.f.state !== 'blockstun' && !reducedEffects()) this.flashUntil = now + 70;
     }
     const flash = now < this.flashUntil;
     if (flash !== this.flashing) {
@@ -406,7 +423,7 @@ export class FighterRig {
     this.backG.clear();
     this.frontG.clear();
     for (const slot of this.ropes) {
-      const color = flash ? 0xffffff : this.dimmed ? multiply(slot.color, DIM_TINT) : slot.color;
+      const color = this.silhouette ? INK : flash ? 0xffffff : this.dimmed ? multiply(slot.color, DIM_TINT) : slot.color;
       ribbon(slot.front ? this.frontG : this.backG, slot.rope.pts, slot.w0, slot.w1, color);
     }
 

@@ -104,7 +104,7 @@ warning, and the generated version plays instead.
 **Special-move themes** (added 2026-12-28): *Burning Fist* (Kaen) and *Unseen Blade* (Yoru), two bars
 each over the battle theme, which drops underneath. See [SMART_CPU.md](SMART_CPU.md).
 
-### Effects: 42 sounds
+### Effects: 47 sounds
 
 | Group | Sounds | When |
 |---|---|---|
@@ -115,6 +115,7 @@ each over the battle theme, which drops underneath. See [SMART_CPU.md](SMART_CPU
 | Bodies | step, jump, land, knockdown, get-up, hit reaction (Kaen, Yoru) | fighter events; get-up is a new one-line event in `Fighter.ts` (sound only) |
 | Styles | switch to Karate (wood block), Capoeira (berimbau-like twang), Kalaripayattu (low hand drum) | the `switch` event, Style Lab only |
 | Throws and launches | grab (cloth snap), slam (body thud), escape (short slap), launch (rising whoosh over the hit) | throw events; a hit that launches |
+| Ultimate | ready (two bowl strokes), start (deep stroke, rising drone), five strikes rising in pitch, roar (brass and breath), last hit (the heaviest, with room echo) | the bar reaching 100; the cinematic's shot frames. Style Lab only |
 | Match | VS slam, round call, 3-2-1, FIGHT!, round won, round lost, time up, K.O., READY | round flow, on exact frames |
 | Menus | move, confirm, back, denied | menu cursor, confirm, Escape, not enough energy / can't buy |
 
@@ -142,7 +143,7 @@ on screen. A voice needs a voice actor or a properly licensed voice, as the desi
 
 ## 5. Settings
 
-- **Main menu → SOUND**, and the **pause screen**: master, music and effects volume in 10% steps,
+- **Main menu → SETTINGS**, and the **pause screen**: master, music and effects volume in 10% steps,
   and sound on/off. Changes apply immediately: you hear a hit when changing effects, and the
   music when changing music.
 - **M** turns sound on or off anywhere, mid-fight included. It doesn't fire while typing on the
@@ -188,7 +189,7 @@ presses from menu → character select → VS → fight → results, plus:
 - pause dips the music and its sliders work;
 - quitting a fight cuts its sounds within 250 ms, and the battle music is freed after its fade;
 - a hidden tab suspends audio and showing it resumes;
-- the SOUND menu saves and restores settings across a reload;
+- the SETTINGS menu saves and restores settings across a reload;
 - M, M twice quickly, and Cmd+M (ignored);
 - changing scenes while muted, then unmuting, starts only the current track;
 - four matches in a row with the right victory or defeat theme each time;

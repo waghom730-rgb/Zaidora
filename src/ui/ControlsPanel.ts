@@ -19,7 +19,7 @@ import { textStyle } from './textStyles';
 
 const CX = GAME_WIDTH / 2;
 const ROWS = [...ACTIONS, 'buffer', 'doubleTap', 'reset'] as const;
-const ROW_H = 26.5;
+const ROW_H = 25;
 const TOP = 150;
 const COL: Record<Device, number> = { keys: CX + 60, pad: CX + 250 };
 const HINT = 'W/S choose    A/D keyboard or controller    ENTER change    ESC back';

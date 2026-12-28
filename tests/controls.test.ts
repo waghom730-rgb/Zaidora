@@ -4,9 +4,9 @@ import { MOVES, type MoveId } from '../src/combat/moves';
 import { STYLE_MOVES } from '../src/combat/styleMoves';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import type { FighterId } from '../src/entities/fighterDefs';
-import { ACTIONS, controlLines, defaultControls, keyName, padLabel, keysFor, parseControls, rebind, setControls, withBuffer } from '../src/systems/bindings';
+import { ACTIONS, NO_BUTTON, controlLines, defaultControls, keyName, padLabel, keysFor, parseControls, rebind, setControls, withBuffer } from '../src/systems/bindings';
 import { EnemyAI } from '../src/systems/EnemyAI';
-import { CHORD_FRAMES, DOUBLE_TAP_FRAMES, DoubleTap, PadMenus, ThrowChord, readPad, type PadLike } from '../src/systems/gamepad';
+import { CHORD_FRAMES, DOUBLE_TAP_FRAMES, DoubleTap, PadMenus, PairChord, readPad, type PadLike } from '../src/systems/gamepad';
 import { MOVE_IDS } from '../shared/progression.js';
 import { Sim, input, playChain, seededRandom, type Press } from './sim';
 
@@ -185,7 +185,7 @@ describe('key layout', () => {
 
   it('is the confirmed one', () => {
     expect(ACTIONS.map((a) => `${a} ${keyName(s.keys[a])}`)).toEqual([
-      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'throw F', 'stylePrev Q', 'styleNext E',
+      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'ultimate R', 'throw F', 'stylePrev Q', 'styleNext E',
     ]);
   });
 
@@ -226,9 +226,10 @@ describe('key layout', () => {
     old.keys.dash = 69; // E, now also the usual key for the next style
     old.pad.special = 6;
     const now = parseControls(JSON.stringify(old));
-    expect([now.keys.dash, now.keys.stylePrev, keyName(now.keys.styleNext)]).toEqual([69, 81, 'R']);
+    expect([now.keys.dash, now.keys.stylePrev, keyName(now.keys.styleNext)]).toEqual([69, 81, 'G']);
     expect(now.pad.special).toBe(6);
-    expect(new Set(Object.values(now.pad)).size).toBe(ACTIONS.length);
+    const own = Object.values(now.pad).filter((b) => b !== NO_BUTTON);
+    expect([own.length, new Set(own).size]).toEqual([ACTIONS.length - 2, ACTIONS.length - 2]);
   });
 
   it('a layout saved before throws keeps its keys, and a controller throws with punch + kick', () => {
@@ -239,7 +240,7 @@ describe('key layout', () => {
     old.keys.kick = 70; // F, now also the usual key for throw
     old.pad.kick = 11;
     const now = parseControls(JSON.stringify(old));
-    expect([now.keys.kick, keyName(now.keys.throw)]).toEqual([70, 'R']);
+    expect([now.keys.kick, keyName(now.keys.throw)]).toEqual([70, 'G']);
     expect(padLabel(now, 'throw')).toBe('X + R3');
     const own = rebind(s, 'pad', 'throw', 11);
     expect(own.ok && padLabel(parseControls(JSON.stringify(own.settings)), 'throw')).toBe('R3');
@@ -257,11 +258,26 @@ describe('key layout', () => {
   });
 });
 
-describe('two-button throw', () => {
+describe('a layout from before the ultimate', () => {
+  it('keeps its keys, and the controller uses heavy kick + special', () => {
+    const s = defaultControls();
+    const old = JSON.parse(JSON.stringify(s));
+    delete old.keys.ultimate;
+    delete old.pad.ultimate;
+    expect(parseControls(JSON.stringify(old))).toEqual(s);
+    old.keys.throw = 82; // R, where stage 4 sent a throw whose key was taken
+    old.pad.special = 11;
+    const now = parseControls(JSON.stringify(old));
+    expect([keyName(now.keys.throw), keyName(now.keys.ultimate)]).toEqual(['R', 'G']);
+    expect(padLabel(now, 'ultimate')).toBe('RT + R3');
+  });
+});
+
+describe('two-button presses', () => {
   it('punch and kick up to 3 frames apart, in either order, throw once; further apart they stay attacks', () => {
     for (let gap = 0; gap <= 6; gap++) {
       for (const first of ['punch', 'kick'] as const) {
-        const c = new ThrowChord();
+        const c = new PairChord();
         const got = Array.from({ length: 12 }, (_, t) => c.press(t === (first === 'punch' ? 2 : 2 + gap), t === (first === 'kick' ? 2 : 2 + gap), t));
         expect(got.filter(Boolean).length, `${first} first, ${gap} apart`).toBe(gap <= CHORD_FRAMES ? 1 : 0);
       }

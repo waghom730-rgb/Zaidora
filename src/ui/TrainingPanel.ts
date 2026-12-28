@@ -59,6 +59,11 @@ export class TrainingPanel {
     this.readout.setText(`${r.move.toUpperCase()}  ·  ${r.result}\nDamage ${r.damage}  ·  startup ${r.startup}${adv}`);
   }
 
+  /** Out of the way while the ultimate plays. */
+  setQuiet(quiet: boolean): void {
+    this.list.setAlpha(quiet ? 0 : 1);
+  }
+
   toggle(): void {
     this.list.setVisible(!this.list.visible);
   }

@@ -18,7 +18,8 @@ export type StyleMoveId =
   | 'klHigh'
   | 'klLunge'
   | 'klLeap'
-  | 'klSerpent';
+  | 'klSerpent'
+  | 'infernoDragon';
 
 const base = {
   knockdown: false,
@@ -384,5 +385,28 @@ export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
     knockdown: true,
     energyGain: 0,
     special: { kind: 'dash', energyCost: 50, dashSpeed: 14 },
+  },
+  // ---------------------------------------------------------------- the ultimate, the same in every style
+  infernoDragon: {
+    ...base,
+    id: 'infernoDragon',
+    name: 'Inferno Dragon',
+    startup: 10,
+    active: 4,
+    recovery: 40,
+    damage: 32,
+    hitstun: 0,
+    blockstun: 14,
+    guardDamage: 60,
+    knockback: 10,
+    blockPush: 8,
+    hitstop: 14,
+    lunge: 6,
+    hitbox: { x: 50, y: -170, w: 100, h: 110 },
+    knockdown: true,
+    heavy: true,
+    energyGain: 0,
+    special: { kind: 'strike', energyCost: 100 },
+    ultimate: true,
   },
 };

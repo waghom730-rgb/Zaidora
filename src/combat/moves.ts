@@ -71,6 +71,8 @@ export interface MoveData {
   /** Sends the defender into the air: when pressed with down held, or only on a counter hit. */
   readonly launch?: 'down' | 'counter';
   readonly special?: SpecialData;
+  /** Freezes the fight as it starts and plays a cinematic if it hits. */
+  readonly ultimate?: true;
 }
 
 const base = {

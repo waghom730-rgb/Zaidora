@@ -60,6 +60,8 @@ export interface FighterDef {
   /** Energy special. */
   special: MoveId;
   specialName: string;
+  /** Needs a full energy bar. */
+  ultimate?: MoveId;
   /** Swoosh trail and afterimage tints. */
   trailColor: number;
   ghostColor: number;
@@ -139,7 +141,7 @@ export const YORU: FighterDef = {
  * The Style Lab's fighter: all three martial arts on Kaen's body, standing in for Kai.
  * Not a character of its own, so it never appears in saves, match reports or the fighter list.
  */
-export const LAB_FIGHTER: FighterDef = { ...KAEN, style: 'Style Lab', styles: STYLE_IDS };
+export const LAB_FIGHTER: FighterDef = { ...KAEN, style: 'Style Lab', styles: STYLE_IDS, ultimate: 'infernoDragon' };
 
 export const FIGHTERS: Record<FighterId, FighterDef> = { kaen: KAEN, yoru: YORU };
 

@@ -95,7 +95,7 @@ export class MenuScene extends Phaser.Scene {
     const box = this.add.graphics();
     box.fillStyle(0x120a22, 0.97).fillRoundedRect(CX - 330, 168, 660, 424, 18);
     box.lineStyle(3, 0xffd23f, 0.7).strokeRoundedRect(CX - 330, 168, 660, 424, 18);
-    const title = this.add.text(CX, 230, 'SOUND', textStyle(64, '#ffd23f')).setOrigin(0.5);
+    const title = this.add.text(CX, 230, 'SETTINGS', textStyle(64, '#ffd23f')).setOrigin(0.5);
     this.soundPanel = new AudioPanel(this, CX, 330);
     const back = this.add.text(CX, 560, 'ESC  back', textStyle(18, '#ffffff', { italic: false })).setOrigin(0.5).setAlpha(0.85);
     this.soundLayer = this.add.container(0, 0, [dim, box, title, this.soundPanel.container, back]).setDepth(DEPTH.overlay).setVisible(false);
@@ -129,7 +129,7 @@ export class MenuScene extends Phaser.Scene {
       case 'difficulty':
         return `DIFFICULTY   <  ${this.difficulty.toUpperCase()}  >`;
       case 'sound':
-        return `SOUND  ·  ${audio.muted ? 'OFF' : `${Math.round(audio.volumes.master * 100)}%`}`;
+        return `SETTINGS  ·  SOUND ${audio.muted ? 'OFF' : `${Math.round(audio.volumes.master * 100)}%`}`;
       case 'controls':
         return 'CONTROLS';
       case 'logout':
@@ -155,7 +155,7 @@ export class MenuScene extends Phaser.Scene {
       case 'difficulty':
         return 'CPU strength for Versus matches (the ladder sets its own).';
       case 'sound':
-        return 'Master, music and effects volume. M turns sound on or off anywhere, even mid-fight.';
+        return 'Volume, and softer screen effects: no flashes or shake. M turns sound on or off anywhere.';
       case 'controls':
         return 'Change any key or controller button, the input buffer and double-tap dash.';
       case 'logout':

@@ -1,18 +1,20 @@
 import Phaser from 'phaser';
 import { profile } from '../services/profile';
 import { audio, type VolumeKind } from '../systems/AudioManager';
+import { reducedEffects, setReducedEffects } from '../systems/effectsSetting';
 import { textStyle } from './textStyles';
 
-type Row = VolumeKind | 'mute';
+type Row = VolumeKind | 'mute' | 'screen';
 const ROWS: { kind: Row; label: string }[] = [
   { kind: 'master', label: 'MASTER' },
   { kind: 'music', label: 'MUSIC' },
   { kind: 'sfx', label: 'EFFECTS' },
   { kind: 'mute', label: 'SOUND' },
+  { kind: 'screen', label: 'FLASHES & SHAKE' },
 ];
 const STEP = 0.1;
 const BAR_W = 250;
-const ROW_H = 44;
+const ROW_H = 38;
 
 /**
  * Saves sound on/off with the player's account or guest save. Skipped when nobody is signed in
@@ -30,8 +32,8 @@ export function toggleMuteAndSave(): void {
 }
 
 /**
- * Volume sliders (master, music, effects) and the sound on/off switch, driven by the keyboard:
- * W/S or ↑/↓ choose a row, A/D or ←/→ change it, Enter flips the switch. Used by the main menu
+ * Volume sliders (master, music, effects), the sound on/off switch and reduced screen effects, driven
+ * by the keyboard: W/S or ↑/↓ choose a row, A/D or ←/→ change it, Enter flips a switch. Used by the main menu
  * and the pause screen; changes apply immediately and are remembered on this device.
  */
 export class AudioPanel {
@@ -88,8 +90,7 @@ export class AudioPanel {
       case 'Enter':
       case 'Space':
       case 'KeyJ':
-        if (ROWS[this.selected].kind !== 'mute') return false;
-        toggleMuteAndSave();
+        if (!this.flip(ROWS[this.selected].kind)) return false;
         break;
       default:
         return false;
@@ -98,10 +99,20 @@ export class AudioPanel {
     return true;
   }
 
+  /** Turns a switch over. False for the sliders. */
+  private flip(kind: Row): boolean {
+    if (kind === 'mute') toggleMuteAndSave();
+    else if (kind === 'screen') {
+      setReducedEffects(!reducedEffects());
+      audio.play('select');
+    } else return false;
+    return true;
+  }
+
   private adjust(dir: 1 | -1): void {
     const kind = ROWS[this.selected].kind;
-    if (kind === 'mute') {
-      toggleMuteAndSave();
+    if (kind === 'mute' || kind === 'screen') {
+      this.flip(kind);
       return;
     }
     const v = audio.volumes[kind];
@@ -126,6 +137,10 @@ export class AudioPanel {
       this.labels[i].setColor(on ? '#ffd23f' : '#ffffff').setText(`${on ? '▶ ' : '   '}${row.label}`);
       if (row.kind === 'mute') {
         this.values[i].setText(s.muted ? 'OFF' : 'ON').setColor(s.muted ? '#ff8a7a' : '#7dffb0');
+        return;
+      }
+      if (row.kind === 'screen') {
+        this.values[i].setText(reducedEffects() ? 'REDUCED' : 'FULL').setColor(reducedEffects() ? '#9fd8ff' : '#7dffb0');
         return;
       }
       const v = s[row.kind];

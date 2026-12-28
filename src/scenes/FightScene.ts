@@ -18,16 +18,20 @@ import {
   STEP_MS,
   type Difficulty,
 } from '../config';
+import { flash, shake } from '../effects/screen';
 import { Effects } from '../effects/Effects';
 import { FireballView } from '../effects/ProjectileView';
+import { UltimateView } from '../effects/UltimateView';
 import { BASE_MODS, LADDER, ladderCpuMods, type MatchReport, type Mode } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
 import { FIGHTERS, LAB_FIGHTER, opponentOf, withOutfit, type FighterId } from '../entities/fighterDefs';
 import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
+import { STRIKES, contactAt } from '../render/ultimateShow';
 import { audio } from '../systems/AudioManager';
 import { hurtSfx, impactSfx, swingSfx, switchSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
+import { reducedEffects } from '../systems/effectsSetting';
 import { controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Notice } from '../systems/bindings';
 import { InputManager, onKeyPress } from '../systems/InputManager';
 import { DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode, type Trial } from '../systems/Training';
@@ -129,6 +133,9 @@ export class FightScene extends Phaser.Scene {
   private readonly projectileViews = new Map<Projectile, FireballView>();
   private hud!: HUD;
   private fx!: Effects;
+  /** The ultimate's cinematic; only for a fighter who has one. */
+  private ultimate: UltimateView | null = null;
+  private ultimateReady = false;
   private pauseLayer!: Phaser.GameObjects.Container;
   private pausePanel!: AudioPanel;
   /** Shown once: the new keys before the player's first fight, or how switching works in the Style Lab. The fight waits behind it. */
@@ -191,6 +198,8 @@ export class FightScene extends Phaser.Scene {
     this.notice = null;
     this.stats = newTelemetry();
     this.koFocus.t = 0;
+    this.ultimate = null;
+    this.ultimateReady = false;
   }
 
   create(): void {
@@ -230,6 +239,7 @@ export class FightScene extends Phaser.Scene {
     });
     this.fx = new Effects(this, this.world);
     this.hud = new HUD(this, this.ui, p1Def, p2Def, this.difficulty);
+    if (p1Def.ultimate) this.ultimate = new UltimateView(this, this.world, this.ui, p1Def);
     if (this.mode === 'ladder') {
       const s = LADDER[this.stage];
       this.hud.setSubtitle(`${s.boss ? 'FINAL BOSS' : `STAGE ${this.stage + 1}/${LADDER.length}`} · ${s.name.toUpperCase()}`);
@@ -311,6 +321,11 @@ export class FightScene extends Phaser.Scene {
     }
     if (this.slowMo > 0) this.slowMo--;
 
+    if (this.combat.cinematic) {
+      this.stepUltimate();
+      return;
+    }
+
     this.p2.setInput(live ? this.opponentInput() : EMPTY_INPUT);
     this.p1.update();
     this.p2.update();
@@ -339,13 +354,54 @@ export class FightScene extends Phaser.Scene {
     this.r1.setDepth(p1Front ? DEPTH.fighterFront : DEPTH.fighter);
     this.r2.setDepth(p1Front ? DEPTH.fighter : DEPTH.fighterFront);
 
+    this.ultimate?.step(null, this.p1.move?.ultimate && this.p1.movePhase !== 'recovery' ? this.p1 : null);
     this.updatePhase();
   }
 
+  /** One step of the ultimate: the fight, the clock and the guard meters stand still. */
+  private stepUltimate(): void {
+    const c = this.combat.cinematic!;
+    const starting = c.kind === 'activation';
+    // The other fighter may already choose an answer while everything stands still.
+    this.p2.setInput(starting && this.phase === 'fight' ? this.opponentInput() : EMPTY_INPUT);
+    const was = c.shot;
+    const landed = this.combat.stepCinematic();
+    const pan = this.panAt(c.defender.x);
+    const reached = (shot: number): boolean => !starting && was < shot && c.shot >= shot;
+    if (reached(1)) {
+      audio.play('punchHeavy', { pan });
+      audio.duckMusic(0.2, 2.3);
+    }
+    const strike = starting ? -1 : contactAt(c.shot);
+    if (strike >= 0) {
+      audio.play('ultFlurry', { pan, variant: strike });
+      this.fx.ultimateStrike(c.defender.x - c.attacker.facing * 14, c.defender.y - (strike % 2 ? 112 : 142));
+      if (strike === STRIKES.length - 1) shake(this.cameras.main, 120, 0.005);
+    }
+    if (c.full && reached(95)) audio.play('ultRoar', { pan });
+    for (const hit of landed) this.onHit(hit);
+    this.r1.tick();
+    this.r2.tick();
+    this.r1.setDepth(c.attacker === this.p1 ? DEPTH.fighterFront : DEPTH.fighter);
+    this.r2.setDepth(c.attacker === this.p1 ? DEPTH.fighter : DEPTH.fighterFront);
+    this.ultimate?.step(c, c.attacker);
+  }
+
   private render(delta: number): void {
-    const jitter = (f: Fighter) => (this.hitstop > 0 && this.lastDefender === f ? (Math.random() - 0.5) * 7 : 0);
+    const jitter = (f: Fighter) => (this.hitstop > 0 && !reducedEffects() && this.lastDefender === f ? (Math.random() - 0.5) * 7 : 0);
     this.r1.shakeX = jitter(this.p1);
     this.r2.shakeX = jitter(this.p2);
+
+    if (this.ultimate) {
+      this.ultimate.draw();
+      this.training?.panel.setQuiet(this.combat.cinematic?.kind === 'strikes');
+      this.r1.setSilhouette(this.ultimate.silhouettes);
+      this.r2.setSilhouette(this.ultimate.silhouettes);
+      const ready = this.energy.get(this.p1) >= ENERGY_RULES.max;
+      // Practice with energy always full would ring it after every single use.
+      if (ready && !this.ultimateReady && !this.training?.fullEnergy) audio.play('ultReady');
+      this.ultimateReady = ready;
+    }
 
     this.shadows.clear();
     this.r1.drawShadow(this.shadows, GROUND_Y);
@@ -385,9 +441,12 @@ export class FightScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const mid = (this.p1.x + this.p2.x) / 2;
     const k = this.koFocus.t;
-    const target = mid + (this.koFocus.x - mid) * k * 0.6;
+    const ult = this.ultimate?.camera;
+    const seen = mid + (this.koFocus.x - mid) * k * 0.6;
+    const target = ult ? seen + (ult.x - seen) * ult.k : seen;
     this.camX += (target - this.camX) * 0.2;
-    const zoom = ZOOM + 0.22 * k;
+    const usual = ZOOM + 0.22 * k;
+    const zoom = ult ? usual + (ult.zoom - usual) * ult.k : usual;
     cam.setZoom(zoom);
     cam.centerOn(this.camX, GAME_HEIGHT - GAME_HEIGHT / (2 * zoom));
   }
@@ -410,7 +469,7 @@ export class FightScene extends Phaser.Scene {
       this.lastDefender = h.projectile ? h.defender : h.attacker;
       this.fx.parry(h.x, h.y);
       audio.play('parry', { pan: this.panAt(h.x) });
-      this.cameras.main.flash(90, 255, 236, 160);
+      flash(this.cameras.main, 90, 255, 236, 160);
       this.hud.callout(defenderIndex, 'PARRY!', '#ffe066');
       return;
     }
@@ -419,7 +478,7 @@ export class FightScene extends Phaser.Scene {
       this.hitstop = Math.max(this.hitstop, 16);
       this.fx.guardBreak(h.x, h.y);
       audio.play('guardBreak', { pan: this.panAt(h.x) });
-      this.cameras.main.shake(180, 0.008);
+      shake(this.cameras.main, 180, 0.008);
       this.hud.callout(attackerIndex, 'GUARD BREAK!', '#ff8a5a');
       return;
     }
@@ -431,6 +490,11 @@ export class FightScene extends Phaser.Scene {
       return;
     }
 
+    if (h.move.ultimate) {
+      this.landUltimate(h);
+      return;
+    }
+
     const heavy = h.move.heavy || h.ko || h.counter;
     this.hitstop = Math.max(this.hitstop, h.move.hitstop + (h.ko ? 16 : 0) + (h.counter ? PHYS.counterHitstop : 0));
     this.fx.hit(h.x, h.y, heavy, h.attacker.def.fx);
@@ -438,7 +502,7 @@ export class FightScene extends Phaser.Scene {
     audio.play(impactSfx(h.move, heavy, h.projectile), { pan });
     // The fighter's own reaction on the hits that matter (its sound also has a minimum gap, so combos don't chatter).
     if (heavy || h.combo <= 1) audio.play(hurtSfx(h.defender.def.id), { pan });
-    this.cameras.main.shake(heavy ? 200 : 70, heavy ? 0.009 : 0.003);
+    shake(this.cameras.main, heavy ? 200 : 70, heavy ? 0.009 : 0.003);
     if (h.counter) {
       audio.play('counter', { pan });
       this.hud.callout(attackerIndex, 'COUNTER', '#ff6a4d');
@@ -449,13 +513,29 @@ export class FightScene extends Phaser.Scene {
       this.fx.launch(h.defender.x, h.y, GROUND_Y);
     }
 
-    this.hud.setHealth(defenderIndex, h.defender.hp / h.defender.mods.maxHp);
+    this.showDamage(h);
+  }
+
+  /** The bars, the combo counter and the player's totals after a hit that did damage. */
+  private showDamage(h: HitEvent): void {
+    const attackerIndex = h.attacker === this.p1 ? 0 : 1;
+    this.hud.setHealth(attackerIndex === 0 ? 1 : 0, h.defender.hp / h.defender.mods.maxHp);
     if (h.combo >= 2) this.hud.showCombo(attackerIndex, h.combo);
 
     if (h.attacker === this.p1) {
       this.stats.damageDealt += h.damage;
       this.stats.maxCombo = Math.max(this.stats.maxCombo, h.combo);
     }
+  }
+
+  /** The cinematic's last hit. It holds the picture itself, so there is no freeze to add. */
+  private landUltimate(h: HitEvent): void {
+    const pan = this.panAt(h.x);
+    audio.play('ultImpact', { pan });
+    audio.play(hurtSfx(h.defender.def.id), { pan });
+    this.fx.ultimateHit(h.x, h.y, GROUND_Y);
+    shake(this.cameras.main, 320, 0.014);
+    this.showDamage(h);
   }
 
   private onThrow(t: ThrowEvent): void {
@@ -480,7 +560,7 @@ export class FightScene extends Phaser.Scene {
         audio.play('throwSlam', { pan });
         audio.play(hurtSfx(t.defender.def.id), { pan });
         this.fx.dust(t.defender.x, GROUND_Y, 14);
-        this.cameras.main.shake(200, 0.009);
+        shake(this.cameras.main, 200, 0.009);
         this.hud.callout(attacker, 'THROW', '#ffb35a');
         this.hud.setHealth(defender, t.defender.hp / t.defender.mods.maxHp);
         if (t.attacker === this.p1) this.stats.damageDealt += t.damage;
@@ -533,7 +613,7 @@ export class FightScene extends Phaser.Scene {
         case 'groundImpact':
           audio.play('thud', { pan });
           this.fx.dust(f.x - f.facing * 40, GROUND_Y, 14);
-          this.cameras.main.shake(140, 0.005);
+          shake(this.cameras.main, 140, 0.005);
           break;
         case 'switch':
           if (!f.style) break;
@@ -543,6 +623,13 @@ export class FightScene extends Phaser.Scene {
           break;
         case 'getUp':
           audio.play('getUp', { pan });
+          break;
+        case 'ultimate':
+          if (this.phase !== 'fight') break;
+          this.combat.startUltimate(f);
+          audio.play('ultStart', { pan });
+          audio.duckMusic(0.35, 0.8);
+          this.hud.portraitShout(f === this.p1 ? 0 : 1);
           break;
       }
     }
@@ -561,6 +648,8 @@ export class FightScene extends Phaser.Scene {
     this.r1.snap();
     this.r2.snap();
     this.combat.clearProjectiles();
+    this.combat.endCinematic();
+    this.ultimate?.reset();
     this.ai.reset();
     this.controls.clear();
     this.camX = (this.p1.x + this.p2.x) / 2;
@@ -666,6 +755,7 @@ export class FightScene extends Phaser.Scene {
     this.phaseTimer = 0;
     this.combat.clearProjectiles();
     this.combat.releaseThrows();
+    this.combat.endCinematic();
     this.roundEndReason = reason;
     const { p1, p2 } = this;
 
@@ -691,7 +781,7 @@ export class FightScene extends Phaser.Scene {
     if (decided) audio.music(null, 1.8);
     if (reason === 'ko') {
       this.slowMo = 45;
-      this.cameras.main.flash(250, 255, 255, 255);
+      flash(this.cameras.main, 250, 255, 255, 255);
       audio.play('ko');
       if (!decided) audio.duckMusic(0.35, 2.2);
       const double = p1.hp <= 0 && p2.hp <= 0;
@@ -931,6 +1021,7 @@ export class FightScene extends Phaser.Scene {
       [`${k('stylePrev')}   ${k('styleNext')}`, 'Switch to the previous or next martial art'],
       ['IN A COMBO', `Switch as a hit lands, up to ${SWITCH.perCombo} times`],
       ...STYLE_IDS.map((id): [string, string] => [STYLES[id].name.toUpperCase(), STYLES[id].feel]),
+      [k('ultimate'), 'Inferno Dragon, when your energy is full'],
       ['TRY', `${k('kick')}  ›  ${k('stylePrev')}  ›  ${k('punch')}  ${k('punch')}  ${k('heavy')}`],
     ] : [
       [k('block'), 'Guard. Tap it as a hit lands to parry'],

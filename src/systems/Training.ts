@@ -54,7 +54,7 @@ export interface Trial {
   /** The exact combo to land, first hit to last. */
   route?: readonly MoveId[];
   /** Or any single event. */
-  event?: 'parry' | 'counter' | 'guardBreak' | 'throw' | 'escape';
+  event?: 'parry' | 'counter' | 'guardBreak' | 'throw' | 'escape' | 'ultimate';
 }
 
 /** The trials for a fighter, showing the player's own keys. Ids are saved, so they never change. */
@@ -77,6 +77,7 @@ export function trialsFor(def: FighterDef): Trial[] {
       ...combos,
       { id: 'air1', name: 'CAPOEIRA  Air combo', keys: `${lift}  ›  ${keyFor('up')}  ›  ${keysFor('punch', 'kick')}`, clear: 'Air combo', route: ['caArmada', 'airPunch', 'airKick'] },
       { id: 'air2', name: 'KALARI  Launch and follow', keys: `${lift}  ›  ${keysFor('punch', 'kick', 'heavyKick')}`, clear: 'Launch and follow', route: ['klLunge', 'klPalm', 'klHigh', 'klLeap'] },
+      { id: 'ult', name: 'Combo into Inferno Dragon', keys: `${keyFor('heavy')}  ›  ${keyFor('ultimate')}`, event: 'ultimate' },
       ...throws,
     ];
   }
@@ -126,6 +127,7 @@ export class TrialTracker {
     if (mine) {
       if (h.guardBreak) events.add('guardBreak');
       if (h.counter) events.add('counter');
+      if (h.move.ultimate && h.combo > 1) events.add('ultimate');
       if (h.blocked) this.chain = [];
       else this.chain = h.combo > 1 ? [...this.chain, h.move.id] : [h.move.id];
     }

@@ -37,6 +37,11 @@ export type Sfx =
   | 'throwSlam'
   | 'throwEscape'
   | 'launch'
+  | 'ultReady'
+  | 'ultStart'
+  | 'ultFlurry'
+  | 'ultRoar'
+  | 'ultImpact'
   | 'denied'
   | 'ko'
   // Match flow
@@ -425,6 +430,78 @@ export const SFX: Record<Sfx, SfxSpec> = {
       tone(c, o, t, { f0: 90, f1: 45, dur: 0.2, vol: 0.7 });
     },
     { max: 2 },
+  ),
+
+  // ---------------------------------------------------------------- the ultimate
+  // A bowl struck twice, high and clear.
+  ultReady: spec(
+    'game',
+    1.2,
+    0.5,
+    (c, o, t) => {
+      bell(c, o, t, 880, [1, 2.76, 5.4], 0.9, 0.5);
+      bell(c, o, t + 0.12, 1320, [1, 2.76], 0.9, 0.4);
+    },
+    { max: 1, gapMs: 300 },
+  ),
+  // A deep stroke, then a drone climbing under it for the half second everything stands still.
+  ultStart: spec(
+    'game',
+    0.95,
+    0.85,
+    (c, o, t) => {
+      tone(c, o, t, { f0: 110, f1: 32, dur: 0.4, vol: 1 });
+      for (const f of [73, 110, 147]) tone(c, o, t + 0.05, { type: 'sawtooth', f0: f, f1: f * 1.9, dur: 0.72, vol: 0.13, attack: 0.5 });
+      noise(c, o, t + 0.05, { filter: 'bandpass', f0: 300, f1: 4200, q: 1.2, dur: 0.72, vol: 0.4, attack: 0.55 });
+    },
+    { max: 1, gapMs: 300 },
+  ),
+  // Five hits, each a step higher: played in order, one per strike.
+  ultFlurry: spec(
+    'game',
+    0.3,
+    0.85,
+    (c, o, t, v) => {
+      const up = 2 ** ([0, 2, 5, 7, 12][v] / 12);
+      noise(c, o, t, { filter: 'highpass', f0: 2200, dur: 0.03, vol: 0.55, offset: v * 0.2 });
+      tone(c, o, t, { f0: 180 * up, f1: 60 * up, dur: 0.16, vol: 0.9 });
+      noise(c, o, t, { filter: 'bandpass', f0: 1100 * up, f1: 500, q: 1.2, dur: 0.11, vol: 0.7, offset: 0.3 + v * 0.1 });
+      tone(c, o, t, { type: 'triangle', f0: 440 * up, f1: 430 * up, dur: 0.22, vol: 0.28 });
+    },
+    { variants: 5, max: 3 },
+  ),
+  // The dragon: low brass swelling and falling, with breath tearing through it.
+  ultRoar: spec(
+    'game',
+    1.3,
+    0.9,
+    (c, o, t) => {
+      for (const [f, vol] of [[62, 0.3], [93, 0.22], [124.6, 0.16], [131, 0.12]]) {
+        tone(c, o, t, { type: 'sawtooth', f0: f, f1: f * 1.6, dur: 0.5, vol, attack: 0.16 });
+        tone(c, o, t + 0.36, { type: 'sawtooth', f0: f * 1.6, f1: f * 0.7, dur: 0.85, vol, attack: 0.08 });
+      }
+      noise(c, o, t, { filter: 'bandpass', f0: 380, f1: 1500, q: 1.6, dur: 0.6, vol: 0.9, attack: 0.2 });
+      noise(c, o, t + 0.4, { filter: 'bandpass', f0: 1500, f1: 260, q: 1.3, dur: 0.8, vol: 0.9, attack: 0.08, offset: 0.5 });
+      noise(c, o, t + 0.1, { filter: 'highpass', f0: 4500, dur: 0.9, vol: 0.16, attack: 0.3, offset: 0.9 });
+    },
+    { max: 1, gapMs: 300 },
+  ),
+  // The heaviest hit in the game, then the room answering.
+  ultImpact: spec(
+    'game',
+    1.9,
+    1,
+    (c, o, t) => {
+      noise(c, o, t, { filter: 'highpass', f0: 1800, dur: 0.05, vol: 0.7 });
+      tone(c, o, t, { f0: 130, f1: 26, dur: 0.8, vol: 1 });
+      tone(c, o, t, { f0: 210, f1: 40, dur: 0.3, vol: 0.6 });
+      noise(c, o, t, { filter: 'lowpass', f0: 3200, f1: 90, dur: 0.7, vol: 0.9 });
+      for (const [at, vol] of [[0.24, 0.26], [0.5, 0.14], [0.78, 0.07]]) {
+        noise(c, o, t + at, { filter: 'lowpass', f0: 900, f1: 120, dur: 0.6, vol, attack: 0.02, offset: at });
+        tone(c, o, t + at, { f0: 90, f1: 30, dur: 0.4, vol });
+      }
+    },
+    { max: 1, gapMs: 300 },
   ),
   denied: spec(
     'ui',

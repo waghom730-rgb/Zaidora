@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Arena } from '../arena/Arena';
 import { ARENAS, ARENA_IDS, LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y, type Difficulty } from '../config';
+import { flash } from '../effects/screen';
 import { Effects } from '../effects/Effects';
 import type { Fighter } from '../entities/Fighter';
 import { LADDER, type Mode } from '../../shared/progression.js';
@@ -225,7 +226,7 @@ export class CharacterSelectScene extends Phaser.Scene {
     audio.play('confirm');
     audio.play('powerup');
     this.time.delayedCall(260, () => this.fx.aura(s.fighter.x, GROUND_Y, def.fx, 34));
-    this.cameras.main.flash(200, 255, 255, 255);
+    flash(this.cameras.main, 200, 255, 255, 255);
     this.time.delayedCall(1300, () => {
       this.cameras.main.fadeOut(350, 0, 0, 0);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {

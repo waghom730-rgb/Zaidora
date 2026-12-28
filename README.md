@@ -33,8 +33,9 @@ Nothing done here counts toward records or rewards.
 (powerful, straight), Capoeira (always moving, wide kicks) and Kalaripayattu (low, long reach). `Q` and `E`
 switch between them, also in the middle of a combo as a hit lands, up to twice. `S + K` in Capoeira
 and Kalaripayattu launches the opponent into the air: jump after them, or follow from the ground. 13 combos and two
-launcher follow-ups to land, practice only. Rules and numbers: [docs/STAGE3_STYLES.md](docs/STAGE3_STYLES.md) and
-[docs/STAGE4_COMBAT_DEPTH.md](docs/STAGE4_COMBAT_DEPTH.md).
+launcher follow-ups to land, practice only. With a full energy bar, `R` is the ultimate, **Inferno Dragon**. Rules and numbers:
+[docs/STAGE3_STYLES.md](docs/STAGE3_STYLES.md), [docs/STAGE4_COMBAT_DEPTH.md](docs/STAGE4_COMBAT_DEPTH.md) and
+[docs/STAGE5_ULTIMATE.md](docs/STAGE5_ULTIMATE.md).
 
 ## Run it
 
@@ -90,6 +91,8 @@ validates it and decides rewards), so editing the browser can't grant coins or s
 the server — it is never sent to the browser or committed. MongoDB Atlas must allow the
 server's IP address (Atlas → Network Access).
 
+**Online:** Vercel for the game, Render for the save server: [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Controls
 
 | Key       | Controller (Xbox) | Action                          |
@@ -102,6 +105,7 @@ server's IP address (Atlas → Network Access).
 | K         | Y                 | Heavy attack (character-specific) |
 | I         | RT                | Heavy kick (roundhouse)         |
 | L         | RB                | Special (costs energy)          |
+| R         | RT + RB together  | Ultimate, at full energy (Style Lab only) |
 | Space     | LB                | Guard (hold) · **tap just before a hit lands = parry** |
 | F         | X + B together    | Throw a close opponent · **pressed when grabbed = escape** |
 | Q / E     | D-pad up / LT     | Previous / next martial art (Style Lab only) |
@@ -109,6 +113,10 @@ server's IP address (Atlas → Network Access).
 | ESC       | Menu              | Pause (Q or View from pause = quit to menu) |
 | M         |                   | Sound on / off (anywhere)       |
 | `         |                   | Toggle hitbox debug view        |
+
+**SETTINGS** in the main menu, and the pause screen, hold the volumes and **FLASHES & SHAKE**. On REDUCED there are no
+screen flashes, shake, speed lines or impact frames, and half the particles. Until you choose, it follows your system's
+"reduce motion" setting.
 
 **CONTROLS** in the main menu changes any key or button (it refuses one that is already in use), the input
 buffer (6 to 16 frames, normally 10) and double-tap dash. The choices are kept on this device. On Windows,
@@ -193,8 +201,8 @@ jumping or evading is safe. A miss leaves you open for half a second. Grabbed? P
   sparks (fire / shadow slash), intro and victory auras, cinematic KO zoom.
 - **Camera.** The fight camera zooms in and tracks the fighters; the HUD is drawn by a
   separate unzoomed camera.
-- **Audio.** Five original music tracks, a theme for each fighter's special and 42 sound effects, all generated in code with Web Audio
-  (no audio files). Master, music and effects volume in **SOUND** on the main menu and on the pause
+- **Audio.** Five original music tracks, a theme for each fighter's special and 47 sound effects, all generated in code with Web Audio
+  (no audio files). Master, music and effects volume in **SETTINGS** on the main menu and on the pause
   screen. See [docs/AUDIO_SYSTEM.md](docs/AUDIO_SYSTEM.md).
 - Swapping in hand-drawn sprite sheets later only touches `render/` — combat code and
   hitboxes are independent of the visuals.
@@ -231,6 +239,7 @@ src/
 │   ├── moves.ts             Frame data, chain routes, energy gains, specials
 │   ├── styles.ts, styleMoves.ts  The three martial arts: rules, traits and frame data
 │   ├── throwRules.ts        Throw, launch and air-combo numbers
+│   ├── ultimate.ts          The ultimate's numbers and shot timing
 │   ├── CombatManager.ts     Hit detection, blocking, throws, combos, projectiles, body separation
 │   ├── EnergyManager.ts     Energy rules: earning, spending, refusing specials
 │   ├── Projectile.ts        Flying attacks (Fireball)
@@ -242,6 +251,7 @@ src/
 │   ├── EnemyAI.ts           CPU opponent (easy / normal / hard profiles, fighter styles)
 │   ├── Training.ts          Practice dummy, trials and frame readout
 │   ├── styleRoutes.ts       The Style Lab's 13 combos
+│   ├── effectsSetting.ts    Reduced effects (saved on this device)
 │   ├── PlayerReads.ts       The CPU's memory of the player's visible habits during a match
 │   ├── AudioManager.ts      All sound: mix, volumes, scene music, autoplay, duplicate protection
 │   └── audio/               synth.ts (instruments), sfx.ts (effects), music.ts (tracks + sequencer)
@@ -250,12 +260,16 @@ src/
 │   ├── FighterRig.ts        Cut-out skeleton, animation playback, ropes, trails, afterimages
 │   ├── animations.ts        Keyframe clips: stances, walks, attacks, reactions, intros, victories
 │   ├── styleAnims.ts, styleAttacks.ts  How each martial art stands, moves and strikes
+│   ├── ultimateShow.ts      What the two fighters do in the ultimate's cinematic
 │   ├── poses.ts             Pose type and blending helpers
 │   └── Rope.ts              Verlet rope for hair and cloth
 ├── arena/
 │   ├── Arena.ts             Shows an arena: background, lights, petals or dust; paints the dojo
 │   └── arenas.ts            The three arenas, the ladder's order, and the kalari and roda paintings
-├── effects/Effects.ts       Hit sparks, fire / shadow styles, block flashes, dust, auras
+├── effects/
+│   ├── Effects.ts           Hit sparks, fire / shadow styles, block flashes, dust, auras
+│   ├── UltimateView.ts      The ultimate's camera, close-up, dragon and ground crack
+│   └── screen.ts            Every screen flash and shake, so reduced effects can turn them off
 └── ui/                      HUD (portraits, countdown banner), health bars, sound, controls and training panels, text styles
 tests/
 ├── sim.ts                   Headless match simulation (same step order as FightScene)
@@ -263,6 +277,7 @@ tests/
 ├── controls.test.ts         Crouch, low kick, key and controller layouts, unchanged frame data
 ├── styles.test.ts           Style switching, the 13 combos, traits, damage scaling
 ├── depth.test.ts            Throws and escapes, launchers, air combos, scaling, the CPU's throws
+├── ultimate.test.ts, ultimateShow.test.ts  The ultimate's rules, answers and poses; reduced effects
 ├── gate.test.ts             Searches for infinites and combos over 50 damage; keeps Hard Kaen vs Hard Yoru even
 └── ai.test.ts               Seeded CPU-vs-CPU rounds: stability, difficulty ordering, move usage
 ```
@@ -287,6 +302,7 @@ set `CHROME_PATH` to use another Chromium). It starts its own dev server and che
   from the menu to the fight and back.
 - **lab** — the Style Lab: switching, a combo through all three styles, trials, nothing leaking into normal fights.
 - **depth** — throws, escapes, launchers and air combos, played with real keys.
+- **ultimate** — every shot of the Inferno Dragon, the short version, blocking, pausing, a K.O., reduced effects.
 - **specials** — energy costs and refusal, energy gains, Fireball (single hit, block, jump,
   cleanup, special cancel, punishable) and Shadow Dash (hit, block, travel distance).
 - **stability** — seven matches in a row without leaking listeners, projectiles, objects or

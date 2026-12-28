@@ -130,4 +130,12 @@ export const STYLE_ATTACK_KEYS: Record<StyleMoveId, AttackKeys> = {
     strike: { lean: 68, bodyX: 6, head: -44, squash: 1, armF: [110, 10], armB: [-80, 0], legF: [92, -88], legB: [-66, -6] },
     follow: { lean: 34, bodyX: 14, head: -20, squash: 1, armF: [126, 0], armB: [-60, 10], legF: [70, -70], legB: [-54, -4] },
   },
+
+  // The ultimate's opening blow: fists gathered at the hip, then one straight punch.
+  infernoDragon: {
+    windup: { lean: -6, bodyX: -12, squash: 0.95, armF: [70, 60], armB: [-70, 120], legF: [56, -86], legB: [-22, -38] },
+    coil: { lean: -10, bodyX: -16, squash: 0.94, armF: [80, 40], armB: [-80, 124] },
+    strike: { lean: 18, bodyX: 24, squash: 1, armF: [-56, 100], armB: [102, -4], legF: [64, -62], legB: [-52, 4] },
+    follow: { lean: 18, bodyX: 24, squash: 1, armF: [-56, 100], armB: [102, -4], legF: [64, -62], legB: [-52, 4] },
+  },
 };

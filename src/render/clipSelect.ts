@@ -2,6 +2,7 @@
 // (pure, so tests can check every state).
 import type { MoveId } from '../combat/moves';
 import type { Fighter } from '../entities/Fighter';
+import { cinematicClip } from './ultimateShow';
 import { clipLength, type AnimSet, type Clip } from './animations';
 import type { Pose } from './poses';
 import type { PlantMode } from './skeleton';
@@ -24,6 +25,7 @@ export interface Travel {
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 
 export function selectClip(f: Fighter, A: AnimSet, travel: Travel): ClipChoice {
+  if (f.cinematic) return cinematicClip(f, A);
   switch (f.state) {
     case 'intro':
       return { key: 'intro', clip: A.intro, blend: 0 };
@@ -126,7 +128,7 @@ const GAIT: [PlantMode, PlantMode] = ['gait', 'gait'];
  * parried, a broken throw), being held, dashes, skids, the hop of a style switch, the air and lying on the floor leave the feet to the animation.
  */
 export function plantModes(f: Fighter, pose: Pose, grounded: boolean): [PlantMode, PlantMode] {
-  if (!grounded || pose.lying > 0.05 || Math.abs(pose.rootRot % 360) > 1) return FREE;
+  if (f.cinematic || !grounded || pose.lying > 0.05 || Math.abs(pose.rootRot % 360) > 1) return FREE;
   switch (f.state) {
     case 'idle':
     case 'crouch':

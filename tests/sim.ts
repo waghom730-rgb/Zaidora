@@ -34,6 +34,13 @@ export class Sim {
   step(ia: FighterInput = EMPTY_INPUT, ib: FighterInput = EMPTY_INPUT): HitEvent[] {
     this.a.setInput(ia);
     this.b.setInput(ib);
+    if (this.combat.cinematic) {
+      const landed = this.combat.stepCinematic();
+      for (const h of landed) this.energy.onHit(h);
+      this.hits.push(...landed);
+      this.time++;
+      return landed;
+    }
     this.a.update();
     this.b.update();
     this.combat.stepProjectiles();
@@ -45,7 +52,9 @@ export class Sim {
       this.throws.push(t);
     }
     for (const f of [this.a, this.b]) {
-      for (const e of f.events) if (e === 'projectile') this.combat.spawnProjectile(f);
+      for (const e of f.events)
+        if (e === 'projectile') this.combat.spawnProjectile(f);
+        else if (e === 'ultimate') this.combat.startUltimate(f);
       f.events.length = 0;
     }
     this.combat.pruneProjectiles();

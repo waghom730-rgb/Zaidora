@@ -3,7 +3,8 @@
 **Covers:** the new controls, style switching, throws, launchers, damage scaling, the first ultimate, Kai's hand-drawn
 art, and "The First Duel" (Japan exploration, the Karate master, The Gatekeeper).
 **Status, 2026-12-28:** stage 1 is in `main` except the laptop speed test. Stage 2 is in `main`.
-Stage 3 is in `main`; its five-person play test is still open. Stage 4 is in `main`. Everything from stage 5 on is still a specification.
+Stage 3 is in `main`; its five-person play test is still open. Stage 4 is in `main`. Stage 5's ultimate is built on
+`feature/ultimate`; Kai's art waits for the owner's decisions. Everything after that is still a specification.
 **Based on:** branch `feature/guard-break` at `21b7892`.
 **Parent document:** [ZAIKORA_Game_Design_Bible.md](ZAIKORA_Game_Design_Bible.md) holds the story, the 30 masters
 and the long-term plan. For the systems listed above, this document is the more specific one.
@@ -334,7 +335,9 @@ Yoru don't get one. Its flame is **white-gold**, so it doesn't look like Kaen's 
 | Counters | Block, parry, evade or jump after the freeze. It is never invulnerable |
 | Combo use | Cancels from any heavy (K) or light kick (U) that hits |
 
-After the freeze, an opponent who isn't already in hitstun has 10 f to respond.
+After the freeze, an opponent who isn't already in hitstun has 10 f to respond. A jump works if it starts in the first 6 of
+them. The hitbox alone would catch someone rising, so the rule is explicit: it misses anyone off the floor who isn't
+being comboed. Added in stage 5.
 
 ### 6.1 Shot list (150 f, 2.5 s)
 
@@ -706,7 +709,7 @@ Hard Kaen against Hard Yoru stays between 45–55 and 55–45 over 200 rounds.
 
 - [ ] Kai's design and turnaround approved. This can start during stage 3.
 - [ ] The pilot from 7.3, then the full set.
-- [ ] The ultimate, and the reduced-effects setting.
+- [x] The ultimate, on the Style Lab's stand-in, and the reduced-effects setting. See [STAGE5_ULTIMATE.md](STAGE5_ULTIMATE.md).
 
 **Gate:** the pilot holds the stage 1 frame rate. The ultimate can be blocked, evaded, jumped and parried in tests. The
 owner approves how both look.

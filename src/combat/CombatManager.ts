@@ -1,8 +1,9 @@
-import { STAGE_LEFT, STAGE_RIGHT } from '../config';
+import { GROUND_Y, STAGE_LEFT, STAGE_RIGHT } from '../config';
 import type { Fighter } from '../entities/Fighter';
 import type { MoveData } from './moves';
 import { Projectile } from './Projectile';
 import { THROW } from './throwRules';
+import { ULTIMATE, shotAt, type Cinematic } from './ultimate';
 import { boxesOverlap, overlapCenter, type Box } from './types';
 
 export interface HitEvent {
@@ -48,6 +49,10 @@ const clampX = (x: number): number => Math.min(STAGE_RIGHT, Math.max(STAGE_LEFT,
  */
 export class CombatManager {
   readonly projectiles: Projectile[] = [];
+  /** While set, the fight stands still: call stepCinematic instead of a normal step. */
+  cinematic: Cinematic | null = null;
+  /** Fighters whose ultimate has been seen in full this match. */
+  private readonly shown = new Set<Fighter>();
 
   constructor(
     private readonly a: Fighter,
@@ -143,6 +148,8 @@ export class CombatManager {
       const hitbox = att.getHitbox();
       if (!hitbox || !att.move) continue;
       const hurt = def.getHurtboxes().find((h: Box) => boxesOverlap(hitbox, h));
+      // The ultimate goes under anyone who jumped; only a combo keeps them in reach.
+      if (att.move.ultimate && !def.grounded && !def.isBeingComboed) continue;
       if (hurt) contacts.push({ att, def, move: att.move, at: overlapCenter(hitbox, hurt) });
     }
 
@@ -157,45 +164,127 @@ export class CombatManager {
       contacts.push({ att: p.owner, def, move: p.move, at: overlapCenter(p.box, hurt), projectile: p });
     }
 
+    // An ultimate goes last: any strike landing on the same step stops it.
+    const ultimate = contacts.find((c) => c.move.ultimate);
+    if (ultimate) contacts.push(...contacts.splice(contacts.indexOf(ultimate), 1));
+
     // Detect first, then apply, so a trade registers for both sides.
-    return contacts.map(({ att, def, move, at, projectile }) => {
-      if (!projectile) att.registerContact();
-      const hitNumber = def.isBeingComboed ? att.combo + 1 : 1;
-      const hpBefore = def.hp;
-      const outcome = def.receiveHit(move, att, projectile ? Math.sign(projectile.vx) : undefined, hitNumber, !projectile && att.launching);
-      const blocked = outcome.kind !== 'hit';
-      const parried = outcome.kind === 'parry';
-
-      att.combo = blocked ? 0 : hitNumber;
-      if (!blocked && !projectile) att.registerHit(hitNumber, !!outcome.launched);
-
-      if (parried && !projectile) {
-        att.staggerFromParry();
-      } else {
-        // Attacking someone in the corner pushes the attacker back instead.
-        const nearWall = att.facing === 1 ? def.x >= STAGE_RIGHT - 40 : def.x <= STAGE_LEFT + 40;
-        if (!projectile && nearWall && att.grounded) {
-          att.vx = -att.facing * (blocked ? move.blockPush : move.knockback) * 0.8;
+    const out: HitEvent[] = [];
+    for (const { att, def, move, at, projectile } of contacts) {
+      if (move.ultimate) {
+        if (att.move !== move) continue;
+        if (!def.defence()) {
+          this.startStrikes(att, def);
+          continue;
         }
       }
+      out.push(this.land(att, def, move, at, def.isBeingComboed ? att.combo + 1 : 1, projectile));
+    }
+    return out;
+  }
 
-      return {
-        attacker: att,
-        defender: def,
-        move,
-        blocked,
-        parried,
-        guardBreak: !!outcome.guardBreak,
-        counter: outcome.counter,
-        ko: def.hp <= 0,
-        combo: att.combo,
-        launched: !!outcome.launched,
-        damage: hpBefore - def.hp,
-        projectile: !!projectile,
-        x: at.x,
-        y: at.y,
-      };
-    });
+  /** Applies one hit and reports it. */
+  private land(att: Fighter, def: Fighter, move: MoveData, at: { x: number; y: number }, hitNumber: number, projectile?: Projectile): HitEvent {
+    if (!projectile) att.registerContact();
+    const hpBefore = def.hp;
+    const outcome = def.receiveHit(move, att, projectile ? Math.sign(projectile.vx) : undefined, hitNumber, !projectile && att.launching);
+    const blocked = outcome.kind !== 'hit';
+    const parried = outcome.kind === 'parry';
+
+    att.combo = blocked ? 0 : hitNumber;
+    if (!blocked && !projectile) att.registerHit(hitNumber, !!outcome.launched);
+
+    if (parried && !projectile) {
+      att.staggerFromParry();
+    } else {
+      // Attacking someone in the corner pushes the attacker back instead.
+      const nearWall = att.facing === 1 ? def.x >= STAGE_RIGHT - 40 : def.x <= STAGE_LEFT + 40;
+      if (!projectile && nearWall && att.grounded) {
+        att.vx = -att.facing * (blocked ? move.blockPush : move.knockback) * 0.8;
+      }
+    }
+
+    return {
+      attacker: att,
+      defender: def,
+      move,
+      blocked,
+      parried,
+      guardBreak: !!outcome.guardBreak,
+      counter: outcome.counter,
+      ko: def.hp <= 0,
+      combo: att.combo,
+      launched: !!outcome.launched,
+      damage: hpBefore - def.hp,
+      projectile: !!projectile,
+      x: at.x,
+      y: at.y,
+    };
+  }
+
+  // ---------------------------------------------------------------- the ultimate
+
+  /** Everything stops as `f`'s ultimate begins. */
+  startUltimate(f: Fighter): void {
+    const defender = f === this.a ? this.b : this.a;
+    this.cinematic = { kind: 'activation', attacker: f, defender, t: 0, shot: 0, full: !this.shown.has(f), hitNumber: 0, landed: false };
+  }
+
+  private startStrikes(attacker: Fighter, defender: Fighter): void {
+    attacker.registerContact();
+    for (const p of this.projectiles) p.alive = false;
+    this.cinematic = {
+      kind: 'strikes',
+      attacker,
+      defender,
+      t: 0,
+      shot: 0,
+      full: !this.shown.has(attacker),
+      hitNumber: defender.isBeingComboed ? attacker.combo + 1 : 1,
+      landed: false,
+    };
+    this.shown.add(attacker);
+  }
+
+  /** One step of the frozen fight. Returns the hit on the step it lands. */
+  stepCinematic(): HitEvent[] {
+    const c = this.cinematic;
+    if (!c) return [];
+    c.t++;
+    if (c.kind === 'activation') {
+      c.attacker.cinematic = { role: 'charge', shot: c.t };
+      if (c.t >= ULTIMATE.activation) this.endCinematic();
+      return [];
+    }
+    const { attacker: att, defender: def } = c;
+    c.shot = shotAt(c.t, c.full);
+    att.cinematic = { role: 'striker', shot: c.shot };
+    if (!c.landed) {
+      def.cinematic = { role: 'target', shot: c.shot };
+      this.standForStrikes(att, def);
+    }
+    const out: HitEvent[] = [];
+    if (!c.landed && c.shot >= ULTIMATE.hitAt && att.move) {
+      c.landed = true;
+      def.cinematic = null;
+      out.push(this.land(att, def, att.move, { x: def.x, y: def.y - 130 }, c.hitNumber));
+    }
+    if (c.shot >= ULTIMATE.resumeAt) this.endCinematic();
+    return out;
+  }
+
+  /** Back to the fight at once (round over, reset). */
+  endCinematic(): void {
+    this.a.cinematic = this.b.cinematic = null;
+    this.cinematic = null;
+  }
+
+  /** Brings the two to striking distance on the floor, wherever the hit found them. */
+  private standForStrikes(att: Fighter, def: Fighter): void {
+    const want = att.x + att.facing * ULTIMATE.standAt;
+    def.x = clampX(def.x + (want - def.x) * 0.3);
+    if (def.x === STAGE_LEFT || def.x === STAGE_RIGHT) att.x += (def.x - att.facing * ULTIMATE.standAt - att.x) * 0.3;
+    def.y += (GROUND_Y - def.y) * 0.3;
   }
 
   /** Grabs, escapes and slams. Call after resolveAttacks, so a strike landing on the same step wins. */

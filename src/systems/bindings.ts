@@ -1,7 +1,7 @@
 // The player's controls: which key and controller button does what, the input buffer and
 // double-tap dash. No Phaser code, so all of it is tested headlessly. Kept on this device.
 
-export const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'heavy', 'kick', 'heavyKick', 'block', 'dash', 'special', 'throw', 'stylePrev', 'styleNext'] as const;
+export const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'heavy', 'kick', 'heavyKick', 'block', 'dash', 'special', 'ultimate', 'throw', 'stylePrev', 'styleNext'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 export const ACTION_LABEL: Record<Action, string> = {
@@ -16,6 +16,7 @@ export const ACTION_LABEL: Record<Action, string> = {
   block: 'GUARD / PARRY',
   dash: 'DASH / EVADE',
   special: 'SPECIAL',
+  ultimate: 'ULTIMATE',
   throw: 'THROW / ESCAPE',
   stylePrev: 'PREVIOUS STYLE',
   styleNext: 'NEXT STYLE',
@@ -32,17 +33,20 @@ export interface ControlSettings {
   doubleTap: boolean;
 }
 
-/** The controller's throw is light punch + light kick together. A button of its own is optional. */
+/** Two controller buttons pressed together stand for one action. A button of its own is optional. */
 export const NO_BUTTON = -1;
+export const CHORDS = { throw: ['punch', 'kick'], ultimate: ['heavyKick', 'special'] } as const satisfies Partial<Record<Action, readonly [Action, Action]>>;
+export type ChordAction = keyof typeof CHORDS;
+const isChord = (a: Action): a is ChordAction => a in CHORDS;
 
 export const BUFFER_MIN = 6;
 export const BUFFER_MAX = 16;
 
 export function defaultControls(): ControlSettings {
   return {
-    // A D W S, J K U I, Space, Shift, L, F, Q E. On a controller punch + kick together also throws.
-    keys: { left: 65, right: 68, up: 87, down: 83, punch: 74, heavy: 75, kick: 85, heavyKick: 73, block: 32, dash: 16, special: 76, throw: 70, stylePrev: 81, styleNext: 69 },
-    pad: { left: 14, right: 15, up: 0, down: 13, punch: 2, heavy: 3, kick: 1, heavyKick: 7, block: 4, dash: 10, special: 5, throw: NO_BUTTON, stylePrev: 12, styleNext: 6 },
+    // A D W S, J K U I, Space, Shift, L, R, F, Q E.
+    keys: { left: 65, right: 68, up: 87, down: 83, punch: 74, heavy: 75, kick: 85, heavyKick: 73, block: 32, dash: 16, special: 76, ultimate: 82, throw: 70, stylePrev: 81, styleNext: 69 },
+    pad: { left: 14, right: 15, up: 0, down: 13, punch: 2, heavy: 3, kick: 1, heavyKick: 7, block: 4, dash: 10, special: 5, ultimate: NO_BUTTON, throw: NO_BUTTON, stylePrev: 12, styleNext: 6 },
     buffer: 10,
     doubleTap: true,
   };
@@ -69,14 +73,14 @@ export function keyName(code: number): string | null {
 const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'L3', 'R3', 'D-PAD ↑', 'D-PAD ↓', 'D-PAD ←', 'D-PAD →'];
 export const padName = (button: number): string => PAD_NAMES[button] ?? `BUTTON ${button}`;
 
-/** What an action shows for the controller: its button, or the two that throw. */
-export const padLabel = (s: ControlSettings, a: Action): string => (s.pad[a] === NO_BUTTON ? `${padName(s.pad.punch)} + ${padName(s.pad.kick)}` : padName(s.pad[a]));
+/** What an action shows for the controller: its button, or the two pressed together. */
+export const padLabel = (s: ControlSettings, a: Action): string => (s.pad[a] === NO_BUTTON && isChord(a) ? CHORDS[a].map((b) => padName(s.pad[b])).join(' + ') : padName(s.pad[a]));
 
 /** Keys with a fixed job in fights: M, 1, 2 and T (training). Q also quits, but only while paused. */
 const RESERVED_KEYS = new Set([77, 49, 50, 84]);
 /** Actions added since layouts were first saved, and where they go when an older layout already uses their key. */
-const ADDED: ReadonlySet<Action> = new Set<Action>(['throw', 'stylePrev', 'styleNext']);
-const SPARE: Record<Device, readonly number[]> = { keys: [82, 71, 72, 90, 88, 67, 86, 70, 81, 69], pad: [11, 12, 6, 10] };
+const ADDED: ReadonlySet<Action> = new Set<Action>(['ultimate', 'throw', 'stylePrev', 'styleNext']);
+const SPARE: Record<Device, readonly number[]> = { keys: [71, 72, 90, 88, 67, 86, 70, 81, 69, 82], pad: [11, 12, 6, 10] };
 /** View and Menu always work the menus. */
 const RESERVED_BUTTONS = new Set([8, 9]);
 
@@ -128,13 +132,14 @@ export function parseControls(json: string | null): ControlSettings {
     const used = new Set(Object.values(map));
     const codes = ACTIONS.map((a) => {
       if (map[a] !== undefined || !ADDED.has(a)) return map[a] ?? out[device][a];
-      const code = [out[device][a], ...SPARE[device]].find((c) => !used.has(c));
+      const code = [out[device][a], ...SPARE[device]].find((c) => c === NO_BUTTON || !used.has(c));
       used.add(code);
       return code;
     });
     const usable = (c: unknown, i: number): c is number =>
-      typeof c === 'number' && ((device === 'pad' && ACTIONS[i] === 'throw' && c === NO_BUTTON) || (device === 'keys' ? keyName(c) !== null && !RESERVED_KEYS.has(c) : !!PAD_NAMES[c] && !RESERVED_BUTTONS.has(c)));
-    if (!codes.every(usable) || new Set(codes).size !== codes.length) continue;
+      typeof c === 'number' && ((device === 'pad' && isChord(ACTIONS[i]) && c === NO_BUTTON) || (device === 'keys' ? keyName(c) !== null && !RESERVED_KEYS.has(c) : !!PAD_NAMES[c] && !RESERVED_BUTTONS.has(c)));
+    const own = codes.filter((c) => c !== NO_BUTTON);
+    if (!codes.every(usable) || new Set(own).size !== own.length) continue;
     ACTIONS.forEach((a, i) => (out[device][a] = codes[i] as number));
   }
   if (typeof raw.doubleTap === 'boolean') out.doubleTap = raw.doubleTap;
@@ -174,7 +179,7 @@ export const keysFor = (...actions: Action[]): string => actions.map(keyFor).joi
 export function controlLines(styles = false): [string, string] {
   const k = keyFor;
   return [
-    `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('down')} crouch    ${k('punch')} punch    ${k('kick')} kick    ${k('heavy')} heavy    ${k('heavyKick')} heavy kick    ${k('special')} special    ${k('throw')} throw${styles ? `    ${k('stylePrev')} / ${k('styleNext')} style` : ''}`,
+    `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('down')} crouch    ${k('punch')} punch    ${k('kick')} kick    ${k('heavy')} heavy    ${k('heavyKick')} heavy kick    ${k('special')} special    ${k('throw')} throw${styles ? `    ${k('stylePrev')} / ${k('styleNext')} style    ${k('ultimate')} ultimate` : ''}`,
     `${k('block')} guard (tap as a hit lands = parry; too long breaks it)    ${k('dash')} dash / evade    ESC pause    M mute`,
   ];
 }

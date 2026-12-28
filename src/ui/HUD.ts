@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH, ROUNDS_TO_WIN, type Difficulty } from '../config';
+import { MOVES } from '../combat/moves';
 import type { Fighter } from '../entities/Fighter';
 import type { FighterDef } from '../entities/fighterDefs';
 import { ART_RES, headKey, type Expression } from '../render/CharacterArt';
@@ -288,6 +289,8 @@ export class HUD {
   /** The player changed martial art: the energy bar names its signature. */
   setStyle(f: Fighter): void {
     if (f.style) this.energyBars[0].setReadyText(readyLabel(f.style.specialName));
+    const id = f.def.ultimate;
+    if (id) this.energyBars[0].setFullText(`${MOVES[id].name.toUpperCase()}  ·  ${keyFor('ultimate')}`);
   }
 
   setGuard(index: 0 | 1, ratio: number): void {

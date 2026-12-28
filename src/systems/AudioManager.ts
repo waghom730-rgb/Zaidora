@@ -322,10 +322,11 @@ class AudioManager {
 
   // ---------------------------------------------------------------- sound effects
 
-  play(name: Sfx, opts: { pan?: number } = {}): void {
+  /** `variant` picks one render of a sound; left out, they take turns. */
+  play(name: Sfx, opts: { pan?: number; variant?: number } = {}): void {
     // Sound must never be able to break the game: any audio error is logged once and ignored.
     try {
-      this.playSfx(name, opts.pan ?? 0);
+      this.playSfx(name, opts.pan ?? 0, opts.variant);
     } catch (e) {
       this.warnOnce(e);
     }
@@ -337,7 +338,7 @@ class AudioManager {
     console.warn('ZAIKORA audio error (sound continues without it):', e);
   }
 
-  private playSfx(name: Sfx, pan: number): void {
+  private playSfx(name: Sfx, pan: number, chosen?: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.sfxBus || this.settings.muted || ctx.state !== 'running') return;
     const spec = SFX[name];
@@ -357,7 +358,7 @@ class AudioManager {
     this.voices.push(voice);
     this.stats.played++;
 
-    const variant = this.nextVariant.get(name) ?? 0;
+    const variant = chosen ?? this.nextVariant.get(name) ?? 0;
     this.nextVariant.set(name, variant + 1);
     const bufs = this.buffers.get(name);
     if (bufs?.length) {

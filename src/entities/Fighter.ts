@@ -4,6 +4,7 @@ import { MOVES, type AttackButton, type MoveData, type MoveId } from '../combat/
 import { EMPTY_INPUT, type Box, type FighterInput } from '../combat/types';
 import { COMBO_DAMAGE_CAP, COMBO_KNOCKDOWN_HIT, STYLES, SWITCH, comboScale, type StyleDef, type StyleMoves } from '../combat/styles';
 import { LAUNCH, THROW } from '../combat/throwRules';
+import { ULTIMATE } from '../combat/ultimate';
 import type { FighterDef } from './fighterDefs';
 
 export type FighterState =
@@ -50,7 +51,8 @@ export type FighterEvent =
   | 'noEnergy'
   | 'dash'
   | 'evade'
-  | 'switch';
+  | 'switch'
+  | 'ultimate';
 
 /** How an incoming attack was resolved by the defender. */
 export interface HitOutcome {
@@ -118,6 +120,8 @@ export class Fighter {
   holding = false;
   /** Grabbed, and pressed throw in time to break free. */
   escaping = false;
+  /** While the fight stands still for an ultimate: gathering for it, giving or taking the strikes, and the frame showing. */
+  cinematic: { role: 'charge' | 'striker' | 'target'; shot: number } | null = null;
 
   /** Guard meter: drained by blocking, refilled by not blocking. */
   guard: number = PHYS.guardMax;
@@ -155,6 +159,7 @@ export class Fighter {
   private buffer: { button: AttackButton; low: boolean; frames: number } | null = null;
   private dashBuffer = 0;
   private throwBuffer = 0;
+  private ultimateBuffer = 0;
   private jumpBuffer = 0;
   /** The current attack launched its target: it can cancel into a jump. */
   private launchLanded = false;
@@ -200,7 +205,9 @@ export class Fighter {
     this.buffer = null;
     this.dashBuffer = 0;
     this.throwBuffer = 0;
+    this.ultimateBuffer = 0;
     this.jumpBuffer = 0;
+    this.cinematic = null;
     this.grabSafeUntil = -1;
     this.styleBuffer = null;
     this.switchCooldown = 0;
@@ -308,6 +315,8 @@ export class Fighter {
       if (this.state === 'thrown') this.escaping ||= this.stateTime < THROW.escapeFrames;
       else this.throwBuffer = this.bufferFrames;
     }
+    const ultimate = input.ultimate && !!this.def.ultimate;
+    if (ultimate) this.ultimateBuffer = this.bufferFrames;
     if (input.up && !this.held.up) this.jumpBuffer = this.bufferFrames;
     // A fresh block press opens a short parry window — unless one was opened very
     // recently, so mashing block doesn't keep a window permanently open.
@@ -317,8 +326,10 @@ export class Fighter {
     }
     this.held = input;
     // Presses are buffered for a few frames so combos don't need frame-perfect timing.
+    // On a controller the ultimate comes with its two buttons' own presses, which it replaces.
     const button = PRESS_ORDER.find((b) => input[b]);
-    if (button) this.buffer = { button, low: input.down, frames: this.bufferFrames };
+    if (ultimate) this.buffer = null;
+    else if (button) this.buffer = { button, low: input.down, frames: this.bufferFrames };
     if (this.style && input.styleNext !== input.stylePrev) this.styleBuffer = { step: input.styleNext ? 1 : -1, frames: this.bufferFrames };
     if (input.dash) this.dashBuffer = this.bufferFrames;
   }
@@ -336,6 +347,7 @@ export class Fighter {
     if (this.switchCooldown > 0 && this.state !== 'switch') this.switchCooldown--;
     if (this.dashBuffer > 0) this.dashBuffer--;
     if (this.throwBuffer > 0) this.throwBuffer--;
+    if (this.ultimateBuffer > 0) this.ultimateBuffer--;
     if (this.jumpBuffer > 0) this.jumpBuffer--;
     if (this.state === 'hitstun' || this.state === 'blockstun') this.grabSafeUntil = this.clock + THROW.stunGrace;
     if (this.guardRest > 0) this.guardRest--;
@@ -353,7 +365,7 @@ export class Fighter {
       case 'run':
         this.faceOpponent();
         if (this.switchCooldown === 0 && this.trySwitch(false)) break;
-        if (this.tryThrow()) break;
+        if (this.tryUltimate() || this.tryThrow()) break;
         if (this.tryStartAttack()) break;
         if (this.tryDash(fwd, back)) break;
         if (inp.up) {
@@ -398,7 +410,7 @@ export class Fighter {
         const holding = fwd && !back && !inp.block && !inp.down;
         const end = holding ? PHYS.runSpeed : 0;
         this.vx = (end + ((this.style?.dashSpeed ?? PHYS.dashSpeed) - end) * Math.pow(1 - u, 0.7)) * this.facing;
-        if (this.stateTime >= PHYS.dashAttackFrom && (this.tryThrow() || this.tryStartAttack())) break;
+        if (this.stateTime >= PHYS.dashAttackFrom && (this.tryUltimate() || this.tryThrow() || this.tryStartAttack())) break;
         if (u >= 1) this.setState(holding ? 'run' : 'idle');
         break;
       }
@@ -426,7 +438,7 @@ export class Fighter {
         break;
 
       case 'attack':
-        if (this.replaceWithThrow()) break;
+        if (this.replaceWithUltimate() || this.replaceWithThrow()) break;
         this.updateAttack();
         break;
 
@@ -452,7 +464,7 @@ export class Fighter {
         if (this.stateTime < (this.comboSwitch ? SWITCH.comboFrames : SWITCH.neutralFrames)) break;
         this.vx = 0;
         this.setState('idle');
-        this.tryStartAttack();
+        if (!this.tryUltimate()) this.tryStartAttack();
         break;
       }
 
@@ -462,7 +474,7 @@ export class Fighter {
 
       case 'parry':
         // Deflect pose: an attack can come out of it at once (the counter); otherwise back to guard.
-        if (this.tryStartAttack()) break;
+        if (this.tryUltimate() || this.tryStartAttack()) break;
         if (this.stateTime >= PHYS.parryFrames) this.setState(inp.block ? 'block' : 'idle');
         break;
 
@@ -565,6 +577,33 @@ export class Fighter {
     return true;
   }
 
+  private tryUltimate(): boolean {
+    const id = this.def.ultimate;
+    if (this.ultimateBuffer <= 0 || !id || !this.grounded) return false;
+    this.ultimateBuffer = 0;
+    const m = MOVES[id];
+    if (!this.spendEnergy(m.special?.energyCost ?? Infinity)) {
+      this.events.push('noEnergy');
+      return false;
+    }
+    this.dropPlans();
+    this.startMove(m);
+    this.events.push('ultimate');
+    return true;
+  }
+
+  /** The second button of a two-button ultimate arrived: undo the heavy kick or special the first one began. */
+  private replaceWithUltimate(): boolean {
+    const m = this.move;
+    if (this.ultimateBuffer <= 0 || !m || m.ultimate || this.moveFrame >= THROW.replaceFrames) return false;
+    if (m.id !== this.moves.heavyKick && m.id !== this.moves.special) return false;
+    const paid = m.special?.energyCost ?? 0;
+    this.spendEnergy(-paid);
+    if (this.tryUltimate()) return true;
+    this.spendEnergy(paid);
+    return false;
+  }
+
   private tryThrow(): boolean {
     if (this.throwBuffer <= 0 || !this.grounded) return false;
     this.throwBuffer = 0;
@@ -652,6 +691,9 @@ export class Fighter {
       // Short skid into a clear, punishable stop.
       else if (this.moveFrame === m.startup + m.active) this.vx = Math.max(-5, Math.min(5, this.vx));
     }
+
+    // Out of a heavy or a light kick that hit.
+    if (this.moveLanded && (m.id === this.moves.heavy || m.id === this.moves.kick) && this.tryUltimate()) return;
 
     // A launcher that hit can be chased into the air: toward them unless back is held.
     if (this.launchLanded && (this.held.up || this.jumpBuffer > 0)) {
@@ -849,6 +891,7 @@ export class Fighter {
     this.buffer = null;
     this.dashBuffer = 0;
     this.throwBuffer = 0;
+    this.ultimateBuffer = 0;
     this.jumpBuffer = 0;
     this.styleBuffer = null;
   }
@@ -870,6 +913,15 @@ export class Fighter {
     else this.vx *= 0.3;
   }
 
+  /** What a hit landing now would run into: a parry, a guard, or nothing. */
+  defence(): 'parry' | 'block' | null {
+    if (!this.grounded) return null;
+    const free = this.isActionable();
+    if (this.parryReady && (free || this.state === 'blockstun' || this.state === 'parry')) return 'parry';
+    if (this.state === 'block' || this.state === 'blockstun' || this.state === 'parry') return 'block';
+    return this.held.block && (free || this.state === 'throwBreak') ? 'block' : null;
+  }
+
   /**
    * Applies an incoming attack and reports whether it hit, was blocked or was parried.
    * `pushDir` overrides the knockback direction (projectiles push along their flight);
@@ -883,9 +935,8 @@ export class Fighter {
     this.hitSerial++;
     this.lastHitHigh = move.hitbox.y + move.hitbox.h / 2 < -125;
 
-    const guarding =
-      this.grounded && (this.isActionable() || this.state === 'blockstun' || this.state === 'parry');
-    if (guarding && this.parryReady) {
+    const defence = this.defence();
+    if (defence === 'parry') {
       this.parryUntil = -1; // one parry per press
       this.guard = Math.min(PHYS.guardMax, this.guard + PHYS.guardParryGain);
       this.setState('parry');
@@ -895,14 +946,7 @@ export class Fighter {
       return { kind: 'parry', counter: false };
     }
 
-    const canBlock =
-      this.grounded &&
-      (this.state === 'block' ||
-        this.state === 'blockstun' ||
-        this.state === 'parry' ||
-        (this.held.block && this.state === 'throwBreak') ||
-        (this.held.block && this.isActionable()));
-    if (canBlock) {
+    if (defence === 'block') {
       this.guard -= move.guardDamage * (this.style?.guardDrainMult ?? 1);
       this.guardRest = PHYS.guardRegenDelay;
       if (this.guard <= 0) {
@@ -930,10 +974,12 @@ export class Fighter {
     if (move.special) mult *= from.mods.specialDamageMult;
     if (counter) mult *= PHYS.counterDamage * from.mods.counterDamageMult;
     if (hitNumber === 1) from.comboDamage = 0;
-    const scaled = move.damage * comboScale(hitNumber);
+    const scale = comboScale(hitNumber);
+    const scaled = move.damage * (move.ultimate ? Math.max(ULTIMATE.minScale, scale) : scale);
     const base = Math.max(1, Math.round(scaled));
-    const counted = Math.min(base, COMBO_DAMAGE_CAP - from.comboDamage);
-    from.comboDamage += counted;
+    // The ultimate is the one move outside the combo's damage limit.
+    const counted = move.ultimate ? base : Math.min(base, COMBO_DAMAGE_CAP - from.comboDamage);
+    if (!move.ultimate) from.comboDamage += counted;
     const damage = counted > 0 ? Math.max(1, Math.round(scaled * mult * (counted / base))) : 0;
     this.hp = Math.max(0, this.hp - damage);
     this.hitFlash = 5;

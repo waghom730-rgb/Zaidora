@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH } from '../config';
 import type { FxStyle } from '../entities/fighterDefs';
+import { reducedEffects } from '../systems/effectsSetting';
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 
@@ -9,10 +10,14 @@ const PALETTE: Record<FxStyle, { core: number; edge: number; ring: number; spark
   shadow: { core: 0xf4efff, edge: 0x7b4dff, ring: 0x9fe9ff, sparks: [0xe6dcff, 0x9a6bff, 0x6fd8f5] },
 };
 
+/** How many particles to really use: half with reduced effects. */
+const few = (n: number): number => (reducedEffects() ? Math.ceil(n / 2) : n);
+
 /** Hit sparks, block flashes, dust, auras — short-lived, fire-and-forget visuals. */
 export class Effects {
   private readonly sparks: Record<FxStyle, Emitter>;
   private readonly blockSparks: Emitter;
+  private readonly gold: Emitter;
   private readonly dustPuffs: Emitter;
   private readonly flames: Emitter;
   private readonly wisps: Emitter;
@@ -36,6 +41,8 @@ export class Effects {
 
     this.sparks = { fire: spark(PALETTE.fire.sparks), shadow: spark(PALETTE.shadow.sparks) };
     this.blockSparks = spark([0xbff6ff, 0x5fd8ff, 0x3d7bff]);
+
+    this.gold = spark([0xffffff, 0xffeeb0, 0xffc94a]);
 
     this.dustPuffs = this.track(
       scene.add.particles(0, 0, 'dust', {
@@ -83,7 +90,7 @@ export class Effects {
     const p = PALETTE[style];
     this.starBurst(x, y, heavy ? 76 : 48, p.core, p.edge, heavy ? 260 : 170);
     this.ring(x, y, p.ring, heavy ? 4.2 : 2.6, heavy ? 320 : 200);
-    this.sparks[style].explode(heavy ? 24 : 12, x, y);
+    this.sparks[style].explode(few(heavy ? 24 : 12), x, y);
     if (style === 'fire') this.burst(this.flames, x, y, heavy ? 12 : 5, 18);
     else this.slash(x, y, heavy ? 120 : 80, p.edge);
   }
@@ -91,7 +98,7 @@ export class Effects {
   block(x: number, y: number): void {
     this.ring(x, y, 0x7fe8ff, 2.2, 180);
     this.starBurst(x, y, 34, 0xe8fbff, 0x4cc3ff, 140);
-    this.blockSparks.explode(10, x, y);
+    this.blockSparks.explode(few(10), x, y);
   }
 
   /** Parry: a bright golden deflection — bigger and warmer than a block. */
@@ -99,21 +106,36 @@ export class Effects {
     this.ring(x, y, 0xffe066, 5, 340);
     this.ring(x, y, 0xffffff, 3, 220);
     this.starBurst(x, y, 64, 0xffffff, 0xffc93d, 220);
-    this.blockSparks.explode(20, x, y);
+    this.blockSparks.explode(few(20), x, y);
   }
 
   /** The guard shattering: a hard red-white burst, bigger than a block. */
   guardBreak(x: number, y: number): void {
     this.ring(x, y, 0xff5a4a, 6, 420);
     this.starBurst(x, y, 72, 0xffffff, 0xff5a4a, 260);
-    this.blockSparks.explode(36, x, y);
+    this.blockSparks.explode(few(36), x, y);
   }
 
   /** A launcher landing: a flat ring at the feet and streaks going up with the body. */
   launch(x: number, y: number, feetY: number): void {
     this.ring(x, feetY - 4, 0xffffff, 6, 360, 0.3);
     this.starBurst(x, y, 60, 0xffffff, 0xffe066, 240);
-    this.dustPuffs.explode(12, x, feetY);
+    this.dustPuffs.explode(few(12), x, feetY);
+  }
+
+  /** One of the ultimate's five strikes, in white-gold; small enough not to count as a flash. */
+  ultimateStrike(x: number, y: number): void {
+    this.starBurst(x, y, 40, 0xffffff, 0xffc94a, 170);
+    this.ring(x, y, 0xffeeb0, 2.6, 200);
+    this.gold.explode(few(9), x, y);
+  }
+
+  /** The ultimate's last hit. */
+  ultimateHit(x: number, y: number, feetY: number): void {
+    this.starBurst(x, y, 110, 0xffffff, 0xffc94a, 420);
+    this.ring(x, y, 0xffeeb0, 8, 420);
+    this.gold.explode(few(46), x, y);
+    this.dustPuffs.explode(few(20), x, feetY);
   }
 
   /** A throw escaped: the two shoved apart. */
@@ -123,13 +145,13 @@ export class Effects {
   }
 
   dust(x: number, y: number, amount: number): void {
-    this.dustPuffs.explode(amount, x, y);
+    this.dustPuffs.explode(few(amount), x, y);
   }
 
   /** Power-up burst around a fighter standing at (x, feetY). */
   aura(x: number, feetY: number, style: FxStyle, amount = 28): void {
     const emitter = style === 'fire' ? this.flames : this.wisps;
-    for (let i = 0; i < amount; i++) {
+    for (let i = few(amount); i > 0; i--) {
       emitter.explode(1, x + Phaser.Math.Between(-45, 45), feetY - Phaser.Math.Between(0, 190));
     }
     this.ring(x, feetY - 95, style === 'fire' ? 0xff8a2a : 0x9a6bff, 6, 420);
@@ -141,7 +163,7 @@ export class Effects {
   }
 
   private burst(emitter: Emitter, x: number, y: number, count: number, spread: number): void {
-    for (let i = 0; i < count; i++) emitter.explode(1, x + Phaser.Math.Between(-spread, spread), y + Phaser.Math.Between(-spread, spread));
+    for (let i = few(count); i > 0; i--) emitter.explode(1, x + Phaser.Math.Between(-spread, spread), y + Phaser.Math.Between(-spread, spread));
   }
 
   private starBurst(x: number, y: number, radius: number, fill: number, edge: number, duration: number): void {

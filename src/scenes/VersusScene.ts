@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { ARENAS } from '../arena/arenas';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
+import { flash, shake } from '../effects/screen';
+import { reducedEffects } from '../systems/effectsSetting';
 import { Effects } from '../effects/Effects';
 import { LADDER } from '../../shared/progression.js';
 import { FIGHTERS, opponentOf, withOutfit, type FighterDef } from '../entities/fighterDefs';
@@ -195,8 +197,8 @@ export class VersusScene extends Phaser.Scene {
       ease: 'Back.easeOut',
       onComplete: () => {
         if (this.leaving) return;
-        this.cameras.main.shake(180, 0.008);
-        this.cameras.main.flash(120, 255, 240, 200);
+        shake(this.cameras.main, 180, 0.008);
+        flash(this.cameras.main, 120, 255, 240, 200);
         audio.play('vs');
         this.tweens.add({ targets: vs, scale: 1.06, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       },
@@ -245,6 +247,7 @@ export class VersusScene extends Phaser.Scene {
   private drawStreaks(delta: number): void {
     const g = this.streaks;
     g.clear();
+    if (reducedEffects()) return;
     for (const side of [0, 1] as const) {
       const color = this.defs[side].trailColor;
       const lane = this.lanes[side];

@@ -20,11 +20,11 @@ describe('training trials', () => {
     }
   });
 
-  it('the Style Lab lists its 13 combos, two launcher follow-ups and the throws, and each combo is completed by landing it', () => {
+  it('the Style Lab lists its 13 combos, two launcher follow-ups, the ultimate and the throws, and each combo is completed by landing it', () => {
     const me = new Fighter(LAB_FIGHTER, 500, 1);
     const op = new Fighter(FIGHTERS.yoru, 600, -1);
     const trials = trialsFor(LAB_FIGHTER);
-    expect(trials.map((t) => t.id)).toEqual([...Array.from({ length: 13 }, (_, i) => `r${i + 1}`), 'air1', 'air2', 'throw', 'escape']);
+    expect(trials.map((t) => t.id)).toEqual([...Array.from({ length: 13 }, (_, i) => `r${i + 1}`), 'air1', 'air2', 'ult', 'throw', 'escape']);
     for (const trial of trials.filter((t) => t.route)) {
       const tracker = new TrialTracker(me);
       const fresh = trial.route!.flatMap((m, i) => tracker.onHit(hit(me, op, m, { combo: i + 1 })));

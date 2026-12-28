@@ -11,7 +11,8 @@ function mix(a: number, b: number, t: number): number {
 /**
  * Energy meter under a health bar. Divided into segments — one segment pays for one
  * special — so "can I use it?" is readable at a glance. Pulses when a special is ready
- * and flashes red when a special is attempted without enough energy.
+ * and flashes red when a special is attempted without enough energy. For a fighter with an
+ * ultimate, a full bar glows gold and names it instead.
  */
 export class EnergyBar {
   private readonly g: Phaser.GameObjects.Graphics;
@@ -23,6 +24,8 @@ export class EnergyBar {
   private time = 0;
   private denied = 0;
   private wasReady = false;
+  private fullText: string | null = null;
+  private wasFull = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -53,6 +56,10 @@ export class EnergyBar {
     this.readyText = text;
   }
 
+  setFullText(text: string): void {
+    this.fullText = text;
+  }
+
   deny(): void {
     this.denied = 650;
   }
@@ -63,21 +70,26 @@ export class EnergyBar {
     this.shown += (this.value - this.shown) * Math.min(1, dt / 70);
 
     const ready = this.value >= this.cost;
-    if (ready && !this.wasReady) {
+    const full = this.fullText !== null && this.value >= this.max;
+    if ((ready && !this.wasReady) || (full && !this.wasFull)) {
       this.label.setScale(1.4);
       this.scene.tweens.add({ targets: this.label, scale: 1, duration: 220, ease: 'Back.easeOut' });
     }
     this.wasReady = ready;
+    this.wasFull = full;
 
     if (this.denied > 0) this.label.setText('NEED ENERGY').setColor('#ff5a4a');
+    else if (full) this.label.setText(this.fullText!).setColor('#ffeeb0');
     else if (ready) this.label.setText(this.readyText).setColor('#ffd23f');
     else this.label.setText(`ENERGY ${Math.floor(this.value)}`).setColor('#cfc6e0');
-    this.draw(ready);
+    this.draw(ready, full);
   }
 
-  private draw(ready: boolean): void {
+  private draw(ready: boolean, full: boolean): void {
     const { g, x, y, w, h } = this;
+    const beat = (Math.sin(this.time / 160) + 1) / 2;
     g.clear();
+    if (full) for (const [grow, a] of [[9, 0.14], [6, 0.24]] as const) g.fillStyle(0xffc94a, a + beat * 0.16).fillRoundedRect(x - grow, y - grow, w + grow * 2, h + grow * 2, grow);
     g.fillStyle(0x0c0a12, 0.9);
     g.fillRect(x - 3, y - 3, w + 6, h + 6);
     g.fillStyle(0x231c30, 1);
@@ -86,7 +98,9 @@ export class EnergyBar {
     const fillW = (w * Phaser.Math.Clamp(this.shown, 0, this.max)) / this.max;
     const fx = this.side === 'left' ? x : x + w - fillW;
     // Dimmer while charging; pulses toward white-gold once a special is ready.
-    const color = ready
+    const color = full
+      ? mix(0xffc94a, 0xfff6d8, beat * 0.7)
+      : ready
       ? mix(this.color, 0xfff1c4, ((Math.sin(this.time / 110) + 1) / 2) * 0.45)
       : mix(this.color, 0x231c30, 0.3);
     g.fillStyle(color, 1);

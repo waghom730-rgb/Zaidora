@@ -46,7 +46,7 @@ export async function run(browser, url) {
   await tap(page, 'Enter', 200);
   await waitForFight(page);
   let st = await state(page);
-  t.check('It starts in Karate, in practice with 13 combos and 4 more trials listed', st.style === 'karate' && (await fight(page, 'return s.training.tracker.trials.length;')) === 17, st.style);
+  t.check('It starts in Karate, in practice with 13 combos and 5 more trials listed', st.style === 'karate' && (await fight(page, 'return s.training.tracker.trials.length;')) === 18, st.style);
   await fight(
     page,
     `s.__log = []; const onHit = s.onHit.bind(s); s.onHit = (h) => { s.__log.push([h.move.id, h.combo, h.damage]); onHit(h); };`,
