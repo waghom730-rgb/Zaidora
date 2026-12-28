@@ -87,8 +87,16 @@ export function paintUpperArm(c: C, def: FighterDef): void {
       break;
     case 'kai':
       bareUpperArm(c, def, m);
-      // Edge of the sleeveless jacket, piped in gold.
-      form(c, curve(-11, 0.5, -12, -12.5, 0, -12.8, 11, -12.6, 10, -1.6, 4, -6, -1, -4.4, -7, -3, -11, 0.5), L.gi, L.giShade, 4, () => line(c, [-11, -0.6, -4, -5.4, 10, -3.2], L.trim, 1.7));
+      // Buckled strap round the arm.
+      form(c, curve(-9.4, 17, 0, 19.6, 9.6, 16.4, 9, 23.4, 0, 26.6, -8.8, 23.8, -9.4, 17), L.gi, L.giShade, 3.4, () => {
+        line(c, [-10, 18.6, 0, 21.2, 10, 18], L.trim, 0.9);
+        line(c, [-10, 22.4, 0, 25, 10, 21.8], L.trim, 0.9);
+      });
+      // Armhole of the vest, piped in gold.
+      form(c, curve(-11.4, 1, -12.4, -12.6, 0, -13.4, 12, -12.6, 11, -1, 5, -5.6, -1, -4, -7, -2.4, -11.4, 1), L.gi, L.giShade, 4, () => {
+        line(c, [-12, 0, -4, -5, 11.6, -2.8], L.trim, 2);
+        crease(c, -4, -12, -2, -9, -4, -6, 1, L.giShade);
+      });
       break;
     case 'mira':
       // Fitted sleeve under a small copper shoulder plate.
@@ -142,9 +150,12 @@ export function paintForearm(c: C, def: FighterDef): void {
     case 'kai':
       bare();
       fist(c, L.skin, L.skinShade, m);
-      // Wide gold wrist wraps with a dark strap: his signature.
-      wraps(c, L.hands, L.handsShade, 11, 29, 7.2);
-      form(c, roundRect(-7.4, 18, 14.8, 4.4, 1.4), '#2b2a33', '#16151c', 3.4);
+      // Off-white hand wraps up to the knuckles, under a dark laced guard.
+      wraps(c, L.hands, L.handsShade, 21, 36, 7.4);
+      form(c, curve(-7.8, 3, 0, 0.6, 8.2, 2.2, 7.8, 14, 6.4, 23, 0, 25.4, -6.4, 23.2, -8, 14, -7.8, 3), L.gi, L.giShade, 3.8, () => {
+        for (const y of [6.4, 11, 15.6, 20]) crease(c, -9, y + 1.4, 0, y + 3.4, 9, y - 0.6, 0.6, '#5d5a69');
+        line(c, [-8, 4, 0, 1.8, 8.4, 3.4], L.accent, 1.6);
+      });
       break;
     case 'masterKarate':
       bare();
@@ -202,7 +213,7 @@ export function paintForearm(c: C, def: FighterDef): void {
 // ------------------------------------------------------------------ legs
 
 /** Loose trousers narrow very little toward the knee; fitted ones follow the leg. */
-const LOOSE: Record<CharacterId, number> = { kaen: 1, yoru: 0.7, kai: 0.85, mira: 0.35, ren: 0.75, masterKarate: 1.15, stranger: 0.6 };
+const LOOSE: Record<CharacterId, number> = { kaen: 1, yoru: 0.7, kai: 1.2, mira: 0.35, ren: 0.75, masterKarate: 1.15, stranger: 0.6 };
 
 export function paintThigh(c: C, def: FighterDef): void {
   const L = def.look;
@@ -215,7 +226,14 @@ export function paintThigh(c: C, def: FighterDef): void {
     crease(c, -8, 42, 0, 35, 9, 40, 1.4 * w + 0.4, fold);
     crease(c, -7, 34, -1, 29, 4, 31, 1 * w + 0.2, fold);
     if (def.id === 'yoru' || def.id === 'mira') line(c, [-1, 3, -3, 24, -1, 47], def.id === 'mira' ? L.trim : L.giShade, 1.2);
-    if (def.id === 'kai') line(c, [-4.5, 0, -6, 24, -4, 48], L.trim, 1.5);
+    if (def.id === 'kai') {
+      // Gold flames climbing the outside of the leg.
+      for (const [x0, y0, cx, cy, x1, y1, w] of [
+        [-3, 47, 9, 38, 0, 26, 1.7], [0, 26, -5, 19, 2, 11, 1.2], [2, 40, 9, 33, 6.4, 24, 1.2], [6.4, 24, 5, 18, 9, 13, 0.8],
+        [-5, 40, -9, 32, -4.6, 25, 1.1], [1, 33, 4, 31, 3.4, 26, 0.7],
+      ])
+        crease(c, x0, y0, cx, cy, x1, y1, w, L.trim);
+    }
   });
   if (def.id === 'ren') {
     // Pouch strapped to the thigh.
@@ -284,14 +302,23 @@ export function paintShin(c: C, def: FighterDef): void {
       trouser(c, def, 25, 11.4);
       break;
     case 'kai':
-      form(c, bareShin(1.05), L.skin, L.skinShade, 3);
-      foot(c, L.skin, L.skinShade);
-      trouser(c, def, 33, 8.6);
-      // Trousers bound tight at the ankle.
-      form(c, curve(-7.6, 32, 0, 35, 7.8, 31.6, 7.6, 38, 5.8, 43.4, 0, 45.6, -5.8, 43.4, -7.4, 38, -7.6, 32), '#3a3843', '#1f1d26', 3.4, () => {
-        line(c, [-8, 36, 0, 39, 8, 35.4], L.trim, 1.4);
-        line(c, [-7, 40, 0, 42.8, 7, 39.6], L.trim, 1.1);
+      foot(c, '#33303a', '#17151c', true);
+      // Tall boots laced in red.
+      form(c, curve(-7.4, 22, 0, 24, 7.6, 21.4, 6.8, 32, 5.8, 42, 5.6, 45, 0, 46.6, -5.8, 45, -6, 40, -7, 31, -7.4, 22), '#3a3742', '#1a1820', 3.4, () => {
+        for (const y of [31, 35.6, 40.2]) {
+          line(c, [-0.4, y, 6.6, y - 3], L.belt, 1.4);
+          line(c, [-0.4, y - 3.4, 6.6, y + 0.4], L.belt, 1.4);
+        }
+        line(c, [-7.4, 43.2, 0, 45, 6.6, 42.6], L.belt, 1.3);
       });
+      // Baggy trousers, gathered just under the calf.
+      form(c, curve(-9.8, -1, -9, -12, 0, -12.8, 9, -12, 9.8, -1, 13, 9, 12, 19, 8.4, 25.6, 0, 28.6, -8.4, 26, -13, 19, -13, 8, -9.8, -1), L.pants, L.pantsShade, 5, () => {
+        crease(c, -7, 2, 0, 6.4, 8, 1, 1.3, L.pantsShade);
+        for (const [x, bend] of [[-6, -9], [-1, 0], [4, 7]]) crease(c, x, 27, bend, 19, bend * 0.7, 10, 1.3, L.pantsShade);
+        crease(c, -4, 24, 5, 16, 1, 5, 1.4, L.trim);
+        crease(c, 1, 19, 8, 14, 7, 7, 0.9, L.trim);
+      });
+      form(c, curve(-7.8, 23.6, 0, 26.6, 8, 23, 7.6, 27.8, 0, 31, -7.4, 28.4, -7.8, 23.6), L.accent, L.accentShade, 2.6);
       break;
     case 'masterKarate':
       form(c, bareShin(), L.skin, L.skinShade, 3);
@@ -485,37 +512,94 @@ function paintYoruTorso(c: C, def: FighterDef): void {
   });
 }
 
+/** The village crest: three paths turning inside one ring. */
+function crest(c: C, x: number, y: number, r: number, color: string): void {
+  c.save();
+  c.translate(x, y);
+  // Seen at an angle on his back.
+  c.scale(0.72, 1);
+  c.strokeStyle = color;
+  c.lineWidth = r * 0.17;
+  c.beginPath();
+  c.arc(0, 0, r, 0, Math.PI * 2);
+  c.stroke();
+  for (let i = 0; i < 3; i++) {
+    c.rotate((Math.PI * 2) / 3);
+    c.beginPath();
+    c.arc(0, -r * 0.42, r * 0.34, -Math.PI * 0.5, Math.PI * 1.1);
+    c.stroke();
+  }
+  c.restore();
+}
+
 function paintKaiTorso(c: C, def: FighterDef): void {
   const L = def.look;
-  for (const s of [curve(-15.6, 1, -19, 9, -19.6, 17.4, -10, 20.4, -2, 17.6, -2.6, 8, -0.6, 1), curve(0.6, 1, 2, 9, 2.4, 17.8, 12, 20.4, 21, 17.4, 19.6, 8, 15.6, 1)]) {
-    form(c, s, L.gi, L.giShade, 5.4, () => {
-      line(c, [-21, 15, -10, 18, -1, 15.2], L.trim, 1.7);
-      line(c, [1, 15.4, 11, 18, 22, 15], L.trim, 1.7);
+  // Skirt of the red wrap top, and the vest's dark tails with gold corners over it.
+  for (const s of [curve(-15.6, 1, -21, 14, -23, 30, -14, 26, -9, 34, -3, 20, -2.4, 9, -0.6, 1), curve(0.6, 1, 2.4, 11, 4, 24, 11, 34, 16, 25, 23, 27, 21, 12, 15.6, 1)])
+    form(c, s, L.accent, L.accentShade, 5.4, () => {
+      crease(c, -10, 4, -12, 15, -14, 27, 1.4, L.accentShade);
+      crease(c, 9, 4, 11, 15, 12, 29, 1.4, L.accentShade);
     });
-  }
+  for (const s of [curve(-15.8, 1, -21.6, 9, -23, 18, -15, 23, -9.6, 14, -8, 1), curve(9, 1, 11, 13, 17, 21, 22.6, 16, 20, 8, 15.8, 1)])
+    form(c, s, L.gi, L.giShade, 4.6, () => {
+      line(c, [-24, 17, -15.2, 21, -10.6, 13, -8.8, 2], L.trim, 1.5);
+      line(c, [10, 2, 12, 12.4, 17, 19, 24, 14.4], L.trim, 1.5);
+    });
+  // Back half of the high collar, behind the neck.
+  form(c, curve(-14, -55, -17.6, -66, -15.4, -75, -8, -72, 0, -67, 1, -58, -14, -55), L.gi, L.giShade, 4, () => {
+    line(c, [-16.6, -68, -15, -74, -8, -71, 1, -66], L.trim, 1.9);
+  });
   // Broad shoulders, chest out.
   form(c, trunk(1.16, 1.02), L.gi, L.giShade, 8.6, () => {
-    // Dark training vest under the open jacket.
-    const vest = curve(-4, -64, 0, -34, 5, -4, 13, -3, 13.6, -8, 18, -38, 14, -64);
-    solid(c, vest, '#34333f');
-    inside(c, vest, () => {
-      solid(c, curve(-4, -66, 4, -46, 14, -66), L.skin);
-      line(c, [-2.4, -64, 5, -47, 14, -64], inkOf(L.skinShade), 1.2);
-      crease(c, 0, -38, 7, -33.6, 17, -38, 1.2, '#1d1c26');
-      crease(c, 7.4, -36, 8.6, -22, 7.4, -6, 0.9, '#1d1c26');
-      for (const y of [-27.5, -20]) crease(c, 2.6, y, 8, y + 1.8, 13.4, y - 0.4, 0.7, '#1d1c26');
+    const inner = curve(-3, -64, -2, -40, 2.4, -4, 13, -3, 14, -10, 19.4, -38, 15, -64);
+    solid(c, inner, L.accentShade);
+    inside(c, inner, () => {
+      c.save();
+      c.translate(3, 0);
+      solid(c, inner, L.accent);
+      c.restore();
+      // Open neck of the wrap top, and the crossing fold.
+      const chest = curve(-1.6, -66, 3, -50, 8.6, -34, 13, -48, 15, -66);
+      solid(c, chest, L.skin);
+      inside(c, chest, () => {
+        crease(c, 7.6, -58, 8.8, -48, 8.4, -38, 0.8, L.skinShade);
+        crease(c, 0, -53, 4, -50, 8, -52, 0.8, L.skinShade);
+        solid(c, curve(-3, -66, 1, -52, 8, -34, 4.6, -48, 3, -66), mix(L.skin, L.skinShade, 0.7));
+      });
+      line(c, [-1.6, -66, 3, -50, 9.4, -32, 13.6, -14], inkOf(L.accentShade), 3.8);
+      line(c, [-1.6, -66, 3, -50, 9.4, -32, 13.6, -14], lighter(L.accent, 0.18), 2.4);
+      line(c, [15, -66, 13, -48, 8.8, -34], lighter(L.accent, 0.18), 2.4);
+      crease(c, 1.6, -22, 7, -18, 13, -21, 1.1, L.accentShade);
+      crease(c, 1.8, -13, 7, -10, 13, -13, 1.1, L.accentShade);
     });
-    for (const edge of [[-4.4, -64, 0, -34, 4.4, -3], [14.4, -64, 19, -38, 13.8, -3]]) {
-      line(c, edge, inkOf(L.giShade), 4.6);
-      line(c, edge, L.trim, 2.7);
+    for (const edge of [[-3.6, -64, -2.2, -40, 2.4, -3], [15.4, -64, 20, -38, 14.4, -3]]) {
+      line(c, edge, inkOf(L.giShade), 4.4);
+      line(c, edge, L.trim, 2.6);
     }
-    crease(c, -16, -36, -9, -28, -2, -29, 1.4, L.giShade);
-    crease(c, -13, -13, -6, -18, 1, -15, 1.5, L.giShade);
+    crease(c, -15, -33, -9, -24, -4, -25, 1.3, L.giShade);
+    crease(c, -13, -13, -7, -18, -1, -15, 1.4, L.giShade);
+    crest(c, -11.4, -42, 6.6, L.trim);
   });
-  // Short stand-up collar.
-  form(c, curve(-10.6, -56.6, -11, -64, -7, -66.6, -4, -63, -2.4, -57.6, -6, -55, -10.6, -56.6), L.gi, L.giShade, 2.4, () => line(c, [-7, -66, -4, -63, -2.6, -57], L.trim, 1.3));
-  belt(c, L.belt, L.beltShade, 4.8, 1.03);
-  knot(c, 12, L.belt, L.beltShade);
+  // Pendant of the First Pulse on its cord.
+  line(c, [0, -58, 6, -44, 9.4, -40], inkOf(L.accentShade), 1.5);
+  line(c, [15, -57, 12.4, -46, 9.4, -40], inkOf(L.accentShade), 1.5);
+  form(c, ellipse(9.4, -37.4, 3.3, 3.5), L.trim, darker(L.trim, 0.42), 1.4, undefined, 0.8);
+  // Front leaf of the collar, folded open.
+  form(c, curve(-6, -57, -8.6, -66, -4.4, -72.4, 0.4, -65, 1.8, -54, -2, -51, -6, -57), L.gi, L.giShade, 2.8, () => line(c, [-7.6, -66, -4.2, -71.4, -0.4, -64.4, 1, -53.4], L.trim, 1.9));
+  form(c, curve(13.4, -54, 13.6, -63, 18.6, -70, 21.4, -61, 18.4, -51.4, 13.4, -54), L.gi, L.giShade, 2.6, () => line(c, [14.4, -62.4, 18.4, -68.6, 20.6, -61, 17.6, -52], L.trim, 1.8));
+  // Dark under-belt, then the wide red sash with its knot.
+  belt(c, L.gi, L.giShade, 8.4, 1);
+  belt(c, L.belt, L.beltShade, 6, 1.04);
+  crease(c, -16, 2.4, 0, -0.4, 15, 2.6, 0.9, L.beltShade);
+  crease(c, -15, -2.6, 0, -4.4, 15, -2.4, 0.7, L.beltShade);
+  form(c, curve(5, -5, 11, -9.4, 17.6, -5.6, 18.6, 1.6, 14, 6.4, 7, 6, 4, 1, 5, -5), L.belt, L.beltShade, 3, () => {
+    crease(c, 6, 3, 11, -1, 17, -5, 1, L.beltShade);
+    crease(c, 7, -5, 11.6, -1, 16, 4, 0.8, L.beltShade);
+  });
+  solid(c, ellipse(11.4, -1, 2.4, 2.5), L.trim);
+  // Beads hanging from the knot.
+  line(c, [7, 5, 6.2, 14, 6.8, 23], '#2a1716', 1);
+  for (const [y, r, color] of [[8.6, 1.7, '#d8602a'], [12.4, 1.8, '#5fa9b8'], [16.2, 1.7, '#f0e6d0'], [20.2, 2, '#d4af37']] as const) solid(c, ellipse(6.4, y, r, r), color);
 }
 
 function paintMiraTorso(c: C, def: FighterDef): void {

@@ -21,7 +21,7 @@ export interface FighterLook {
   /** Hair gradient: roots, mid, tips. */
   hair: [string, string, string];
   iris: string;
-  /** Headband (Kaen), scarf (Yoru) or shirt (Ren). */
+  /** Headband (Kaen), scarf (Yoru), wrap top (Kai) or shirt (Ren). */
   accent: string;
   accentShade: string;
   /** Hand and ankle wraps, gloves or arm guards. */
@@ -29,7 +29,7 @@ export interface FighterLook {
   handsShade: string;
   /** Face mask (Yoru only). */
   mask?: string;
-  /** One lock of another colour (Kai only). */
+  /** Locks of another colour (Kai only). */
   streak?: string;
 }
 
@@ -158,24 +158,25 @@ export const KAI: FighterDef = {
   uiColor: '#ffd98a',
   styles: ['karate', 'capoeira', 'kalaripayattu'],
   trailColor: 0xffd060,
-  ghostColor: 0xe0a030,
+  ghostColor: 0xd23a30,
   look: {
-    skin: '#dba274',
-    skinShade: '#a56a46',
-    gi: '#efe2c6',
-    giShade: '#b39d7c',
-    pants: '#4b4a57',
-    pantsShade: '#2b2a35',
-    trim: '#e0a63a',
-    belt: '#2b2a33',
-    beltShade: '#121118',
-    hair: ['#17131c', '#2d2733', '#5a4c58'],
-    iris: '#b8762c',
-    accent: '#efe2c6',
-    accentShade: '#b39d7c',
-    hands: '#e8b548',
-    handsShade: '#a06f1e',
-    streak: '#f3dfae',
+    // The owner's character sheet. Blacks are lifted a little so folds and edges read on dark arenas.
+    skin: '#e3ae85',
+    skinShade: '#a86d4b',
+    gi: '#2c2a33',
+    giShade: '#131218',
+    pants: '#4a4a56',
+    pantsShade: '#282832',
+    trim: '#d4af37',
+    belt: '#c41f20',
+    beltShade: '#6f0f14',
+    hair: ['#0b0a0e', '#211d27', '#4d4655'],
+    iris: '#8a5a30',
+    accent: '#b91c1c',
+    accentShade: '#650d12',
+    hands: '#e5e7eb',
+    handsShade: '#9b9dab',
+    streak: '#d2232b',
   },
 };
 

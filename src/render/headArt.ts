@@ -34,7 +34,7 @@ interface EyeStyle {
 const EYES: Record<CharacterId, EyeStyle> = {
   kaen: { open: 5.6, tilt: 1.3, brow: 2.3, browTilt: 3 },
   yoru: { open: 4.2, tilt: 1.7, brow: 1.4, browTilt: 1.6 },
-  kai: { open: 5, tilt: 0.9, brow: 2.4, browTilt: 1.9 },
+  kai: { open: 4.2, tilt: 1.6, brow: 2.3, browTilt: 2.8 },
   mira: { open: 5.8, tilt: 1.6, brow: 1.3, browTilt: 1, lashes: true },
   ren: { open: 6.4, tilt: 0.6, brow: 1.6, browTilt: 0.4 },
   masterKarate: { open: 3.7, tilt: 0.3, brow: 2.3, browTilt: 1.2 },
@@ -156,6 +156,18 @@ const strands = (c: C, color: string, thick: number, ...list: number[][]): void 
   for (const [a, b, d, e, f, g] of list) crease(c, a, b, d, e, f, g, thick, color);
 };
 
+/** A closed outline of sharp points joined by slightly bowed edges: x, y of every point. */
+const jagged =
+  (...p: number[]): PathFn =>
+  (k) => {
+    k.moveTo(p[0], p[1]);
+    for (let i = 0; i < p.length; i += 2) {
+      const [x0, y0, x1, y1] = [p[i], p[i + 1], p[(i + 2) % p.length], p[(i + 3) % p.length]];
+      k.quadraticCurveTo((x0 + x1) / 2 + (y1 - y0) * 0.12, (y0 + y1) / 2 - (x1 - x0) * 0.12, x1, y1);
+    }
+    k.closePath();
+  };
+
 /** Skull cover from the hairline over the crown to the nape, leaving the ear and face clear. */
 const cap: PathFn = curve(15.2, -37, 16.4, -47, 6, -50.6, -8, -53, -14.6, -42, -19.4, -31, -13, -18, -11, -15, -8.6, -14.6, -8.4, -20, -8.6, -24, -7.4, -30.6, -3.4, -33.6, 5, -39, 15.2, -37);
 
@@ -175,8 +187,12 @@ function backHair(c: C, def: FighterDef): void {
       );
       break;
     case 'kai':
-      // Cropped at the neck.
-      hair(c, def, curve(8, -44, -8, -55, -15, -44, -21, -38, -18.6, -32, -20.6, -28, -16.4, -24.4, -17, -19, -12.6, -17, -11, -13.4, -7, -15, -2, -28, 8, -44), -52, -14);
+      // Thick and untidy, sticking out behind.
+      hair(c, def, jagged(10, -46, -5, -57, -19, -61, -15, -53, -29, -52, -21, -46, -33, -40, -22, -38, -30, -28, -20, -30, -25, -18, -16, -23, -17, -11, -8, -16, -3, -28), -62, -12, () => {
+        strands(c, def.look.hair[2], 0.9, [-6, -48, -14, -53, -26, -51], [-8, -41, -18, -43, -29, -40], [-8, -32, -17, -34, -27, -29]);
+        solid(c, jagged(-31, -39.6, -20, -45, -11, -46, -20, -40), def.look.streak ?? dark);
+        solid(c, jagged(-24, -19, -18, -29, -11, -33, -16, -25), def.look.streak ?? dark);
+      });
       break;
     case 'masterKarate':
       // Short, with a small topknot.
@@ -222,10 +238,11 @@ function frontHair(c: C, def: FighterDef): void {
       break;
     case 'kai':
       paintCap();
-      // Short, brushed up off the forehead, with one light streak.
-      hair(c, def, curve(-10, -45, -9, -52, -13, -56, -4, -56, -1, -53, 0, -58, -2, -62, 6, -60, 9, -54.6, 12, -57, 12, -61, 18.6, -54, 17.6, -46, 20.6, -44, 21.6, -46, 21, -39, 16.4, -35.6, 13, -39, 10, -37, 8.8, -34.4, 6, -33.8, 5.4, -37.4, 2, -37.6, 0, -34.4, -4.6, -33, -5, -39, -10, -45), -58, -34, () => {
-        strands(c, dark, 1.1, [-4, -40, -3, -48, -8, -54], [3, -39, 5, -50, 1, -59], [11, -39, 14, -48, 14, -57]);
-        solid(c, curve(6.4, -34, 5.4, -46, 7.6, -57, 13, -52, 11, -44, 9.4, -39, 10, -35.6, 8, -36, 6.4, -34), def.look.streak ?? light);
+      // Heavy fringe breaking over the brow in points, with red locks running down to the tips.
+      hair(c, def, jagged(-9.6, -25, -11.4, -40, -21, -49, -13, -51, -16, -61, -7, -56.6, -4, -67, 2.6, -58.6, 9, -66, 10.6, -57, 20, -60, 16.6, -52, 25.4, -49, 19.4, -44.6, 24, -36, 18.6, -38.4, 18.8, -26, 15, -35.6, 11, -24.6, 8.8, -35, 3.4, -28, 1.6, -36.6, -4, -26.6, -5.4, -36), -66, -28, () => {
+        strands(c, light, 0.8, [-7, -40, -9, -50, -14, -58], [0, -42, 1, -54, -3, -63], [13, -43, 15, -51, 18, -58], [6, -40, 7, -50, 8, -62]);
+        for (const lock of [jagged(11, -24.6, 8, -37, 5, -54, 13, -42), jagged(-4, -26.6, -5.6, -39, -4, -53, 0.6, -40), jagged(24, -36, 16, -42, 11, -53, 20, -45), jagged(-9.6, -25, -11, -39, -13, -47, -8, -38)])
+          solid(c, lock, def.look.streak ?? light);
       });
       break;
     case 'masterKarate':
@@ -343,7 +360,9 @@ export function paintHead(c: C, def: FighterDef, e: Expression): void {
     // Drop earring.
     form(c, curve(-6.8, -17.4, -9, -12.6, -6.8, -11.4, -4.6, -12.6, -6.8, -17.4), L.trim, darker(L.trim, 0.4), 0.8, undefined, 0.5);
   } else if (def.id === 'kai') {
-    // Old scar through the near brow.
-    line(c, [2.4, -33, 3.8, -28.6], lighter(L.skin, 0.25), 1.2);
+    // An old cut slanting across the cheek, and a short one over it.
+    const mark = mix(L.skinShade, '#8c2a20', 0.6);
+    crease(c, -1.4, -21.4, 3.4, -19.8, 8.4, -15.4, 0.75, mark);
+    crease(c, 5, -21, 4.6, -19, 3, -16.8, 0.45, mark);
   }
 }

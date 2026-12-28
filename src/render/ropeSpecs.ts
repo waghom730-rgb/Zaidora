@@ -34,7 +34,17 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
     { space: 'torso', anchor: { x: 12.5, y: 3 }, front: true, w0: w, w1: w * 0.85, color, opts: beltTail(long, 0.15, 0) },
     { space: 'torso', anchor: { x: 11, y: 3 }, front: true, w0: w, w1: w * 0.85, color, opts: beltTail(short, -0.1, 19) },
   ];
-  if (def.id === 'kai') return belts(css(L.belt), 5, 24, 18);
+  if (def.id === 'kai') {
+    // Long, loose ends of his sash: the brightest thing on him, so they lead every movement.
+    const end = (length: number, x: number, phase: number): RopeOptions => ({
+      segments: 6, length, gravity: 0.34, damping: 0.9, stiffness: 0.06, rest: { x, y: 1 }, flutter: 0.6, phase,
+    });
+    return [
+      { space: 'torso', anchor: { x: -12, y: 1 }, front: false, w0: 11, w1: 8, color: css(L.beltShade), opts: end(58, -0.55, 23) },
+      { space: 'torso', anchor: { x: 11, y: 4 }, front: true, w0: 8, w1: 7, color: css(L.belt), opts: end(50, 0.05, 0) },
+      { space: 'torso', anchor: { x: 13, y: 4 }, front: true, w0: 7, w1: 6, color: css(L.belt), opts: end(36, 0.3, 41) },
+    ];
+  }
   if (def.id === 'masterKarate') return belts(css(L.belt), 5, 27, 22);
   if (def.id === 'stranger') {
     // Three torn strips of his mantle.
