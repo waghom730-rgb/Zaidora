@@ -77,7 +77,10 @@ export class AccountScene extends Phaser.Scene {
     // Keep typing inside the form: the game's key handlers listen on the window.
     form.addEventListener('keydown', (e) => e.stopPropagation());
     msg.textContent = this.message;
-    setTimeout(() => user.focus(), 50);
+    // Not if they are already typing: on a slow computer this can run late and would move the cursor mid-password.
+    setTimeout(() => {
+      if (!form.contains(document.activeElement)) user.focus();
+    }, 50);
 
     const setBusy = (b: boolean) => {
       this.busy = b;

@@ -10,7 +10,7 @@ const scene = (page, key) => page.evaluate((k) => window.game.scene.isActive(k),
 async function forceMatch(page, outcome) {
   await page.evaluate((o) => {
     const s = window.game.scene.getScene('FightScene');
-    s.ai.getInput = () => ({ left: false, right: false, up: false, block: false, punch: false, kick: false, heavy: false, special: false, dash: false });
+    s.ai.getInput = () => ({ left: false, right: false, up: false, down: false, block: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, dash: false });
     s.wins = o === 'win' ? [1, 0] : [0, 1];
     (o === 'win' ? s.p2 : s.p1).hp = 0;
     s.endRound('ko');
@@ -99,6 +99,20 @@ export async function run(browser, url, server) {
 
   page = await openGame(browser, url, t, { guest: false });
   t.check('Without a login the account screen appears', await scene(page, 'AccountScene'));
+  await page.waitForFunction(() => document.querySelector('#acct-srv')?.textContent?.includes('online'), null, { timeout: 15000 });
+  // Someone already typing a password when the form's own focus runs late (slow computer) keeps the cursor.
+  const kept = await page.evaluate(async () => {
+    const real = window.setTimeout;
+    const late = [];
+    window.setTimeout = (fn, ms) => (ms === 50 ? late.push(fn) : real(fn, ms));
+    window.game.scene.getScene('AccountScene').scene.restart();
+    while (!late.length) await new Promise((r) => real(r, 20));
+    window.setTimeout = real;
+    document.querySelector('#acct-pass').focus();
+    late.forEach((fn) => fn());
+    return document.activeElement?.id;
+  });
+  t.check('The sign-in form never moves the cursor while you type', kept === 'acct-pass', String(kept));
   await page.waitForFunction(() => document.querySelector('#acct-srv')?.textContent?.includes('online'), null, { timeout: 15000 });
   await page.fill('#acct-user', user);
   await page.fill('#acct-pass', 'pass1234');
