@@ -126,8 +126,8 @@ export const kitOwner = (id: string): HeroId | undefined => OWNERS.get(id);
 /** The colours of each hero's energy: the light, its pale core and its dark edge. */
 export const HERO_LIGHT: Record<HeroId, { main: number; pale: number; deep: number; css: string }> = {
   kai: { main: 0xff4a32, pale: 0xffd98a, deep: 0x9c1420, css: '#ff8a6a' },
-  mira: { main: 0xf08ad8, pale: 0xffe3f6, deep: 0x7a3cc8, css: '#f7b0e4' },
-  ren: { main: 0x2fd3c6, pale: 0xd2fff6, deep: 0x147a8c, css: '#7df0e2' },
+  mira: { main: 0x9a55ee, pale: 0xfff0d2, deep: 0x5420a8, css: '#cfa6ff' },
+  ren: { main: 0x2fd3c6, pale: 0xdcf4f6, deep: 0x147a8c, css: '#7df0e2' },
 };
 
 /** The last strike of a move with several: made once, so that a fight allocates nothing. */

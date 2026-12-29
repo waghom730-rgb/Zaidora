@@ -27,6 +27,8 @@ export interface HitEvent {
   damage: number;
   /** True when a projectile (not a body attack) landed this hit. */
   projectile: boolean;
+  /** Which way the blow was going: 1 right, -1 left. (A parried shot has already turned round.) */
+  dir: number;
   x: number;
   y: number;
 }
@@ -253,6 +255,7 @@ export class CombatManager {
       launched: !!outcome.launched,
       damage: hpBefore - def.hp,
       projectile: !!projectile,
+      dir: projectile ? Math.sign(projectile.vx) || att.facing : att.facing,
       x: at.x,
       y: at.y,
     };

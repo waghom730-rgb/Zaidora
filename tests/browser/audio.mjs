@@ -453,7 +453,7 @@ export async function moveSounds(browser, url) {
         counts.hits++;
         const [, move, blocked, parried, counter, projectile, heavy, defender] = e;
         if (parried) need.push('parry');
-        else if (blocked) need.push('block');
+        else if (blocked) need.push(projectile ? 'shotBlock' : 'block');
         else {
           const limb = projectile ? 'fireball' : (MOVE_SOUND[move]?.[1] ?? `a known move, not ${move}`);
           need.push(limb === 'fireball' ? 'fireballImpact' : `${limb}${heavy ? 'Heavy' : 'Light'}`);

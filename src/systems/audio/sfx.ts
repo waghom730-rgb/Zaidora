@@ -61,6 +61,11 @@ export type Sfx =
   | 'healTick'
   | 'shrug'
   | 'clash'
+  | 'waveImpact'
+  | 'moonImpact'
+  | 'windImpact'
+  | 'shotBlock'
+  | 'shotFade'
   | 'deflect'
   | 'ultNorth'
   | 'tpCharge'
@@ -623,6 +628,32 @@ export const SFX: Record<Sfx, SfxSpec> = {
     tone(c, o, t, { f0: 260, f1: 60, dur: 0.35, vol: 0.8 });
     bell(c, o, t, 988, [1, 1.5, 2.76], 0.45, 0.3);
   }, { max: 1, gapMs: 120 }),
+  // Where each hero's shot lands: a deep blast, a struck bell opening, a turning gust.
+  waveImpact: spec('game', 1.1, 0.98, (c, o, t) => {
+    noise(c, o, t, { filter: 'highpass', f0: 2200, dur: 0.07, vol: 0.6 });
+    tone(c, o, t, { f0: 130, f1: 26, dur: 0.75, vol: 1 });
+    noise(c, o, t, { filter: 'lowpass', f0: 4200, f1: 110, dur: 0.9, vol: 1, attack: 0.005 });
+    noise(c, o, t + 0.09, { filter: 'lowpass', f0: 1500, f1: 90, dur: 0.75, vol: 0.6, attack: 0.02, offset: 0.6 });
+    for (let i = 0; i < 4; i++) noise(c, o, t + 0.2 + i * 0.11, { filter: 'bandpass', f0: 2600 - i * 350, q: 3, dur: 0.05, vol: 0.2, offset: i * 0.2 });
+  }, { max: 1 }),
+  moonImpact: spec('game', 0.7, 0.8, (c, o, t) => {
+    tone(c, o, t, { f0: 190, f1: 60, dur: 0.22, vol: 0.8 });
+    [1175, 1480, 1760].forEach((f, i) => bell(c, o, t + i * 0.035, f, [1, 2.01], 0.45, 0.24));
+    noise(c, o, t, { filter: 'bandpass', f0: 3400, f1: 900, q: 1, dur: 0.25, vol: 0.55 });
+  }, { max: 2 }),
+  windImpact: spec('game', 0.6, 0.78, (c, o, t) => {
+    tone(c, o, t, { f0: 170, f1: 55, dur: 0.18, vol: 0.75 });
+    for (let i = 0; i < 4; i++) noise(c, o, t + i * 0.06, { filter: 'bandpass', f0: 4200 - i * 700, f1: 900, q: 1.6, dur: 0.14, vol: 0.75 - i * 0.14, attack: 0.01, offset: i * 0.17 });
+  }, { max: 2 }),
+  // Held off by a guard, and gone without touching anyone.
+  shotBlock: spec('game', 0.5, 0.75, (c, o, t) => {
+    tone(c, o, t, { f0: 210, f1: 80, dur: 0.2, vol: 0.8 });
+    bell(c, o, t, 620, [1, 2.4, 3.9], 0.35, 0.3);
+    noise(c, o, t, { filter: 'bandpass', f0: 1800, f1: 5200, q: 1.2, dur: 0.24, vol: 0.45, attack: 0.02 });
+  }, { max: 2 }),
+  shotFade: spec('game', 0.4, 0.3, (c, o, t) => {
+    noise(c, o, t, { filter: 'bandpass', f0: 1600, f1: 400, q: 1, dur: 0.3, vol: 0.6, attack: 0.04 });
+  }, { max: 1 }),
   deflect: spec('game', 0.5, 0.7, (c, o, t) => {
     bell(c, o, t, 1480, [1, 2, 2.76], 0.4, 0.4);
     noise(c, o, t, { filter: 'bandpass', f0: 800, f1: 4200, q: 1, dur: 0.22, vol: 0.6, attack: 0.05 });
@@ -868,9 +899,10 @@ export function swingSfx(move: MoveData): Sfx {
   return KICKS.has(move.id) ? 'kickSwing' : 'punchSwing';
 }
 
+const SHOT_IMPACT: Partial<Record<string, Sfx>> = { crimsonWave: 'waveImpact', crescentPulse: 'moonImpact', windDisc: 'windImpact' };
 /** The impact for a hit that wasn't blocked. */
 export function impactSfx(move: MoveData, heavy: boolean, projectile: boolean): Sfx {
-  if (projectile) return 'fireballImpact';
+  if (projectile) return SHOT_IMPACT[move.id] ?? 'fireballImpact';
   if (KICKS.has(move.id)) return heavy ? 'kickHeavy' : 'kickLight';
   return heavy ? 'punchHeavy' : 'punchLight';
 }

@@ -24,7 +24,7 @@ import {
 import { flash, shake } from '../effects/screen';
 import { AbilityView } from '../effects/AbilityView';
 import { Effects } from '../effects/Effects';
-import { FireballView } from '../effects/ProjectileView';
+import { ShotView } from '../effects/ProjectileView';
 import { UltimateView } from '../effects/UltimateView';
 import { BASE_MODS, LADDER, abilitiesOpen, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains, tempestOpen } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
@@ -174,7 +174,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private ai!: EnemyAI;
   private combat!: CombatManager;
   private energy!: EnergyManager;
-  private readonly projectileViews = new Map<Projectile, FireballView>();
+  private readonly projectileViews = new Map<Projectile, ShotView>();
   private hud!: HUD;
   private fx!: Effects;
   /** The player's ultimate as a cinematic, and the opponent's; only for a fighter who has one. */
@@ -641,7 +641,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.r2.drawShadow(this.shadows, GROUND_Y);
     this.r1.draw();
     this.r2.draw();
-    this.syncProjectiles(delta);
+    this.syncProjectiles();
+    this.fx.sprites.update(delta);
     this.abilityFx?.draw(this.pair, this.combat.projectiles);
     this.abilityBar?.update(this.energy.get(this.p1), delta);
     this.road?.draw();
@@ -656,20 +657,20 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (this.showBoxes) this.drawDebug();
   }
 
-  /** Keeps one fireball visual per live projectile; removes visuals of finished ones. */
-  private syncProjectiles(delta: number): void {
+  /** Keeps one picture per live projectile; the finished ones fall apart. */
+  private syncProjectiles(): void {
     for (const p of this.combat.projectiles) {
-      // The heroes' own are drawn by AbilityView.
-      if (p.move.ability) continue;
       let view = this.projectileViews.get(p);
       if (p.alive) {
         if (!view) {
-          view = new FireballView(this, this.world, p.x, p.y, Math.sign(p.vx));
+          view = new ShotView(this, this.world, this.fx.sprites, p);
           this.projectileViews.set(p, view);
         }
-        view.update(p.x, p.y, delta);
+        view.update();
       } else if (view) {
         view.finish();
+        // Spent in the air. (A clash and a hit have their own sounds.)
+        if (!p.impacted && p.power > 0 && this.phase === 'fight') audio.play('shotFade', { pan: this.panAt(p.x) });
         this.projectileViews.delete(p);
       }
     }
@@ -720,7 +721,10 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       audio.play('parry', { pan: this.panAt(h.x) });
       flash(this.cameras.main, 90, 255, 236, 160);
       const back = h.projectile && !!h.move.ability;
-      if (back) audio.play('deflect', { pan: this.panAt(h.x) });
+      if (back) {
+        audio.play('deflect', { pan: this.panAt(h.x) });
+        this.fx.shotLaunch(h.move.id, h.x, h.y, h.dir);
+      }
       this.hud.callout(defenderIndex, back ? 'SENT BACK!' : 'PARRY!', '#ffe066');
       return;
     }
@@ -736,8 +740,9 @@ export class FightScene extends Phaser.Scene implements TouchScene {
 
     if (h.blocked) {
       this.hitstop = Math.max(this.hitstop, h.move.hitstop - 2);
-      this.fx.block(h.x, h.y);
-      audio.play('block', { pan: this.panAt(h.x) });
+      if (h.projectile) this.fx.shotBlocked(h.x, h.y, h.dir, h.move.heavy);
+      else this.fx.block(h.x, h.y);
+      audio.play(h.projectile ? 'shotBlock' : 'block', { pan: this.panAt(h.x) });
       return;
     }
 
@@ -749,7 +754,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const heavy = h.move.heavy || h.ko || h.counter;
     this.hitstop = Math.max(this.hitstop, h.move.hitstop + (h.ko ? 16 : 0) + (h.counter ? PHYS.counterHitstop : 0));
     const owner = h.move.ability && kitOwner(h.move.id);
-    if (owner) this.fx.abilityHit(h.x, h.y, heavy, HERO_LIGHT[owner]);
+    if (h.projectile) this.fx.shotHit(h.move.id, h.x, h.y, h.dir, h.ko || h.counter);
+    else if (owner) this.fx.abilityHit(h.x, h.y, h.dir, heavy ? 'medium' : h.move.ability?.multi ? 'small' : 'light', owner); // one of many stays small: the fighter must be seen
     else this.fx.hit(h.x, h.y, heavy, h.attacker.def.fx);
     const pan = this.panAt(h.x);
     audio.play(impactSfx(h.move, heavy, h.projectile), { pan });
@@ -787,7 +793,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     audio.play('ultImpact', { pan });
     audio.play(hurtSfx(h.defender.def.id), { pan });
     const theme = this.ultimateOf(h.attacker)?.theme;
-    this.fx.ultimateHit(h.x, h.y, GROUND_Y, theme?.main, theme?.pale);
+    this.fx.ultimateHit(h.x, h.y, GROUND_Y, h.dir, h.move.id === 'flowBlossom' ? 'mira' : h.move.id === 'trueNorth' ? 'ren' : 'kai', theme?.pale);
     shake(this.cameras.main, 320, 0.014);
     this.showDamage(h);
   }
@@ -826,6 +832,12 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     }
   }
 
+  /** Energy gathers in the hand of whoever is about to throw some. */
+  private showGather(f: Fighter): void {
+    const m = f.move;
+    if (m?.special?.projectile) this.fx.shotGather(m.id, f.x, f.y, f.facing, m.startup * STEP_MS, () => f.move === m && f.movePhase === 'startup');
+  }
+
   private drainEvents(f: Fighter): void {
     const pan = this.panAt(f.x);
     for (const e of f.events) {
@@ -838,6 +850,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
           audio.play('powerup', { pan });
           audio.specialTheme(f.def.id === 'yoru' ? 'yoru' : 'kaen');
           this.fx.aura(f.x, GROUND_Y, f.def.fx, 10);
+          this.showGather(f);
           this.hud.portraitShout(f === this.p1 ? 0 : 1);
           for (const r of Object.values(RECIPES)) {
             if (r.move !== f.move?.id) continue;
@@ -848,7 +861,10 @@ export class FightScene extends Phaser.Scene implements TouchScene {
           break;
         case 'projectile':
           if (this.phase !== 'fight') break;
-          this.combat.spawnProjectile(f);
+          {
+            const p = this.combat.spawnProjectile(f);
+            if (p) this.fx.shotLaunch(p.move.id, p.x - f.facing * 26, p.y, f.facing);
+          }
           audio.play(throwSfx(f.move?.id ?? ''), { pan });
           break;
         case 'noEnergy':
@@ -948,6 +964,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (!a || !owner) return;
     const i = f === this.p1 ? 0 : 1;
     this.healFrom[i] = f.hp;
+    this.showGather(f);
     const sound = abilitySfx(a.id);
     if (sound) audio.play(sound, { pan });
     this.hud.callout(i, a.name.toUpperCase(), HERO_LIGHT[owner].css);

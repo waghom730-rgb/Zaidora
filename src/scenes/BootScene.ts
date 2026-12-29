@@ -1,14 +1,19 @@
 import Phaser from 'phaser';
 import { createArenaTexture, createFxTextures } from '../arena/Arena';
+import { loadSheets } from '../effects/vfxSheets';
 import { allLooks } from '../entities/fighterDefs';
 import { paintCharacter, paintFlameTexture } from '../render/CharacterArt';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 
-/** Paints all art in code (no asset downloads yet), restores the last login, then opens the menu. */
+/** Loads the energy effects' drawings, paints all other art in code, restores the last login, then opens the menu. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('BootScene');
+  }
+
+  preload(): void {
+    loadSheets(this);
   }
 
   create(): void {

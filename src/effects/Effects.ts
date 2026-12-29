@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
-import { DEPTH } from '../config';
-import type { FxStyle } from '../entities/fighterDefs';
+import type { MoveData } from '../combat/moves';
+import { DEPTH, GROUND_Y } from '../config';
+import type { FxStyle, HeroId } from '../entities/fighterDefs';
 import { reducedEffects } from '../systems/effectsSetting';
+import { SpriteFx } from './SpriteFx';
+import { HERO_BURST, IMPACTS, SHOTS, type Impact, type SheetId } from './vfxSheets';
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 
@@ -21,11 +24,14 @@ export class Effects {
   private readonly dustPuffs: Emitter;
   private readonly flames: Emitter;
   private readonly wisps: Emitter;
+  /** The drawn effects. */
+  readonly sprites: SpriteFx;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly layer?: Phaser.GameObjects.Layer,
   ) {
+    this.sprites = new SpriteFx(scene, layer);
     const spark = (tint: number[]) =>
       this.track(
         scene.add.particles(0, 0, 'glow', {
@@ -123,11 +129,48 @@ export class Effects {
     this.dustPuffs.explode(few(12), x, feetY);
   }
 
+  /** A drawn burst of the given weight; `dir` is the way the blow was going. */
+  private land(sheet: SheetId, x: number, y: number, dir: number, impact: Impact): void {
+    const { scale, ms, after } = IMPACTS[impact];
+    this.sprites.play(sheet, x, y, { scale, dir, ms, rot: Phaser.Math.FloatBetween(-0.3, 0.3) });
+    if (reducedEffects()) return;
+    // The later bursts sit beside the first, smaller and turned, so that the light seems to roll.
+    after.forEach((delay, i) => this.sprites.play(sheet, x + dir * scale * (24 + 22 * i), y - scale * (i ? -26 : 30), { scale: scale * 0.62, dir: -dir, rot: 1.9 + i, delay, ms: ms * 0.85, under: true }));
+  }
+
   /** A hero's ability landing, in the hero's own light. */
-  abilityHit(x: number, y: number, heavy: boolean, { main, pale }: { main: number; pale: number }): void {
-    this.starBurst(x, y, heavy ? 80 : 46, 0xffffff, main, heavy ? 280 : 170);
-    this.ring(x, y, pale, heavy ? 4.6 : 2.4, heavy ? 340 : 200);
-    this.gold.explode(few(heavy ? 18 : 7), x, y);
+  abilityHit(x: number, y: number, dir: number, weight: 'small' | 'light' | 'medium', hero: HeroId): void {
+    this.land(HERO_BURST[hero], x, y, dir, weight);
+    this.gold.explode(few(weight === 'medium' ? 14 : 5), x, y);
+  }
+
+  /** A projectile landing. The heaviest also tears dust off the floor. */
+  shotHit(move: MoveData['id'], x: number, y: number, dir: number, strong: boolean): void {
+    const look = SHOTS[move] ?? SHOTS.fireball!;
+    const impact = strong && look.impact === 'light' ? 'medium' : look.impact;
+    this.land(look.burst, x, y, dir, impact);
+    this.gold.explode(few(impact === 'heavy' ? 26 : 8), x, y);
+    if (impact !== 'heavy') return;
+    this.ring(x, GROUND_Y - 4, look.glow, 8, 420, 0.24);
+    this.dustPuffs.explode(few(16), x, GROUND_Y);
+  }
+
+  /** A projectile held off by a guard: a wall of light, nothing of the shot's own colours. */
+  shotBlocked(x: number, y: number, dir: number, heavy: boolean): void {
+    this.sprites.play('wall-guard', x, y, { dir, scale: heavy ? 1.15 : 0.85, ms: heavy ? 340 : 260 });
+    this.blockSparks.explode(few(heavy ? 16 : 8), x, y);
+  }
+
+  /** Energy drawn into the hand before a shot, until it leaves or is interrupted. */
+  shotGather(move: MoveData['id'], x: number, feetY: number, dir: number, ms: number, going: () => boolean): void {
+    const look = SHOTS[move];
+    if (look) this.sprites.play(look.gather, x + look.hand[0] * dir, feetY + look.hand[1], { scale: look.impact === 'heavy' ? 1.5 : 1, ms, while: going });
+  }
+
+  /** A shot leaving the hand (or the guard that sent it back). */
+  shotLaunch(move: MoveData['id'], x: number, y: number, dir: number): void {
+    const look = SHOTS[move];
+    if (look) this.sprites.play(look.launch, x, y, { dir, scale: look.impact === 'heavy' ? 1.45 : 0.9, ms: look.impact === 'heavy' ? 260 : 190 });
   }
 
   /** One breath of a heal: a ring from the floor. */
@@ -137,8 +180,7 @@ export class Effects {
 
   /** Two projectiles meeting. */
   clash(x: number, y: number): void {
-    this.starBurst(x, y, 70, 0xffffff, 0x9fe9ff, 260);
-    this.ring(x, y, 0xffffff, 5, 340);
+    this.sprites.play('seam-gold', x, y, { scale: 1.05, ms: 400 });
     this.gold.explode(few(22), x, y);
   }
 
@@ -150,9 +192,9 @@ export class Effects {
   }
 
   /** The ultimate's last hit. */
-  ultimateHit(x: number, y: number, feetY: number, color = 0xffc94a, pale = 0xffeeb0): void {
-    this.starBurst(x, y, 110, 0xffffff, color, 420);
-    this.ring(x, y, pale, 8, 420);
+  ultimateHit(x: number, y: number, feetY: number, dir: number, hero: HeroId, pale = 0xffeeb0): void {
+    this.land(HERO_BURST[hero], x, y, dir, 'ultimate');
+    this.ring(x, feetY - 4, pale, 13, 520, 0.24);
     this.gold.explode(few(46), x, y);
     this.dustPuffs.explode(few(20), x, feetY);
   }
