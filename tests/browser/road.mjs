@@ -173,7 +173,8 @@ async function ending(browser, url, t) {
   await tap(page, 'Enter', 500);
   t.check('Then the region closes its story', (await inScene(page, 'EncounterScene', 'return s.lines.length')) > 0);
   await shot(page, 'outro');
-  await tap(page, 'Escape', 600);
+  // The region's last words, then however many pictures the chapter ends with.
+  for (let i = 0; i < 6 && (await inScene(page, 'EncounterScene', 'return s.lines.length')) > 0; i++) await tap(page, 'Escape', 600);
   await shot(page, 'chapter-card');
   t.check('A chapter page closes it', await inScene(page, 'EncounterScene', 'return s.children.list.some((o) => o.text === "CHAPTER 2 COMPLETE")'));
   await tap(page, 'Enter');

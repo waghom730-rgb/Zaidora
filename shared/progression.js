@@ -494,9 +494,9 @@ function journey(s, now, counts = {}, rewards = { levelUps: 0, skillPoints: 0 })
       pay(s, x.reward, rewards);
     }
   }
-  const v = viewOf(s);
   for (const x of ONCE) {
-    if (m.once.includes(x.id) || x.value(v) < x.goal) continue;
+    // Looked at afresh each time: what was just paid may have raised the level.
+    if (m.once.includes(x.id) || x.value(viewOf(s)) < x.goal) continue;
     m.once = ONCE.map((l) => l.id).filter((id) => id === x.id || m.once.includes(id));
     pay(s, x.reward, rewards);
   }

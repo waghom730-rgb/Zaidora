@@ -208,4 +208,111 @@ export const PEOPLE: readonly Person[] = [
       idle: [['me', 'I count exits when I am nervous. This place has one, and it is under water.']],
     },
   },
+  // ------------------------------------------------------------------ 3: The Long Measure
+  {
+    id: 'unni', name: 'UNNI', region: 2, spot: 0, x: 240, body: 'ren', build: 0.92, scale: 0.7, posture: 'armsFolded', color: '#ffc890',
+    look: { skin: '#a86f48', skinShade: '#744628', gi: '#d8a04a', giShade: '#8c6424', pants: '#f0e2c4', pantsShade: '#b49c74', trim: '#a4301c', belt: '#a4301c', beltShade: '#641810', hair: ['#0f0d14', '#26222e', '#4a4452'], iris: '#4a2c18', accent: '#f0e2c4', accentShade: '#b49c74' },
+    says: {
+      'notice:0': [
+        ['me', 'It says CLOSED. PENDING JUDGEMENT. I can read all of it. What is "pending"?'],
+        ['kai', 'It means that somebody has not decided yet.'],
+        ['me', 'Then why is it closed ALREADY? I had just learned the low one. The one like a boar.'],
+        ['kai', 'I will go and ask the person who wrote it.'],
+        ['me', 'Ask loudly. I will guard the door. Nobody has come to steal it so far.'],
+      ],
+      'notice:1?': [['me', 'I am still guarding. A goat came. I let it stay. It was not pending anything.']],
+      'notice:1': [
+        ['kai', 'It is decided. The Judge wrote one word: inconclusive.'],
+        ['me', 'Is that good?'],
+        ['kai', 'It means that he looked very carefully, for thirty years, and could not find a reason to close your door.'],
+        ['me', 'I could have told him that. I was right here.'],
+        ['narrator', 'Unni takes the notice down, folds it twice, and gives it to the goat.'],
+      ],
+      'notice:done': [['me', 'I can do the low one now. The goat can also do it. The goat is better.']],
+      idle: [['me', 'I am small, but I am the guard.']],
+    },
+  },
+  {
+    id: 'devika', name: 'DEVIKA', region: 2, spot: 0, x: 690, body: 'mira', posture: 'handsBehind', color: '#ffb08a',
+    look: { skin: '#a86f48', skinShade: '#744628', gi: '#a4301c', giShade: '#641810', pants: '#f0e2c4', pantsShade: '#b49c74', trim: '#ffd98a', belt: '#e8842a', beltShade: '#a4501a', accent: '#e8842a', accentShade: '#a4501a', hair: ['#0f0d14', '#26222e', '#4a4452'], streak: '#5a2a1c', iris: '#4a2c18', hands: '#f0e2c4', handsShade: '#b49c74' },
+    says: {
+      'evidence:0': [
+        ['me', 'He stood where you are standing, with a ruler. He watched our third form, once. Then he wrote "old", and nailed the door shut.'],
+        ['kai', 'Did he ask you anything?'],
+        ['me', 'Which art is best. I said, best for whom? He wrote that down as "no answer".'],
+        ['me', 'You carry three. So do not argue with him. Show it. One fight, and all three of them in it, each doing what the others cannot.'],
+        ['me', 'He has a clerk who writes everything down. Give it to the clerk. Clerks still read what they write.'],
+      ],
+      'evidence:1?': [['me', 'All three arts in one fight, and each must land. Not to show off. Because each one is right at a different moment.']],
+      'evidence:2?': [['me', 'I heard. The clerk sits in the Hall of Verdicts, after the Birch Hall. Speak slowly. Ink is slow.']],
+      'evidence:done': [['me', '"For whom." On an official page. I am going to have it carved over the door, once we have a door again.']],
+      idle: [['me', 'I keep the form as it was, and one turn that was not in it. Somebody has to keep both.']],
+    },
+  },
+  {
+    id: 'nadya', name: 'NADYA, THE ROOFER', region: 2, spot: 1, x: 420, body: 'mira', build: 1.08, posture: 'easy', color: '#a8d4ff',
+    look: { skin: '#f0c8a8', skinShade: '#c08c6c', gi: '#6c7c94', giShade: '#404c60', pants: '#4a3e34', pantsShade: '#2a221c', trim: '#e8d8b8', belt: '#8a5a34', beltShade: '#54341c', accent: '#d8b070', accentShade: '#94723c', hair: ['#7a5a2c', '#c49a50', '#f0d090'], streak: '#f0d090', iris: '#6a9ac8', hands: '#8a6a4a', handsShade: '#54402c' },
+    extras: [{ k: 'scarf', color: '#3f6ea8' }],
+    says: {
+      'grain:0': [
+        ['me', 'Mind the loose tile. No, the other loose tile.'],
+        ['kai', 'You stand on a roof like a wrestler.'],
+        ['me', '...I was one. In the Birch Hall, for eleven years. Then I left for the city, and I did it at night, because I could not think of what to say.'],
+        ['me', 'They tell me that Viktor throws a sack of grain now. A SACK. I cannot stop thinking about it.'],
+        ['me', 'You are going there. Ask his mother, Baba Zoya, whether somebody who left like that may come back. Do not ask him. He will only make tea.'],
+      ],
+      'grain:1?': [['me', 'Baba Zoya, in the Birch Hall. Say it was a friend who asked. No. Say it was me.']],
+      'grain:2': [
+        ['me', 'You saw her. What did she say? Say it exactly.'],
+        ['kai', '"The third bed from the stove. I change the sheets every Sunday."'],
+        ['narrator', 'Nadya puts down her hammer. It slides all the way to the gutter, and neither of them moves to catch it.'],
+        ['me', 'Every Sunday. That is four years of Sundays.'],
+        ['me', 'I have this roof to finish first. I will not leave another thing at night. But then I am going home. And that sack had better run.'],
+      ],
+      'grain:done': [['me', 'Nine more rows of slate. I have told everybody that I am leaving. Everybody! It takes ages. Why did nobody warn me that it was so nice?']],
+      idle: [['me', 'A roof is only a floor that somebody else needs.']],
+    },
+  },
+  {
+    id: 'zoya', name: 'BABA ZOYA', region: 2, spot: 2, x: 440, body: 'mira', build: 1.12, posture: 'handsBehind', color: '#ffd0d8',
+    look: { skin: '#f0c8a8', skinShade: '#c08c6c', gi: '#8a3a4a', giShade: '#54202c', pants: '#3a3e52', pantsShade: '#20232f', trim: '#f0e4d0', belt: '#e8dcc8', beltShade: '#a4987e', accent: '#e8dcc8', accentShade: '#a4987e', hair: ['#8a8890', '#c8c6cc', '#f0eef2'], streak: '#f0eef2', iris: '#6a9ac8', hands: '#f0c8a8', handsShade: '#c08c6c' },
+    extras: [{ k: 'scarf', color: '#e8dcc8' }],
+    says: {
+      'grain:1': [
+        ['kai', 'I have a question from someone in the city. She wants to know whether she may come home.'],
+        ['me', 'Nadya.'],
+        ['kai', 'I had not said who.'],
+        ['me', 'Eleven years she left her boots in the doorway. I fell over them every morning. Four years ago I stopped falling. It was terrible.'],
+        ['me', 'Tell her this. The third bed from the stove. I change the sheets every Sunday. That is the whole message. She will know what to do with it.'],
+      ],
+      'grain:2?': [['me', 'The third bed from the stove. Do not make it prettier. She will not believe you if it is pretty.']],
+      'grain:done': [['me', 'I have put a pair of boots in the doorway, for practice. Viktor fell over them, and he laughed for the first time since November.']],
+      idle: [['me', 'You are thin. Everybody who comes to fight my son is thin. Sit.']],
+    },
+  },
+  {
+    id: 'clerk', name: 'THE CLERK, ELEVEN', region: 2, spot: 3, x: 400, body: 'ren', build: 0.94, posture: 'handsBehind', color: '#d8dce8',
+    look: { skin: '#e8b890', skinShade: '#b47f5a', gi: '#5a5e6c', giShade: '#343742', pants: '#3a3c46', pantsShade: '#1e2028', trim: '#e8e4d8', belt: '#8c2f2a', beltShade: '#521816', hair: ['#2c1a10', '#5a3a22', '#8c6240'], iris: '#6a5a40', accent: '#e8e4d8', accentShade: '#a09c90', hands: '#2c2e38', handsShade: '#16171d' },
+    says: {
+      'evidence:2': [
+        ['me', 'Evidence? For the defence? There is no form for that. Nobody has ever... Wait. There is a form. It is still in its wrapper.'],
+        ['kai', 'One fight. Three arts, and each of them was right once. A teacher in the south asks: best for whom?'],
+        ['narrator', 'The pen scratches for a long time. Then it stops.'],
+        ['me', 'I have copied out nineteen verdicts. My grandfather taught one of them. I wrote "of no further use", in my best hand, and I did not even slow down.'],
+        ['me', 'I shall file this on top. He always reads what is on top. And then, I think, I shall go and look for my grandfather\'s stick.'],
+      ],
+      'evidence:done': [['me', 'They called me Eleven. I wrote my own name in the margin today. Only small. Only once. It looked well there.']],
+      idle: [['me', 'Please do not lean on the verdicts. They are not dry.']],
+    },
+  },
+  {
+    id: 'mira', name: 'MIRA', region: 2, spot: 3, x: 670, body: 'mira', posture: 'easy', color: '#f7b9d3', look: { streak: '#8a48e0' },
+    says: {
+      idle: [
+        ['me', 'Put your hand on the floor. Do you feel it? No, you would not. There is nothing. It is the only place on this road that does not hum at all.'],
+        ['kai', 'Is that bad?'],
+        ['me', 'It is what "perfect" sounds like, I think. I would rather have the noise.'],
+      ],
+    },
+  },
 ];

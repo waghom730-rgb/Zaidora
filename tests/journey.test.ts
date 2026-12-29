@@ -140,11 +140,12 @@ describe('missions', () => {
     const s = sanitizeSave(json(old), T0);
     expect(s.missions.once).toEqual([]);
     const paid = ok(gainMastery(s, {}, T0)).save;
-    expect(paid.missions.once).toEqual(['seals10', 'chapter:1', 'chapter:2']);
-    expect(paid.coins).toBe(s.coins + 150 + 100 + 120);
+    expect(paid.missions.once).toEqual(['seals10', 'chapter:1', 'chapter:2', 'chapter:3', 'band:fighter']);
+    // The mission, three chapters, and level 11 on the way.
+    expect(paid.coins).toBe(s.coins + 150 + 100 + 120 + 140 + 150);
     expect(ok(gainMastery(paid, {}, T0)).save.coins).toBe(paid.coins);
-    expect(finishedSince(s, paid, T0).map((m) => m.id)).toEqual(['seals10', 'chapter:1', 'chapter:2']);
-    expect(missionLines(finishedSince(s, paid, T0))).toEqual(['✓  Hold 10 Master Seals   +200 XP  +150 coins  +2 shards', '✓  and 2 more missions']);
+    expect(finishedSince(s, paid, T0).map((m) => m.id)).toEqual(['seals10', 'chapter:1', 'chapter:2', 'chapter:3', 'band:fighter']);
+    expect(missionLines(finishedSince(s, paid, T0))).toEqual(['✓  Hold 10 Master Seals   +200 XP  +150 coins  +2 shards', '✓  and 4 more missions']);
   });
 
   it('every one can be finished', () => {

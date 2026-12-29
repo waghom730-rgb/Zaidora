@@ -25,11 +25,12 @@ import * as tales from './tales.mjs';
 import * as touch from './touch.mjs';
 import * as chapter1 from './chapter1.mjs';
 import * as chapter2 from './chapter2.mjs';
+import * as chapter3 from './chapter3.mjs';
 import * as training from './training.mjs';
 import * as ultimate from './ultimate.mjs';
 
 const only = process.argv.slice(2);
-const suites = { flow, story, tales, 'tales-all': { run: tales.all }, road, 'road-fights': { run: road.fights }, 'road-end': { run: road.end }, 'road-all': { run: road.all }, 'road-walk': { run: road.walk }, controls, specials, stability, progression, audio, cpu, training, touch, lab, mastery, journey, chapter1, chapter2, challenges, walk, second, depth, ultimate, blossom: { run: ultimate.blossom }, abilities, 'abilities-touch': { run: abilities.touch }, 'abilities-cpu': { run: abilities.cpu }, tempest, 'tempest-touch': { run: tempest.touch }, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
+const suites = { flow, story, tales, 'tales-all': { run: tales.all }, road, 'road-fights': { run: road.fights }, 'road-end': { run: road.end }, 'road-all': { run: road.all }, 'road-walk': { run: road.walk }, controls, specials, stability, progression, audio, cpu, training, touch, lab, mastery, journey, chapter1, chapter2, chapter3, challenges, walk, second, depth, ultimate, blossom: { run: ultimate.blossom }, abilities, 'abilities-touch': { run: abilities.touch }, 'abilities-cpu': { run: abilities.cpu }, tempest, 'tempest-touch': { run: tempest.touch }, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
 
 const server = await startServer();
 const browser = await launchBrowser();

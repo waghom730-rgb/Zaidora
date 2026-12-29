@@ -3,7 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 
 // The story's still pictures, painted in code like the arenas. Each is made the first time it's shown.
 
-export type PanelId = 'seals' | 'crack' | 'order' | 'chamber' | 'road' | 'north' | 'river';
+export type PanelId = 'seals' | 'crack' | 'order' | 'chamber' | 'road' | 'north' | 'river' | 'lighthouse' | 'camp';
 type C = CanvasRenderingContext2D;
 
 const W = GAME_WIDTH;
@@ -577,6 +577,193 @@ function river(c: C): void {
   sit(404, 533, false, '#2aa5b8');
 }
 
+/** A dark lighthouse on a rock, a restless sea under a covered moon, and no ship anywhere near. */
+function lighthouse(c: C): void {
+  const rand = seeded(97);
+  const sea = 430;
+  fillGradient(c, [[0, '#0a1020'], [0.35, '#1c2c48'], [0.6, '#466078']]);
+  glow(c, 330, 170, 330, '200, 220, 235', 0.42);
+  c.fillStyle = '#dfe8ee';
+  c.beginPath();
+  c.arc(330, 170, 40, 0, Math.PI * 2);
+  c.fill();
+  for (let i = 0; i < 26; i++) {
+    const k = rand();
+    c.fillStyle = `rgba(${18 + k * 40}, ${30 + k * 48}, ${50 + k * 56}, ${0.25 + rand() * 0.3})`;
+    c.beginPath();
+    c.ellipse(rand() * W, 90 + rand() * 230, 130 + rand() * 220, 9 + rand() * 20, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  const g = c.createLinearGradient(0, sea, 0, H);
+  g.addColorStop(0, '#5a7a8c');
+  g.addColorStop(0.25, '#24405a');
+  g.addColorStop(1, '#0a1424');
+  c.fillStyle = g;
+  c.fillRect(0, sea, W, H - sea);
+  for (let i = 0; i < 90; i++) {
+    const d = rand();
+    c.fillStyle = `rgba(214, 230, 240, ${0.08 + rand() * 0.24})`;
+    c.fillRect(330 + (rand() - 0.5) * (150 + d * 620), sea + 5 + d * d * 270, 14 + d * 70, 1.3 + d * 2);
+  }
+  // Waves, nearer and larger.
+  for (let k = 0; k < 6; k++) {
+    const y = sea + 34 + k * k * 8 + k * 14;
+    c.strokeStyle = `rgba(190, 214, 228, ${0.16 + k * 0.04})`;
+    c.lineWidth = 1.5 + k * 0.5;
+    c.beginPath();
+    for (let x = 0; x <= W; x += 8) c.lineTo(x, y - Math.abs(Math.sin(x / (46 + k * 22) + k * 1.9)) * (5 + k * 3));
+    c.stroke();
+  }
+  // The rock.
+  shape(c, '#0f1826', [[700, H], [716, 590], [760, 520], [820, 476], [880, 452], [1010, 446], [1070, 470], [1120, 500], [1190, 520], [W, 548], [W, H]]);
+  shape(c, 'rgba(150, 178, 196, 0.35)', [[716, 590], [760, 520], [820, 476], [880, 452], [1010, 446], [884, 460], [828, 486], [772, 530], [728, 596]]);
+  // Foam at its foot.
+  for (let i = 0; i < 40; i++) {
+    c.fillStyle = `rgba(230, 240, 246, ${0.15 + rand() * 0.4})`;
+    c.beginPath();
+    c.ellipse(700 + rand() * 40 - 12, 560 + rand() * 90, 6 + rand() * 16, 2 + rand() * 4, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  // The tower, lit by the moon on its left.
+  const t = c.createLinearGradient(890, 0, 1000, 0);
+  t.addColorStop(0, '#c4d0d6');
+  t.addColorStop(0.35, '#7c8c9a');
+  t.addColorStop(1, '#283444');
+  shape(c, '#283444', [[892, 450], [914, 176], [976, 176], [998, 450]]);
+  c.save();
+  c.beginPath();
+  for (const [x, y] of [[892, 450], [914, 176], [976, 176], [998, 450]]) c.lineTo(x, y);
+  c.clip();
+  c.fillStyle = t;
+  c.fillRect(880, 170, 130, 290);
+  c.fillStyle = 'rgba(122, 40, 52, 0.62)';
+  for (const y of [214, 300, 386]) c.fillRect(880, y, 130, 40);
+  c.restore();
+  // Gallery, lamp room, roof. The glass is dark.
+  c.fillStyle = '#1a2432';
+  c.fillRect(900, 164, 90, 13);
+  for (let x = 902; x <= 988; x += 12) c.fillRect(x, 146, 2.5, 20);
+  c.fillRect(900, 145, 90, 3);
+  c.fillStyle = '#0c1420';
+  c.fillRect(920, 112, 50, 52);
+  c.fillStyle = 'rgba(196, 214, 226, 0.3)';
+  c.fillRect(924, 116, 9, 44);
+  c.strokeStyle = '#2c3a4c';
+  c.lineWidth = 3;
+  for (const x of [921, 937, 953, 969]) {
+    c.beginPath();
+    c.moveTo(x, 112);
+    c.lineTo(x, 164);
+    c.stroke();
+  }
+  shape(c, '#5c2230', [[910, 113], [945, 80], [980, 113]]);
+  c.fillStyle = '#5c2230';
+  c.fillRect(943, 66, 4, 18);
+  for (const [x, y] of [[938, 260], [946, 346]]) {
+    c.fillStyle = '#121a26';
+    c.fillRect(x, y, 12, 24);
+  }
+  // Somebody at the rail, looking out.
+  shape(c, '#080d16', [[996, 446], [999, 414], [1007, 405], [1016, 414], [1022, 446]]);
+  c.fillStyle = '#080d16';
+  c.beginPath();
+  c.arc(1006, 399, 7.5, 0, Math.PI * 2);
+  c.fill();
+  // An old wreck, far out.
+  shape(c, '#1a2c40', [[430, 452], [452, 430], [548, 446], [536, 460], [446, 462]]);
+  c.strokeStyle = '#1a2c40';
+  c.lineWidth = 3;
+  for (const [x, y, dx, dy] of [[482, 440, -10, -46], [516, 444, 6, -30]]) {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + dx, y + dy);
+    c.stroke();
+  }
+}
+
+/** Night in the hills: a small fire, three of them round it, and more stars than anybody needs. */
+function camp(c: C): void {
+  const rand = seeded(131);
+  fillGradient(c, [[0, '#080a20'], [0.45, '#1c1a44'], [0.75, '#44305c']]);
+  // The Milky Way, then the brighter stars.
+  c.save();
+  c.translate(CX, 190);
+  c.rotate(-0.32);
+  for (let i = 0; i < 420; i++) {
+    c.fillStyle = `rgba(${200 + rand() * 55}, ${200 + rand() * 40}, 255, ${rand() * 0.55})`;
+    c.fillRect((rand() - 0.5) * 1700, (rand() + rand() + rand() - 1.5) * 130, 1.4, 1.4);
+  }
+  c.restore();
+  for (let i = 0; i < 120; i++) {
+    c.fillStyle = `rgba(255, 246, 226, ${0.3 + rand() * 0.7})`;
+    c.beginPath();
+    c.arc(rand() * W, rand() * 400, 0.6 + rand() * 1.5, 0, Math.PI * 2);
+    c.fill();
+  }
+  ridge(c, '#2a2350', 404, 170, 30, rand);
+  ridge(c, '#1c183a', 450, 120, 24, rand);
+  // Pines on both sides.
+  for (const [x, h] of [[40, 330], [120, 250], [205, 290], [1080, 270], [1165, 340], [1245, 300]]) {
+    for (let k = 0; k < 6; k++) {
+      const y = 520 - (h * k) / 6;
+      const half = 54 * (1 - k / 6.6);
+      shape(c, '#0d0c22', [[x - half, y], [x, y - h / 3.6], [x + half, y]]);
+    }
+  }
+  shape(c, '#15122c', [[0, 500], [300, 492], [640, 500], [980, 490], [W, 502], [W, H], [0, H]]);
+  glow(c, CX, 500, 430, '255, 150, 70', 0.5);
+  c.fillStyle = 'rgba(255, 170, 90, 0.16)';
+  c.beginPath();
+  c.ellipse(CX, 524, 330, 26, 0, 0, Math.PI * 2);
+  c.fill();
+  // The fire.
+  for (const [x1, x2] of [[-42, 34], [42, -34]]) {
+    c.strokeStyle = '#2c1a14';
+    c.lineWidth = 11;
+    c.beginPath();
+    c.moveTo(CX + x1, 526);
+    c.lineTo(CX + x2, 508);
+    c.stroke();
+  }
+  for (const [color, w, h] of [['#ff6a2c', 36, 104], ['#ffae48', 25, 76], ['#fff0b4', 13, 44]] as const) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(CX - w, 512);
+    c.quadraticCurveTo(CX - w * 0.9, 512 - h * 0.5, CX - w * 0.1, 512 - h);
+    c.quadraticCurveTo(CX + w * 0.2, 512 - h * 0.62, CX + w * 0.56, 512 - h * 0.7);
+    c.quadraticCurveTo(CX + w * 1.2, 512 - h * 0.3, CX + w, 512);
+    c.fill();
+  }
+  for (let i = 0; i < 26; i++) {
+    c.fillStyle = `rgba(255, ${170 + rand() * 70}, 100, ${0.3 + rand() * 0.6})`;
+    c.beginPath();
+    c.arc(CX + (rand() - 0.5) * 120, 420 - rand() * 250, 0.9 + rand() * 1.7, 0, Math.PI * 2);
+    c.fill();
+  }
+  // Three of them, sitting. `s` is which way they face; the fire lights that side.
+  const sit = (x: number, y: number, s: 1 | -1, cloth: string, hair: ReadonlyArray<readonly [number, number]>, scarf: string): void => {
+    const at = (pts: ReadonlyArray<readonly [number, number]>): Array<[number, number]> => pts.map(([px, py]) => [x + px * s, y + py]);
+    shape(c, cloth, at([[-26, 0], [-22, -48], [-10, -66], [10, -64], [18, -40], [22, -22], [54, -44], [64, -36], [66, 0]]));
+    c.fillStyle = '#6a4030';
+    c.beginPath();
+    c.arc(x + 3 * s, y - 82, 16, 0, Math.PI * 2);
+    c.fill();
+    shape(c, '#0d0a1c', at(hair));
+    shape(c, scarf, at([[-13, -69], [14, -68], [13, -59], [-14, -59]]));
+    c.strokeStyle = 'rgba(255, 180, 100, 0.9)';
+    c.lineWidth = 2.6;
+    c.beginPath();
+    for (const [px, py] of at([[18, -90], [19, -80], [14, -70]])) c.lineTo(px, py);
+    c.stroke();
+    c.beginPath();
+    for (const [px, py] of at([[16, -56], [21, -26], [54, -46], [65, -36], [67, -4]])) c.lineTo(px, py);
+    c.stroke();
+  };
+  sit(CX - 190, 530, 1, '#1c1222', [[-16, -74], [-28, -88], [-18, -94], [-22, -110], [-6, -103], [2, -116], [8, -102], [22, -104], [17, -90], [4, -88], [-6, -76]], '#a8322c');
+  sit(CX + 184, 530, -1, '#142436', [[-15, -72], [-22, -92], [-12, -104], [6, -106], [20, -98], [17, -90], [2, -90], [-7, -78]], '#2aa5b8');
+  sit(CX + 316, 540, -1, '#d8c8d4', [[-14, -76], [-20, -94], [-40, -86], [-58, -54], [-46, -62], [-28, -78], [-22, -106], [0, -104], [17, -94], [14, -88], [0, -90], [-7, -76]], '#8a48e0');
+}
+
 const PAINT: Record<PanelId, (c: C) => void> = {
   seals: (c) => sealCircle(c, false),
   crack: (c) => sealCircle(c, true),
@@ -585,6 +772,8 @@ const PAINT: Record<PanelId, (c: C) => void> = {
   road,
   north,
   river,
+  lighthouse,
+  camp,
 };
 
 export function panelTexture(scene: Phaser.Scene, id: PanelId): string {

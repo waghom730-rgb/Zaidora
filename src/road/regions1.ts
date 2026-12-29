@@ -359,6 +359,29 @@ export const REGIONS_1: readonly Region[] = [
       ['kai', 'Mine.'],
       ['ren', 'Well. At least they spelled it correctly.'],
     ],
+    closing: [
+      {
+        panel: 'lighthouse',
+        lines: [
+          ['narrator', 'On the edge of a warm sea stands a lighthouse. Its lamp has not turned for nine years, and the ships have learned to stay away.'],
+          ['messenger', 'Nine seals have answered him. The Judge has given a verdict. It was "inconclusive".'],
+          ['sovereign', 'Thirty years of weighing, and that is what he weighed?'],
+          ['messenger', 'There are three of them now. They argue about supper. It is... They do not walk like people who are afraid.'],
+          ['sovereign', 'They have promised each other something, then. Good. Send them to the one who knows what a promise costs.'],
+        ],
+      },
+      {
+        panel: 'camp',
+        lines: [
+          ['mira', 'You both sleep with your shoes on. I noticed. I have started doing it too.'],
+          ['ren', 'It is not a rule. It is only sensible.'],
+          ['kai', 'What are they humming tonight, Mira?'],
+          ['mira', 'The same note as every night. But I have been hearing it wrongly. I thought it was a warning.'],
+          ['kai', 'And what is it?'],
+          ['mira', 'It is what people do when they are waiting for somebody, and they have just heard the gate.'],
+        ],
+      },
+    ],
   },
   // ================================================================== 4
   {

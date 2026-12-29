@@ -15,6 +15,7 @@
 | Plan 2, levels 1-100 | Built: seven bands, sashes | `feature/chapter1-complete`, [STAGE9](STAGE9_PROGRESSION.md) |
 | Plan 2, complete Chapter 1 | Built: people, side quests, closing scenes. The First Duel is the prologue | `feature/chapter1-complete`, [CHAPTER1](CHAPTER1_THE_THREE_GATES.md) |
 | Plan 2, Chapter 2 | Built on Chapter 1's template: five people, three quests, two closing pictures | `feature/chapter2`, [CHAPTER2](CHAPTER2_THE_RIVER_OF_BLADES.md) |
+| Plan 2, Chapter 3 | Built on the same template: six people, three quests, two closing pictures | `feature/chapter3`, [CHAPTER3](CHAPTER3_THE_LONG_MEASURE.md) |
 | 9 Advanced fusion (Dragon Tempest) | Built: the form, four blows, the finisher, its trial, five ranks. Unlock rule and lines are proposals | `feature/dragon-tempest`, [DRAGON_TEMPEST](DRAGON_TEMPEST.md) |
 | Four abilities per hero, Ren's ultimate | Built by the other session, merged here | `feature/abilities`, [ABILITIES](ABILITIES.md) |
 | 11 Endings, New Game+, last challenge | New Game+ and the challenge built. The road's three endings (preserve, share, release) are in, and the owner's plan of 2026-12-29 names the same three | `feature/second-road`, [STAGE13](STAGE13_SECOND_ROAD.md) |

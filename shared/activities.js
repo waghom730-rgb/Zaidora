@@ -101,6 +101,7 @@ export const LONG_TERM = [
 export const CHAPTERS = [
   { id: 'chapter:1', name: 'Chapter 1 complete', goal: 1, value: (v) => (v.regions[0] ? 1 : 0), reward: { xp: 150, coins: 100, shards: 2 }, chapter: true },
   { id: 'chapter:2', name: 'Chapter 2 complete', goal: 1, value: (v) => (v.regions[1] ? 1 : 0), reward: { xp: 200, coins: 120, shards: 2 }, chapter: true },
+  { id: 'chapter:3', name: 'Chapter 3 complete', goal: 1, value: (v) => (v.regions[2] ? 1 : 0), reward: { xp: 250, coins: 140, shards: 2 }, chapter: true },
 ];
 /** Everything that pays once: the long missions, chapters, and each band of levels. */
 export const ONCE = [...LONG_TERM, ...CHAPTERS, ...BANDS.slice(1).map((b) => ({ id: `band:${b.id}`, name: `Level ${b.from}: ${b.name}`, goal: b.from, value: (v) => v.level, reward: b.reward, band: true }))];
@@ -197,6 +198,26 @@ export const QUESTS = [
   {
     id: 'water', region: 1, name: 'Nine Days Without Water', reward: { xp: 110, coins: 90, shards: 1 },
     steps: [{ talk: 'ratna', text: 'Speak to Ibu Ratna at the Terraces' }, { talk: 'ratna', needs: (v) => v.regions[1], text: 'Defeat the Twin Fang, then tell Ibu Ratna at the Terraces' }],
+  },
+  {
+    id: 'evidence', region: 2, name: 'For the Defence', reward: { xp: 130, coins: 90, shards: 1 },
+    steps: [
+      { talk: 'devika', text: 'Speak to Devika at the Dawn Kalari' },
+      { fight: (r) => r.styles.length >= 3, text: 'Hit with all three martial arts in one fight' },
+      { talk: 'clerk', text: 'Give evidence to the clerk in the Hall of Verdicts' },
+    ],
+  },
+  {
+    id: 'grain', region: 2, name: 'The Grain Does Not Escape', reward: { xp: 110, coins: 80 },
+    steps: [
+      { talk: 'nadya', text: 'Speak to Nadya at the Rooftop Salle' },
+      { talk: 'zoya', text: 'Ask Baba Zoya in the Birch Hall whether Nadya may come home' },
+      { talk: 'nadya', text: 'Take the answer back to Nadya at the Rooftop Salle' },
+    ],
+  },
+  {
+    id: 'notice', region: 2, name: 'Closed, Pending Judgement', reward: { xp: 120, coins: 100, shards: 1 },
+    steps: [{ talk: 'unni', text: 'Speak to Unni at the Dawn Kalari' }, { talk: 'unni', needs: (v) => v.regions[2], text: 'Defeat the Iron Judge, then tell Unni at the Dawn Kalari' }],
   },
 ];
 
