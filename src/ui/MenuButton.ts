@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { audio } from '../systems/AudioManager';
+import { bake } from './bake';
 import { tapZone } from './tapZone';
 import { textStyle } from './textStyles';
 
@@ -55,26 +56,25 @@ export class MenuButton {
 
   constructor(scene: Phaser.Scene, x: number, private readonly y: number, private readonly look: ButtonLook, depth: number, onTap: () => void) {
     const { w, h, color, icon, main } = look, r = main ? 26 : 20;
-    const base = scene.add.graphics({ x, y }).setDepth(depth);
-    base.fillStyle(0x05020c, 0.55).fillRoundedRect(-w / 2, -h / 2 + 6, w, h, r);
-    const face = scene.add.graphics({ x, y }).setDepth(depth);
-    if (main) {
-      face.fillStyle(0xe8641e, 1).fillRoundedRect(-w / 2, -h / 2, w, h, r);
-      face.fillStyle(0xffa92e, 1).fillRoundedRect(-w / 2, -h / 2, w, h - 8, r);
-      face.fillStyle(0xffd658, 1).fillRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, h * 0.46, r - 5);
-    } else {
-      face.fillStyle(0x1c1034, 0.93).fillRoundedRect(-w / 2, -h / 2, w, h, r);
-      face.fillStyle(0xffffff, 0.07).fillRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h * 0.44, r - 4);
-    }
-    face.lineStyle(main ? 4 : 3, main ? 0xfff3c0 : color, main ? 1 : 0.85).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
-    if (icon) {
-      const at = -w / 2 + 46;
-      face.fillStyle(color, 0.2).fillCircle(at, 0, 32);
-      const sign = scene.add.graphics({ x: x + at, y }).setDepth(depth);
-      sign.lineStyle(4.5, color, 1).fillStyle(color, 1);
-      ICONS[icon](sign);
-      this.parts.push(sign);
-    }
+    const [bw, bh] = [w + 16, h + 28], key = `menu-button-${main ? 'main' : (icon ?? 'plain')}`;
+    const shadow = scene.add.image(x, y, bake(scene, `${key}-shadow`, bw, bh, (g) => g.fillStyle(0x05020c, 0.55).fillRoundedRect(-w / 2, -h / 2 + 6, w, h, r)));
+    shadow.setDisplaySize(bw, bh).setDepth(depth);
+    const face = scene.add.image(x, y, bake(scene, key, bw, bh, (g) => {
+      if (main) {
+        g.fillStyle(0xe8641e, 1).fillRoundedRect(-w / 2, -h / 2, w, h, r);
+        g.fillStyle(0xffa92e, 1).fillRoundedRect(-w / 2, -h / 2, w, h - 8, r);
+        g.fillStyle(0xffd658, 1).fillRoundedRect(-w / 2 + 5, -h / 2 + 5, w - 10, h * 0.46, r - 5);
+      } else {
+        g.fillStyle(0x1c1034, 0.93).fillRoundedRect(-w / 2, -h / 2, w, h, r);
+        g.fillStyle(0xffffff, 0.07).fillRoundedRect(-w / 2 + 4, -h / 2 + 4, w - 8, h * 0.44, r - 4);
+      }
+      g.lineStyle(main ? 4 : 3, main ? 0xfff3c0 : color, main ? 1 : 0.85).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
+      if (!icon) return;
+      g.translateCanvas(-w / 2 + 46, 0);
+      g.fillStyle(color, 0.2).fillCircle(0, 0, 32);
+      g.lineStyle(4.5, color, 1).fillStyle(color, 1);
+      ICONS[icon](g);
+    })).setDisplaySize(bw, bh).setDepth(depth);
     const left = icon ? x - w / 2 + 88 : x, ox = icon ? 0 : 0.5;
     this.title = scene.add.text(left, y, '', textStyle(look.size, main ? '#2a1030' : '#ffffff', main ? { stroke: '#ffe9a8', strokeRatio: 0.06 } : { strokeRatio: 0.16 })).setOrigin(ox, 0.5).setDepth(depth);
     if (main) this.title.setShadow(0, 0, '#000000', 0, false, false);
@@ -93,7 +93,7 @@ export class MenuButton {
     zone.on('pointerout', () => this.press(false));
   }
 
-  private readonly parts: Array<Phaser.GameObjects.Graphics | Phaser.GameObjects.Text> = [];
+  private readonly parts: Array<Phaser.GameObjects.Image | Phaser.GameObjects.Text> = [];
   private down = false;
 
   private press(down: boolean): void {
