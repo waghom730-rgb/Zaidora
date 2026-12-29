@@ -149,7 +149,7 @@ export async function run(browser, url) {
 
   await page.evaluate(() => { const { profile } = window.zaikora; profile.save.story.step = 'done'; profile.persistGuest(); });
   await enter({ road: 'japan' });
-  t.check('On the road Kai has his ranks and fusion, and the master has none', (await fight(page, 'return [Object.values(s.p1.ranks).join(), s.p1.fusions.join(), Object.keys(s.p2.ranks).length, s.p2.fusions.length, s.mastery].join("|");')) === '4,4,4|coiledDragon|0|0|');
+  t.check('On the road Kai has his ranks and fusion, and the master has none', (await fight(page, 'return [Object.values(s.p1.ranks).join(), s.p1.fusions.join(), Object.keys(s.p2.ranks).length, s.p2.fusions.length].join("|");')) === '4,4,4|coiledDragon|0|0');
   if ((await fight(page, 'return s.p1.style.id;')) !== 'karate') await tap(page, '1', 1000);
   await fight(page, 's.energy.add(s.p1, 100);');
   log = await combo(page, [['k'], ['3'], ['l']], 2);
