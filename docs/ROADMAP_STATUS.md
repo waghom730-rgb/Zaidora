@@ -21,8 +21,12 @@
 | 11 Endings, New Game+, last challenge | New Game+ and the challenge built. The road's three endings (preserve, share, release) are in, and the owner's plan of 2026-12-29 names the same three | `feature/second-road`, [STAGE13](STAGE13_SECOND_ROAD.md) |
 | 12 Final checks | Automatic ones only. No person, real phone or weak laptop has tested it, and nobody who practises the arts has read it | – |
 
+**2026-12-30, `release/chapter3-candidate`:** energy effects redrawn ([ENERGY_VFX](ENERGY_VFX.md)); attacks of their own for the commanders
+of Chapters 1 to 3, one more side quest, safer guest saves, and the campaign read through ([CAMPAIGN_AUDIT](CAMPAIGN_AUDIT.md)).
+
 ## For the owner to decide
 
+- The six story questions in [CAMPAIGN_AUDIT](CAMPAIGN_AUDIT.md), above all who made the seals.
 - The final wording of the three endings (preserve, share, release).
 - Ren's conflict, his origin (former scribe or travelling scholar; the two sheets differ). His look and the title "The Wayfinder" follow the owner's sheets and are in the game.
 - Dragon Tempest: how it opens (both Masters and the trial, as built), its length (180 steps as built; the second sheet says 192) and the trial's lines.

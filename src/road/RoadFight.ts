@@ -157,7 +157,7 @@ export class RoadFight {
   /** One line from the commander, over the fight, while it stands still between two phases. */
   private speak(text: string): void {
     this.line?.destroy();
-    const line = this.s.addUi(this.scene.add.text(GAME_WIDTH / 2, 470, `"${text}"`, textStyle(24, this.s.p2.def.uiColor, { italic: true, strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud + 2).setAlpha(0));
+    const line = this.s.addUi(this.scene.add.text(GAME_WIDTH / 2, 372, `"${text}"`, textStyle(24, this.s.p2.def.uiColor, { italic: true, strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud + 2).setAlpha(0));
     this.line = line;
     this.scene.tweens.add({ targets: line, alpha: 1, duration: 200, hold: 2300, yoyo: true, onComplete: () => line.destroy() });
   }

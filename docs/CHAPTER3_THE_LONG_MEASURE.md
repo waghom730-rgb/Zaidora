@@ -12,6 +12,7 @@ every new line are proposals.**
 | **For the Defence** | The Judge wrote "old" and nailed the door shut. Hit with all three martial arts in one fight, and give it to his clerk as evidence. 130 XP, 90 coins, 1 shard |
 | **The Grain Does Not Escape** | Nadya left the Birch Hall at night, four years ago. Ask Baba Zoya whether she may come home, and bring back the answer. 110 XP, 80 coins |
 | **Closed, Pending Judgement** | Unni guards the door until the Judge has decided. 120 XP, 100 coins, 1 shard |
+| **A Face of Bone** (added 2026-12-30) | One stone in the Hall of Verdicts hums. Win a fight losing less than 40% health, ask the clerk about the page that was cut out, and tell Mira. Follows the masked stranger. 130 XP, 90 coins, 1 shard |
 | End | A lighthouse nobody lights; then the three of them round a fire. Two new pictures |
 | Chapter reward | 250 XP, 140 coins, 2 shards, once |
 
@@ -29,7 +30,7 @@ A level reached through a mission's XP gave its band's reward one step late, wit
 
 ## Saving
 
-Three new quest ids in `quests` and `chapter:3` among the things paid once. Old saves start with none; someone who already beat the
+Four new quest ids in `quests` and `chapter:3` among the things paid once. Old saves start with none; someone who already beat the
 Judge is paid the next time they earn something. **The save server needs the new version**, or it will refuse these quests.
 
 ## Not done
