@@ -92,6 +92,7 @@ export interface SaveData {
   /** The last reports counted, so that none counts twice. */
   receipts: string[];
   challenges: Record<string, number>;
+  stones: string[];
   /** `loadout`: the styles in slots 1, 2 and 3. */
   styles: {
     loadout: StyleId[];
@@ -224,6 +225,7 @@ export function validateFight(r: unknown): Result<{ report: FightReport }>;
 export interface Challenge { id: string; activity: ActivityId; name: string; how: string; tiers: ChallengeDef['tiers']; heal: number; soft: NonNullable<ChallengeDef['soft']>; open: boolean; most: number; size: number; best: number }
 export function challenges(save: SaveData): Challenge[];
 export interface RunRewards extends RoadRewards { shards: number; best: boolean }
+export function findStone(save: SaveData, id: string, now?: number): Result<{ save: SaveData; rewards: RoadRewards & { shards: number } }>;
 export function finishRun(save: SaveData, report: RunReport, now?: number): Result<{ save: SaveData; rewards: RunRewards }>;
 export function finishFight(save: SaveData, report: FightReport, now?: number): Result<{ save: SaveData; rewards: FightRewards }>;
 export function chooseEnding(save: SaveData, ending: string, now?: number): Result<{ save: SaveData }>;

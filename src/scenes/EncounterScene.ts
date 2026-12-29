@@ -6,7 +6,7 @@ import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fight
 import { paintCharacter } from '../render/CharacterArt';
 import type { Posture } from '../render/postures';
 import { ENDINGS, FAREWELL, REGIONS, ULTIMATE_AFTER, commandersBeaten, foe as roadFoe, foeDef, isBoss, kaiFor, placeOf, regionIndex } from '../road';
-import { forgetRoad } from '../road/memory';
+import { forgetRoad, travel } from '../road/memory';
 import type { Foe, Line, Speaker } from '../road/types';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -233,6 +233,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
 
   private toRoad(): void {
     const data: RoadData = this.at === 'after' ? {} : { at: this.foe.id };
+    if (travel.walking) return this.go('WalkScene', { at: this.foe.id });
     this.go('RoadScene', data);
   }
 

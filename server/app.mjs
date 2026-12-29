@@ -280,6 +280,12 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
       return { save, rewards };
     },
 
+    'POST /api/road/stone': async (req) => {
+      const { id } = await readJson(req);
+      const { player } = await authenticate(req);
+      return { save: (await mutateSave(player, (s) => P.findStone(s, id))).save };
+    },
+
     'PUT /api/title': async (req) => {
       const { id } = await readJson(req);
       const { player } = await authenticate(req);

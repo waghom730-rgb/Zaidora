@@ -24,7 +24,7 @@ export type Grade = 'S' | 'A' | 'B' | 'C';
 export interface Journey {
   chapter1: boolean; seals: number; commanders: number; ranks: number[]; mastered: number;
   /** Which commanders are beaten, and the best run of each challenge (0 when never won). */
-  regions: boolean[]; challenges: Record<string, number>;
+  stones: number; regions: boolean[]; challenges: Record<string, number>;
   fusions: number; fusionMastered: string[]; ladder: number; level: number;
 }
 export interface CountedMission { id: string; name: string; count: Counter; goal: number; reward: Reward }
@@ -38,6 +38,8 @@ export interface ChallengeDef {
 }
 /** So many fights of a challenge won in a row. */
 export interface RunReport { receipt: string; id: string; won: number }
+export const STONES: string[];
+export const STONE_REWARD: Required<Reward>;
 export const CHALLENGES: ChallengeDef[];
 
 export const LEVEL_CAP: number;

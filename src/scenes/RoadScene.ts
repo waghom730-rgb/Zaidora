@@ -5,7 +5,7 @@ import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { ART_RES, headKey, paintFace } from '../render/CharacterArt';
 import { ENDINGS, FOES, REGIONS, commandersBeaten, foeDef, foesOf, isBoss, nextFoe, placeOf, regionIndex } from '../road';
 import { RULE_TEXT } from '../road/rules';
-import { forgetRoad } from '../road/memory';
+import { forgetRoad, travel } from '../road/memory';
 import type { Foe } from '../road/types';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -55,6 +55,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
   }
 
   create(): void {
+    travel.walking = false;
     const save = profile.save;
     const masters = save.campaign.cleared.length - commandersBeaten(save);
     const ending = ENDINGS.find((e) => e.id === save.campaign.ending);
@@ -72,7 +73,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     for (let i = 0; i < 4; i++) tapZone(this, cardX(i), CARD.y + CARD.h / 2, CARD.w, CARD.h, () => this.tapCard(i));
     this.hint = this.add.text(CX, isTouch() ? 613 : 628, '', textStyle(17, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud);
     this.difficultyText = this.add.text(GAME_WIDTH - 24, 20, '', textStyle(15, '#ffffff', plain)).setOrigin(1, 0).setDepth(DEPTH.hud).setVisible(!isTouch());
-    if (!isTouch()) this.add.text(CX, 690, 'A / D  choose      W / S  region      ENTER  go      F  difficulty      C  Chapter 1      ESC  menu', textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8).setDepth(DEPTH.hud);
+    if (!isTouch()) this.add.text(CX, 690, 'A / D  choose      W / S  region      ENTER  go      E  walk there      F  difficulty      C  Chapter 1      ESC  menu', textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8).setDepth(DEPTH.hud);
     onKeyPress(this, (e) => this.onKey(e));
     this.input.on('pointerdown', () => audio.unlock());
     this.build();
@@ -198,6 +199,15 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     this.go('EncounterScene', data);
   }
 
+  /** Into the region itself, to the place of whoever is chosen. */
+  private walk(): void {
+    if (!roadOpen(profile.save, REGIONS[this.region].masters[0].id)) {
+      audio.play('denied');
+      return;
+    }
+    this.go('WalkScene', { at: this.foe.id });
+  }
+
   private cycleDifficulty(): void {
     const { settings } = profile.save;
     settings.difficulty = DIFFICULTIES[(DIFFICULTIES.indexOf(settings.difficulty) + 1) % DIFFICULTIES.length];
@@ -219,6 +229,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
       { label: 'MENU', code: 'Escape' },
       { label: 'CHAPTER 1', code: 'KeyC' },
       { label: profile.save.settings.difficulty.toUpperCase(), code: 'KeyF' },
+      { label: 'WALK', code: 'KeyE' },
       { label: 'GO', code: 'Enter', main: true },
     ];
   }
@@ -242,6 +253,8 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
       case 'KeyF':
         if (!e.repeat) this.cycleDifficulty();
         return;
+      case 'KeyE':
+        return this.walk();
       case 'KeyC':
         return this.go('StoryScene', {});
       case 'Enter':

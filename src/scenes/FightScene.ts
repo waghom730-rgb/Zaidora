@@ -31,6 +31,7 @@ import { cautionFor, foe as roadFoe, foeDef, isBoss, kaiFor, kaiHealth, patience
 import { challengeOf, softness, type Run } from '../road/challenges';
 import { RoadFight } from '../road/RoadFight';
 import { Trial as RoadTrial } from '../road/Trial';
+import { travel } from '../road/memory';
 import type { Foe } from '../road/types';
 import { paintCharacter } from '../render/CharacterArt';
 import type { ChallengeData } from './ChallengeScene';
@@ -1325,7 +1326,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
         if (this.phase !== 'matchOver') this.setPaused(!this.paused);
         break;
       case 'KeyQ':
-        if (this.paused) this.scene.start(this.run ? 'JourneyScene' : this.foe ? 'RoadScene' : 'MenuScene', this.run ? { page: 1 } : this.foe ? { at: this.foe.id } : {});
+        if (this.paused) this.scene.start(this.run ? 'JourneyScene' : this.foe ? (travel.walking ? 'WalkScene' : 'RoadScene') : 'MenuScene', this.run ? { page: 1 } : this.foe ? { at: this.foe.id } : {});
         break;
       case 'Backquote':
         this.showBoxes = !this.showBoxes;

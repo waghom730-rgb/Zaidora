@@ -92,6 +92,7 @@ export const api = {
   gainMastery: (gains: MasteryGains) => request<SaveResponse>('POST', '/api/styles/mastery', { gains }),
   finishFight: (report: FightReport) => request<{ save: SaveData; rewards: FightRewards }>('POST', '/api/fights', { report }),
   finishRun: (report: RunReport) => request<{ save: SaveData; rewards: RunRewards }>('POST', '/api/runs', { report }),
+  findStone: (id: string) => request<SaveResponse>('POST', '/api/road/stone', { id }),
   wearTitle: (id: string | null) => request<SaveResponse>('PUT', '/api/title', { id }),
   buyClue: (id: string) => request<SaveResponse>('POST', '/api/fusions/clue', { id }),
   saveSettings: (settings: Partial<SaveData['settings']>) => request<SaveResponse>('PUT', '/api/settings', settings),

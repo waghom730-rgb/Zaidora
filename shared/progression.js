@@ -4,7 +4,7 @@
 
 import {
   ACTIVITIES, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, LONG_TERM, PAID_LOSSES, PERFORMANCE, POINT_XP,
-  REMATCH_SHARE, TITLES, WEEKLY, dailiesOf, dayNumber, gradeOf, weekNumber,
+  REMATCH_SHARE, STONES, STONE_REWARD, TITLES, WEEKLY, dailiesOf, dayNumber, gradeOf, weekNumber,
 } from './activities.js';
 export * from './activities.js';
 
@@ -183,6 +183,8 @@ export function newSave(now = Date.now()) {
     receipts: [],
     /** Best run of each challenge ever won, by id. */
     challenges: {},
+    /** Carved stones found on the road. */
+    stones: [],
     styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], clues: [], fusionHits: Object.fromEntries(Object.keys(FUSIONS).map((id) => [id, 0])), mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
     settings: { difficulty: 'normal', muted: false },
     stats: newStats(),
@@ -244,6 +246,7 @@ export function sanitizeSave(raw, now = Date.now()) {
   if (Array.isArray(raw.styles?.clues)) s.styles.clues = Object.keys(FUSIONS).filter((id) => raw.styles.clues.includes(id));
   for (const id of Object.keys(FUSIONS)) s.styles.fusionHits[id] = clampInt(raw.styles?.fusionHits?.[id], 0, 1e6, 0);
 
+  if (Array.isArray(raw.stones)) s.stones = STONES.filter((id) => raw.stones.includes(id));
   for (const c of CHALLENGES) {
     const best = clampInt(raw.challenges?.[c.id], 0, c.most, 0);
     if (best) s.challenges[c.id] = best;
@@ -397,6 +400,7 @@ export function viewOf(save) {
     commanders,
     ranks,
     mastered: ranks.filter((r) => r >= MASTERY_GOALS.length).length,
+    stones: save.stones.length,
     regions: ROAD.map((r) => cleared.includes(r[3])),
     challenges: Object.fromEntries(CHALLENGES.map((c) => [c.id, save.challenges[c.id] ?? 0])),
     fusions: save.styles.fusions.length,
@@ -865,6 +869,23 @@ export function clearRoad(save, id, now = Date.now()) {
     s.coins += rewards.coins;
     s.stats.coinsEarned += rewards.coins;
     grantXp(s, rewards.xp, rewards);
+    journey(s, now, {}, rewards);
+  }
+  s.updatedAt = now;
+  return { ok: true, save: s, rewards };
+}
+
+/** Reads the carved stone of a region Kai can walk in. Each pays once. */
+export function findStone(save, id, now = Date.now()) {
+  const region = STONES.indexOf(id);
+  if (region < 0) return fail('unknown stone');
+  if (save.story.step !== 'done' || !roadOpen(save, ROAD[region][0])) return fail('this part of the road is still closed');
+  const s = clone(save);
+  const rewards = { coins: 0, xp: 0, shards: 0, levelUps: 0, skillPoints: 0 };
+  if (!s.stones.includes(id)) {
+    s.stones = STONES.filter((k) => k === id || s.stones.includes(k));
+    Object.assign(rewards, STONE_REWARD);
+    pay(s, STONE_REWARD, rewards);
     journey(s, now, {}, rewards);
   }
   s.updatedAt = now;

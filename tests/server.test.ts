@@ -220,6 +220,16 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect((await call('GET', '/api/me', undefined, token)).body.save.challenges).toEqual({ lesson1: 1 });
   });
 
+  it('lets a carved stone be read once, and only where the road is open', async () => {
+    expect((await call('POST', '/api/road/stone', { id: 'stone1' })).status).toBe(401);
+    expect((await call('POST', '/api/road/stone', { id: 'stone2' }, token)).status).toBe(400);
+    const both = await Promise.all([1, 2].map(() => call('POST', '/api/road/stone', { id: 'stone1' }, token)));
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    const { save } = (await call('GET', '/api/me', undefined, token)).body;
+    expect(save.stones).toEqual(['stone1']);
+    expect(Math.max(...both.map((r) => r.body.save.coins))).toBe(save.coins);
+  });
+
   it('two simultaneous saves both land (no lost updates)', async () => {
     const before = (await call('GET', '/api/me', undefined, token)).body.save.stats.matches;
     await Promise.all([call('POST', '/api/matches', win(), token), call('POST', '/api/matches', win(), token)]);

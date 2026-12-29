@@ -116,6 +116,12 @@ export const CHALLENGES = [
   })),
 ];
 
+// ------------------------------------------------------------------ carved stones
+
+/** One to find in each region while walking it. Where they stand and what they say is in src/road/stones.ts. */
+export const STONES = CUPS.map((_, i) => `stone${i + 1}`);
+export const STONE_REWARD = { xp: 40, coins: 25, shards: 1 };
+
 // ------------------------------------------------------------------ titles
 
 /** A title and the emblem beside it. Worked out from the save, so they can't be lost or paid for. */
@@ -134,6 +140,7 @@ export const TITLES = [
   { id: 'unbroken', name: 'The Unbroken', emblem: '✚', color: '#7dffb0', how: 'Win 15 fights in a row in Survival', has: (v) => v.challenges.survival >= 15 },
   { id: 'tenfold', name: 'Tenfold', emblem: '✵', color: '#ff8a5a', how: 'Win a Boss Rush of all ten', has: (v) => v.challenges.bossRush >= 10 },
   { id: 'cups', name: 'Keeper of Ten Cups', emblem: '✤', color: '#ffe08a', how: 'Win every regional tournament', has: (v) => CUPS.every((_, i) => v.challenges[`cup${i + 1}`] >= 3) },
+  { id: 'stones', name: 'Reader of Stones', emblem: '❖', color: '#c9d3b8', how: 'Find the carved stone of every region', has: (v) => v.stones >= STONES.length },
   { id: 'arena', name: 'Arena Champion', emblem: '★', color: '#ff9ad0', how: 'Clear the Arcade Ladder', has: (v) => v.ladder >= 1 },
   { id: 'traveller', name: 'Seasoned Traveller', emblem: '✧', color: '#c8b6ff', how: 'Reach level 25', has: (v) => v.level >= 25 },
   { id: 'legend', name: 'Living Legend', emblem: '✪', color: '#ffffff', how: 'Reach level 100', has: (v) => v.level >= LEVEL_CAP },
