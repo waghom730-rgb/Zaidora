@@ -247,14 +247,16 @@ Still to correct:
 - In the stance the chest faces the viewer too much for a side-on fighting game.
 - No usable knife hand or floor hand. Generated versions had missing fingers.
 
-### Mira and Ren: draft sheets, waiting for approval
+### Mira and Ren: approved by the user on 2026-12-29
+
+Ren keeps the longer coat from the new sheet, although the game's coat is shorter today.
 
 [Mira](art/mira-model-sheet.jpg): turnaround from seeds 111, 121 and 122, stance 131, faces 141–146.
 [Ren](art/ren-model-sheet.jpg): turnaround 212, stance 231, faces 241–246.
 
-To correct once approved:
+To correct:
 
 - Mira: the white elbow sleeves blend into the skin. Two gold medallions instead of one. Most of the gold trouser swirls
   are missing. The blossom hairpin is missing from the stance. Hurt has both eyes shut.
-- Ren: the coat tails are longer than in the game and there is a pouch on each side. The side view faces left. The stance
+- Ren: there is a pouch on each side. The side view faces left. The stance
   has crossed arms and three scarf tails, and the front hand is unclear.
