@@ -117,6 +117,8 @@ export async function run(browser, url) {
     if ((await fight(page, 'return s.p1.style.id;')) !== 'karate') await tap(page, '1', 1000);
     await fight(page, `const r = s.r1.tick.bind(s.r1), was = s.r1.tick; s.r1.tick = () => { r(); if (s.p1.move?.id === 'coiledDragon' && s.p1.moveFrame >= ${frame}) { s.r1.tick = was; s.setPaused(true); s.pauseLayer.setVisible(false); } };`);
     await combo(page, [['k'], ['3'], ['l']], 2);
+    // The freeze has to have happened, or the next keys land in the pause menu.
+    await page.waitForFunction(() => window.game.scene.getScene('FightScene').paused, null, { timeout: 5000 });
     await shot(page, `fusion-${name}`);
     await fight(page, 's.setPaused(false);');
   }
@@ -137,6 +139,8 @@ export async function run(browser, url) {
     if ((await fight(page, 'return s.p1.style.id;')) !== 'capoeira') await tap(page, '2', 1000);
     await fight(page, `const r = s.r1.tick.bind(s.r1), was = s.r1.tick; s.r1.tick = () => { r(); if (s.p1.move?.id === 'monsoonWheel' && s.p1.moveFrame >= ${frame}) { s.r1.tick = was; s.setPaused(true); s.pauseLayer.setVisible(false); } };`);
     await combo(page, [['k'], ['3'], ['l']], 2);
+    // The freeze has to have happened, or the next keys land in the pause menu.
+    await page.waitForFunction(() => window.game.scene.getScene('FightScene').paused, null, { timeout: 5000 });
     await shot(page, `fusion2-${name}`);
     await fight(page, 's.setPaused(false);');
   }
