@@ -777,7 +777,7 @@ const PAINT: Record<PanelId, (c: C) => void> = {
 };
 
 /** Slides with a hand-painted picture in public/art/story. Any that is missing or fails to load is painted in code instead. */
-export const PAINTED: readonly PanelId[] = ['seals', 'crack', 'chamber', 'order'];
+export const PAINTED: readonly PanelId[] = ['seals', 'crack', 'chamber', 'order', 'road', 'north', 'river', 'lighthouse', 'camp'];
 
 /** Call from a scene's preload with the slides it will show. */
 export function loadPanels(scene: Phaser.Scene, ids: readonly PanelId[]): void {
