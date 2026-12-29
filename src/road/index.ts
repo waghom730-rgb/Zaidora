@@ -1,6 +1,7 @@
 import { ROAD, roadOpen, type Difficulty, type SaveData } from '../../shared/progression.js';
 import { KAEN, KAI, MASTER_KARATE, MIRA, REN, STORY_KAI, STRANGER, YORU, type FighterDef } from '../entities/fighterDefs';
 import type { StageId } from '../arena/Arena';
+import { SIDE_FOES } from './sideFoes';
 import { REGIONS_1 } from './regions1';
 import { REGIONS_2 } from './regions2';
 export { ENDINGS, FAREWELL } from './regions2';
@@ -13,15 +14,16 @@ export const foesOf = (r: Region): readonly Foe[] => [...r.masters, r.boss];
 export const FOES: ReadonlyMap<string, Foe> = new Map(REGIONS.flatMap((r) => foesOf(r).map((f) => [f.id, f])));
 
 export function foe(id: string): Foe {
-  const f = FOES.get(id);
+  const f = FOES.get(id) ?? SIDE_FOES.find((s) => s.id === id);
   if (!f) throw new Error(`Unknown fighter on the road: ${id}`);
   return f;
 }
+/** -1 for someone who isn't on the road itself. */
 export const regionIndex = (id: string): number => ROAD.findIndex((r) => r.includes(id));
-export const isBoss = (f: Foe): boolean => REGIONS[regionIndex(f.id)].boss === f;
+export const isBoss = (f: Foe): boolean => REGIONS[regionIndex(f.id)]?.boss === f;
 
 /** Three of the masters are at home in arenas the game already had. */
-const HOMES: Record<string, StageId> = { japan: 'dojo', india: 'kalari', brazil: 'roda' };
+const HOMES: Record<string, StageId> = { japan: 'dojo', india: 'kalari', brazil: 'roda', devranChange: 'dojo', devranHold: 'dojo', devranAnswer: 'dojo', echo: 'ruins' };
 export const placeOf = (f: Foe): StageId => HOMES[f.id] ?? `road:${f.id}`;
 
 /** What a foe looks like and fights with. */
@@ -73,6 +75,7 @@ const LEVELS: Record<string, readonly [skill: number, might: number]> = {
   switzerland: [0.00, 0.63], iceland: [0.32, 0.81], mexico: [0.00, 0.70], colossus: [0.00, 0.68],
   usa: [0.00, 0.74], uk: [0.57, 0.82], georgia: [0.00, 0.53], chainmaster: [0.04, 0.82],
   uzbekistan: [0.55, 0.84], iran: [0.15, 0.84], portugal: [0.74, 0.84], marshal: [0.00, 0.55],
+  devranChange: [0.3, 0.6], devranHold: [0.8, 0.7], devranAnswer: [0.5, 0.65], echo: [0.6, 0.75],
   ethiopia: [0.27, 0.85], nigeria: [0.00, 0.84], brazil: [0.81, 0.85], sovereign: [0.04, 0.85],
 };
 export function skillFor(f: Foe, difficulty: Difficulty): number {
@@ -82,7 +85,7 @@ export function skillFor(f: Foe, difficulty: Difficulty): number {
 export const strengthFor = (f: Foe, difficulty: Difficulty): number => (LEVELS[f.id]?.[1] ?? 0.7) * { easy: 0.8, normal: 1, hard: 1.1 }[difficulty];
 /** How many attacks in a rush they let through before answering (more on Easy), and how often a combo makes them careful (see Trial). */
 export const patienceFor = (f: Foe, difficulty: Difficulty): number => ([6, 4, 3][regionIndex(f.id)] ?? 2) + (difficulty === 'easy' ? 3 : 0);
-export const cautionFor = (f: Foe): number => Math.min(1, 0.7 + 0.04 * regionIndex(f.id));
+export const cautionFor = (f: Foe): number => Math.min(1, 0.7 + 0.04 * Math.max(0, regionIndex(f.id)));
 
 /** Where the player is on the road: the first fight that is open and not yet won. */
 export const nextFoe = (save: SaveData): string | null => ROAD.flat().find((id) => !save.campaign.cleared.includes(id) && roadOpen(save, id)) ?? null;

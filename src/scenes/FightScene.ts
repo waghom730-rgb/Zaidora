@@ -28,10 +28,12 @@ import { BASE_MODS, LADDER, ladderCpuMods, type MatchReport, type Mode, ROUTE_ST
 import { Fighter } from '../entities/Fighter';
 import { Duel, EXCHANGES } from '../story/duel';
 import { cautionFor, foe as roadFoe, foeDef, isBoss, kaiFor, kaiHealth, patienceFor, placeOf, skillFor, strengthFor } from '../road';
+import { challengeOf, softness, type Run } from '../road/challenges';
 import { RoadFight } from '../road/RoadFight';
 import { Trial as RoadTrial } from '../road/Trial';
 import type { Foe } from '../road/types';
 import { paintCharacter } from '../render/CharacterArt';
+import type { ChallengeData } from './ChallengeScene';
 import type { EncounterData } from './EncounterScene';
 import type { StoryData } from './StoryScene';
 import { FIGHTERS, HEROES, STORY_KAI, STRANGER, opponentOf, withOutfit, type FighterDef, type FighterId, type HeroId } from '../entities/fighterDefs';
@@ -79,6 +81,8 @@ export interface FightData {
   rematch?: boolean;
   /** A fight on the Road of Thirty Seals: the id of whoever Kai meets. One round, with rules of its own. */
   road?: string;
+  /** The fight is one of a challenge: its rewards and what comes next are ChallengeScene's. `road` says who. */
+  run?: Run;
 }
 
 /** Everything training mode adds to a fight. */
@@ -201,6 +205,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private foe: Foe | null = null;
   /** The rules of a fight on the road, and what they look like. */
   private road: RoadFight | null = null;
+  private run: Run | null = null;
   private wantsTraining = false;
   private lab = false;
   private hero: HeroId = 'kai';
@@ -237,6 +242,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (this.story) this.arenaId = 'ruins';
     this.foe = data.road ? roadFoe(data.road) : null;
     this.road = null;
+    this.run = data.run ?? null;
     if (this.foe) this.arenaId = placeOf(this.foe);
     this.rematch = data.rematch === true;
     this.exchange = data.exchange ?? 0;
@@ -290,6 +296,11 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       this.p1.mods.maxHp = kaiHealth(profile.save);
       this.p2.mods.maxHp = this.foe.hp;
       this.p2.mods.damageMult = strengthFor(this.foe, this.difficulty);
+      if (this.run) {
+        const soft = softness(challengeOf(profile.save, this.run.id), this.run.won);
+        this.p2.mods.maxHp = Math.round(this.p2.mods.maxHp * soft.health);
+        this.p2.mods.damageMult *= soft.damage;
+      }
     }
     this.p1.opponent = this.p2;
     this.p2.opponent = this.p1;
@@ -317,7 +328,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (this.foe) {
       const rules = new RoadTrial(this.p1, this.p2, this.foe, (f, n) => this.energy.add(f, n), patienceFor(this.foe, this.difficulty), cautionFor(this.foe));
       this.road = new RoadFight(this, rules, { p1: this.p1, p2: this.p2, r2: this.r2, fx: this.fx, hud: this.hud, add: (o) => this.addWorld(o), pan: (x) => this.panAt(x), clear: () => this.combat.clearProjectiles() });
-      this.hud.setRoad(isBoss(this.foe) ? 'COMMANDER' : 'MASTER', this.foe.from);
+      const run = this.run && (this.run.foes.length > 1 ? `FIGHT ${this.run.won + 1}` : this.run.id === 'shrine' ? 'SHRINE' : 'LESSON');
+      this.hud.setRoad(run || (isBoss(this.foe) ? 'COMMANDER' : 'MASTER'), this.foe.from);
       this.hud.setStyle(this.p1);
     }
     if (this.duel || this.foe) {
@@ -847,6 +859,10 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     for (const f of [this.p1, this.p2]) this.energy.add(f, f.mods.roundStartEnergy);
 
     this.hud.resetHealth();
+    if (this.run) {
+      this.p1.hp = Math.max(1, Math.round(this.p1.mods.maxHp * this.run.health));
+      this.hud.setHealth(0, this.p1.hp / this.p1.mods.maxHp);
+    }
     this.hud.setTime(this.timeLeft);
     this.hud.setRound(this.round);
     this.hud.setWins(this.wins[0], this.wins[1]);
@@ -1005,6 +1021,12 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('StoryScene', this.storyAfter(outcome === 'win')));
       return;
     }
+    if (this.run) {
+      const data: ChallengeData = { run: this.run, outcome: outcome === 'win' ? 'win' : 'lose', health: this.p1.hp / this.p1.mods.maxHp };
+      this.cameras.cameras.forEach((c) => c.fadeOut(500, 0, 0, 0));
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('ChallengeScene', data));
+      return;
+    }
     if (this.foe) {
       const data: EncounterData = { id: this.foe.id, at: outcome === 'win' ? 'after' : 'lost' };
       this.cameras.cameras.forEach((c) => c.fadeOut(500, 0, 0, 0));
@@ -1052,7 +1074,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   /** A road or story fight is over: its grade, XP and missions. */
   private reportFight(outcome: 'win' | 'lose' | 'draw'): void {
     if (!this.log || this.demoAI) return;
-    profile.finishFight({ activity: this.foe ? 'road' : 'story', id: this.foe?.id ?? 'stranger', outcome, difficulty: this.difficulty, ...this.log.marks() });
+    profile.finishFight({ activity: this.run ? challengeOf(profile.save, this.run.id).activity : this.foe ? 'road' : 'story', id: this.foe?.id ?? 'stranger', outcome, difficulty: this.difficulty, ...this.log.marks() });
     this.log = null;
   }
 
@@ -1303,7 +1325,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
         if (this.phase !== 'matchOver') this.setPaused(!this.paused);
         break;
       case 'KeyQ':
-        if (this.paused) this.scene.start(this.foe ? 'RoadScene' : 'MenuScene', this.foe ? { at: this.foe.id } : {});
+        if (this.paused) this.scene.start(this.run ? 'JourneyScene' : this.foe ? 'RoadScene' : 'MenuScene', this.run ? { page: 1 } : this.foe ? { at: this.foe.id } : {});
         break;
       case 'Backquote':
         this.showBoxes = !this.showBoxes;

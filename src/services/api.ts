@@ -1,6 +1,6 @@
 // HTTP client for the ZAIKORA game server. The browser only ever holds a login token —
 // database credentials live on the server.
-import type { FightReport, FightRewards, MasteryGains, MatchReport, Rewards, RoadRewards, SaveData } from '../../shared/progression.js';
+import type { FightReport, FightRewards, MasteryGains, MatchReport, Rewards, RoadRewards, RunReport, RunRewards, SaveData } from '../../shared/progression.js';
 
 export interface PlayerInfo {
   username: string;
@@ -91,6 +91,7 @@ export const api = {
   equipStyles: (loadout: readonly string[]) => request<SaveResponse>('PUT', '/api/styles', { loadout }),
   gainMastery: (gains: MasteryGains) => request<SaveResponse>('POST', '/api/styles/mastery', { gains }),
   finishFight: (report: FightReport) => request<{ save: SaveData; rewards: FightRewards }>('POST', '/api/fights', { report }),
+  finishRun: (report: RunReport) => request<{ save: SaveData; rewards: RunRewards }>('POST', '/api/runs', { report }),
   wearTitle: (id: string | null) => request<SaveResponse>('PUT', '/api/title', { id }),
   buyClue: (id: string) => request<SaveResponse>('POST', '/api/fusions/clue', { id }),
   saveSettings: (settings: Partial<SaveData['settings']>) => request<SaveResponse>('PUT', '/api/settings', settings),

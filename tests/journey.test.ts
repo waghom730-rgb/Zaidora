@@ -96,12 +96,12 @@ describe('the end of a fight', () => {
   });
 
   it('refuses reports that make no sense, and activities that do not exist yet', () => {
-    for (const bad of [null, {}, fight({ receipt: 'x' }), fight({ activity: 'survival' }), fight({ activity: 'lab' }), fight({ activity: '__proto__' as never }), fight({ outcome: 'ko' as never }), fight({ id: '' })]) {
+    for (const bad of [null, {}, fight({ receipt: 'x' }), fight({ activity: 'fusionTrial' }), fight({ activity: 'lab' }), fight({ activity: '__proto__' as never }), fight({ outcome: 'ko' as never }), fight({ id: '' })]) {
       expect(validateFight(bad).ok).toBe(false);
     }
     const wild = ok(validateFight(fight({ parries: 1e9, combos: -3, hits: Number.NaN, styles: ['karate', 'boxing'], taken: 7 }))).report;
     expect([wild.parries, wild.combos, wild.hits, wild.styles, wild.taken]).toEqual([60, 0, 0, ['karate'], 1]);
-    expect(Object.values(ACTIVITIES).filter((a) => a.open).map((a) => a.name)).toEqual(['Arcade fights', 'Style Lab', 'Story duel', 'Road fight']);
+    expect(Object.values(ACTIVITIES).filter((a) => a.open).map((a) => a.name)).toEqual(['Arcade fights', 'Style Lab', 'Story duel', 'Road fight', 'Lesson with Devran', 'Regional tournament', 'Survival', 'Boss rush', 'Hidden shrine']);
   });
 });
 
@@ -154,7 +154,7 @@ describe('missions', () => {
     s = ok(gainMastery(s, { fusions: ['coiledDragon', 'monsoonWheel'], fusionHits: { coiledDragon: 30, monsoonWheel: 30 } }, T0)).save;
     expect(s.missions.once).toEqual(LONG_TERM.map((m) => m.id));
     expect(viewOf(s)).toMatchObject({ seals: 30, commanders: 10, mastered: 3, fusions: 2, fusionMastered: ['coiledDragon', 'monsoonWheel'] });
-    expect(titles(s).filter((t) => !t.owned).map((t) => t.id)).toEqual(['arena', 'traveller', 'legend']);
+    expect(titles(s).filter((t) => !t.owned).map((t) => t.id)).toEqual(['shrine', 'unbroken', 'tenfold', 'cups', 'arena', 'traveller', 'legend']);
   });
 });
 

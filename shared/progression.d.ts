@@ -1,6 +1,6 @@
 // Types for shared/progression.js (plain JS so the Node server can use it without a build step).
 
-import type { Counter, FightReport, Grade, Journey, Reward } from './activities.js';
+import type { ActivityId, ChallengeDef, Counter, FightReport, Grade, Journey, Reward, RunReport } from './activities.js';
 export * from './activities.js';
 
 export type FighterId = 'kaen' | 'yoru';
@@ -91,6 +91,7 @@ export interface SaveData {
   };
   /** The last reports counted, so that none counts twice. */
   receipts: string[];
+  challenges: Record<string, number>;
   /** `loadout`: the styles in slots 1, 2 and 3. */
   styles: {
     loadout: StyleId[];
@@ -220,6 +221,10 @@ export function titles(save: SaveData): Title[];
 export function wearTitle(save: SaveData, id: string | null, now?: number): Result<{ save: SaveData }>;
 export function buyClue(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
 export function validateFight(r: unknown): Result<{ report: FightReport }>;
+export interface Challenge { id: string; activity: ActivityId; name: string; how: string; tiers: ChallengeDef['tiers']; heal: number; soft: NonNullable<ChallengeDef['soft']>; open: boolean; most: number; size: number; best: number }
+export function challenges(save: SaveData): Challenge[];
+export interface RunRewards extends RoadRewards { shards: number; best: boolean }
+export function finishRun(save: SaveData, report: RunReport, now?: number): Result<{ save: SaveData; rewards: RunRewards }>;
 export function finishFight(save: SaveData, report: FightReport, now?: number): Result<{ save: SaveData; rewards: FightRewards }>;
 export function chooseEnding(save: SaveData, ending: string, now?: number): Result<{ save: SaveData }>;
 export function updateSettings(save: SaveData, settings: Partial<SaveData['settings']>, now?: number): Result<{ save: SaveData }>;

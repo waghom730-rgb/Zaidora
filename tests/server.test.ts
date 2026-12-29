@@ -194,7 +194,7 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
   it('takes a fight report once, pays shards and titles, and needs a login', async () => {
     const report = { receipt: 'server-test-1', activity: 'road', id: 'japan', outcome: 'win', difficulty: 'normal', hits: 20, combos: 2, parries: 2, counters: 0, switches: 1, styles: ['karate', 'capoeira'], taken: 0.2 };
     expect((await call('POST', '/api/fights', { report })).status).toBe(401);
-    expect((await call('POST', '/api/fights', { report: { ...report, activity: 'survival' } }, token)).status).toBe(400);
+    expect((await call('POST', '/api/fights', { report: { ...report, activity: 'fusionTrial' } }, token)).status).toBe(400);
     const both = await Promise.all([call('POST', '/api/fights', { report }, token), call('POST', '/api/fights', { report }, token)]);
     expect(both.map((r) => r.status)).toEqual([200, 200]);
     const { save } = (await call('GET', '/api/me', undefined, token)).body;
@@ -206,6 +206,18 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect((await call('POST', '/api/fusions/clue', { id: 'coiledDragon' }, token)).status).toBe(400);
     const again = await call('POST', '/api/login', { username: 'Tester_1', password: 'hunter22' });
     expect([again.body.save.title, again.body.save.missions.today.road]).toEqual(['karate', 1]);
+  });
+
+  it('keeps the best run of a challenge, pays it once, and refuses one that is closed', async () => {
+    const own = (await call('POST', '/api/register', { username: 'Runner_1', password: 'hunter22' })).body.token;
+    const report = { receipt: 'server-run-1', id: 'lesson1', won: 1 };
+    expect((await call('POST', '/api/runs', { report })).status).toBe(401);
+    expect((await call('POST', '/api/runs', { report }, own)).status).toBe(400);
+    for (const step of ['stranger', 'duel', 'chamber', 'warning', 'done']) await call('POST', '/api/story/advance', { step }, own);
+    const both = await Promise.all([call('POST', '/api/runs', { report }, own), call('POST', '/api/runs', { report }, own)]);
+    expect(both.map((r) => [r.status, r.body.rewards.xp]).sort()).toEqual([[200, 0], [200, 60]]);
+    expect((await call('POST', '/api/runs', { report: { receipt: 'server-run-2', id: 'cup1', won: 3 } }, own)).status).toBe(400);
+    expect((await call('POST', '/api/login', { username: 'Runner_1', password: 'hunter22' })).body.save.challenges).toEqual({ lesson1: 1 });
   });
 
   it('two simultaneous saves both land (no lost updates)', async () => {

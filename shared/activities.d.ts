@@ -1,5 +1,5 @@
 // Types for shared/activities.js.
-export type ActivityId = 'arcade' | 'lab' | 'story' | 'road' | 'tournament' | 'survival' | 'bossRush' | 'shrine' | 'fusionTrial';
+export type ActivityId = 'arcade' | 'lab' | 'story' | 'road' | 'lesson' | 'tournament' | 'survival' | 'bossRush' | 'shrine' | 'fusionTrial';
 export interface ActivityDef { name: string; open: boolean; mastery?: boolean; reports?: boolean; xp?: number }
 export interface Reward { xp?: number; coins?: number; shards?: number }
 export type Counter = 'fights' | 'wins' | 'parries' | 'combos' | 'road' | 'graded' | 'strong';
@@ -23,11 +23,22 @@ export type Grade = 'S' | 'A' | 'B' | 'C';
 /** What the save says about the player's journey so far. */
 export interface Journey {
   chapter1: boolean; seals: number; commanders: number; ranks: number[]; mastered: number;
+  /** Which commanders are beaten, and the best run of each challenge (0 when never won). */
+  regions: boolean[]; challenges: Record<string, number>;
   fusions: number; fusionMastered: string[]; ladder: number; level: number;
 }
 export interface CountedMission { id: string; name: string; count: Counter; goal: number; reward: Reward }
 export interface LongMission { id: string; name: string; goal: number; value(v: Journey): number; reward: Reward }
 export interface TitleDef { id: string; name: string; emblem: string; color: string; how: string; has(v: Journey): boolean }
+
+export interface ChallengeDef {
+  id: string; activity: ActivityId; name: string; most: number; heal?: number; soft?: { health: number; damage: number; more: number }; how: string;
+  size?(v: Journey): number; open(v: Journey): boolean;
+  tiers: Array<{ at: number; reward: Reward }>;
+}
+/** So many fights of a challenge won in a row. */
+export interface RunReport { receipt: string; id: string; won: number }
+export const CHALLENGES: ChallengeDef[];
 
 export const LEVEL_CAP: number;
 export const ACTIVITIES: Record<ActivityId, ActivityDef>;

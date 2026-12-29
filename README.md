@@ -45,7 +45,8 @@ Kalaripayattu).
 See [docs/STAGE7_MASTERY.md](docs/STAGE7_MASTERY.md) and [docs/STAGE8_FUSION.md](docs/STAGE8_FUSION.md).
 
 **Journey** (main menu) — your level, daily, weekly and long missions, the road and fusion so far, and the titles you have won.
-Road and story fights are graded and pay by how well they were fought. See [docs/STAGE9_PROGRESSION.md](docs/STAGE9_PROGRESSION.md).
+**Challenges**, its second page, has Devran's three lessons, a hidden shrine, ten regional tournaments, survival and a boss
+rush. See [docs/STAGE11_CHALLENGES.md](docs/STAGE11_CHALLENGES.md). Road and story fights are graded and pay by how well they were fought. See [docs/STAGE9_PROGRESSION.md](docs/STAGE9_PROGRESSION.md).
 
 ## Run it
 
@@ -322,6 +323,7 @@ set `CHROME_PATH` to use another Chromium). It starts its own dev server and che
   portraits) → results → change fighter → VS screen → Esc back → menu.
 - **controls** — crouch, low and heavy kick, double-tap, remapping across a reload, and a simulated controller
   from the menu to the fight and back.
+- **challenges** — a lesson, a survival run that carries its wounds, leaving, and all of it by touch.
 - **journey** — mastery and grades in road and story fights, the board, titles, the queue of an account that was offline.
 - **lab** — the Style Lab: switching, a combo through all three styles, trials, nothing leaking into normal fights.
 - **mastery** — goals, a rank earned by playing, every new attack, the fusion, the save and the profile page.

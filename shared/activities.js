@@ -14,10 +14,11 @@ export const ACTIVITIES = {
   lab: { name: 'Style Lab', open: true, mastery: true },
   story: { name: 'Story duel', open: true, mastery: true, reports: true, xp: 10 },
   road: { name: 'Road fight', open: true, mastery: true, reports: true, xp: 10 },
-  tournament: { name: 'Regional tournament', open: false, mastery: true, reports: true, xp: 15 },
-  survival: { name: 'Survival', open: false, mastery: true, reports: true, xp: 10 },
-  bossRush: { name: 'Boss rush', open: false, mastery: true, reports: true, xp: 20 },
-  shrine: { name: 'Hidden shrine', open: false, mastery: true, reports: true, xp: 15 },
+  lesson: { name: 'Lesson with Devran', open: true, mastery: true, reports: true, xp: 10 },
+  tournament: { name: 'Regional tournament', open: true, mastery: true, reports: true, xp: 15 },
+  survival: { name: 'Survival', open: true, mastery: true, reports: true, xp: 10 },
+  bossRush: { name: 'Boss rush', open: true, mastery: true, reports: true, xp: 20 },
+  shrine: { name: 'Hidden shrine', open: true, mastery: true, reports: true, xp: 15 },
   fusionTrial: { name: 'Fusion trial', open: false, mastery: true, reports: true, xp: 15 },
 };
 
@@ -85,6 +86,36 @@ export const weekNumber = (ms) => Math.floor((dayNumber(ms) + 3) / 7);
 /** The three daily missions of a day. */
 export const dailiesOf = (day) => [0, 1, 3].map((k) => DAILY[(((day + k) % DAILY.length) + DAILY.length) % DAILY.length]);
 
+// ------------------------------------------------------------------ challenges
+
+/** Titles of the ten regional tournaments, in the road's order. */
+const CUPS = ['Three Gates', 'River of Blades', 'Long Measure', 'Sea of Answers', 'Drum Plains', 'House of Ancestors', 'High Roads', 'Linked Cities', 'Ashen Road', 'Last Seals'];
+
+/**
+ * Runs of one or more fights. `most`: how many fights it can have, of which `size(v)` for this player now. `open(v)` and
+ * `how` say when. `heal` is the share of health that comes back between fights.
+ * `soft`: opponents' health, their damage in the first fight and what it gains with each victory, as shares of their usual. `tiers` pay once each, when that many
+ * fights in a row have been won for the first time. Who is fought is in src/road/challenges.ts.
+ */
+export const CHALLENGES = [
+  { id: 'lesson1', activity: 'lesson', name: 'Lesson: Change', most: 1, open: (v) => v.chapter1, how: 'Finish Chapter 1', tiers: [{ at: 1, reward: { xp: 60, coins: 40 } }] },
+  { id: 'lesson2', activity: 'lesson', name: 'Lesson: Take Hold', most: 1, open: (v) => v.challenges.lesson1 >= 1, how: 'Finish the lesson before', tiers: [{ at: 1, reward: { xp: 60, coins: 40 } }] },
+  { id: 'lesson3', activity: 'lesson', name: 'Lesson: Answer', most: 1, open: (v) => v.challenges.lesson2 >= 1, how: 'Finish the lesson before', tiers: [{ at: 1, reward: { xp: 60, coins: 40 } }] },
+  { id: 'shrine', activity: 'shrine', name: 'The Hidden Shrine', most: 1, open: (v) => v.challenges.lesson3 >= 1, how: "Finish Devran's three lessons", tiers: [{ at: 1, reward: { xp: 150, coins: 100, shards: 2 } }] },
+  {
+    id: 'survival', activity: 'survival', name: 'Survival', most: 30, heal: 0.3, soft: { health: 0.7, damage: 0.55, more: 0.04 }, open: (v) => v.commanders >= 1, how: 'Defeat the first commander',
+    tiers: [{ at: 3, reward: { xp: 80, coins: 50 } }, { at: 6, reward: { xp: 150, coins: 100, shards: 1 } }, { at: 10, reward: { xp: 250, coins: 200, shards: 2 } }, { at: 15, reward: { xp: 400, coins: 300, shards: 3 } }],
+  },
+  {
+    id: 'bossRush', activity: 'bossRush', name: 'Boss Rush', most: 10, heal: 0.5, soft: { health: 0.75, damage: 0.65, more: 0.02 }, size: (v) => v.commanders, open: (v) => v.commanders >= 3, how: 'Defeat three commanders',
+    tiers: [{ at: 3, reward: { xp: 200, coins: 150, shards: 2 } }, { at: 6, reward: { xp: 300, coins: 250, shards: 3 } }, { at: 10, reward: { xp: 600, coins: 500, shards: 5 } }],
+  },
+  ...CUPS.map((name, i) => ({
+    id: `cup${i + 1}`, activity: 'tournament', name: `${name} Cup`, most: 3, heal: 0.7, soft: { health: 0.8, damage: 0.75, more: 0 }, open: (v) => v.regions[i], how: `Defeat the commander of region ${i + 1}`,
+    tiers: [{ at: 3, reward: { xp: 100 + 15 * i, coins: 80 + 10 * i, shards: 1 } }],
+  })),
+];
+
 // ------------------------------------------------------------------ titles
 
 /** A title and the emblem beside it. Worked out from the save, so they can't be lost or paid for. */
@@ -99,6 +130,10 @@ export const TITLES = [
   { id: 'threePaths', name: 'Walker of Three Paths', emblem: '❖', color: '#bff5e4', how: 'Master all three styles', has: (v) => v.mastered >= 3 },
   { id: 'coiled', name: 'The Coiled Dragon', emblem: '◈', color: '#ffd23f', how: 'Land Coiled Dragon 30 times', has: (v) => v.fusionMastered.includes('coiledDragon') },
   { id: 'monsoon', name: 'The Monsoon Wheel', emblem: '✺', color: '#8fe8c0', how: 'Land Monsoon Wheel 30 times', has: (v) => v.fusionMastered.includes('monsoonWheel') },
+  { id: 'shrine', name: 'Shrine Walker', emblem: '❂', color: '#bfe8ff', how: 'Finish the Hidden Shrine', has: (v) => v.challenges.shrine >= 1 },
+  { id: 'unbroken', name: 'The Unbroken', emblem: '✚', color: '#7dffb0', how: 'Win 15 fights in a row in Survival', has: (v) => v.challenges.survival >= 15 },
+  { id: 'tenfold', name: 'Tenfold', emblem: '✵', color: '#ff8a5a', how: 'Win a Boss Rush of all ten', has: (v) => v.challenges.bossRush >= 10 },
+  { id: 'cups', name: 'Keeper of Ten Cups', emblem: '✤', color: '#ffe08a', how: 'Win every regional tournament', has: (v) => CUPS.every((_, i) => v.challenges[`cup${i + 1}`] >= 3) },
   { id: 'arena', name: 'Arena Champion', emblem: '★', color: '#ff9ad0', how: 'Clear the Arcade Ladder', has: (v) => v.ladder >= 1 },
   { id: 'traveller', name: 'Seasoned Traveller', emblem: '✧', color: '#c8b6ff', how: 'Reach level 25', has: (v) => v.level >= 25 },
   { id: 'legend', name: 'Living Legend', emblem: '✪', color: '#ffffff', how: 'Reach level 100', has: (v) => v.level >= LEVEL_CAP },

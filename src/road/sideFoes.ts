@@ -1,0 +1,49 @@
+// Opponents off the road: Devran's lessons and the hidden shrine of Chapter 1. Every line is a proposal for the owner to change.
+import { INSTRUCTOR } from '../entities/fighterDefs';
+import { KITS } from './kits';
+import type { Foe } from './types';
+
+const devran = { name: 'DEVRAN', from: 'THE VILLAGE', art: 'A LESSON', place: 'The Sunset Dojo', body: 'masterKarate', look: INSTRUCTOR.look, ui: '#a9c4ea' } as const;
+
+export const SIDE_FOES: readonly Foe[] = [
+  {
+    ...devran, id: 'devranChange', power: 'Dragon Fist', kit: KITS.straight, temper: { aggression: 0.7, jumpiness: 0.1 }, hp: 90,
+    rules: [{ k: 'ward' }],
+    before: [['foe', 'Three arts answered you, and you still walk as if you had one. Hit me the same way for long enough and I will stop feeling it.']],
+    after: [['foe', 'There. You changed before I made you.']],
+    lost: 'You stayed in one art. When my ward lights up, switch and hit me with another.',
+    lesson: 'An art is a tool. Put it down when the work changes.',
+  },
+  {
+    ...devran, id: 'devranHold', power: 'Dragon Fist', kit: KITS.wrestler, temper: { aggression: 0.6, retreat: 0.4 }, hp: 90,
+    rules: [{ k: 'gate', every: 360, hold: 200 }],
+    before: [['foe', 'A closed guard is not the end of a talk. When I close, come closer, and take hold.']],
+    after: [['foe', 'Good. You did not knock harder. You opened it.']],
+    lost: 'Blows slide off a closed stance. Step in and throw me.',
+    lesson: 'What cannot be struck can be held.',
+  },
+  {
+    ...devran, id: 'devranAnswer', power: 'Dragon Fist', kit: KITS.straight, temper: { aggression: 0.9, punish: 1.4 }, hp: 100,
+    rules: [{ k: 'punish', damage: 1.4 }],
+    before: [['foe', 'Last one. I will punish every blow you begin in anger. Let me speak first, then answer.']],
+    after: [
+      ['foe', 'I have nothing more to teach you in this yard. There is a stair behind the old shrine. I never told you, because you never asked who carved it.'],
+    ],
+    lost: 'You struck while I was striking. Guard, or parry, and then it is your turn.',
+    lesson: 'The second word is often the stronger one.',
+  },
+  {
+    id: 'echo', name: 'THE ECHO', from: 'THE HIDDEN SHRINE', art: 'ALL THREE ARTS', place: 'Under the Old Shrine', power: 'What Was Left Here',
+    body: 'stranger', look: { gi: '#9fc4d4', giShade: '#5c8296', pants: '#86aabb', pantsShade: '#4c6f80', trim: '#e8fbff', belt: '#d8f4ff', beltShade: '#8fb4c4', accent: '#b8e4f2', accentShade: '#6a98aa', mask: '#eafcff', iris: '#ffffff', hands: '#c4e4ee', handsShade: '#7ea4b4' },
+    ui: '#bfe8ff', kit: KITS.serpent, styles: ['kalaripayattu', 'karate', 'capoeira'], temper: { aggression: 1, evade: 1.3, retreat: 1.1 }, hp: 130,
+    rules: [],
+    phases: [
+      { at: 1, title: 'THE ECHO', rules: [{ k: 'shift', every: 420 }] },
+      { at: 0.5, title: 'IT FORGETS ITS SHAPE', rules: [{ k: 'ghost' }, { k: 'shift', every: 300 }] },
+    ],
+    before: [['foe', 'Everyone who ever trained here left a little of it in the stone. Come and see how much of you is already ours.']],
+    after: [['foe', 'That last step was not ours. Keep it. Nobody else has walked it.']],
+    lost: 'You looked for me where I was. I change when the drum turns: watch how I stand.',
+    lesson: 'You are made of your teachers, and of one thing more.',
+  },
+];

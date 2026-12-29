@@ -42,8 +42,8 @@ const store = {
 };
 
 /** Something for the server. A report carries a receipt, so sending it twice counts once. */
-type Item = { kind: 'road'; id: string } | { kind: 'fight'; report: P.FightReport } | { kind: 'mastery'; gains: P.MasteryGains };
-const keyOf = (i: Item): string => (i.kind === 'road' ? `road:${i.id}` : i.kind === 'fight' ? i.report.receipt : (i.gains.receipt ?? ''));
+type Item = { kind: 'road'; id: string } | { kind: 'fight'; report: P.FightReport } | { kind: 'run'; report: P.RunReport } | { kind: 'mastery'; gains: P.MasteryGains };
+const keyOf = (i: Item): string => (i.kind === 'road' ? `road:${i.id}` : i.kind === 'fight' || i.kind === 'run' ? i.report.receipt : (i.gains.receipt ?? ''));
 const newReceipt = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong');
@@ -224,7 +224,7 @@ class Profile {
     let s = P.sanitizeSave(save);
     this.forget(this.outbox.filter((i) => i.kind === 'road' && s.campaign.cleared.includes(i.id)));
     for (const i of [...this.outbox, ...this.earned.map((gains): Item => ({ kind: 'mastery', gains }))]) {
-      const r = i.kind === 'road' ? P.clearRoad(s, i.id) : i.kind === 'fight' ? P.finishFight(s, i.report) : P.gainMastery(s, i.gains);
+      const r = i.kind === 'road' ? P.clearRoad(s, i.id) : i.kind === 'fight' ? P.finishFight(s, i.report) : i.kind === 'run' ? P.finishRun(s, i.report) : P.gainMastery(s, i.gains);
       if (r.ok) s = r.save;
     }
     return s;
@@ -235,7 +235,7 @@ class Profile {
   }
   private onDisk(): Item[] {
     const list = store.json<Item[]>(this.outboxKey);
-    return Array.isArray(list) ? list.filter((i) => i && ['road', 'fight', 'mastery'].includes(i.kind)) : [];
+    return Array.isArray(list) ? list.filter((i) => i && ['road', 'fight', 'run', 'mastery'].includes(i.kind)) : [];
   }
   private keep(item: Item): void {
     if (this.outbox.some((i) => keyOf(i) === keyOf(item))) return;
@@ -266,7 +266,7 @@ class Profile {
       if (era !== this.era) break;
       if (!this.outbox.includes(item)) continue;
       try {
-        const { save } = await (item.kind === 'road' ? api.clearRoad(item.id) : item.kind === 'fight' ? api.finishFight(item.report) : api.gainMastery(item.gains));
+        const { save } = await (item.kind === 'road' ? api.clearRoad(item.id) : item.kind === 'fight' ? api.finishFight(item.report) : item.kind === 'run' ? api.finishRun(item.report) : api.gainMastery(item.gains));
         if (era !== this.era) break;
         this.forget([item]);
         this.save = this.received(save);
@@ -274,8 +274,8 @@ class Profile {
         if (era !== this.era) break;
         const status = e instanceof ApiError ? e.status : 0;
         problem ??= `Not saved yet: ${message(e)}`;
-        // Refused for what it says: asking again won't help. A closed road may still open.
-        if (status === 400 && item.kind !== 'road') this.forget([item]);
+        // Refused for what it says: asking again won't help. A closed road or challenge may still open.
+        if (status === 400 && item.kind !== 'road' && item.kind !== 'run') this.forget([item]);
         // An older server that doesn't know one thing may still take the others.
         else if (status < 400 || status >= 500 || status === 401) break;
       }
@@ -311,6 +311,17 @@ class Profile {
     this.save = local.save;
     this.record({ kind: 'fight', report: full });
     if (this.online) void this.flush();
+  }
+
+  /** Records how many fights of a challenge were won in a row, after each victory. Gives what a new best brought. */
+  finishRun(id: string, won: number): P.RunRewards | null {
+    const report = { id, won, receipt: newReceipt() };
+    const local = P.finishRun(this.save, report);
+    if (!local.ok || !local.rewards.best) return null;
+    this.save = local.save;
+    this.record({ kind: 'run', report });
+    if (this.online) void this.flush();
+    return local.rewards;
   }
 
   private record(item: Item): void {

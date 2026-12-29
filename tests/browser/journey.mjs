@@ -86,6 +86,8 @@ async function guest(browser, url, t) {
   await inScene(page, 'JourneyScene', 'profile.save.shards = 6; s.build();');
   await tap(page, 'c', 200);
   t.check('Shards buy a clue', (await inScene(page, 'JourneyScene', 'return [profile.save.shards, profile.save.styles.clues.join()].join()')) === '1,coiledDragon');
+  // Past the challenges, to the titles.
+  await tap(page, 'Tab', 200);
   await tap(page, 'Tab', 200);
   await tap(page, 'd', 80);
   await tap(page, 'Enter', 150);
@@ -162,6 +164,8 @@ async function phone(browser, url, t) {
   await tapGame(page, 640, 480);
   await wait(page, 200);
   t.check('Phone: a tap buys the clue', (await inScene(page, 'JourneyScene', 'return profile.save.styles.clues.length')) === 1);
+  await tapKey(page, 'Tab');
+  await wait(page, 200);
   await tapKey(page, 'Tab');
   await wait(page, 200);
   await tapGame(page, 300, 210);

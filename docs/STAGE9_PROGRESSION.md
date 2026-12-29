@@ -43,8 +43,8 @@ have to be mastered.
 ## 4. Where it is
 
 - `shared/activities.js`: every activity, mission, title and number. Adding one is a line there. Activities with
-  `open: false` (tournament, survival, boss rush, shrine, fusion trial) are planned: the rules refuse them and players
-  don't see them.
+  `open: false` (only fusion trials now) are planned: the rules refuse them and players don't see them. The others are in
+  [STAGE11_CHALLENGES.md](STAGE11_CHALLENGES.md).
 - `shared/progression.js`: what changes in the save. The game and the server run the same rules.
 - `src/systems/FightLog.ts` watches a fight; `src/scenes/JourneyScene.ts` is **JOURNEY** in the menu.
 

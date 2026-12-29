@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import {
-  CLUE_PRICE, FUSION_RANKS, LEVEL_CAP, fusionState, masterSeals, missions, titles, viewOf, xpToNext, type Mission, type Title,
+  CLUE_PRICE, FUSION_RANKS, LEVEL_CAP, challenges, fusionState, masterSeals, missions, titles, viewOf, xpToNext, type Mission, type Title,
 } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
 import { FUSION_IDS, RECIPES } from '../combat/fusion';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { FOES, nextFoe } from '../road';
+import { startRun } from '../road/challenges';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
@@ -14,13 +15,19 @@ import { fusionLines } from '../ui/masteryText';
 import { rewardText } from '../ui/rewardText';
 import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
+import type { ChallengeData } from './ChallengeScene';
 
 const CX = GAME_WIDTH / 2;
 const COL = [48, 448, 848];
 const W = 384;
 const TOP = 196;
 const plain = { italic: false, strokeRatio: 0.25 };
-const PAGES = ['MISSIONS', 'TITLES'];
+const PAGES = ['MISSIONS', 'CHALLENGES', 'TITLES'];
+const [MISSIONS, CHALLENGES, TITLES] = [0, 1, 2];
+
+export interface JourneyData {
+  page?: number;
+}
 
 /** The player's level, what there is to do and what it pays, and the titles won. */
 export class JourneyScene extends Phaser.Scene implements TouchScene {
@@ -35,8 +42,11 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     super('JourneyScene');
   }
 
+  init(data: JourneyData): void {
+    this.page = data.page ?? MISSIONS;
+  }
+
   create(): void {
-    this.page = 0;
     this.picked = 0;
     this.leaving = this.busy = false;
     this.shown = [];
@@ -69,19 +79,21 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     const most = s.level >= LEVEL_CAP;
     const need = xpToNext(s.level);
     this.write(COL[0], 86, `LEVEL ${s.level}`, 22, '#ffd23f');
-    g.fillStyle(0x120a22, 1).fillRoundedRect(180, 90, 520, 18, 9);
-    g.fillStyle(0xffd23f, 1).fillRoundedRect(180, 90, Math.max(18, 520 * (most ? 1 : Math.min(1, s.xp / need))), 18, 9);
-    this.write(716, 88, most ? 'HIGHEST LEVEL' : `${s.xp} / ${need} XP`, 16);
+    g.fillStyle(0x120a22, 1).fillRoundedRect(180, 90, 470, 18, 9);
+    g.fillStyle(0xffd23f, 1).fillRoundedRect(180, 90, Math.max(18, 470 * (most ? 1 : Math.min(1, s.xp / need))), 18, 9);
+    this.write(664, 88, most ? 'HIGHEST LEVEL' : `${s.xp} / ${need} XP`, 16);
     this.write(GAME_WIDTH - 48, 88, `COINS ${s.coins}    PULSE SHARDS ${s.shards}    SEALS ${masterSeals(s)}/30`, 16, '#ffcf9a', true);
     PAGES.forEach((p, i) => {
-      const x = CX + (i - 0.5) * 220;
+      const x = CX + (i - 1) * 220;
       this.put(this.add.text(x, 140, p, textStyle(22, i === this.page ? '#ffd23f' : '#9a90b0')).setOrigin(0.5));
       this.put(tapZone(this, x, 140, 210, 48, () => this.turn(i)));
     });
-    if (this.page === 0) this.buildMissions(g);
+    if (this.page === MISSIONS) this.buildMissions(g);
+    else if (this.page === CHALLENGES) this.buildChallenges(g);
     else this.buildTitles(g);
     if (!isTouch()) {
-      const keys = this.page === 0 ? `TAB  titles${this.clueFor() ? '      C  buy a clue' : ''}      ESC  back` : 'TAB  missions      W A S D  choose      ENTER  wear / take off      ESC  back';
+      const own = [this.clueFor() ? '      C  buy a clue' : '', '      W A S D  choose      ENTER  begin', '      W A S D  choose      ENTER  wear / take off'][this.page];
+      const keys = `TAB  ${PAGES[this.following].toLowerCase()}${own}      ESC  back`;
       this.put(this.add.text(CX, 694, keys, textStyle(15, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8));
     }
     this.put(this.add.text(CX, isTouch() ? 622 : 658, this.note, textStyle(16, '#ff9a8a', plain)).setOrigin(0.5));
@@ -160,6 +172,44 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     if (id) await this.change(profile.buyClue(id), 'powerup');
   }
 
+  // ------------------------------------------------------------------ challenges
+
+  private buildChallenges(g: Phaser.GameObjects.Graphics): void {
+    const h = 64;
+    challenges(profile.save).forEach((c, i) => {
+      const x = COL[i % 3];
+      const y = 176 + Math.floor(i / 3) * (h + 8);
+      const on = i === this.picked && !isTouch();
+      const next = c.tiers.find((t) => t.at > c.best);
+      const done = !next;
+      g.fillStyle(done ? 0x1d3a2c : 0x140e24, 0.94).fillRoundedRect(x, y, W, h, 10);
+      g.lineStyle(on ? 4 : 1.5, on ? 0xffd23f : done ? 0x7dffb0 : c.open ? 0xffd98a : 0x5a5070, 0.9).strokeRoundedRect(x, y, W, h, 10);
+      this.write(x + 14, y + 8, c.name, 17, c.open ? (done ? '#7dffb0' : '#ffffff') : '#9a90b0');
+      this.write(x + W - 14, y + 10, !c.open ? 'LOCKED' : done ? 'DONE' : c.most > 1 ? `BEST ${c.best}` : 'OPEN', 13, done ? '#7dffb0' : c.open ? '#ffd23f' : '#9a90b0', true);
+      const goal = next && (c.most > 1 ? `Win ${next.at} in a row:  ` : '') + rewardText(next.reward);
+      this.write(x + 14, y + 36, c.open ? (goal ?? (c.most > 3 ? `Best run: ${c.best}` : 'Can be fought again')) : c.how, 13, c.open ? '#ffcf9a' : '#9a90b0');
+      this.put(tapZone(this, x + W / 2, y + h / 2, W, h, () => {
+        this.picked = i;
+        this.begin();
+      }));
+    });
+  }
+
+  private begin(): void {
+    const c = challenges(profile.save)[this.picked];
+    if (this.leaving) return;
+    if (!c.open) {
+      audio.play('denied');
+      this.build();
+      return;
+    }
+    this.leaving = true;
+    audio.play('confirm');
+    const data: ChallengeData = { run: startRun(profile.save, c.id) };
+    this.cameras.main.fadeOut(300, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('ChallengeScene', data));
+  }
+
   // ------------------------------------------------------------------ titles
 
   private buildTitles(g: Phaser.GameObjects.Graphics): void {
@@ -206,34 +256,42 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     this.build();
   }
 
+  private get following(): number {
+    return (this.page + 1) % PAGES.length;
+  }
+
   private turn(page: number): void {
     if (page === this.page || this.leaving) return;
     this.page = page;
+    this.picked = 0;
     this.note = '';
     audio.play('select');
     this.build();
   }
 
   touchKeys(): TouchKey[] {
-    return this.leaving ? [] : [{ label: 'BACK', code: 'Escape' }, { label: PAGES[1 - this.page], code: 'Tab' }];
+    return this.leaving ? [] : [{ label: 'BACK', code: 'Escape' }, { label: PAGES[this.following], code: 'Tab' }];
   }
 
   private onKey(e: KeyboardEvent): void {
     audio.unlock();
     if (this.leaving || this.busy) return;
     const step = { KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1, KeyW: -3, ArrowUp: -3, KeyS: 3, ArrowDown: 3 }[e.code];
-    if (e.code === 'Tab') this.turn(1 - this.page);
+    if (e.code === 'Tab') this.turn(this.following);
     else if (e.code === 'Escape') {
       this.leaving = true;
       audio.play('back');
       this.scene.start('MenuScene');
-    } else if (this.page === 0) {
+    } else if (this.page === MISSIONS) {
       if (e.code === 'KeyC') void this.buyClue();
     } else if (step) {
-      const n = titles(profile.save).length;
+      const n = (this.page === TITLES ? titles(profile.save) : challenges(profile.save)).length;
       this.picked = (this.picked + step + n) % n;
       audio.play('select');
       this.build();
-    } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ') void this.wear(titles(profile.save)[this.picked]);
+    } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ') {
+      if (this.page === TITLES) void this.wear(titles(profile.save)[this.picked]);
+      else if (!e.repeat) this.begin();
+    }
   }
 }

@@ -3,7 +3,7 @@
 // Everything here is a pure function over plain JSON, so it is easy to test and to trust.
 
 import {
-  ACTIVITIES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, LONG_TERM, PAID_LOSSES, PERFORMANCE, POINT_XP,
+  ACTIVITIES, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, LONG_TERM, PAID_LOSSES, PERFORMANCE, POINT_XP,
   REMATCH_SHARE, TITLES, WEEKLY, dailiesOf, dayNumber, gradeOf, weekNumber,
 } from './activities.js';
 export * from './activities.js';
@@ -181,6 +181,8 @@ export function newSave(now = Date.now()) {
     title: null,
     missions: newMissions(now),
     receipts: [],
+    /** Best run of each challenge ever won, by id. */
+    challenges: {},
     styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], clues: [], fusionHits: Object.fromEntries(Object.keys(FUSIONS).map((id) => [id, 0])), mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
     settings: { difficulty: 'normal', muted: false },
     stats: newStats(),
@@ -241,6 +243,11 @@ export function sanitizeSave(raw, now = Date.now()) {
 
   if (Array.isArray(raw.styles?.clues)) s.styles.clues = Object.keys(FUSIONS).filter((id) => raw.styles.clues.includes(id));
   for (const id of Object.keys(FUSIONS)) s.styles.fusionHits[id] = clampInt(raw.styles?.fusionHits?.[id], 0, 1e6, 0);
+
+  for (const c of CHALLENGES) {
+    const best = clampInt(raw.challenges?.[c.id], 0, c.most, 0);
+    if (best) s.challenges[c.id] = best;
+  }
 
   // Commanders beaten before shards existed count.
   s.shards = clampInt(raw.shards, 0, 1e6, COMMANDER_SHARDS * viewOf(s).commanders);
@@ -390,6 +397,8 @@ export function viewOf(save) {
     commanders,
     ranks,
     mastered: ranks.filter((r) => r >= MASTERY_GOALS.length).length,
+    regions: ROAD.map((r) => cleared.includes(r[3])),
+    challenges: Object.fromEntries(CHALLENGES.map((c) => [c.id, save.challenges[c.id] ?? 0])),
     fusions: save.styles.fusions.length,
     fusionMastered: save.styles.fusions.filter((id) => save.styles.fusionHits[id] >= most),
     ladder: save.ladder.clears,
@@ -467,6 +476,35 @@ export function wearTitle(save, id, now = Date.now()) {
   s.title = id;
   s.updatedAt = now;
   return { ok: true, save: s };
+}
+
+/** Every challenge for this player: whether it is open, how many fights it has now, and the best run so far. */
+export function challenges(save) {
+  const v = viewOf(save);
+  return CHALLENGES.map((c) => ({ id: c.id, activity: c.activity, name: c.name, how: c.how, tiers: c.tiers, heal: c.heal ?? 0, soft: c.soft ?? { health: 1, damage: 1, more: 0 }, open: c.open(v), most: c.most, size: c.size?.(v) ?? c.most, best: v.challenges[c.id] }));
+}
+
+/** So many fights of a challenge won in a row, sent after each victory. A new best pays every tier it reaches, once. */
+export function finishRun(save, raw, now = Date.now()) {
+  const c = CHALLENGES.find((x) => x.id === raw?.id);
+  if (!c) return fail('unknown challenge');
+  if (!isReceipt(raw.receipt)) return fail('bad receipt');
+  const { open, size, best } = challenges(save).find((x) => x.id === c.id);
+  if (!open) return fail('that challenge is not open yet');
+  if (!Number.isInteger(raw.won) || raw.won < 1 || raw.won > size) return fail('bad run');
+  const s = clone(save);
+  const rewards = { coins: 0, xp: 0, shards: 0, levelUps: 0, skillPoints: 0, best: false };
+  if (counted(s, raw.receipt) || raw.won <= best) return { ok: true, save: s, rewards };
+  s.challenges[c.id] = raw.won;
+  rewards.best = true;
+  for (const t of c.tiers) {
+    if (t.at <= best || t.at > raw.won) continue;
+    for (const k of ['coins', 'xp', 'shards']) rewards[k] += t.reward[k] ?? 0;
+  }
+  pay(s, rewards, rewards);
+  journey(s, now, {}, rewards);
+  s.updatedAt = now;
+  return { ok: true, save: s, rewards };
 }
 
 /** Pays Pulse Shards for a hint about a fusion nothing is known about. */

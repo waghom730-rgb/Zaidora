@@ -1,11 +1,12 @@
 // Plays a fight on the road without the screen, with a stand-in for the player.
-import { BASE_MODS, type Difficulty } from '../shared/progression.js';
+import { BASE_MODS, type Difficulty, type SaveData } from '../shared/progression.js';
 import { CombatManager } from '../src/combat/CombatManager';
 import { EnergyManager } from '../src/combat/EnergyManager';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { Fighter } from '../src/entities/Fighter';
 import { KAI, STORY_KAI } from '../src/entities/fighterDefs';
 import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, patienceFor, regionIndex, skillFor, strengthFor } from '../src/road';
+import { challengeOf, nextInRun, softness, startRun } from '../src/road/challenges';
 import { Trial } from '../src/road/Trial';
 import { EnemyAI } from '../src/systems/EnemyAI';
 
@@ -90,9 +91,12 @@ export function meet(id: string, difficulty: Difficulty = 'normal') {
   return { foe, kai, him, combat, energy, trial, step };
 }
 
-export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal'): { win: boolean; seconds: number } {
+export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal', health = 1, soft = { health: 1, damage: 1 }): { win: boolean; seconds: number; health: number } {
   const m = meet(id, difficulty);
   const { kai, him, trial } = m;
+  kai.hp = Math.max(1, Math.round(kai.mods.maxHp * health));
+  him.hp = him.mods.maxHp = Math.round(him.mods.maxHp * soft.health);
+  him.mods.damageMult *= soft.damage;
   const senses = { energy: (f: Fighter) => m.energy.get(f), projectiles: () => m.combat.projectiles };
   const cpu = new EnemyAI(him, kai, skillFor(m.foe, difficulty), senses);
   const me = new EnemyAI(kai, him, level, senses);
@@ -102,10 +106,22 @@ export function play(id: string, bot: Bot, level: number, difficulty: Difficulty
     trial.events.length = 0;
   }
   const ahead = !trial.mustBeatClock && kai.hp / kai.mods.maxHp > him.hp / him.mods.maxHp;
-  return { win: kai.hp > 0 && (him.hp <= 0 || ahead), seconds: t / 60 };
+  return { win: kai.hp > 0 && (him.hp <= 0 || ahead), seconds: t / 60, health: kai.hp / kai.mods.maxHp };
 }
 export function winRate(id: string, bot: Bot, level: number, games: number, difficulty: Difficulty = 'normal'): number {
   let wins = 0;
   for (let i = 0; i < games; i++) if (play(id, bot, level, difficulty).win) wins++;
   return wins / games;
+}
+
+/** A whole challenge from start to defeat or finish: how many fights were won. */
+export function playRun(save: SaveData, id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal'): number {
+  const c = challengeOf(save, id);
+  let run = startRun(save, id);
+  while (run.won < run.foes.length) {
+    const r = play(run.foes[run.won], bot, level, difficulty, run.health, softness(c, run.won));
+    if (!r.win) break;
+    run = nextInRun(run, r.health, c.heal);
+  }
+  return run.won;
 }

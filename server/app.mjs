@@ -272,6 +272,14 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
       return { save, rewards };
     },
 
+    // A new best run of a challenge. The same receipt only counts once.
+    'POST /api/runs': async (req) => {
+      const { report } = await readJson(req);
+      const { player } = await authenticate(req);
+      const { save, rewards } = await mutateSave(player, (s) => P.finishRun(s, report));
+      return { save, rewards };
+    },
+
     'PUT /api/title': async (req) => {
       const { id } = await readJson(req);
       const { player } = await authenticate(req);
