@@ -129,6 +129,18 @@ async function rules(browser, url, t) {
   t.check('A commander changes phase on the mark, and both fighters wait', hp === floor && index === 1 && pause > 0, JSON.stringify([hp, floor, index, pause]));
   await shot(page, 'phase');
   await page.waitForFunction(() => window.game.scene.getScene('FightScene').road.trial.pause === 0);
+  // Their own attack: said first, and open afterwards when it hits nothing.
+  t.check('and says a line of their own', await fight(page, 'return s.ui.list.some((o) => o.text?.includes("remembers their feet"))'));
+  await trial('t.clock = 1; t.piece.wait = 0; s.p1.x = 400; s.p2.x = 700;');
+  await page.waitForFunction(() => window.game.scene.getScene('FightScene').road.trial.piece.stage === 'tell', null, { timeout: 5000 });
+  await wait(page, 200);
+  const said = await fight(page, 'return s.ui.getAll ? s.ui.getAll().flatMap((o) => o.list ?? [o]).map((o) => o.text ?? "").join("|") : s.ui.list.flatMap((o) => o.list ?? [o]).map((o) => o.text ?? "").join("|")');
+  t.check('An attack of their own is announced with its answer', said.includes('TURNED AWAY') && said.includes('IT IS A THROW'), said.slice(0, 300));
+  await shot(page, 'tell');
+  await trial('t.clock = 1; s.p1.x = 1200; s.p2.x = 200;');
+  await page.waitForFunction(() => { const s = window.game.scene.getScene('FightScene'); s.road.trial.clock = 1; s.p1.x = s.p2.x > 640 ? 70 : 1200; return s.road.trial.piece.stage === 'rest'; }, null, { timeout: 9000, polling: 'raf' });
+  t.check('and leaves them open when it misses', true);
+  await trial('t.piece.use([]);');
   // The ground: standing hurts, jumping does not.
   const before = await trial('s.p1.x = 400; s.p2.x = 900; t.clock = 0; t.glow = 30; return s.p1.hp');
   await wait(page, 150);

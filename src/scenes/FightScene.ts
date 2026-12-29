@@ -360,8 +360,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       this.hud.setStyle(this.p1);
     }
     if (this.foe) {
-      const rules = new RoadTrial(this.p1, this.p2, this.foe, (f, n) => this.energy.add(f, n), this.grade(this.foe).patience, cautionFor(this.foe));
-      this.road = new RoadFight(this, rules, { p1: this.p1, p2: this.p2, r2: this.r2, fx: this.fx, hud: this.hud, add: (o) => this.addWorld(o), pan: (x) => this.panAt(x), clear: () => this.combat.clearProjectiles() });
+      const rules = new RoadTrial(this.p1, this.p2, this.foe, (f, n) => this.energy.add(f, n), this.grade(this.foe).patience, cautionFor(this.foe), this.grade(this.foe).warning);
+      this.road = new RoadFight(this, rules, { p1: this.p1, p2: this.p2, r2: this.r2, fx: this.fx, hud: this.hud, add: (o) => this.addWorld(o), addUi: (o) => this.addUi(o), pan: (x) => this.panAt(x), clear: () => this.combat.clearProjectiles() });
       const run = this.run && (this.run.foes.length > 1 ? `FIGHT ${this.run.won + 1}` : this.run.id === 'shrine' ? 'SHRINE' : this.run.id.endsWith('Trial') ? 'TRIAL' : 'LESSON');
       this.hud.setRoad(run || (this.second ? 'SECOND ROAD' : rankOf(this.foe)), this.foe.from);
       this.hud.setStyle(this.p1);

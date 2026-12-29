@@ -58,8 +58,29 @@ describe('side quests', () => {
     expect(at(speak(win(s, ROAD[2]), 'unni')).notice).toBe(2);
   });
 
+  it('the face of bone: a careful victory, the clerk, and back to Mira; both of the clerk\'s stories can run at once', () => {
+    let s = speak(start(), 'mira');
+    s = fight(fight(s, { taken: 0.6 }), { taken: 0.1, outcome: 'lose' });
+    expect([at(s).mask, talkWith(s, person('mira')).words]).toEqual([1, person('mira').says['mask:1?']]);
+    s = fight(speak(s, 'devika'), { taken: 0.39, styles: [...STYLE_IDS] });
+    expect([at(s).mask, at(s).evidence]).toEqual([2, 2]);
+    s = speak(speak(s, 'clerk'), 'clerk');
+    expect([at(s).mask, at(s).evidence, markOver(s, person('clerk')), markOver(s, person('mira'))]).toEqual([3, 3, '', '?']);
+    const { coins } = s;
+    s = speak(s, 'mira');
+    expect([at(s).mask, s.coins - coins]).toEqual([4, 90]);
+    expect(talkWith(s, person('mira')).words).toBe(person('mira').says['mask:done']);
+    expect(sanitizeSave(JSON.parse(JSON.stringify(s))).quests.mask).toBe(4);
+  });
+
+  it('a save from before the quest existed keeps everything and can begin it', () => {
+    const old = JSON.parse(JSON.stringify(speak(start(), 'devika')));
+    const s = sanitizeSave(old);
+    expect([s.quests, at(s).mask, markOver(s, person('mira'))]).toEqual([{ evidence: 1 }, 0, '!']);
+  });
+
   it('none begin before the river is behind him', () => {
-    for (const id of ['unni', 'devika', 'nadya']) expect(markOver(start(1), person(id)), id).toBe('');
+    for (const id of ['unni', 'devika', 'nadya', 'mira']) expect(markOver(start(1), person(id)), id).toBe('');
     expect(advanceQuest(start(1), 'evidence', 1).ok).toBe(false);
   });
 });
@@ -67,9 +88,10 @@ describe('side quests', () => {
 describe('the chapter', () => {
   it('can be finished whole', () => {
     let s = start();
-    for (const id of ['unni', 'devika', 'nadya', 'zoya', 'nadya']) s = speak(s, id);
-    s = fight(s, { styles: [...STYLE_IDS] });
-    s = win(speak(s, 'clerk'), ROAD[2].slice(0, 3));
+    for (const id of ['unni', 'devika', 'nadya', 'zoya', 'nadya', 'mira']) s = speak(s, id);
+    s = fight(s, { styles: [...STYLE_IDS], taken: 0.2 });
+    for (const id of ['clerk', 'clerk', 'mira']) s = speak(s, id);
+    s = win(s, ROAD[2].slice(0, 3));
     expect(mainGoal(s.campaign.cleared, 2)).toBe('Face THE IRON JUDGE');
     const { shards } = s;
     s = win(s, [ROAD[2][3]]);

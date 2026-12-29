@@ -80,11 +80,32 @@ export interface Temper {
 export type Speaker = 'narrator' | 'kai' | 'mira' | 'ren' | 'devran' | 'stranger' | 'sovereign' | 'messenger' | 'foe';
 export type Line = readonly [Speaker, string];
 
+/** One thing in a commander's own attack: a button, a step in or out, a low kick, or a pause of so many steps. */
+export type Act = 'punch' | 'kick' | 'heavy' | 'heavyKick' | 'throw' | 'low' | 'jump' | 'dash' | 'back' | number;
+/** An attack only this commander has. It is announced, then done, and leaves them open when none of it lands (see SetPiece). */
+export interface Pattern {
+  name: string;
+  /** What to do about it, in two or three words. */
+  answer: string;
+  /** Steps of warning. */
+  tell: number;
+  /** How far away the player has to be for it to begin. */
+  range: readonly [number, number];
+  acts: readonly Act[];
+  /** Steps they stand open afterwards. */
+  rest: number;
+  /** Steps before it, at least. */
+  every: number;
+}
+
 export interface Phase {
   /** Starts when health falls to this share. The first phase starts at 1. */
   at: number;
   title: string;
   rules: readonly Rule[];
+  /** Said as it begins. */
+  says?: string;
+  patterns?: readonly Pattern[];
 }
 
 export interface Foe {

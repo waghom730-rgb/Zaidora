@@ -50,6 +50,7 @@ export async function startServer() {
 
 /**
  * Headless Chrome with software WebGL (works without a GPU). Set CHROME_PATH to override.
+ * Sound goes to a stand-in device: a sleeping Mac's own one can stop the audio clock, and with it every music test.
  * BROWSER_GPU=1 (macOS) draws on the GPU instead: far less CPU, so suites can run side by side.
  * BROWSER=firefox or BROWSER=webkit (Safari's engine) runs the suites there instead; install them
  * once with `npx playwright-core install firefox webkit`.
@@ -59,7 +60,7 @@ export function launchBrowser() {
   if (process.env.BROWSER === 'webkit') return webkit.launch({ headless: true });
   const opts = {
     headless: true,
-    args: [...(process.env.BROWSER_GPU ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--enable-precise-memory-info'],
+    args: [...(process.env.BROWSER_GPU ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--enable-precise-memory-info', '--disable-audio-output'],
   };
   if (process.env.CHROME_PATH) opts.executablePath = process.env.CHROME_PATH;
   else opts.channel = 'chrome';

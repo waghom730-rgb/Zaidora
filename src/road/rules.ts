@@ -48,6 +48,9 @@ export const byUrgency = (rules: readonly Rule[]): Rule[] => [...rules].sort((a,
 
 /** What the banner says now: null when there is nothing to add to the rule itself. */
 export function alertFor(t: Trial, key: Key): string | null {
+  const { stage, now } = t.piece;
+  if (now && stage === 'tell') return `${now.name}  ·  ${now.answer}`;
+  if (stage === 'rest') return 'OPEN  ·  STRIKE NOW';
   if (t.gateClosed) return `CLOSED  ·  THROW  ${key('throw')}`;
   if (t.glow > 0) return `JUMP  ${key('up')}`;
   if (t.warded) return `${STYLES[t.warded].name.toUpperCase()} IS WARDED  ·  SWITCH`;

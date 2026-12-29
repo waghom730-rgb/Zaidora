@@ -1,6 +1,6 @@
 // Regions 1 to 5. Names, places, looks and every line here are proposals for the owner to change.
 import { KITS } from './kits';
-import type { Region } from './types';
+import type { Pattern, Region } from './types';
 
 const SKIN = {
   fair: { skin: '#f0c8a8', skinShade: '#c08c6c' },
@@ -13,6 +13,22 @@ const BLACK: [string, string, string] = ['#0f0d14', '#26222e', '#4a4452'];
 const GREY: [string, string, string] = ['#4c4a52', '#8c8a92', '#c8c6cc'];
 const BROWN: [string, string, string] = ['#2c1a10', '#5a3a22', '#8c6240'];
 const FAIR: [string, string, string] = ['#7a5a2c', '#c49a50', '#f0d090'];
+
+// The commanders' own attacks. Names are proposals. Each asks for a different answer, and none can come without its warning.
+/** Slow and heavy, twice: guard both, then there is time to hit back. */
+const BAR_FALLS: Pattern = { name: 'THE BAR FALLS', answer: 'GUARD, THEN STRIKE BACK', tell: 50, range: [90, 420], acts: ['heavy', 12, 'heavyKick'], rest: 48, every: 380 };
+/** A rush into a throw: guarding is the wrong answer. */
+const TURNED_AWAY: Pattern = { name: 'TURNED AWAY', answer: 'IT IS A THROW: JUMP, OR HIT FIRST', tell: 46, range: [130, 460], acts: ['dash', 'throw'], rest: 50, every: 360 };
+/** In, out, and in again. */
+const TWO_BITES: Pattern = { name: 'TWO BITES', answer: 'IT COMES TWICE: KEEP GUARDING', tell: 38, range: [90, 460], acts: ['dash', 'heavy', 'back', 'dash', 'heavyKick'], rest: 44, every: 340 };
+/** From above, then along the floor. */
+const CLOSING_JAW: Pattern = { name: 'THE JAW CLOSES', answer: 'FROM ABOVE, THEN BELOW: GUARD', tell: 36, range: [120, 330], acts: ['jump', 'low', 8, 'heavy'], rest: 46, every: 320 };
+/** Three different blows with a wait between them: whoever swings back too early is caught by the next. */
+const THREE_EXHIBITS: Pattern = { name: 'EXHIBITS ONE, TWO, THREE', answer: 'WAIT FOR THE THIRD, THEN ANSWER', tell: 44, range: [80, 380], acts: ['punch', 16, 'kick', 20, 'heavy'], rest: 46, every: 380 };
+/** Steps in, steps out, and hits whatever was swung at the empty place. */
+const LEADING_QUESTION: Pattern = { name: 'A LEADING QUESTION', answer: 'DO NOT SWING: GUARD', tell: 40, range: [80, 360], acts: ['dash', 'back', 6, 'dash', 'heavy'], rest: 52, every: 340 };
+/** Two blows that teach you to guard, and a throw for having learned it. */
+const LAST_WORD: Pattern = { name: 'THE LAST WORD', answer: 'GUARD TWO, THEN JUMP THE THROW', tell: 44, range: [90, 420], acts: ['heavy', 'kick', 10, 'throw'], rest: 54, every: 340 };
 
 export const REGIONS_1: readonly Region[] = [
   // ================================================================== 1
@@ -93,9 +109,9 @@ export const REGIONS_1: readonly Region[] = [
       ui: '#9fd8ea', kit: KITS.straight, temper: { aggression: 0.7, dash: 0.4, punish: 1.3, jumpiness: 0.1, retreat: 0.3, blockChance: 1.2 }, hp: 160,
       rules: [],
       phases: [
-        { at: 1, title: 'THE CLOSED GATE', rules: [{ k: 'gate', every: 420, hold: 200 }] },
-        { at: 0.67, title: 'THE GROUND REMEMBERS', rules: [{ k: 'pulse', every: 330, damage: 8 }] },
-        { at: 0.34, title: 'THE WARD', rules: [{ k: 'ward' }, { k: 'pulse', every: 420, damage: 8 }] },
+        { at: 1, title: 'THE CLOSED GATE', rules: [{ k: 'gate', every: 420, hold: 200 }], patterns: [BAR_FALLS] },
+        { at: 0.67, title: 'THE GROUND REMEMBERS', says: 'The ground here has carried a hundred thieves. It remembers their feet.', rules: [{ k: 'pulse', every: 330, damage: 8 }], patterns: [TURNED_AWAY] },
+        { at: 0.34, title: 'THE WARD', says: 'I buried them myself. I will not dig again!', rules: [{ k: 'ward' }, { k: 'pulse', every: 420, damage: 8 }], patterns: [BAR_FALLS, TURNED_AWAY] },
       ],
       before: [
         ['narrator', 'The three seals tremble together. In the pass ahead, a figure stands where the road should be.'],
@@ -109,6 +125,9 @@ export const REGIONS_1: readonly Region[] = [
         ['foe', 'You threw me when you could not break me. You found another way through.'],
         ['kai', 'A gate opens too. That is the difference between a gate and a wall.'],
         ['foe', 'Then hear this. The Order is not stealing seals. We sit beside them and learn who they answer to. They have started answering to you.'],
+        ['foe', 'You are the second to come this week. The first wore a face of bone, and did not ask me to open. They asked whether I was tired.'],
+        ['kai', 'What did you say?'],
+        ['foe', 'That a door is not tired. ...I have been thinking about it ever since.'],
       ],
       lost: 'Strikes will not open a closed gate. Take hold of me and throw me.',
       lesson: 'A gate is a wall that trusts someone.',
@@ -199,6 +218,7 @@ export const REGIONS_1: readonly Region[] = [
         ],
         after: [
           ['foe', 'You walked through the reflection. Good. Few people trust their feet more than their eyes.'],
+          ['foe', 'Someone with a face of bone stood here at the new moon. They looked into my water for an hour, and then they apologised to it.'],
           ['foe', 'The seal here has been restless. It leans, like a plant toward a window. Tonight it leans toward you.'],
         ],
         lost: 'I fade when I am far away. Stay close to me, and you will see everything.',
@@ -211,8 +231,8 @@ export const REGIONS_1: readonly Region[] = [
       ui: '#c8f07a', kit: KITS.shade, styles: ['kalaripayattu', 'capoeira'], temper: { aggression: 1.25, dash: 1.5, evade: 1.4, retreat: 0.9 }, hp: 160,
       rules: [],
       phases: [
-        { at: 1, title: 'THE FIRST FANG', rules: [{ k: 'shift', every: 300 }] },
-        { at: 0.5, title: 'THE SECOND FANG', rules: [{ k: 'shift', every: 200 }, { k: 'rage', at: 1, damage: 1.15 }] },
+        { at: 1, title: 'THE FIRST FANG', rules: [{ k: 'shift', every: 300 }], patterns: [TWO_BITES] },
+        { at: 0.5, title: 'THE SECOND FANG', says: 'My turn, sister. No. Mine. Ours.', rules: [{ k: 'shift', every: 200 }, { k: 'rage', at: 1, damage: 1.15 }], patterns: [CLOSING_JAW, TWO_BITES] },
       ],
       before: [
         ['foe', 'We were two. Sister and brother. We finished each other\'s attacks.'],
@@ -336,9 +356,9 @@ export const REGIONS_1: readonly Region[] = [
       ui: '#d0d4de', kit: KITS.straight, temper: { aggression: 0.9, punish: 1.4, blockChance: 1.2, retreat: 0.6 }, hp: 170,
       rules: [],
       phases: [
-        { at: 1, title: 'EVIDENCE', rules: [{ k: 'seen' }] },
-        { at: 0.6, title: 'CROSS-EXAMINATION', rules: [{ k: 'punish', damage: 1.4 }] },
-        { at: 0.28, title: 'SENTENCE', rules: [{ k: 'seen' }, { k: 'charged', rate: 2 }] },
+        { at: 1, title: 'EVIDENCE', rules: [{ k: 'seen' }], patterns: [THREE_EXHIBITS] },
+        { at: 0.6, title: 'CROSS-EXAMINATION', says: 'You answer quickly. Guilty people do.', rules: [{ k: 'punish', damage: 1.4 }], patterns: [LEADING_QUESTION] },
+        { at: 0.28, title: 'SENTENCE', says: 'I have never needed a second page before.', rules: [{ k: 'seen' }, { k: 'charged', rate: 2 }], patterns: [LAST_WORD, THREE_EXHIBITS] },
       ],
       before: [
         ['foe', 'Savate: acceptable. Sambo: useful. Kalaripayattu: old. I have weighed nineteen arts, and I will strike out all but one.'],

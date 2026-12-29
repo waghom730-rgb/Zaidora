@@ -63,7 +63,7 @@ export function meet(id: string, difficulty: Difficulty = 'normal', second = fal
   him.resetForRound(840, -1);
   const combat = new CombatManager(kai, him);
   const energy = new EnergyManager([kai, him]);
-  const trial = new Trial(kai, him, foe, (f, n) => energy.add(f, n), grade.patience, cautionFor(foe));
+  const trial = new Trial(kai, him, foe, (f, n) => energy.add(f, n), grade.patience, cautionFor(foe), grade.warning);
   const step = (a: FighterInput, b: FighterInput): void => {
     const rest = trial.pause > 0;
     kai.setInput(rest ? EMPTY_INPUT : a);

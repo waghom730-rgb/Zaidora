@@ -219,6 +219,15 @@ export const QUESTS = [
     id: 'notice', region: 2, name: 'Closed, Pending Judgement', reward: { xp: 120, coins: 100, shards: 1 },
     steps: [{ talk: 'unni', text: 'Speak to Unni at the Dawn Kalari' }, { talk: 'unni', needs: (v) => v.regions[2], text: 'Defeat the Iron Judge, then tell Unni at the Dawn Kalari' }],
   },
+  {
+    id: 'mask', region: 2, name: 'A Face of Bone', reward: { xp: 130, coins: 90, shards: 1 },
+    steps: [
+      { talk: 'mira', text: 'Speak to Mira in the Hall of Verdicts' },
+      { fight: (r) => r.outcome === 'win' && r.taken < 0.4, text: 'Win a fight and lose less than 40% of your health' },
+      { talk: 'clerk', text: 'Ask the clerk in the Hall of Verdicts about the missing page' },
+      { talk: 'mira', text: 'Tell Mira what was on it' },
+    ],
+  },
 ];
 
 // ------------------------------------------------------------------ titles
