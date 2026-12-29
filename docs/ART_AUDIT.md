@@ -189,7 +189,8 @@ Attack timing, as startup / active / recovery. Artwork must fit these numbers, n
 
 ## Open-source tool for the model sheet
 
-**Choice: FLUX.2 [klein] 4B, run on this Mac with `mflux`.** It has not been installed or tried yet.
+**Choice: FLUX.2 [klein] 4B, run on this Mac with `mflux`.** Installed and tried on 2026-12-29. Result:
+[Kai's draft model sheet](art/kai-model-sheet-draft.jpg), **waiting for the user's approval**.
 
 | | |
 |---|---|
@@ -221,3 +222,27 @@ joined fingers, feet cut off.
 - Hands and feet are correct.
 - Kai is recognisable from the black silhouette alone.
 - It does not closely resemble an existing game or anime character.
+
+### Draft 1: how it was made and what is left
+
+Scripts: `tools/art/sheet.sh` (prompts), `tools/art/retouch-kai.mjs` (hand corrections), `tools/art/kai-board.mjs`
+(layout). Originals and rejected pictures are in `~/zaikora-art-tools/kai-originals`, outside the project. The prompts for
+faces and the stance were improved between rounds. Each PNG holds its own prompt and seed, except the retouched
+turnaround, which combines seeds 11 and 51.
+
+| Kept | Seed | Reference |
+|---|---|---|
+| Turnaround | 11 and 51 | Game export, then drawing 11 with its side view mirrored |
+| Faces: neutral, angry, determined, hurt, happy, surprised | 81–86 | Head from the turnaround |
+| Stance | 32 | Front view from the turnaround |
+| Fist, open palm | 71, 72 | Fist from an earlier stance |
+
+Still to correct:
+
+- Skin is paler than the game's `#e3ae85`.
+- The collar is lower and less pointed than the current one, and the front has two buttons instead of one.
+- The hurt face has a small second scar, and both eyes are almost closed.
+- Hand wraps look like gloves in the stance and fist.
+- The sash hangs behind in the side view but is missing from the back view. The back badge is on one side only.
+- In the stance the chest faces the viewer too much for a side-on fighting game.
+- No usable knife hand or floor hand. Generated versions had missing fingers.
