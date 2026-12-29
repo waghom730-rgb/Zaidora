@@ -46,6 +46,47 @@ describe('a slow server reply after switching player', () => {
   });
 });
 
+describe('the guest save on this device', () => {
+  const MAIN = 'zaikora.guestSave';
+  const guest = async () => {
+    vi.resetModules();
+    const { profile } = await import('../src/services/profile');
+    profile.startGuest();
+    return profile;
+  };
+  beforeEach(() => {
+    data.clear();
+    vi.stubGlobal('localStorage', storage);
+    vi.stubGlobal('window', { localStorage: storage, addEventListener: () => undefined });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['{"coins": 77', '', 'null', '[]', '"x"'])('comes back from the last good copy when it is damaged: %s', async (broken) => {
+    data.set(MAIN, JSON.stringify({ ...newSave(), coins: 770 }));
+    expect((await guest()).save.coins).toBe(770);
+    data.set(MAIN, broken);
+    expect((await guest()).save.coins).toBe(770);
+    expect(data.get('zaikora.guestSave.damaged')).toBe(broken);
+    expect(JSON.parse(data.get(MAIN)!).coins).toBe(770);
+  });
+
+  it('starts empty when there is nothing to come back to, and keeps what it found', async () => {
+    data.set(MAIN, '{oops');
+    expect((await guest()).save.coins).toBe(0);
+    expect(data.get('zaikora.guestSave.damaged')).toBe('{oops');
+  });
+
+  it('is not touched while nobody is playing', async () => {
+    const mine = JSON.stringify({ ...newSave(), coins: 770 });
+    data.set(MAIN, mine);
+    vi.resetModules();
+    const { profile } = await import('../src/services/profile');
+    await profile.saveSettings({ difficulty: 'hard' });
+    profile.clearRoad('japan');
+    expect(data.get(MAIN)).toBe(mine);
+  });
+});
+
 describe('a victory on the road while the server cannot take it', () => {
   let up: boolean;
   let stored: ReturnType<typeof newSave>;
