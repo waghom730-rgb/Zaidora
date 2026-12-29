@@ -17,6 +17,8 @@ ranks, so a report from the game cannot simply claim it.
 
 ## Using it
 
+Kai, Mira and Ren can all use it (decided 2026-12-29).
+
 Full energy: land the heavy attack, switch between Karate and Kalaripayattu (either way), then the ultimate button within 14
 steps of the switch. It takes all 100 energy. The fight stands still for 60 steps the first time in a match, 24 after that.
 

@@ -243,7 +243,10 @@ export async function cpu(browser, url) {
     s.drainEvents = (f) => { if (f === s.p2) for (const e of f.events) if (e === 'ability' || e === 'ultimate') s.__foe.push(f.move.id); return was(f); };
     const step = s.step.bind(s); s.step = () => { s.p1.hp = Math.max(60, s.p1.hp); s.timeLeft = 90; if (s.__foe.length < 3) s.energy.add(s.p2, 0.5); step(); };`);
   t.check('He uses them by himself', await until(page, 's.__foe.length >= 3', 40000), await fight(page, 'return s.__foe.join();'));
-  await until(page, '!s.combat.cinematic && s.p2.isActionable() && s.p1.isActionable()', 8000);
+  // Only the first ultimate of a match has the close-up, and he may have used his by now: a new match.
+  await page.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('FightScene', { road: 'miraKai' }));
+  await page.waitForFunction(() => window.game.scene.getScene('FightScene').phase !== 'fight', null, { timeout: 5000 });
+  await waitForFight(page);
   await installHooks(page);
   await place(page, 560, 650, 0, 100);
   await fight(page, 's.p1.mods.maxHp = 100; s.__cpu = () => ({ ...s.__idle, ultimate: true });');
