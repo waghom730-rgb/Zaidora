@@ -53,7 +53,7 @@ export class TrainingPanel {
     this.readout = small(lab && isTouch() ? 330 : 24, lab ? (isTouch() ? 208 : 432) : 186, 14).setLineSpacing(4).setDepth(DEPTH.hud);
     // Below the hit counter and callouts.
     this.mastery = small(24, 312, 13, '#ffe9b0').setLineSpacing(3).setDepth(DEPTH.hud);
-    this.settings = small(GAME_WIDTH / 2, 652, 14, '#ffd23f').setOrigin(0.5).setDepth(DEPTH.hud);
+    this.settings = small(GAME_WIDTH / 2, lab ? 142 : 652, lab ? 12 : 14, '#ffd23f').setOrigin(0.5).setDepth(DEPTH.hud);
     this.settings.setVisible(!isTouch());
     this.list.setVisible(!isTouch());
     layer.add([this.list, this.readout, this.settings, this.mastery]);

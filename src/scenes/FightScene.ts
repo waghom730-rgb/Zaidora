@@ -8,6 +8,7 @@ import { MOVES } from '../combat/moves';
 import { RECIPES } from '../combat/fusion';
 import { STYLES, SWITCH, type StyleId } from '../combat/styles';
 import type { Projectile } from '../combat/Projectile';
+import { ABILITIES, HERO_LIGHT, KITS, kitOwner, type AbilityId, type AbilityState } from '../combat/abilities';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import {
   DEPTH,
@@ -21,13 +22,14 @@ import {
   type Difficulty,
 } from '../config';
 import { flash, shake } from '../effects/screen';
+import { AbilityView } from '../effects/AbilityView';
 import { Effects } from '../effects/Effects';
 import { FireballView } from '../effects/ProjectileView';
 import { UltimateView } from '../effects/UltimateView';
-import { BASE_MODS, LADDER, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains } from '../../shared/progression.js';
+import { BASE_MODS, LADDER, abilitiesOpen, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
 import { Duel, EXCHANGES } from '../story/duel';
-import { cautionFor, foe as roadFoe, foeDef, heroFor, heroHealth, placeOf, rankOf, taleOf } from '../road';
+import { cautionFor, foe as roadFoe, foeDef, heroFor, heroHealth, placeOf, rankOf, taleOf, teachFoe } from '../road';
 import { challengeOf, softness, type Run } from '../road/challenges';
 import { RoadFight } from '../road/RoadFight';
 import { Trial as RoadTrial } from '../road/Trial';
@@ -44,10 +46,10 @@ import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
 import { STRIKES, contactAt } from '../render/ultimateShow';
 import { audio } from '../systems/AudioManager';
-import { hurtSfx, impactSfx, swingSfx, switchSfx } from '../systems/audio/sfx';
+import { abilitySfx, hurtSfx, impactSfx, swingSfx, switchSfx, throwSfx, ultimateSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
 import { reducedEffects } from '../systems/effectsSetting';
-import { SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
+import { ABILITY_ACTIONS, SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
 import { InputManager, onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { DUMMY_LABEL, DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode, type Trial } from '../systems/Training';
@@ -59,6 +61,7 @@ import { MasteryTracker } from '../systems/Mastery';
 import { LoadoutRow, SLOT_CODES } from '../ui/LoadoutRow';
 import { STYLE_ROUTES, routeKeys } from '../systems/styleRoutes';
 import { HUD } from '../ui/HUD';
+import { AbilityBar, unlockText } from '../ui/AbilityBar';
 import { TrainingPanel } from '../ui/TrainingPanel';
 import { textStyle } from '../ui/textStyles';
 import type { ResultData } from './ResultScene';
@@ -160,6 +163,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private ui!: Phaser.GameObjects.Layer;
   private p1!: Fighter;
   private p2!: Fighter;
+  private pair!: [Fighter, Fighter];
   private r1!: FighterRig;
   private r2!: FighterRig;
   private shadows!: Phaser.GameObjects.Graphics;
@@ -172,8 +176,14 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private readonly projectileViews = new Map<Projectile, FireballView>();
   private hud!: HUD;
   private fx!: Effects;
-  /** The ultimate's cinematic; only for a fighter who has one. */
+  /** The player's ultimate as a cinematic, and the opponent's; only for a fighter who has one. */
   private ultimate: UltimateView | null = null;
+  private foeUltimate: UltimateView | null = null;
+  /** The light of the heroes' abilities, when anyone here has them. */
+  private abilityFx: AbilityView | null = null;
+  private abilityBar: AbilityBar | null = null;
+  /** Health when the last ability began, to show how much a heal has given back. */
+  private readonly healFrom: [number, number] = [0, 0];
   private ultimateReady = false;
   private pauseLayer!: Phaser.GameObjects.Container;
   private pausePanel!: AudioPanel;
@@ -272,7 +282,9 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.notice = null;
     this.stats = newTelemetry();
     this.koFocus.t = 0;
-    this.ultimate = null;
+    this.ultimate = this.foeUltimate = null;
+    this.abilityFx = null;
+    this.abilityBar = null;
     this.ultimateReady = false;
   }
 
@@ -295,6 +307,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.p1.fusions = profile.save.styles.fusions;
     this.p1.ranks = this.masteryRanks();
     this.p2 = new Fighter(p2Def, START_X[1], -1);
+    this.openAbilities();
+    if (this.foe) teachFoe(this.p2, this.foe);
     // Upgrades, skills and queued items for the player; tougher CPUs further up the ladder.
     // (Training uses plain stats, so what you practise matches the listed frame data.)
     this.p1.mods = this.wantsTraining || this.story || this.foe ? { ...BASE_MODS } : profile.mods();
@@ -309,6 +323,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
         this.p2.mods.damageMult *= soft.damage;
       }
     }
+    this.pair = [this.p1, this.p2];
     this.p1.opponent = this.p2;
     this.p2.opponent = this.p1;
     this.r1 = new FighterRig(this, this.p1, { layer: this.world });
@@ -322,7 +337,13 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.ai = this.makeAI(this.foe ? this.grade(this.foe).skill : this.difficulty);
     this.fx = new Effects(this, this.world);
     this.hud = new HUD(this, this.ui, p1Def, p2Def, this.difficulty);
-    if (p1Def.ultimate) this.ultimate = new UltimateView(this, this.world, this.ui, p1Def);
+    const ultimate = (def: FighterDef): UltimateView | null => (def.ultimate ? new UltimateView(this, this.world, this.ui, def) : null);
+    this.ultimate = ultimate(p1Def);
+    this.foeUltimate = ultimate(p2Def);
+    if (this.p1.kit.length || this.p2.kit.length) this.abilityFx = new AbilityView(this, this.world);
+    // By touch the buttons themselves show all this.
+    if (this.p1.kit.length && !isTouch()) this.abilityBar = new AbilityBar(this, this.ui, this.p1, p1Def.id as HeroId);
+    this.energy.practice = this.wantsTraining;
     if (this.mode === 'ladder') {
       const s = LADDER[this.stage];
       this.hud.setSubtitle(`${s.boss ? 'FINAL BOSS' : `STAGE ${this.stage + 1}/${LADDER.length}`} · ${s.name.toUpperCase()}`);
@@ -397,6 +418,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
 
   /** Whether the player's fighter can use this at all: styles and ultimates are not for everyone. */
   hasAction(a: Action): boolean {
+    if (a.startsWith('ability')) return this.p1.kit.length > 0;
     if (a === 'ultimate') return !!this.p1.def.ultimate;
     return a.startsWith('style') ? !!this.p1.def.styles : true;
   }
@@ -408,6 +430,20 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       color: `#${STYLES[id].color.toString(16).padStart(6, '0')}`,
       on: this.p1.style?.id === id,
     }));
+  }
+
+  /** One ability slot for the on-screen buttons: its name, and how much of its wait is left (1 = all of it). */
+  abilitySlot(i: number): { name: string; color: string; wait: number; state: AbilityState } | null {
+    const { p1 } = this;
+    const a = p1.kit[i];
+    if (!a) return null;
+    return { name: a.short, color: HERO_LIGHT[p1.def.id as HeroId].css, wait: p1.cooldowns[i] / a.cooldown, state: p1.abilityState(i, this.energy.get(p1)) };
+  }
+
+  /** The player's level and mastery decide which abilities are open. */
+  private openAbilities(): void {
+    const kit = KITS[this.p1.def.id as HeroId];
+    if (kit) this.p1.learn(kit, abilitiesOpen(profile.save));
   }
 
   private useLoadout(loadout: readonly StyleId[]): void {
@@ -506,6 +542,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.p2.update();
     this.trackPlayerMoves();
     this.combat.stepProjectiles();
+    for (const c of this.combat.clashes) this.onClash(c);
     this.combat.separate();
     this.combat.constrainSeparation(MAX_SEPARATION);
     // Once the round is decided nothing more lands: a late hit could knock out the winner.
@@ -516,6 +553,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (this.training) this.stepTraining(this.training);
     if (this.duel && live) this.stepDuel(this.duel);
     if (live) this.road?.step();
+    if (live) this.energy.step();
+    this.abilityFx?.step();
     this.checkSecondWind();
     this.drainEvents(this.p1);
     this.drainEvents(this.p2);
@@ -531,7 +570,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.r1.setDepth(p1Front ? DEPTH.fighterFront : DEPTH.fighter);
     this.r2.setDepth(p1Front ? DEPTH.fighter : DEPTH.fighterFront);
 
-    this.ultimate?.step(null, this.p1.move?.ultimate && this.p1.movePhase !== 'recovery' ? this.p1 : null);
+    this.eachUltimate((v, f) => v.step(null, f.move?.ultimate && f.movePhase !== 'recovery' ? f : null));
     this.updatePhase();
   }
 
@@ -550,19 +589,19 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       audio.duckMusic(0.2, 2.3);
     }
     const strike = starting ? -1 : contactAt(c.shot);
-    const theme = this.ultimate?.theme;
+    const theme = this.ultimateOf(c.attacker)?.theme;
     if (strike >= 0) {
       audio.play('ultFlurry', { pan, variant: strike });
       this.fx.ultimateStrike(c.defender.x - c.attacker.facing * 14, c.defender.y - (strike % 2 ? 112 : 142), theme?.main, theme?.pale);
       if (strike === STRIKES.length - 1) shake(this.cameras.main, 120, 0.005);
     }
-    if (c.full && reached(95)) audio.play(c.attacker.def.ultimate === 'flowBlossom' ? 'ultBloom' : 'ultRoar', { pan });
+    if (c.full && reached(95)) audio.play(ultimateSfx(c.attacker.def.ultimate), { pan });
     for (const hit of landed) this.onHit(hit);
     this.r1.tick();
     this.r2.tick();
     this.r1.setDepth(c.attacker === this.p1 ? DEPTH.fighterFront : DEPTH.fighter);
     this.r2.setDepth(c.attacker === this.p1 ? DEPTH.fighter : DEPTH.fighterFront);
-    this.ultimate?.step(c, c.attacker);
+    this.eachUltimate((v, f) => v.step(f === c.attacker ? c : null, f === c.attacker ? f : null));
   }
 
   private render(delta: number): void {
@@ -570,11 +609,17 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.r1.shakeX = jitter(this.p1);
     this.r2.shakeX = jitter(this.p2);
 
-    if (this.ultimate) {
-      this.ultimate.draw();
+    let dark = false;
+    this.eachUltimate((v) => {
+      v.draw();
+      dark ||= v.silhouettes;
+    });
+    if (this.ultimate || this.foeUltimate) {
       this.training?.panel.setQuiet(this.combat.cinematic?.kind === 'strikes');
-      this.r1.setSilhouette(this.ultimate.silhouettes);
-      this.r2.setSilhouette(this.ultimate.silhouettes);
+      this.r1.setSilhouette(dark);
+      this.r2.setSilhouette(dark);
+    }
+    if (this.ultimate) {
       const ready = this.energy.get(this.p1) >= ENERGY_RULES.max;
       // Practice with energy always full would ring it after every single use.
       if (ready && !this.ultimateReady && !this.training?.fullEnergy) audio.play('ultReady');
@@ -587,6 +632,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.r1.draw();
     this.r2.draw();
     this.syncProjectiles(delta);
+    this.abilityFx?.draw(this.pair, this.combat.projectiles);
+    this.abilityBar?.update(this.energy.get(this.p1), delta);
     this.road?.draw();
     this.updateCamera();
     this.hud.setEnergy(0, this.energy.get(this.p1), ENERGY_RULES.max, specialCost(this.p1));
@@ -602,6 +649,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   /** Keeps one fireball visual per live projectile; removes visuals of finished ones. */
   private syncProjectiles(delta: number): void {
     for (const p of this.combat.projectiles) {
+      // The heroes' own are drawn by AbilityView.
+      if (p.move.ability) continue;
       let view = this.projectileViews.get(p);
       if (p.alive) {
         if (!view) {
@@ -621,7 +670,9 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const cam = this.cameras.main;
     const mid = (this.p1.x + this.p2.x) / 2;
     const k = this.koFocus.t;
-    const ult = this.ultimate?.camera;
+    const mine = this.ultimate?.camera;
+    const his = this.foeUltimate?.camera;
+    const ult = his && his.k > (mine?.k ?? 0) ? his : mine;
     const seen = mid + (this.koFocus.x - mid) * k * 0.6;
     const target = ult ? seen + (ult.x - seen) * ult.k : seen;
     this.camX += (target - this.camX) * 0.2;
@@ -656,7 +707,9 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       this.fx.parry(h.x, h.y);
       audio.play('parry', { pan: this.panAt(h.x) });
       flash(this.cameras.main, 90, 255, 236, 160);
-      this.hud.callout(defenderIndex, 'PARRY!', '#ffe066');
+      const back = h.projectile && !!h.move.ability;
+      if (back) audio.play('deflect', { pan: this.panAt(h.x) });
+      this.hud.callout(defenderIndex, back ? 'SENT BACK!' : 'PARRY!', '#ffe066');
       return;
     }
 
@@ -683,7 +736,9 @@ export class FightScene extends Phaser.Scene implements TouchScene {
 
     const heavy = h.move.heavy || h.ko || h.counter;
     this.hitstop = Math.max(this.hitstop, h.move.hitstop + (h.ko ? 16 : 0) + (h.counter ? PHYS.counterHitstop : 0));
-    this.fx.hit(h.x, h.y, heavy, h.attacker.def.fx);
+    const owner = h.move.ability && kitOwner(h.move.id);
+    if (owner) this.fx.abilityHit(h.x, h.y, heavy, HERO_LIGHT[owner]);
+    else this.fx.hit(h.x, h.y, heavy, h.attacker.def.fx);
     const pan = this.panAt(h.x);
     audio.play(impactSfx(h.move, heavy, h.projectile), { pan });
     // The fighter's own reaction on the hits that matter (its sound also has a minimum gap, so combos don't chatter).
@@ -719,7 +774,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const pan = this.panAt(h.x);
     audio.play('ultImpact', { pan });
     audio.play(hurtSfx(h.defender.def.id), { pan });
-    this.fx.ultimateHit(h.x, h.y, GROUND_Y, this.ultimate?.theme.main, this.ultimate?.theme.pale);
+    const theme = this.ultimateOf(h.attacker)?.theme;
+    this.fx.ultimateHit(h.x, h.y, GROUND_Y, theme?.main, theme?.pale);
     shake(this.cameras.main, 320, 0.014);
     this.showDamage(h);
   }
@@ -781,13 +837,39 @@ export class FightScene extends Phaser.Scene implements TouchScene {
         case 'projectile':
           if (this.phase !== 'fight') break;
           this.combat.spawnProjectile(f);
-          audio.play('fireball', { pan });
+          audio.play(throwSfx(f.move?.id ?? ''), { pan });
           break;
         case 'noEnergy':
           if (f === this.p1) {
             this.hud.denyEnergy(0);
             audio.play('denied');
           }
+          break;
+        case 'ability':
+          this.showAbility(f, pan);
+          break;
+        case 'abilityRefused':
+          if (f === this.p1) this.showRefusal(f);
+          break;
+        case 'heal': {
+          const i = f === this.p1 ? 0 : 1;
+          this.hud.setHealth(i, f.hp / f.mods.maxHp);
+          this.hud.callout(i, `+${f.hp - this.healFrom[i]}`, '#7dffb0');
+          this.fx.healTick(f.x, GROUND_Y, HERO_LIGHT[kitOwner(f.move?.id ?? '') ?? 'kai']);
+          audio.play('healTick', { pan });
+          break;
+        }
+        case 'ward':
+          this.fx.dust(f.x, GROUND_Y, 8);
+          shake(this.cameras.main, 90, 0.003);
+          break;
+        case 'slip':
+          audio.play('abSlip', { pan });
+          this.hud.callout(f === this.p1 ? 0 : 1, 'SLIPPED!', HERO_LIGHT.mira.css);
+          break;
+        case 'shrug':
+          audio.play('shrug', { pan });
+          this.hud.callout(f === this.p1 ? 0 : 1, 'HELD!', HERO_LIGHT.kai.css);
           break;
         case 'jump':
           audio.play('jump', { pan });
@@ -833,6 +915,46 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     f.events.length = 0;
   }
 
+  /** An ability starts: its name, its sound and the fighter's shout. What it looks like is AbilityView's. */
+  private showAbility(f: Fighter, pan: number): void {
+    const a = ABILITIES.get(f.move?.id as AbilityId);
+    const owner = a && kitOwner(a.id);
+    if (!a || !owner) return;
+    const i = f === this.p1 ? 0 : 1;
+    this.healFrom[i] = f.hp;
+    const sound = abilitySfx(a.id);
+    if (sound) audio.play(sound, { pan });
+    this.hud.callout(i, a.name.toUpperCase(), HERO_LIGHT[owner].css);
+    if (a.category === 'heavy') this.hud.portraitShout(i);
+  }
+
+  /** The player asked for an ability that can't start: say why, at the slot and beside the bars. */
+  private showRefusal(f: Fighter): void {
+    if (!f.refused) return;
+    const { slot, why } = f.refused;
+    audio.play('denied');
+    this.abilityBar?.deny(slot);
+    if (why === 'energy') this.hud.denyEnergy(0);
+    const text = { locked: `LOCKED  ·  ${unlockText(slot)}`, cooling: 'NOT READY YET', energy: 'NEED ENERGY', healthy: 'FULL HEALTH', spent: 'NO MORE HEALS THIS ROUND' }[why];
+    this.hud.callout(0, text, '#ff9a8a');
+  }
+
+  /** Two projectiles met. */
+  private onClash({ x, y }: { x: number; y: number }): void {
+    this.fx.clash(x, y);
+    audio.play('clash', { pan: this.panAt(x) });
+    shake(this.cameras.main, 120, 0.005);
+  }
+
+  private eachUltimate(use: (v: UltimateView, f: Fighter) => void): void {
+    if (this.ultimate) use(this.ultimate, this.p1);
+    if (this.foeUltimate) use(this.foeUltimate, this.p2);
+  }
+
+  private ultimateOf(f: Fighter): UltimateView | null {
+    return f === this.p1 ? this.ultimate : this.foeUltimate;
+  }
+
   // ------------------------------------------------------------------ rounds
 
   private startRound(): void {
@@ -846,7 +968,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.r2.snap();
     this.combat.clearProjectiles();
     this.combat.endCinematic();
-    this.ultimate?.reset();
+    this.eachUltimate((v) => v.reset());
     this.ai.reset();
     this.controls.clear();
     this.camX = (this.p1.x + this.p2.x) / 2;
@@ -1200,13 +1322,17 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const fused = profile.save.styles.fusions.find((id) => !this.p1.fusions.includes(id));
     this.p1.ranks = this.masteryRanks();
     this.p1.fusions = profile.save.styles.fusions;
+    const had = this.p1.kit.map((_, i) => this.p1.isOpen(i));
+    this.openAbilities();
+    const gained = this.p1.kit.find((_, i) => this.p1.isOpen(i) && !had[i]);
     const up = this.p1.loadout.find((id) => (this.p1.ranks[id] ?? 0) > (before[id] ?? 0));
     if (up || fused) {
       const rank = up ? (this.p1.ranks[up] ?? 0) : 0;
       audio.play('powerup');
+      const ability = gained ? `NEW ABILITY  ${gained.name}: ${keyFor(ABILITY_ACTIONS[this.p1.kit.indexOf(gained)])}` : '';
       const news = (up ? `${STYLES[up].short}: ${rankName(rank)}` : `FUSION: ${RECIPES[fused!].name}`).toUpperCase();
       // In a fight there is no list of goals, so the banner says what it opened.
-      this.hud.announce(this.training ? news : `${news}\n${up ? rankReward(up, rank) : fusionHow(fused!)}`, { color: '#ffd23f', size: this.training ? 36 : 30, hold: this.training ? 1400 : 2400 });
+      this.hud.announce(this.training ? news : `${news}\n${up ? rankReward(up, rank) : fusionHow(fused!)}${ability && `\n${ability}`}`, { color: '#ffd23f', size: this.training ? 36 : 30, hold: this.training ? 1400 : 2400 });
       // Above the goals and for a while: the banner and callouts are gone before anyone has read a key.
       this.opened = `NEW  ${up ? rankReward(up, rank) : fusionHow(fused!)}`;
       this.openedTimer?.remove();
@@ -1417,7 +1543,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       .text(cx, 642, '`   toggle hitbox view', textStyle(16, '#9a90b0', { italic: false }))
       .setOrigin(0.5);
     const keys = this.add
-      .text(cx, 580, controlLines(this.lab || this.story || !!this.foe, !!this.p1.def.ultimate).join('\n'), textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 }))
+      .text(cx, 580, controlLines(this.lab || this.story || !!this.foe, !!this.p1.def.ultimate, this.p1.kit.length > 0).join('\n'), textStyle(15, '#ffcf9a', { italic: false, strokeRatio: 0.3 }))
       .setOrigin(0.5)
       .setAlign('center')
       .setLineSpacing(8);

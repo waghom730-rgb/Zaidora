@@ -8,7 +8,7 @@ import { STRIKE_LIMB, type StrikeLimb } from './strikeLimb';
 
 export interface Strike {
   at: number;
-  move: MoveId | 'uppercut' | 'bloom';
+  move: MoveId | 'uppercut' | 'bloom' | 'needle';
 }
 /** The five strikes: one from each art, a high kick, then the uppercut that calls the dragon. */
 export const STRIKES: readonly Strike[] = [
@@ -26,7 +26,15 @@ export const BLOSSOM_STRIKES: readonly Strike[] = [
   { at: 75, move: 'caArmada' },
   { at: 85, move: 'bloom' },
 ];
-const strikesOf = (f: Fighter): readonly Strike[] => (f.def.ultimate === 'flowBlossom' ? BLOSSOM_STRIKES : STRIKES);
+/** Ren's five: a step to each side, and the last from above. */
+export const NORTH_STRIKES: readonly Strike[] = [
+  { at: 45, move: 'caSlap' },
+  { at: 55, move: 'klHigh' },
+  { at: 65, move: 'klPalm' },
+  { at: 75, move: 'caCrescent' },
+  { at: 85, move: 'needle' },
+];
+const strikesOf = (f: Fighter): readonly Strike[] => (f.def.ultimate === 'flowBlossom' ? BLOSSOM_STRIKES : f.def.ultimate === 'trueNorth' ? NORTH_STRIKES : STRIKES);
 /** Frames from the start of a strike until it connects. */
 export const CONTACT = 4;
 
@@ -67,10 +75,24 @@ function bloom(A: AnimSet): Clip {
   return clip;
 }
 
+/** Gathered low, up off the floor, then straight down through the middle with one arm pointing the way. */
+const needles = new Map<AnimSet, Clip>();
+function needle(A: AnimSet): Clip {
+  let clip = needles.get(A);
+  if (!clip) {
+    const high = withPose(A.stance, { lean: 10, bodyX: -4, head: -10, lift: 34, squash: 1.04, armF: [170, 4], armB: [-60, 30], legF: [80, -116], legB: [20, -100] });
+    const hit = withPose(A.stance, { lean: 26, bodyX: 22, head: -16, lift: 6, squash: 1, armF: [98, 0], armB: [-120, 4], legF: [66, -70], legB: [-54, 0] });
+    const point = withPose(A.stance, { lean: 6, bodyX: 12, head: 10, squash: 0.96, armF: [150, 4], armB: [-70, 14], legF: [66, -86], legB: [-40, -26] });
+    clip = { keys: [K(0, high), K(CONTACT, hit, 'out'), K(CONTACT + 6, point, 'out'), K(14, withPose(point, { squash: 0.98 }), 'io')] };
+    needles.set(A, clip);
+  }
+  return clip;
+}
+
 export function cinematicClip(f: Fighter, A: AnimSet): ClipChoice {
   const { role, shot } = f.cinematic!;
   const strikes = strikesOf(f);
-  const opening = A.attacks[f.def.ultimate === 'flowBlossom' ? 'flowBlossom' : 'infernoDragon'];
+  const opening = A.attacks[f.def.ultimate ?? 'infernoDragon'];
   if (role === 'charge') return { key: `atk${f.moveSerial}`, clip: opening, time: Math.min(3, shot / 8), blend: 5 };
   if (role === 'target') {
     const hit = strikeAt(shot - CONTACT);
@@ -81,6 +103,7 @@ export function cinematicClip(f: Fighter, A: AnimSet): ClipChoice {
   if (i < 0) return { key: 'ultOpen', clip: opening, time: MOVES.infernoDragon.startup + 1, blend: 2 };
   const { at, move } = strikes[i];
   if (move === 'uppercut') return { key: 'ultUp', clip: uppercut(A), time: shot - at, blend: 1 };
+  if (move === 'needle') return { key: 'ultNeedle', clip: needle(A), time: shot - at, blend: 1 };
   if (move === 'bloom') return { key: 'ultBloom', clip: bloom(A), time: shot - at, blend: 1 };
   const m = MOVES[move];
   return { key: `ult${i}`, clip: A.attacks[move], time: Math.min(m.startup + m.active, m.startup - CONTACT + shot - at), blend: 2 };
@@ -91,5 +114,6 @@ export function cinematicLimb(shot: number, f?: Fighter): StrikeLimb | null {
   const i = strikeAt(shot);
   if (i < 0 || shot > STRIKES[i].at + CONTACT + 3) return null;
   const { move } = (f ? strikesOf(f) : STRIKES)[i];
+  if (move === 'needle') return 'handF';
   return move === 'uppercut' || move === 'bloom' ? 'handB' : STRIKE_LIMB[move];
 }

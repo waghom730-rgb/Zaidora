@@ -103,7 +103,7 @@ canvas {
   right: 0;
   bottom: 0;
   width: calc(env(safe-area-inset-right) + 69 * var(--u));
-  height: calc(56 * var(--u));
+  height: calc(69 * var(--u));
 }
 
 .touch-button {
@@ -133,6 +133,20 @@ canvas {
 
 .touch-button[data-action^='style'] {
   font-size: calc(2.35 * var(--u));
+}
+
+/* The abilities: a little smaller, above the styles. The shade shows how long until one is ready again. */
+.touch-button[data-action^='ability'] {
+  right: calc(env(safe-area-inset-right) + (4 + 16.5 * var(--col)) * var(--u));
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+  font-size: calc(2.7 * var(--u));
+  background: conic-gradient(rgba(255, 255, 255, 0.28) var(--wait, 0deg), rgba(12, 8, 24, 0.5) 0);
+}
+
+.touch-button[data-action^='ability'].current,
+.touch-button[data-action^='ability'].on {
+  background: var(--tint);
 }
 
 /* The style in use: filled, so it reads without telling colours apart. */

@@ -5,7 +5,7 @@ import { DoubleTap, PairChord, firstPad, readPad } from './gamepad';
 import { touchPad } from './touch';
 
 /** Actions that are presses (true for one step) rather than held state. */
-const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'heavyKick', 'special', 'ultimate', 'throw', 'dash', 'style1', 'style2', 'style3', 'stylePrev', 'styleNext'] as const satisfies readonly Action[];
+const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'heavyKick', 'special', 'ultimate', 'throw', 'dash', 'style1', 'style2', 'style3', 'stylePrev', 'styleNext', 'ability1', 'ability2', 'ability3', 'ability4'] as const satisfies readonly Action[];
 type PressAction = (typeof PRESS_ACTIONS)[number];
 const DIRECTIONS = ['left', 'right'] as const;
 
@@ -103,6 +103,10 @@ export class InputManager {
       style3: this.pressed.has('style3'),
       stylePrev: this.pressed.has('stylePrev'),
       styleNext: this.pressed.has('styleNext'),
+      ability1: this.pressed.has('ability1'),
+      ability2: this.pressed.has('ability2'),
+      ability3: this.pressed.has('ability3'),
+      ability4: this.pressed.has('ability4'),
     };
     this.pressed.clear();
     this.lowPress = false;

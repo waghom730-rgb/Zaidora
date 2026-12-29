@@ -97,6 +97,7 @@ describe('the stories: progress', () => {
     expect([heroFor(before, mira.parts[3]).id, heroFor(before, mira.parts[3]).ultimate]).toEqual(['mira', undefined]);
     expect(heroFor(walk(before, ['miraEcho']), mira.parts[4]).ultimate).toBe('flowBlossom');
     expect([heroFor(before, ren.parts[0]).id, heroFor(before, ren.parts[0]).ultimate]).toEqual(['ren', undefined]);
+    expect(heroFor(walk(before, ['renScout', 'renFerry', 'renCollector', 'renArchive']), ren.parts[4]).ultimate).toBe('trueNorth');
     expect(heroHealth(walk(newSave(), ALL), ren.parts[4])).toBe(100);
   });
 });

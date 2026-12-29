@@ -228,6 +228,7 @@ export const MIRA: FighterDef = {
 
 export const REN: FighterDef = {
   ...HERO_BASE,
+  ultimate: 'trueNorth',
   id: 'ren',
   name: 'REN',
   style: 'The Wayfinder',

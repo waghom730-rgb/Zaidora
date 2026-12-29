@@ -184,6 +184,14 @@ const KEYS: Record<Exclude<StyleMoveId, 'kaBreaker' | 'caLongTurn' | 'klStrike'>
     strike: { lean: -20, bodyX: 10, squash: 1, head: 8, armF: [128, 10], armB: [-104, 8], legF: [98, -2], legB: [-18, -6] },
     follow: { lean: -22, bodyX: 10, squash: 1, head: 8, armF: [136, 8], armB: [-112, 6], legF: [102, 0], legB: [-18, -6] },
   },
+  // Ren's: one arm swept up behind him like a needle finding its way, then a long low rush behind the open hand.
+  trueNorth: {
+    windup: { lean: -4, bodyX: -12, squash: 0.96, head: 6, armF: [40, 40], armB: [-120, 10], legF: [50, -78], legB: [-18, -40] },
+    coil: { lean: 14, bodyX: -18, squash: 0.93, head: -6, armF: [10, 90], armB: [-146, 6], legF: [66, -98], legB: [-4, -62] },
+    approach: 1,
+    strike: { lean: 34, bodyX: 22, squash: 1, head: -22, armF: [104, 0], armB: [-96, 6], legF: [76, -78], legB: [-62, 2] },
+    follow: { lean: 36, bodyX: 24, squash: 1, head: -24, armF: [106, 0], armB: [-100, 6], legF: [76, -78], legB: [-62, 2] },
+  },
 };
 
 /** The advanced specials are the same techniques done further, so they share their poses. */

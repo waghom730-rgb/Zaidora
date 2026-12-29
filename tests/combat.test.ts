@@ -328,7 +328,7 @@ describe('inputs', () => {
   it('EMPTY_INPUT has every action released', () => {
     expect(Object.values(EMPTY_INPUT).every((v) => v === false)).toBe(true);
     expect(Object.keys(EMPTY_INPUT).sort()).toEqual(
-      ['block', 'dash', 'down', 'heavy', 'heavyKick', 'kick', 'left', 'punch', 'right', 'special', 'style1', 'style2', 'style3', 'styleNext', 'stylePrev', 'throw', 'ultimate', 'up'].sort(),
+      ['ability1', 'ability2', 'ability3', 'ability4', 'block', 'dash', 'down', 'heavy', 'heavyKick', 'kick', 'left', 'punch', 'right', 'special', 'style1', 'style2', 'style3', 'styleNext', 'stylePrev', 'throw', 'ultimate', 'up'].sort(),
     );
   });
 });

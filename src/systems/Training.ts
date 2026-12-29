@@ -104,7 +104,7 @@ export function trialsFor(def: FighterDef, loadout: readonly StyleId[] = def.sty
 export class TrialTracker {
   trials: Trial[];
   readonly done: Set<string>;
-  private chain: MoveId[] = [];
+  private chain: string[] = [];
 
   constructor(
     private readonly player: Fighter,

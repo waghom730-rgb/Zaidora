@@ -49,6 +49,8 @@ const clampX = (x: number): number => Math.min(STAGE_RIGHT, Math.max(STAGE_LEFT,
  */
 export class CombatManager {
   readonly projectiles: Projectile[] = [];
+  /** Where two projectiles met on this step. The scene shows them. */
+  readonly clashes: Array<{ x: number; y: number }> = [];
   /** While set, the fight stands still: call stepCinematic instead of a normal step. */
   cinematic: Cinematic | null = null;
   /** Fighters whose ultimate has been seen in full this match. */
@@ -78,6 +80,25 @@ export class CombatManager {
 
   stepProjectiles(): void {
     for (const p of this.projectiles) if (p.alive) p.step();
+    this.clash();
+  }
+
+  /** Two that meet wear each other down: the weaker is gone, and equals both are. */
+  private clash(): void {
+    this.clashes.length = 0;
+    const all = this.projectiles;
+    for (let i = 0; i < all.length; i++) {
+      for (let k = i + 1; k < all.length; k++) {
+        const [p, q] = [all[i], all[k]];
+        if (!p.alive || !q.alive || p.owner === q.owner || !boxesOverlap(p.box, q.box)) continue;
+        this.clashes.push(overlapCenter(p.box, q.box));
+        const less = Math.min(p.power, q.power);
+        for (const x of [p, q]) {
+          x.power -= less;
+          if (x.power <= 0) x.alive = false;
+        }
+      }
+    }
   }
 
   /** Drops finished projectiles (call after their visuals have been cleaned up). */
@@ -150,17 +171,26 @@ export class CombatManager {
       const hurt = def.getHurtboxes().find((h: Box) => boxesOverlap(hitbox, h));
       // The ultimate goes under anyone who jumped; only a combo keeps them in reach.
       if (att.move.ultimate && !def.grounded && !def.isBeingComboed) continue;
-      if (hurt) contacts.push({ att, def, move: att.move, at: overlapCenter(hitbox, hurt) });
+      if (!hurt) continue;
+      if (def.flowing && !att.move.ultimate) {
+        def.slipPast(att);
+        continue;
+      }
+      contacts.push({ att, def, move: att.strikeMove ?? att.move, at: overlapCenter(hitbox, hurt) });
     }
 
-    // Each projectile hits at most once: it is consumed on contact.
+    // Each contact uses up one of a projectile's hits (most have one).
     for (const p of this.projectiles) {
-      if (!p.alive) continue;
+      if (!p.alive || p.rest > 0 || p.slipped) continue;
       const def = p.owner === this.a ? this.b : this.a;
       const hurt = def.getHurtboxes().find((h: Box) => boxesOverlap(p.box, h));
       if (!hurt) continue;
-      p.alive = false;
-      p.impacted = true;
+      if (def.flowing) {
+        p.slipped = true;
+        def.events.push('slip');
+        continue;
+      }
+      p.strike();
       contacts.push({ att: p.owner, def, move: p.move, at: overlapCenter(p.box, hurt), projectile: p });
     }
 
@@ -191,6 +221,8 @@ export class CombatManager {
     const blocked = outcome.kind !== 'hit';
     const parried = outcome.kind === 'parry';
 
+    // A hero's own shots come back when they are parried.
+    if (parried && projectile && move.ability && !projectile.reflected) projectile.sendBack(def);
     att.combo = blocked ? 0 : hitNumber;
     if (!blocked && !projectile) att.registerHit(hitNumber, !!outcome.launched);
 

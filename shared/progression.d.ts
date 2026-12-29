@@ -209,6 +209,8 @@ export function equipOutfit(save: SaveData, fighter: string, id: string, now?: n
 export function equipStyles(save: SaveData, loadout: readonly string[], now?: number): Result<{ save: SaveData }>;
 export function masteryProgress(save: SaveData, style: StyleId): Record<MasteryGoal, number>;
 export function masteryRank(save: SaveData, style: StyleId): number;
+export const ABILITY_UNLOCKS: ReadonlyArray<{ level: number; rank: number }>;
+export function abilitiesOpen(save: SaveData): boolean[];
 export function fusionState(save: SaveData, id: FusionId): FusionState;
 export function sumMastery(list: MasteryGains[]): MasteryGains;
 export function gainMastery(save: SaveData, gains: MasteryGains, now?: number): Result<{ save: SaveData }>;

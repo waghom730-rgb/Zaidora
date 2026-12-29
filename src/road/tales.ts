@@ -90,7 +90,7 @@ const MIRA: Tale = {
     {
       id: 'miraEcho', name: 'THE ECHO', from: 'WHAT THE SEAL REMEMBERS', art: 'HER OWN', place: 'The Still Water', power: 'Returning Wave',
       body: 'mira', look: { skin: '#cfe0f4', skinShade: '#8ea6cc', gi: '#e4ecfa', giShade: '#94a4c8', pants: '#5a6a94', pantsShade: '#36426a', trim: '#c8dcff', belt: '#7a9ae0', beltShade: '#4860a0', accent: '#a0b8f0', accentShade: '#6078b8', hair: ['#4a5a8c', '#8ca4dc', '#dceaff'], streak: '#ffffff', iris: '#e8f4ff', hands: '#7a8ab8', handsShade: '#4c5a88' },
-      ui: '#b8d4ff', kit: KITS.serpent, styles: ['kalaripayattu', 'karate', 'capoeira'], temper: { aggression: 1.05, evade: 1.4, bait: 1.3, punish: 1.1 }, hp: 125,
+      ui: '#b8d4ff', kit: KITS.serpent, abilities: { hero: 'mira', open: [true, true, false, false] }, styles: ['kalaripayattu', 'karate', 'capoeira'], temper: { aggression: 1.05, evade: 1.4, bait: 1.3, punish: 1.1 }, hp: 125,
       rules: [{ k: 'shift', every: 280 }, { k: 'ward' }],
       before: [
         ['narrator', 'Under the hall there is water, and it has no ripples. When Mira leans over it, her reflection does not lean back.'],
@@ -111,7 +111,7 @@ const MIRA: Tale = {
     {
       id: 'miraKai', name: 'KAI', from: 'A FRIEND', art: 'THREE PATHS', place: 'The Kalari in Bloom', power: 'Dragon Fist',
       body: 'kai', look: { streak: KAI.look.streak },
-      ui: '#ffd98a', kit: KITS.straight, styles: ['karate', 'capoeira', 'kalaripayattu'], temper: { aggression: 1.25, dash: 1.2, punish: 1.1, retreat: 0.6 }, hp: 140,
+      ui: '#ffd98a', kit: KITS.straight, abilities: { hero: 'kai', open: [true, true, true, true], ultimate: true }, styles: ['karate', 'capoeira', 'kalaripayattu'], temper: { aggression: 1.25, dash: 1.2, punish: 1.1, retreat: 0.6 }, hp: 140,
       rules: [{ k: 'shift', every: 320 }, { k: 'rage', at: 0.4, damage: 1.15 }],
       before: [
         ['narrator', 'After the road. The kalari has a new roof, forty new students, and a third form with a turn in it.'],

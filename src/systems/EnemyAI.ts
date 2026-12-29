@@ -6,6 +6,7 @@ import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import { CROUCH_H, type Fighter } from '../entities/Fighter';
 import type { CharacterId, FighterDef } from '../entities/fighterDefs';
+import { AbilityBrain } from './abilityAI';
 import { PlayerReads, openingKind, snapshot, type Snapshot } from './PlayerReads';
 
 interface Profile {
@@ -259,6 +260,8 @@ export class EnemyAI {
   private styleSeen: StyleId | null = null;
   /** Steps until it may guess again what they will do. */
   private guessIn = 0;
+  /** Only for a hero with abilities; everyone else fights exactly as before. */
+  private readonly brain: AbilityBrain | null;
 
   constructor(
     private readonly me: Fighter,
@@ -267,12 +270,14 @@ export class EnemyAI {
     private readonly ctx?: AIContext,
   ) {
     this.p = profileFor(level, me.def);
+    this.brain = ctx && me.hasAbilities ? new AbilityBrain(me, op, this.p, () => ctx.energy(me)) : null;
     this.reset();
   }
 
   /** Start of a round. Habits learned so far are kept. */
   reset(): void {
     this.history.length = 0;
+    this.brain?.reset();
     this.reads.newRound();
     this.punishFor = -1;
     this.outcomeFor = -1;
@@ -324,6 +329,7 @@ export class EnemyAI {
     if (this.seen.length > 60) this.seen.shift();
     const seenThreat = this.seen[this.seen.length - 1 - this.delay] ?? false;
     if (this.cooldown > 0) this.cooldown--;
+    this.brain?.step();
 
     // Everything below that reads the opponent's actions uses `view`: how they looked a
     // reaction time ago. Habits are learned from the same delayed view.
@@ -367,6 +373,11 @@ export class EnemyAI {
     if (me.state === 'attack') {
       if (!me.moveConnected) this.wasBlocked = false;
       else if (op.state === 'blockstun') this.wasBlocked = true;
+      if (this.brain?.combo(input)) {
+        this.queue = [];
+        this.pressedForSerial = me.moveSerial;
+        return input;
+      }
       if (me.moveConnected && this.queue.length > 0 && this.pressedForSerial !== me.moveSerial) {
         this.pressedForSerial = me.moveSerial;
         // Second hit onwards: long enough to notice they're blocking and skip the unsafe finisher.
@@ -478,6 +489,7 @@ export class EnemyAI {
     }
     if (seenThreat && !this.threatHandled) {
       this.threatHandled = true;
+      if (this.brain?.defend(input, dist, !!incoming)) return input;
       // A habit makes an attack easier to answer; an unusual one catches it off guard.
       const zoning = p.learn * this.reads.habit('neutral', 'special');
       const expected = p.learn * (incoming || opDashing ? this.reads.habit('neutral', 'special') : this.habitOf(view));
@@ -559,6 +571,8 @@ export class EnemyAI {
     // Act on habits: guess what comes next before it starts. The guess can be wrong.
     if (this.anticipate(input, view, before, cornered, away)) return input;
     if (counter && this.expectStyle(input, view, counter, cornered, away)) return input;
+
+    if (this.brain?.neutral(input, dist, view, seenThreat, opHittable)) return input;
 
     // Energy specials.
     if (this.canSpecial() && opHittable && this.cooldown === 0) {
@@ -847,7 +861,7 @@ export class EnemyAI {
 
   private canSpecial(): boolean {
     const cost = MOVES[this.me.moves.special].special?.energyCost ?? Infinity;
-    return !!this.ctx && this.ctx.energy(this.me) >= cost;
+    return !!this.ctx && this.ctx.energy(this.me) >= cost && (this.brain?.spares ?? true);
   }
 
   /** The opponent's projectile flying toward us and getting close, if any. */

@@ -123,6 +123,25 @@ export class Effects {
     this.dustPuffs.explode(few(12), x, feetY);
   }
 
+  /** A hero's ability landing, in the hero's own light. */
+  abilityHit(x: number, y: number, heavy: boolean, { main, pale }: { main: number; pale: number }): void {
+    this.starBurst(x, y, heavy ? 80 : 46, 0xffffff, main, heavy ? 280 : 170);
+    this.ring(x, y, pale, heavy ? 4.6 : 2.4, heavy ? 340 : 200);
+    this.gold.explode(few(heavy ? 18 : 7), x, y);
+  }
+
+  /** One breath of a heal: a ring from the floor. */
+  healTick(x: number, feetY: number, { pale }: { pale: number }): void {
+    this.ring(x, feetY - 4, pale, 4.6, 380, 0.3);
+  }
+
+  /** Two projectiles meeting. */
+  clash(x: number, y: number): void {
+    this.starBurst(x, y, 70, 0xffffff, 0x9fe9ff, 260);
+    this.ring(x, y, 0xffffff, 5, 340);
+    this.gold.explode(few(22), x, y);
+  }
+
   /** One of the ultimate's five strikes, in white-gold; small enough not to count as a flash. */
   ultimateStrike(x: number, y: number, color = 0xffc94a, pale = 0xffeeb0): void {
     this.starBurst(x, y, 40, 0xffffff, color, 170);

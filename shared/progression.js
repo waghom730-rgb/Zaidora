@@ -41,6 +41,16 @@ export const FUSIONS = {
   coiledDragon: { styles: ['karate', 'kalaripayattu'], rank: 4, hits: 5 },
   monsoonWheel: { styles: ['capoeira', 'kalaripayattu'], rank: 4, hits: 5 },
 };
+/**
+ * When each hero's four ability slots open: the player's level, and the mastery rank reached in any one martial art.
+ * Both are kept (and, for accounts, earned) on the server, so what is open is never stored or claimed.
+ */
+export const ABILITY_UNLOCKS = [
+  { level: 3, rank: 0 },
+  { level: 5, rank: 1 },
+  { level: 9, rank: 2 },
+  { level: 15, rank: 3 },
+];
 /** The counted goals, with the most one report may add. */
 const MASTERY_LIMITS = { combos: 500, parries: 500, counters: 500, damage: 20000, streak: 5000 };
 const newMastery = () => Object.fromEntries(Object.keys(MASTERY_LIMITS).map((k) => [k, 0]));
@@ -821,6 +831,12 @@ export function masteryRank(save, style) {
 }
 
 /** How near a fusion is: 'unknown', 'clue' (one style is ready), 'challenge' (both are), 'unlocked'. */
+/** Which ability slots are open. */
+export function abilitiesOpen(save) {
+  const best = Math.max(...STYLE_IDS.map((id) => masteryRank(save, id)));
+  return ABILITY_UNLOCKS.map((u) => save.level >= u.level && best >= u.rank);
+}
+
 export function fusionState(save, id) {
   const { styles, rank } = FUSIONS[id];
   if (save.styles.fusions.includes(id)) return 'unlocked';

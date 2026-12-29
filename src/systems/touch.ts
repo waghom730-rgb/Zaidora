@@ -16,7 +16,7 @@ export function setTouch(on: boolean): void {
 export const TOUCH_NAMES: Record<Action, string> = {
   left: '◀', right: '▶', up: '▲', down: '▼',
   punch: 'P', kick: 'K', heavy: 'HP', heavyKick: 'HK',
-  block: 'GUARD', dash: 'DASH', special: 'SP', ultimate: 'ULT', throw: 'THROW', style1: '1', style2: '2', style3: '3', stylePrev: '«', styleNext: '»',
+  block: 'GUARD', dash: 'DASH', special: 'SP', ultimate: 'ULT', throw: 'THROW', style1: '1', style2: '2', style3: '3', stylePrev: '«', styleNext: '»', ability1: 'A1', ability2: 'A2', ability3: 'A3', ability4: 'A4',
 };
 
 // ------------------------------------------------------------------ stick

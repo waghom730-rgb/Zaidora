@@ -1,3 +1,4 @@
+import type { AbilityMoveId } from './abilities';
 import { STYLE_MOVES, type StyleMoveId } from './styleMoves';
 import type { Box } from './types';
 
@@ -24,7 +25,38 @@ export interface SpecialData {
   /** Dash: forward speed during the active frames (px/step). */
   dashSpeed?: number;
   /** Projectile: launched on the first active frame. Offsets are from the feet, facing right. */
-  projectile?: { speed: number; spawnX: number; spawnY: number; w: number; h: number };
+  projectile?: ProjectileSpec;
+}
+
+export interface ProjectileSpec {
+  speed: number;
+  spawnX: number;
+  spawnY: number;
+  w: number;
+  h: number;
+  /** 'straight' (usual), 'arc' (up by `rise` and down again over `range`), or 'return' (out to `range` and back to its owner). */
+  path?: 'straight' | 'arc' | 'return';
+  range?: number;
+  rise?: number;
+  /** How often it can hit (once, usually), and the least steps between two hits. */
+  hits?: number;
+  every?: number;
+  /** When two meet, the weaker one is gone and the stronger loses that much. */
+  power?: number;
+}
+
+/** What a hero's ability does besides hitting (see abilities.ts). */
+export interface AbilityRules {
+  /** Health and energy given back in equal parts over the active frames. */
+  heal?: { health: number; energy?: number; ticks: number };
+  /** Protection from the first active frame: shares of damage and guard loss that still count, and light hits it shrugs off. */
+  ward?: { steps: number; damage: number; guard: number; shrugs: number };
+  /** While active, a strike misses and is answered, and projectiles pass. */
+  flow?: true;
+  /** From this frame until the strike, slide to the far side of someone within `reach`, `beyond` px past them. */
+  slip?: { from: number; reach: number; beyond: number };
+  /** Several hits, `every` steps apart; the last with `finish`. `circle`: from the other side each time, once it connects. */
+  multi?: { count: number; every: number; finish: Partial<MoveData>; circle?: true };
 }
 
 /**
@@ -35,7 +67,7 @@ export interface SpecialData {
  *   recovery -> frames after, where the attacker is vulnerable
  */
 export interface MoveData {
-  readonly id: MoveId;
+  readonly id: MoveId | AbilityMoveId;
   readonly name: string;
   readonly startup: number;
   readonly active: number;
@@ -73,6 +105,8 @@ export interface MoveData {
   readonly special?: SpecialData;
   /** Freezes the fight as it starts and plays a cinematic if it hits. */
   readonly ultimate?: true;
+  /** One of the heroes' abilities. */
+  readonly ability?: AbilityRules;
 }
 
 const base = {

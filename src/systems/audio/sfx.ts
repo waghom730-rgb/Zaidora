@@ -44,6 +44,25 @@ export type Sfx =
   | 'ultBloom'
   | 'ultImpact'
   | 'denied'
+  | 'abRise'
+  | 'abIron'
+  | 'abGather'
+  | 'abWave'
+  | 'abMoon'
+  | 'abFlow'
+  | 'abSlip'
+  | 'abLotus'
+  | 'abShift'
+  | 'abDisc'
+  | 'abTrace'
+  | 'abBreath'
+  | 'abHarmony'
+  | 'abStill'
+  | 'healTick'
+  | 'shrug'
+  | 'clash'
+  | 'deflect'
+  | 'ultNorth'
   | 'ko'
   // Match flow
   | 'vs'
@@ -516,6 +535,100 @@ export const SFX: Record<Sfx, SfxSpec> = {
     },
     { max: 1, gapMs: 300 },
   ),
+  // ---------------------------------------------------------------- the heroes' abilities
+  // Kai: drums and fire. Mira: bells and air. Ren: breath, wood and silence.
+  abRise: spec('game', 0.5, 0.75, (c, o, t) => {
+    tone(c, o, t, { f0: 90, f1: 420, dur: 0.26, vol: 0.7, attack: 0.05 });
+    noise(c, o, t, { filter: 'bandpass', f0: 500, f1: 3600, q: 1, dur: 0.3, vol: 0.7, attack: 0.06 });
+    noise(c, o, t + 0.1, { filter: 'highpass', f0: 3800, dur: 0.24, vol: 0.2, attack: 0.02, offset: 0.4 });
+  }, { max: 2 }),
+  abIron: spec('game', 0.9, 0.75, (c, o, t) => {
+    tone(c, o, t + 0.12, { f0: 105, f1: 48, dur: 0.4, vol: 1 });
+    bell(c, o, t + 0.14, 196, [1, 2.4, 3.9, 5.2], 0.7, 0.4);
+    noise(c, o, t + 0.12, { filter: 'lowpass', f0: 1400, f1: 200, dur: 0.18, vol: 0.5 });
+  }, { max: 1 }),
+  abGather: spec('game', 0.6, 0.6, (c, o, t) => {
+    for (const f of [65, 98, 131]) tone(c, o, t, { type: 'sawtooth', f0: f, f1: f * 1.7, dur: 0.45, vol: 0.16, attack: 0.3 });
+    noise(c, o, t, { filter: 'bandpass', f0: 240, f1: 1700, q: 1.8, dur: 0.45, vol: 0.6, attack: 0.36 });
+  }, { max: 1 }),
+  abWave: spec('game', 1, 0.95, (c, o, t) => {
+    tone(c, o, t, { f0: 170, f1: 36, dur: 0.6, vol: 1 });
+    tone(c, o, t, { type: 'sawtooth', f0: 98, f1: 60, dur: 0.6, vol: 0.2, attack: 0.03 });
+    noise(c, o, t, { filter: 'lowpass', f0: 2800, f1: 260, dur: 0.75, vol: 0.9, attack: 0.02 });
+    noise(c, o, t, { filter: 'highpass', f0: 4200, dur: 0.35, vol: 0.2, offset: 0.7 });
+  }, { max: 1 }),
+  abMoon: spec('game', 0.7, 0.62, (c, o, t) => {
+    bell(c, o, t, 784, [1, 2, 3.01], 0.5, 0.3);
+    bell(c, o, t + 0.05, 1175, [1, 2], 0.45, 0.2);
+    noise(c, o, t, { filter: 'bandpass', f0: 1400, f1: 4200, q: 1.3, dur: 0.28, vol: 0.5, attack: 0.04 });
+  }, { max: 2 }),
+  abFlow: spec('game', 0.6, 0.45, (c, o, t) => {
+    noise(c, o, t, { filter: 'bandpass', f0: 500, f1: 1500, q: 1.6, dur: 0.26, vol: 0.6, attack: 0.1 });
+    noise(c, o, t + 0.2, { filter: 'bandpass', f0: 1500, f1: 600, q: 1.6, dur: 0.3, vol: 0.5, attack: 0.1, offset: 0.4 });
+    tone(c, o, t, { type: 'triangle', f0: 392, f1: 440, dur: 0.4, vol: 0.16, attack: 0.1 });
+  }, { max: 1 }),
+  // An attack went past: a quick turn of air and one clear note.
+  abSlip: spec('game', 0.6, 0.65, (c, o, t) => {
+    noise(c, o, t, { filter: 'bandpass', f0: 3600, f1: 900, q: 1.2, dur: 0.2, vol: 0.6, attack: 0.01 });
+    bell(c, o, t + 0.03, 1319, [1, 2, 2.76], 0.5, 0.35);
+  }, { max: 1 }),
+  abLotus: spec('game', 0.95, 0.68, (c, o, t) => {
+    [0, 3, 5, 7, 10, 12].forEach((n, i) => bell(c, o, t + i * 0.1, 587 * 2 ** (n / 12), [1, 2.76], 0.3, 0.2));
+    for (let i = 0; i < 5; i++) noise(c, o, t + i * 0.12, { filter: 'bandpass', f0: 900, f1: 2600, q: 1.2, dur: 0.13, vol: 0.5, attack: 0.04, offset: i * 0.2 });
+  }, { max: 1 }),
+  abShift: spec('game', 0.5, 0.65, (c, o, t) => {
+    noise(c, o, t, { filter: 'bandpass', f0: 5200, f1: 500, q: 0.9, dur: 0.26, vol: 0.8, attack: 0.02 });
+    tone(c, o, t, { type: 'triangle', f0: 900, f1: 220, dur: 0.2, vol: 0.2 });
+    tone(c, o, t + 0.17, { type: 'triangle', f0: 760, f1: 690, dur: 0.08, vol: 0.4 });
+  }, { max: 1 }),
+  // A ring of wind: the same breath, heard turning.
+  abDisc: spec('game', 0.8, 0.6, (c, o, t) => {
+    for (let i = 0; i < 6; i++) noise(c, o, t + i * 0.09, { filter: 'bandpass', f0: 1300 + (i % 2) * 900, f1: 1700 + (i % 2) * 900, q: 3, dur: 0.12, vol: 0.7 - i * 0.08, attack: 0.04, offset: i * 0.13 });
+    tone(c, o, t, { type: 'triangle', f0: 523, f1: 660, dur: 0.3, vol: 0.18, attack: 0.05 });
+  }, { max: 2 }),
+  abTrace: spec('game', 1, 0.68, (c, o, t) => {
+    [0, 0.15, 0.3, 0.45].forEach((at, i) => {
+      noise(c, o, t + at, { filter: 'bandpass', f0: 4400, f1: 900, q: 1.1, dur: 0.12, vol: 0.7, attack: 0.02, offset: i * 0.3 });
+      tone(c, o, t + at + 0.07, { type: 'triangle', f0: 660 * (1 + i * 0.12), f1: 600 * (1 + i * 0.12), dur: 0.07, vol: 0.35 });
+    });
+    tone(c, o, t + 0.6, { f0: 150, f1: 50, dur: 0.3, vol: 0.5 });
+  }, { max: 1 }),
+  // Healing begins: three kinds of breath.
+  abBreath: spec('game', 1.1, 0.5, (c, o, t) => {
+    noise(c, o, t, { filter: 'bandpass', f0: 320, f1: 900, q: 1.1, dur: 0.6, vol: 0.7, attack: 0.4 });
+    for (const f of [147, 220]) tone(c, o, t, { type: 'triangle', f0: f, f1: f, dur: 0.95, vol: 0.24, attack: 0.3 });
+  }, { max: 1 }),
+  abHarmony: spec('game', 1.4, 0.5, (c, o, t) => {
+    [294, 370, 440, 587].forEach((f, i) => tone(c, o, t + i * 0.12, { type: 'triangle', f0: f, f1: f, dur: 0.95, vol: 0.2, attack: 0.25 }));
+    bell(c, o, t + 0.45, 1175, [1, 2.01], 0.8, 0.14);
+  }, { max: 1 }),
+  abStill: spec('game', 1.3, 0.42, (c, o, t) => {
+    bell(c, o, t, 440, [1, 2.7, 5.1], 1.2, 0.4);
+    noise(c, o, t + 0.1, { filter: 'lowpass', f0: 500, f1: 300, dur: 0.8, vol: 0.3, attack: 0.4 });
+  }, { max: 1 }),
+  healTick: spec('game', 0.45, 0.4, (c, o, t, v) => {
+    bell(c, o, t, 880 * 2 ** (v / 6), [1, 2], 0.4, 0.4);
+  }, { variants: 3, max: 2 }),
+  shrug: spec('game', 0.35, 0.6, (c, o, t) => {
+    bell(c, o, t, 330, [1, 2.4, 4.1], 0.25, 0.5);
+    tone(c, o, t, { f0: 140, f1: 70, dur: 0.15, vol: 0.7 });
+  }, { max: 1 }),
+  clash: spec('game', 0.6, 0.8, (c, o, t) => {
+    noise(c, o, t, { filter: 'highpass', f0: 1600, dur: 0.2, vol: 0.6 });
+    tone(c, o, t, { f0: 260, f1: 60, dur: 0.35, vol: 0.8 });
+    bell(c, o, t, 988, [1, 1.5, 2.76], 0.45, 0.3);
+  }, { max: 1, gapMs: 120 }),
+  deflect: spec('game', 0.5, 0.7, (c, o, t) => {
+    bell(c, o, t, 1480, [1, 2, 2.76], 0.4, 0.4);
+    noise(c, o, t, { filter: 'bandpass', f0: 800, f1: 4200, q: 1, dur: 0.22, vol: 0.6, attack: 0.05 });
+  }, { max: 1 }),
+  // True North: the wind drops, and one struck note rings on.
+  ultNorth: spec('game', 1.5, 0.85, (c, o, t) => {
+    noise(c, o, t, { filter: 'bandpass', f0: 2600, f1: 300, q: 1.1, dur: 0.5, vol: 0.8, attack: 0.05 });
+    for (const [f, vol] of [[110, 0.4], [165, 0.3], [330, 0.2]]) tone(c, o, t + 0.34, { type: 'triangle', f0: f, f1: f, dur: 1, vol, attack: 0.02 });
+    bell(c, o, t + 0.34, 660, [1, 2, 3.01, 4.2], 1.1, 0.4);
+    tone(c, o, t + 0.34, { f0: 120, f1: 34, dur: 0.6, vol: 0.9 });
+  }, { max: 1, gapMs: 300 }),
   denied: spec(
     'ui',
     0.26,
@@ -701,3 +814,15 @@ export const switchSfx = (style: StyleId): Sfx => ({ karate: 'switchKarate', cap
 export function hurtSfx(fighter: string): Sfx {
   return fighter === 'yoru' ? 'hurtYoru' : 'hurtKaen';
 }
+
+/** What is heard as an ability starts. Those that throw something make their own sound as it leaves the hand. */
+const ABILITY_START: Partial<Record<string, Sfx>> = {
+  risingPulse: 'abRise', ironResolve: 'abIron', warriorsRecovery: 'abBreath', crimsonWave: 'abGather',
+  flowingGuard: 'abFlow', harmonyRestore: 'abHarmony', lotusTempest: 'abLotus',
+  afterimageStrike: 'abShift', stillnessRecovery: 'abStill', wayfindersTrace: 'abTrace',
+};
+const ABILITY_THROW: Partial<Record<string, Sfx>> = { crimsonWave: 'abWave', crescentPulse: 'abMoon', windDisc: 'abDisc' };
+export const abilitySfx = (id: string): Sfx | undefined => ABILITY_START[id];
+export const throwSfx = (id: string): Sfx => ABILITY_THROW[id] ?? 'fireball';
+/** What fills the last shot of an ultimate. */
+export const ultimateSfx = (id: string | undefined): Sfx => (id === 'flowBlossom' ? 'ultBloom' : id === 'trueNorth' ? 'ultNorth' : 'ultRoar');

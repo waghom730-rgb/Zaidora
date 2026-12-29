@@ -1,6 +1,6 @@
 import { BASE_MODS, type FighterMods } from '../../shared/progression.js';
 import { GROUND_Y, MAX_HP, PHYS, STAGE_LEFT, STAGE_RIGHT } from '../config';
-import { MOVES, type AttackButton, type MoveData, type MoveId } from '../combat/moves';
+import { MOVES, type AbilityRules, type AttackButton, type MoveData, type MoveId } from '../combat/moves';
 import { EMPTY_INPUT, type Box, type FighterInput } from '../combat/types';
 import { COMBO_DAMAGE_CAP, COMBO_KNOCKDOWN_HIT, STYLES, SWITCH, comboScale, type StyleDef, type StyleId, type StyleMoves } from '../combat/styles';
 import { RANK, TECHNIQUES } from '../combat/techniques';
@@ -8,6 +8,7 @@ import { FUSION_WINDOW, RECIPES, fusionOf } from '../combat/fusion';
 import type { FusionId } from '../../shared/progression.js';
 import { LAUNCH, THROW } from '../combat/throwRules';
 import { ULTIMATE } from '../combat/ultimate';
+import { FLOW_COUNTER, HEALS_PER_ROUND, finishOf, type AbilityDef, type AbilityRefusal, type AbilityState } from '../combat/abilities';
 import type { FighterDef } from './fighterDefs';
 
 export type FighterState =
@@ -55,7 +56,14 @@ export type FighterEvent =
   | 'dash'
   | 'evade'
   | 'switch'
-  | 'ultimate';
+  | 'ultimate'
+  | 'ability'
+  | 'abilityRefused'
+  /** A part of a heal arrived; protection began; an attack was slipped; a hit was shrugged off. */
+  | 'heal'
+  | 'ward'
+  | 'slip'
+  | 'shrug';
 
 /** How an incoming attack was resolved by the defender. */
 export interface HitOutcome {
@@ -152,10 +160,32 @@ export class Fighter {
    * specials are unavailable.
    */
   spendEnergy: (cost: number) => boolean = () => false;
+  /** Gives energy back (some heals do). Wired like spendEnergy. */
+  gainEnergy: (amount: number) => void = () => undefined;
   /** A rule of this fight that changes the damage taken from a move, or from a throw (null). */
   damageRule: ((damage: number, move: MoveData | null, from: Fighter) => number) | null = null;
   /** A rule of this fight that lets this move hurt without staggering. */
   armourRule: ((move: MoveData) => boolean) | null = null;
+
+  /** The abilities in slots 1 to 4, which of them are open, and the steps until each is ready again. */
+  kit: readonly AbilityDef[] = [];
+  private open: readonly boolean[] = [];
+  readonly cooldowns = [0, 0, 0, 0];
+  /** Heals used in this round. */
+  healsUsed = 0;
+  /** Steps of Iron Resolve left, and the light hits it still shrugs off. */
+  ward: { left: number; shrugs: number; damage: number; guard: number } | null = null;
+  /** The slot last asked for and why it didn't start. */
+  refused: { slot: number; why: AbilityRefusal } | null = null;
+  /** Steps since this fighter's player last pressed anything. */
+  idleSteps = 0;
+  private abilityBuffer: { slot: number; frames: number } | null = null;
+  /** Which hit of a move with several has already connected. */
+  private hitDone = -1;
+  /** Where a slip started and is going. */
+  private slip: { from: number; to: number } | null = null;
+  private slipStart = 0;
+  private slipFor = 1;
 
   private moveHitDone = false;
   private stun = 0;
@@ -220,6 +250,36 @@ export class Fighter {
     if (open && this.slots.length) this.style = STYLES[this.slots[0]];
   }
 
+  /** Gives the fighter a hero's abilities. The locked ones keep their slots. */
+  learn(kit: readonly AbilityDef[], open: readonly boolean[]): void {
+    this.kit = kit;
+    this.open = open;
+  }
+
+  /** Whether at least one ability can be used. Without any, every older rule stays exactly as it was. */
+  get hasAbilities(): boolean {
+    return this.open.includes(true);
+  }
+
+  isOpen(slot: number): boolean {
+    return !!this.open[slot];
+  }
+
+  /** What stands in the way of an ability right now, apart from being in the middle of something. */
+  abilityState(slot: number, energy: number): AbilityState {
+    const a = this.kit[slot];
+    if (!a || !this.open[slot]) return 'locked';
+    if (this.state === 'attack' && this.move === a.move) return 'executing';
+    return this.refusal(slot) ?? (energy < a.energyCost ? 'energy' : 'ready');
+  }
+
+  private refusal(slot: number): AbilityRefusal | null {
+    if (!this.open[slot]) return 'locked';
+    if (this.cooldowns[slot] > 0) return 'cooling';
+    if (!this.kit[slot].move.ability?.heal) return null;
+    return this.healsUsed >= HEALS_PER_ROUND ? 'spent' : this.hp >= this.mods.maxHp ? 'healthy' : null;
+  }
+
   /** What each button does now. */
   get moves(): StyleMoves {
     return this.style?.moves ?? this.ownMoves;
@@ -247,6 +307,12 @@ export class Fighter {
     this.grabSafeUntil = -1;
     this.styleBuffer = null;
     this.leaving = null;
+    this.cooldowns.fill(0);
+    this.healsUsed = 0;
+    this.ward = null;
+    this.refused = null;
+    this.abilityBuffer = null;
+    this.idleSteps = 0;
     this.switchCooldown = 0;
     this.switchesUsed = 0;
     this.parryUntil = -1;
@@ -282,6 +348,16 @@ export class Fighter {
 
   private get evadeInvuln(): number {
     return this.style?.evadeInvulnFrames ?? PHYS.backdashInvulnFrames;
+  }
+
+  /** Sliding past the opponent, or round them. */
+  get slipping(): boolean {
+    return !!this.slip;
+  }
+
+  /** Slipping past strikes (Flowing Guard). */
+  get flowing(): boolean {
+    return !!this.move?.ability?.flow && this.movePhase === 'active';
   }
 
   /** Whether the fighter can start a new action right now. */
@@ -337,7 +413,7 @@ export class Fighter {
 
   /** Bodies collide (push each other) unless one is on the floor or flying from a knockdown. */
   get collides(): boolean {
-    return this.state !== 'knockdown' && this.state !== 'down' && this.state !== 'ko';
+    return !this.slip && this.state !== 'knockdown' && this.state !== 'down' && this.state !== 'ko';
   }
 
   /** True while a fresh block press would turn the next hit into a parry. */
@@ -348,6 +424,11 @@ export class Fighter {
   // ---------------------------------------------------------------- input
 
   setInput(input: FighterInput): void {
+    for (const k in input) {
+      if (!input[k as keyof FighterInput]) continue;
+      this.idleSteps = 0;
+      break;
+    }
     if (input.throw) {
       if (this.state === 'thrown') this.escaping ||= this.stateTime < THROW.escapeFrames;
       else this.throwBuffer = this.bufferFrames;
@@ -367,6 +448,10 @@ export class Fighter {
     const button = PRESS_ORDER.find((b) => input[b]);
     if (ultimate) this.buffer = null;
     else if (button) this.buffer = { button, low: input.down, frames: this.bufferFrames };
+    if (this.kit.length) {
+      const slot = input.ability1 ? 0 : input.ability2 ? 1 : input.ability3 ? 2 : input.ability4 ? 3 : -1;
+      if (slot >= 0) this.abilityBuffer = { slot, frames: this.bufferFrames };
+    }
     this.askForStyle(input);
     if (input.dash) this.dashBuffer = this.bufferFrames;
   }
@@ -376,7 +461,11 @@ export class Fighter {
   update(): void {
     this.clock++;
     this.stateTime++;
+    this.idleSteps++;
     if (this.hitFlash > 0) this.hitFlash--;
+    for (let i = 0; i < 4; i++) if (this.cooldowns[i] > 0) this.cooldowns[i]--;
+    if (this.ward && --this.ward.left <= 0) this.ward = null;
+    if (this.abilityBuffer && this.state !== 'switch' && --this.abilityBuffer.frames <= 0) this.abilityBuffer = null;
     // Attacks pressed during a switch wait for it to finish; a switch pressed during an attack waits
     // for the hit, or for the fighter to be free again.
     if (this.buffer && this.state !== 'switch' && --this.buffer.frames <= 0) this.buffer = null;
@@ -402,7 +491,7 @@ export class Fighter {
       case 'run':
         this.faceOpponent();
         if (this.switchCooldown === 0 && this.trySwitch(false)) break;
-        if (this.tryUltimate() || this.tryThrow()) break;
+        if (this.tryUltimate() || this.tryThrow() || this.tryAbility()) break;
         if (this.tryStartAttack()) break;
         if (this.tryDash(fwd, back)) break;
         if (inp.up) {
@@ -447,7 +536,7 @@ export class Fighter {
         const holding = fwd && !back && !inp.block && !inp.down;
         const end = holding ? PHYS.runSpeed : 0;
         this.vx = (end + ((this.style?.dashSpeed ?? PHYS.dashSpeed) - end) * Math.pow(1 - u, 0.7)) * this.facing;
-        if (this.stateTime >= PHYS.dashAttackFrom && (this.tryUltimate() || this.tryThrow() || this.tryStartAttack())) break;
+        if (this.stateTime >= PHYS.dashAttackFrom && (this.tryUltimate() || this.tryThrow() || this.tryAbility() || this.tryStartAttack())) break;
         if (u >= 1) this.setState(holding ? 'run' : 'idle');
         break;
       }
@@ -501,7 +590,7 @@ export class Fighter {
         if (this.stateTime < (this.comboSwitch ? SWITCH.comboFrames : SWITCH.neutralFrames)) break;
         this.vx = 0;
         this.setState('idle');
-        if (!this.tryUltimate()) this.tryStartAttack();
+        if (!this.tryUltimate() && !this.tryAbility()) this.tryStartAttack();
         break;
       }
 
@@ -511,7 +600,7 @@ export class Fighter {
 
       case 'parry':
         // Deflect pose: an attack can come out of it at once (the counter); otherwise back to guard.
-        if (this.tryUltimate() || this.tryStartAttack()) break;
+        if (this.tryUltimate() || this.tryAbility() || this.tryStartAttack()) break;
         if (this.stateTime >= PHYS.parryFrames) this.setState(inp.block ? 'block' : 'idle');
         break;
 
@@ -557,6 +646,7 @@ export class Fighter {
     this.stateTime = 0;
     this.holding = false;
     this.escaping = false;
+    this.slip = null;
     if (state !== 'attack') {
       this.move = null;
       this.launching = false;
@@ -643,12 +733,36 @@ export class Fighter {
     const m = this.move;
     if (this.ultimateBuffer <= 0 || !m || m.ultimate || this.moveFrame >= THROW.replaceFrames) return false;
     const { heavyKick, special } = this.moves;
-    if (![heavyKick, special, this.technique('variation'), this.technique('advanced'), ...this.fusions.map((id) => RECIPES[id].move)].includes(m.id)) return false;
+    if (!([heavyKick, special, this.technique('variation'), this.technique('advanced'), ...this.fusions.map((id) => RECIPES[id].move)] as Array<string | null>).includes(m.id)) return false;
     const paid = m.special?.energyCost ?? 0;
     this.spendEnergy(-paid);
     if (this.tryUltimate()) return true;
     this.spendEnergy(paid);
     return false;
+  }
+
+  /**
+   * Starts the ability asked for. `chained`: out of a normal attack that connected, which only the attacking ones can do.
+   * It is paid for, and its cooldown starts, on its first frame: an interrupted one is lost.
+   */
+  private tryAbility(chained = false): boolean {
+    const slot = this.abilityBuffer?.slot ?? -1;
+    const a = this.kit[slot];
+    if (!a || !this.grounded) return false;
+    if (chained && a.category !== 'quick' && a.category !== 'heavy') return false;
+    this.abilityBuffer = null;
+    const why = this.refusal(slot) ?? (this.spendEnergy(a.energyCost) ? null : 'energy');
+    if (why) {
+      this.refused = { slot, why };
+      this.events.push('abilityRefused');
+      return false;
+    }
+    this.cooldowns[slot] = a.cooldown;
+    if (a.move.ability?.heal) this.healsUsed++;
+    this.dropPlans();
+    this.startMove(a.move);
+    this.events.push('ability');
+    return true;
   }
 
   private tryThrow(): boolean {
@@ -723,6 +837,7 @@ export class Fighter {
     this.moveConnected = false;
     this.moveLanded = false;
     this.moveHitDone = false;
+    this.hitDone = -1;
     this.launching = m.launch === 'hit' || (low && m.launch === 'down');
     this.launchLanded = false;
     if (!m.air) this.vx = carried;
@@ -739,7 +854,12 @@ export class Fighter {
       // Step into the attack; carried run momentum fades but never below the lunge.
       this.vx = Math.max(m.lunge, Math.abs(this.vx) * PHYS.friction) * this.facing;
     }
-    if (this.moveFrame === m.startup) this.events.push(m.special?.kind === 'projectile' ? 'projectile' : 'whoosh');
+    if (this.moveFrame === m.startup) {
+      if (m.special?.kind === 'projectile') this.events.push('projectile');
+      // A heal or a guard swings at nothing.
+      else if (m.damage > 0) this.events.push('whoosh');
+    }
+    if (m.ability) this.stepAbility(m, m.ability);
 
     const sp = m.special;
     if (sp?.kind === 'dash') {
@@ -775,6 +895,8 @@ export class Fighter {
     // Combo switch: off a clean hit, never off a block, a miss or a special.
     if (this.moveLanded && !m.air && !sp && this.switchesUsed < SWITCH.perCombo && this.trySwitch(true)) return;
 
+    if (this.moveConnected && m.specialCancel && this.tryAbility(true)) return;
+
     // Special cancel: a connecting normal can flow into the special (if energy allows).
     const routes = this.technique('variation', RANK.routes);
     if (this.moveConnected && this.buffer?.button === 'special' && m.specialCancel && (routes || m.id !== this.technique('variation'))) {
@@ -800,6 +922,57 @@ export class Fighter {
     if (this.moveFrame >= m.startup + m.active + m.recovery) {
       this.setState(this.grounded ? 'idle' : 'air');
     }
+  }
+
+  /** What an ability does as its frames pass, besides hitting. */
+  private stepAbility(m: MoveData, r: AbilityRules): void {
+    const t = this.moveFrame;
+    if (r.ward && t === m.startup) {
+      this.ward = { left: r.ward.steps, shrugs: r.ward.shrugs, damage: r.ward.damage, guard: r.ward.guard };
+      this.events.push('ward');
+    }
+    if (r.heal && t > m.startup) {
+      const { health, energy = 0, ticks } = r.heal;
+      const every = m.active / ticks;
+      const part = Math.floor((t - m.startup) / every);
+      if (part <= ticks && part > Math.floor((t - 1 - m.startup) / every)) {
+        // Whole points, adding up to exactly the full amount.
+        this.hp = Math.min(this.mods.maxHp, this.hp + Math.round((health * part) / ticks) - Math.round((health * (part - 1)) / ticks));
+        if (energy) this.gainEnergy(energy / ticks);
+        this.events.push('heal');
+      }
+    }
+    if (r.slip) this.stepSlip(m, r, t);
+  }
+
+  /** Sliding past the opponent, and (for a move that circles) round them before each hit. */
+  private stepSlip(m: MoveData, r: AbilityRules, t: number): void {
+    const { from, reach, beyond } = r.slip!;
+    const { circle, every = 0, count = 1 } = r.multi ?? {};
+    const first = t < m.startup;
+    const hit = first ? 0 : Math.floor((t - m.startup) / every) + 1;
+    const starts = t === from || (circle && !first && t < m.startup + m.active && (t - m.startup) % every === 1 && hit < count);
+    if (starts) {
+      const op = this.opponent;
+      const gap = op ? op.x - this.x : 0;
+      const near = !!op && Math.abs(gap) <= reach && Math.sign(gap || this.facing) === this.facing;
+      // A guard, or nobody there, ends the circling: the rest comes from where they stand.
+      if (first || (near && this.moveLanded)) {
+        let to = near ? op!.x + this.facing * beyond : this.x + this.facing * Math.min(reach, 220);
+        // No room behind them: stay on this side.
+        if (near && (to < STAGE_LEFT + 10 || to > STAGE_RIGHT - 10)) to = op!.x - this.facing * beyond;
+        this.slip = { from: this.x, to: Math.min(STAGE_RIGHT, Math.max(STAGE_LEFT, to)) };
+        this.slipStart = t;
+        this.slipFor = first ? m.startup - from : every - 1;
+      }
+    }
+    if (!this.slip) return;
+    const u = Math.min(1, (t - this.slipStart + 1) / this.slipFor);
+    this.x = this.slip.from + (this.slip.to - this.slip.from) * u * u * (3 - 2 * u);
+    this.vx = 0;
+    if (u < 1) return;
+    this.slip = null;
+    this.faceOpponent();
   }
 
   private integrate(): void {
@@ -869,7 +1042,8 @@ export class Fighter {
   }
 
   getHitbox(): Box | null {
-    if (!this.move || this.moveHitDone || this.movePhase !== 'active') return null;
+    if (!this.move || this.movePhase !== 'active' || this.move.ability?.flow) return null;
+    if (this.move.ability?.multi ? this.hitIndex <= this.hitDone || !!this.slip : this.moveHitDone) return null;
     if (this.move.special?.kind === 'projectile') return null; // the projectile does the hitting
     return this.toWorld(this.move.hitbox);
   }
@@ -899,9 +1073,31 @@ export class Fighter {
       : { x: this.x - PUSH_W / 2, y: this.y - 175, w: PUSH_W, h: 130 };
   }
 
+  /** Which hit of a move with several this frame belongs to. */
+  private get hitIndex(): number {
+    const every = this.move?.ability?.multi?.every;
+    return this.move && every ? Math.floor((this.moveFrame - this.move.startup) / every) : 0;
+  }
+
+  /** The numbers of the hit landing now: the last of several has its own. */
+  get strikeMove(): MoveData | null {
+    const m = this.move;
+    return m?.ability?.multi && this.hitIndex === m.ability.multi.count - 1 ? finishOf(m) : m;
+  }
+
+  /** Flowing Guard met a strike: it goes past, and the answer starts at once. */
+  slipPast(att: Fighter): void {
+    att.moveHitDone = true;
+    att.hitDone = Infinity;
+    this.faceOpponent();
+    this.startMove(FLOW_COUNTER);
+    this.events.push('slip');
+  }
+
   /** Called by the CombatManager when this fighter's hitbox connects. */
   registerContact(): void {
     this.moveHitDone = true;
+    this.hitDone = this.hitIndex;
     this.moveConnected = true;
   }
 
@@ -958,6 +1154,7 @@ export class Fighter {
     this.ultimateBuffer = 0;
     this.jumpBuffer = 0;
     this.styleBuffer = null;
+    this.abilityBuffer = null;
   }
 
   private knockDown(dir: number, speed: number): void {
@@ -1011,7 +1208,7 @@ export class Fighter {
     }
 
     if (defence === 'block') {
-      this.guard -= move.guardDamage * (this.style?.guardDrainMult ?? 1);
+      this.guard -= move.guardDamage * (this.style?.guardDrainMult ?? 1) * (this.ward?.guard ?? 1);
       this.guardRest = PHYS.guardRegenDelay;
       if (this.guard <= 0) {
         this.guard = PHYS.guardMax;
@@ -1044,13 +1241,18 @@ export class Fighter {
     // The ultimate is the one move outside the combo's damage limit.
     const counted = move.ultimate ? base : Math.min(base, COMBO_DAMAGE_CAP - from.comboDamage);
     if (!move.ultimate) from.comboDamage += counted;
-    const dealt = counted > 0 ? Math.max(1, Math.round(scaled * mult * (counted / base))) : 0;
+    const dealt = counted > 0 ? Math.max(1, Math.round(scaled * mult * (counted / base) * (this.ward?.damage ?? 1))) : 0;
     const damage = this.damageRule?.(dealt, move, from) ?? dealt;
     this.hp = Math.max(0, this.hp - damage);
     this.hitFlash = 5;
     const ko = this.hp <= 0;
     // Shrugged off: it hurts, and whatever they were doing goes on.
     if (!ko && this.grounded && !counter && this.state !== 'hitstun' && this.armourRule?.(move)) return { kind: 'hit', counter };
+    if (!ko && this.grounded && !counter && this.state !== 'hitstun' && this.ward && this.ward.shrugs > 0 && !move.heavy && !move.special) {
+      this.ward.shrugs--;
+      this.events.push('shrug');
+      return { kind: 'hit', counter };
+    }
     this.dropPlans();
     this.lastHitHeavy = move.heavy;
 

@@ -11,6 +11,7 @@ export interface PadLike {
 
 const STICK = 0.5;
 const TRIGGER = 0.5;
+const FLICK = 0.7;
 
 export const buttonDown = (pad: PadLike, i: number): boolean => {
   const b = pad.buttons[i];
@@ -37,10 +38,15 @@ export function firstPad(): PadLike | null {
 export function readPad(pad: PadLike, map: Record<Action, number>): Record<Action, boolean> {
   const out = {} as Record<Action, boolean>;
   for (const a of ACTIONS) out[a] = buttonDown(pad, map[a]);
-  const [x = 0, y = 0] = pad.axes;
+  const [x = 0, y = 0, rx = 0, ry = 0] = pad.axes;
   out.left ||= x < -STICK;
   out.right ||= x > STICK;
   out.down ||= y > STICK;
+  // The right stick gives one ability at a time: the direction it is pushed furthest in.
+  if (Math.max(Math.abs(rx), Math.abs(ry)) > FLICK) {
+    if (Math.abs(ry) >= Math.abs(rx)) out[ry < 0 ? 'ability1' : 'ability3'] = true;
+    else out[rx > 0 ? 'ability2' : 'ability4'] = true;
+  }
   return out;
 }
 

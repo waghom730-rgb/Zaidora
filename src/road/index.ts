@@ -2,6 +2,8 @@ import { ROAD, beaten, roadOpen, type Difficulty, type SaveData } from '../../sh
 import { HEROES, KAEN, KAI, MASTER_KARATE, MIRA, REN, STORY_KAI, STRANGER, YORU, type FighterDef } from '../entities/fighterDefs';
 import type { StageId } from '../arena/Arena';
 import type { Person } from './people';
+import { KITS } from '../combat/abilities';
+import type { Fighter } from '../entities/Fighter';
 import { SIDE_FOES } from './sideFoes';
 import { REGIONS_1 } from './regions1';
 import { REGIONS_2 } from './regions2';
@@ -63,7 +65,13 @@ export function foeDef(f: Foe): FighterDef {
     signature: f.signature,
     temper: f.temper,
     extras: f.extras,
+    ultimate: f.abilities?.ultimate ? HEROES[f.abilities.hero].ultimate : undefined,
   };
+}
+
+/** Gives a foe who is another hero that hero's abilities. */
+export function teachFoe(him: Fighter, f: Foe): void {
+  if (f.abilities) him.learn(KITS[f.abilities.hero], f.abilities.open);
 }
 
 /** Commanders beaten so far. Kai's first full breath of the First Pulse comes after the second one. */
@@ -76,12 +84,14 @@ export const kaiHealth = (save: SaveData): number => 100 + 4 * commandersBeaten(
 
 /** Mira's own ultimate opens to her when she stops fighting her echo. */
 export const BLOSSOM_AFTER = 'miraEcho';
-/** Who the player is in this fight, as far as their story has come. Ren has no ultimate of his own yet. */
+/** And Ren's when he leaves the archive with what he came for. */
+export const NORTH_AFTER = 'renArchive';
+/** Who the player is in this fight, as far as their story has come. */
 export function heroFor(save: SaveData, f: Foe): FighterDef {
   const tale = taleOf(f.id);
   if (!tale) return kaiFor(save);
-  const own = tale.id === 'mira' && beaten(save, BLOSSOM_AFTER);
-  return { ...HEROES[tale.id], ultimate: own ? HEROES.mira.ultimate : undefined };
+  const own = beaten(save, tale.id === 'mira' ? BLOSSOM_AFTER : NORTH_AFTER);
+  return { ...HEROES[tale.id], ultimate: own ? HEROES[tale.id].ultimate : undefined };
 }
 export const heroHealth = (save: SaveData, f: Foe): number => (taleOf(f.id) ? 100 : kaiHealth(save));
 /** What the fight is called on screen. */

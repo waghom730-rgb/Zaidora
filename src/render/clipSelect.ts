@@ -2,6 +2,7 @@
 // (pure, so tests can check every state).
 import type { MoveId } from '../combat/moves';
 import type { Fighter } from '../entities/Fighter';
+import { abilityClip } from './abilityAnims';
 import { cinematicClip } from './ultimateShow';
 import { clipLength, type AnimSet, type Clip } from './animations';
 import type { Pose } from './poses';
@@ -94,7 +95,7 @@ export function selectClip(f: Fighter, A: AnimSet, travel: Travel): ClipChoice {
     case 'attack': {
       const m = f.move;
       if (!m) return { key: 'idle', clip: A.idle, blend: 4 };
-      return { key: `atk${f.moveSerial}`, clip: A.attacks[m.id], time: f.moveFrame, blend: 2 };
+      return { key: `atk${f.moveSerial}`, clip: m.ability ? abilityClip(A, m) : A.attacks[m.id as MoveId], time: f.moveFrame, blend: 2 };
     }
   }
 }
@@ -151,13 +152,15 @@ export function plantModes(f: Fighter, pose: Pose, grounded: boolean): [PlantMod
       return GAIT;
     case 'attack': {
       const m = f.move;
+      // The heroes' abilities travel, spin or leave the floor; the ones that stand still settle into place.
+      if (m?.ability) return m.special?.kind === 'projectile' || m.ability.heal || m.ability.ward ? STEP : FREE;
       if (!m || m.air || m.special?.kind === 'dash' || (m.lunge >= GLIDE && f.movePhase !== 'recovery')) return FREE;
-      if (SPINS.has(m.id) && f.movePhase !== 'recovery') return FREE;
+      if (SPINS.has(m.id as MoveId) && f.movePhase !== 'recovery') return FREE;
       if (f.movePhase === 'recovery' || m.lunge * m.startup > STEP_IN) return STEP;
       // Drive off the back foot; a kicking front leg is free.
       // (Capoeira's stance is always moving, so its feet step into place instead.)
       const support = f.style?.id === 'capoeira' ? 'step' : 'hold';
-      return [FRONT_LEG.has(m.id) ? 'free' : support, support];
+      return [FRONT_LEG.has(m.id as MoveId) ? 'free' : support, support];
     }
     default:
       return FREE;
