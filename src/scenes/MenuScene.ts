@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DIFFICULTIES, LADDER, TITLES, missions, type Difficulty } from '../../shared/progression.js';
+import { DIFFICULTIES, LADDER, TITLES, bandOf, missions, type Difficulty } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { KAEN, YORU, withOutfit } from '../entities/fighterDefs';
@@ -68,7 +68,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     if (title) this.add.text(GAME_WIDTH - 24, 42, `${title.emblem}  ${title.name}`, textStyle(16, title.color, { italic: false, strokeRatio: 0.3 })).setOrigin(1, 0).setDepth(DEPTH.hud);
     const who = profile.online ? `${profile.username}` : 'Guest (this device only)';
     this.add
-      .text(GAME_WIDTH - 24, 20, `${who}   ·   Lv ${s.level}   ·   ${s.coins} coins${s.skillPoints ? `   ·   ${s.skillPoints} skill pt` : ''}`, textStyle(15, '#ffffff', { italic: false, strokeRatio: 0.3 }))
+      .text(GAME_WIDTH - 24, 20, `${who}   ·   Lv ${s.level} ${bandOf(s.level).name}   ·   ${s.coins} coins${s.skillPoints ? `   ·   ${s.skillPoints} skill pt` : ''}`, textStyle(15, '#ffffff', { italic: false, strokeRatio: 0.3 }))
       .setOrigin(1, 0)
       .setDepth(DEPTH.hud);
 

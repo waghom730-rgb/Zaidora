@@ -107,7 +107,7 @@ export interface SaveData {
     fusionHits: Record<FusionId, number>;
     mastery: Record<StyleId, Record<MasteryCount, number>>;
   };
-  settings: { difficulty: Difficulty; muted: boolean };
+  settings: { difficulty: Difficulty; muted: boolean; /** The band whose sash the heroes wear, or null for their own. */ sash: string | null };
   stats: Stats;
   createdAt: number;
   updatedAt: number;
@@ -129,7 +129,7 @@ export interface FightRewards extends RoadRewards {
   /** Enough hits landed for the fight to pay at all. */
   effort: boolean;
 }
-export interface Mission { kind: 'daily' | 'weekly' | 'long'; id: string; name: string; goal: number; progress: number; done: boolean; reward: Reward }
+export interface Mission { kind: 'daily' | 'weekly' | 'long' | 'band'; id: string; name: string; goal: number; progress: number; done: boolean; reward: Reward }
 export interface Title { id: string; name: string; emblem: string; color: string; how: string; owned: boolean }
 
 export interface FighterMods {
@@ -226,6 +226,7 @@ export function clearRoad(save: SaveData, id: string, now?: number): Result<{ sa
 export function viewOf(save: SaveData): Journey;
 export function masterSeals(save: SaveData): number;
 export function missions(save: SaveData, now?: number): Mission[];
+export function sashOpen(save: SaveData, id: string): boolean;
 export function titles(save: SaveData): Title[];
 export function wearTitle(save: SaveData, id: string | null, now?: number): Result<{ save: SaveData }>;
 export function buyClue(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;

@@ -4,6 +4,21 @@
 
 /** The player's own level stops here. Styles have ranks of their own (MASTERY_RANKS). */
 export const LEVEL_CAP = 100;
+/**
+ * The seven bands of levels (the owner's plan). Reaching one pays once and opens a sash for Kai, Mira and Ren to wear.
+ * Nothing here makes anyone stronger, and nothing is locked behind a band.
+ */
+export const BANDS = [
+  { id: 'beginner', name: 'Beginner', from: 1, about: 'Learn the controls, the fights and the first region' },
+  { id: 'fighter', name: 'Fighter', from: 11, about: 'Take on challenges and improve your styles', sash: 'River Sash', reward: { coins: 150, shards: 1 } },
+  { id: 'disciple', name: 'Disciple', from: 26, about: 'Walk more regions and meet more masters', sash: 'Bamboo Sash', reward: { coins: 250, shards: 2 } },
+  { id: 'warrior', name: 'Warrior', from: 41, about: 'Face stronger masters', sash: 'Ember Sash', reward: { coins: 350, shards: 2 } },
+  { id: 'elite', name: 'Elite', from: 61, about: 'Difficult commanders and fusion trials', sash: 'Dusk Sash', reward: { coins: 500, shards: 3 } },
+  { id: 'legend', name: 'Legend', from: 81, about: 'Advanced trials and the Second Road', sash: 'Frost Sash', reward: { coins: 700, shards: 4 } },
+  { id: 'master', name: 'Master of Thirty', from: LEVEL_CAP, about: 'The highest level. What is left are the hardest challenges', sash: 'Dawn Sash', reward: { coins: 1000, shards: 8 } },
+];
+/** Which band a level is in. */
+export const bandOf = (level) => BANDS.filter((b) => level >= b.from).pop();
 
 /**
  * Everything that can be done. `reports`: its fights are reported with finishFight and pay by performance.
@@ -80,6 +95,9 @@ export const LONG_TERM = [
   { id: 'fusion', name: 'Discover a fusion', goal: 1, value: (v) => v.fusions, reward: { xp: 200, coins: 150, shards: 2 } },
 ];
 
+/** Everything that pays once: the long missions, and each band of levels. */
+export const ONCE = [...LONG_TERM, ...BANDS.slice(1).map((b) => ({ id: `band:${b.id}`, name: `Level ${b.from}: ${b.name}`, goal: b.from, value: (v) => v.level, reward: b.reward, band: true }))];
+
 /** UTC days since 1970, and weeks that begin on Monday. */
 export const dayNumber = (ms) => Math.floor(ms / 86400000);
 export const weekNumber = (ms) => Math.floor((dayNumber(ms) + 3) / 7);
@@ -151,5 +169,5 @@ export const TITLES = [
   { id: 'eclipse', name: 'Last One Standing', emblem: '☀', color: '#fff0a8', how: 'Win all of The Ten, Again', has: (v) => v.challenges.legend >= 10 },
   { id: 'arena', name: 'Arena Champion', emblem: '★', color: '#ff9ad0', how: 'Clear the Arcade Ladder', has: (v) => v.ladder >= 1 },
   { id: 'traveller', name: 'Seasoned Traveller', emblem: '✧', color: '#c8b6ff', how: 'Reach level 25', has: (v) => v.level >= 25 },
-  { id: 'legend', name: 'Living Legend', emblem: '✪', color: '#ffffff', how: 'Reach level 100', has: (v) => v.level >= LEVEL_CAP },
+  { id: 'legend', name: 'Master of Thirty', emblem: '✪', color: '#ffffff', how: 'Reach level 100', has: (v) => v.level >= LEVEL_CAP },
 ];

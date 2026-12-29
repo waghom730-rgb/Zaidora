@@ -5,6 +5,7 @@ import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y, STAGE_LEFT, STAGE_RIGHT, STEP_MS } from '../config';
 import { Fighter } from '../entities/Fighter';
 import { paintCharacter } from '../render/CharacterArt';
+import { dressed } from '../render/sashes';
 import { FighterRig } from '../render/FighterRig';
 import { REGIONS, foeDef, foesOf, isBoss, kaiFor, nextFoe, placeOf, regionIndex } from '../road';
 import { forgetRoad } from '../road/memory';
@@ -90,7 +91,7 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     this.buildStone();
 
     const x = this.from === 'left' ? STAGE_LEFT + 20 : this.from === 'right' ? STAGE_RIGHT - 20 : MASTER_X - 230;
-    this.kai = new Fighter(kaiFor(save), x, this.from === 'right' ? -1 : 1);
+    this.kai = new Fighter(dressed(this, kaiFor(save), save), x, this.from === 'right' ? -1 : 1);
     this.kaiRig = new FighterRig(this, this.kai);
     this.kaiRig.setDepth(DEPTH.fighterFront);
     const master = new Fighter(def, MASTER_X, x > MASTER_X ? 1 : -1);

@@ -174,7 +174,7 @@ describe('who is fought', () => {
   }, 90_000);
 
   it('the lessons are gentle and the shrine is not, but it can be won', () => {
-    const rates = ['devranChange', 'devranHold', 'devranAnswer', 'echo'].map((id) => winRate(id, player(0.6), 1, 60));
+    const rates = ['devranChange', 'devranHold', 'devranAnswer', 'echo'].map((id) => winRate(id, player(0.6), 1, 200));
     expect(Math.min(...rates.slice(0, 3))).toBeGreaterThan(0.6);
     expect(rates[3]).toBeGreaterThan(0.3);
     expect(rates[3]).toBeLessThan(0.85);

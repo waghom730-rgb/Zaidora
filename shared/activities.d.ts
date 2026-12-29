@@ -43,6 +43,9 @@ export const STONE_REWARD: Required<Reward>;
 export const CHALLENGES: ChallengeDef[];
 
 export const LEVEL_CAP: number;
+export interface Band { id: string; name: string; from: number; about: string; sash?: string; reward?: Reward }
+export const BANDS: readonly Band[];
+export function bandOf(level: number): Band;
 export const ACTIVITIES: Record<ActivityId, ActivityDef>;
 export const PERFORMANCE: Array<{ id: string; name: string; test(r: FightReport): boolean }>;
 export const POINT_XP: number;
@@ -58,6 +61,8 @@ export const COUNTERS: Counter[];
 export const DAILY: CountedMission[];
 export const WEEKLY: CountedMission[];
 export const LONG_TERM: LongMission[];
+/** The long missions and the bands of levels: all that pays once. */
+export const ONCE: Array<LongMission & { band?: true }>;
 export function dayNumber(ms: number): number;
 export function weekNumber(ms: number): number;
 export function dailiesOf(day: number): CountedMission[];

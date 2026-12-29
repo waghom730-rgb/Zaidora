@@ -58,3 +58,24 @@ page. Every report has an id, and one that arrives twice counts once. A guest's 
 
 `POST /api/fights`, `PUT /api/title` and `POST /api/fusions/clue` are new: **the save server must be redeployed.** Until
 then the game plays on and keeps what was earned on the device.
+
+## 6. Levels 1 to 100
+
+**Branch:** `feature/chapter1-complete`. The bands and their ranges are the owner's; sash names, colours and rewards are proposals.
+
+| Levels | Band | Opens | Pays once |
+|---|---|---|---|
+| 1-10 | Beginner | | |
+| 11-25 | Fighter | River Sash | 150 coins, 1 shard |
+| 26-40 | Disciple | Bamboo Sash | 250 coins, 2 shards |
+| 41-60 | Warrior | Ember Sash | 350 coins, 2 shards |
+| 61-80 | Elite | Dusk Sash | 500 coins, 3 shards |
+| 81-99 | Legend | Frost Sash | 700 coins, 4 shards |
+| 100 | Master of Thirty | Dawn Sash | 1000 coins, 8 shards |
+
+- **JOURNEY > LEVELS** shows them and is where Kai, Mira and Ren put on a sash. A sash is only a colour. No band makes
+  anyone stronger, and none locks anything.
+- The way there (`tests/levels.test.ts`): region 1 ends near level 5, the road near 25, everything in the game once near 61.
+  Level 100 is about 40 more days of five good fights. 38,480 XP in all. The curve itself did not change.
+- Saving: `settings.sash`, and `band:` entries in `missions.once`. Old saves start without a sash, and bands they are already
+  past pay the next time something is earned. No new address on the server, but it needs the new rules to keep a sash.

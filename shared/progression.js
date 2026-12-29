@@ -3,7 +3,7 @@
 // Everything here is a pure function over plain JSON, so it is easy to test and to trust.
 
 import {
-  ACTIVITIES, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, LONG_TERM, PAID_LOSSES, PERFORMANCE, POINT_XP,
+  ACTIVITIES, BANDS, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, ONCE, PAID_LOSSES, PERFORMANCE, POINT_XP,
   REMATCH_SHARE, STONES, STONE_REWARD, TITLES, WEEKLY, dailiesOf, dayNumber, gradeOf, weekNumber,
 } from './activities.js';
 export * from './activities.js';
@@ -205,7 +205,7 @@ export function newSave(now = Date.now()) {
     /** Carved stones found on the road. */
     stones: [],
     styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], clues: [], fusionHits: Object.fromEntries(Object.keys(FUSIONS).map((id) => [id, 0])), mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
-    settings: { difficulty: 'normal', muted: false },
+    settings: { difficulty: 'normal', muted: false, sash: null },
     stats: newStats(),
     createdAt: now,
     updatedAt: now,
@@ -281,7 +281,7 @@ export function sanitizeSave(raw, now = Date.now()) {
   const m = raw.missions;
   if (m && typeof m === 'object') {
     const known = (list, ids) => (Array.isArray(list) ? ids.filter((id) => list.includes(id)) : []);
-    s.missions.once = known(m.once, LONG_TERM.map((x) => x.id));
+    s.missions.once = known(m.once, ONCE.map((x) => x.id));
     s.missions.day = clampInt(m.day, 0, 1e6, s.missions.day);
     s.missions.week = clampInt(m.week, 0, 1e6, s.missions.week);
     for (const part of ['today', 'thisWeek']) for (const k of COUNTERS) s.missions[part][k] = clampInt(m[part]?.[k], 0, 1e6, 0);
@@ -292,6 +292,7 @@ export function sanitizeSave(raw, now = Date.now()) {
 
   if (DIFFICULTIES.includes(raw.settings?.difficulty)) s.settings.difficulty = raw.settings.difficulty;
   s.settings.muted = raw.settings?.muted === true;
+  if (sashOpen(s, raw.settings?.sash)) s.settings.sash = raw.settings.sash;
 
   const st = raw.stats ?? {};
   const n = (v) => clampNum(v, 0, 1e12, 0);
@@ -476,9 +477,9 @@ function journey(s, now, counts = {}, rewards = { levelUps: 0, skillPoints: 0 })
     }
   }
   const v = viewOf(s);
-  for (const x of LONG_TERM) {
+  for (const x of ONCE) {
     if (m.once.includes(x.id) || x.value(v) < x.goal) continue;
-    m.once = LONG_TERM.map((l) => l.id).filter((id) => id === x.id || m.once.includes(id));
+    m.once = ONCE.map((l) => l.id).filter((id) => id === x.id || m.once.includes(id));
     pay(s, x.reward, rewards);
   }
 }
@@ -492,9 +493,12 @@ export function missions(save, now = Date.now()) {
   return [
     ...dailiesOf(s.missions.day).map((x) => row('daily', x, s.missions.today[x.count], s.missions.paid.includes(x.id))),
     ...WEEKLY.map((x) => row('weekly', x, s.missions.thisWeek[x.count], s.missions.paid.includes(x.id))),
-    ...LONG_TERM.map((x) => row('long', x, x.value(v), s.missions.once.includes(x.id))),
+    ...ONCE.map((x) => row(x.band ? 'band' : 'long', x, x.value(v), s.missions.once.includes(x.id))),
   ];
 }
+
+/** Whether the player has reached the band this sash belongs to. */
+export const sashOpen = (save, id) => BANDS.some((b) => b.id === id && b.sash && save.level >= b.from);
 
 export const titles = (save) => TITLES.map((t) => ({ id: t.id, name: t.name, emblem: t.emblem, color: t.color, how: t.how, owned: t.has(viewOf(save)) }));
 
@@ -954,6 +958,10 @@ export function updateSettings(save, settings, now = Date.now()) {
   if (settings?.difficulty !== undefined) {
     if (!DIFFICULTIES.includes(settings.difficulty)) return fail('bad difficulty');
     s.settings.difficulty = settings.difficulty;
+  }
+  if (settings?.sash !== undefined) {
+    if (settings.sash !== null && !sashOpen(s, settings.sash)) return fail('that sash is not yours yet');
+    s.settings.sash = settings.sash;
   }
   if (settings?.muted !== undefined) s.settings.muted = settings.muted === true;
   s.updatedAt = now;

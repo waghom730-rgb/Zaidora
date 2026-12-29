@@ -6,6 +6,7 @@ import { STYLES } from '../combat/styles';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
 import { Effects } from '../effects/Effects';
 import { flash, shake } from '../effects/screen';
+import { dressed } from '../render/sashes';
 import { INSTRUCTOR, STORY_KAI, STRANGER, type FighterDef } from '../entities/fighterDefs';
 import { profile } from '../services/profile';
 import { ACTS, CHAPTER, LOST, actAt, type Act, type Beat, type Cue, type Guest, type Shot, type Speaker } from '../story/chapter1';
@@ -109,7 +110,7 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
       show.add(def, x, facing, SCALE, DEPTH.fighter);
       return { layer, show };
     };
-    this.actors = { kai: actor(STORY_KAI, KAI_X, 1), instructor: actor(INSTRUCTOR, GUEST_X, -1), stranger: actor(STRANGER, GUEST_X, -1) };
+    this.actors = { kai: actor(dressed(this, STORY_KAI, profile.save), KAI_X, 1), instructor: actor(INSTRUCTOR, GUEST_X, -1), stranger: actor(STRANGER, GUEST_X, -1) };
     this.fx = new Effects(this);
 
     this.box = this.add.graphics().setDepth(DEPTH.hud);

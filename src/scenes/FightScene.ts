@@ -35,6 +35,7 @@ import { travel } from '../road/travel';
 import { gradeFor, secondFoe } from '../road/second';
 import type { Foe } from '../road/types';
 import { paintCharacter } from '../render/CharacterArt';
+import { dressed } from '../render/sashes';
 import type { ChallengeData } from './ChallengeScene';
 import type { EncounterData } from './EncounterScene';
 import type { StoryData } from './StoryScene';
@@ -378,14 +379,14 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   }
 
   private pickFighters(): [FighterDef, FighterDef] {
-    if (this.story) return [STORY_KAI, STRANGER];
+    if (this.story) return [dressed(this, STORY_KAI, profile.save), STRANGER];
     if (this.foe) {
       const def = foeDef(this.foe);
       paintCharacter(this, def);
-      return [heroFor(profile.save, this.foe), def];
+      return [dressed(this, heroFor(profile.save, this.foe), profile.save), def];
     }
     const opponent = FIGHTERS[opponentOf(this.playerId)];
-    if (this.lab) return [HEROES[this.hero], opponent];
+    if (this.lab) return [dressed(this, HEROES[this.hero], profile.save), opponent];
     return [withOutfit(FIGHTERS[this.playerId], profile.outfit(this.playerId)), opponent];
   }
 

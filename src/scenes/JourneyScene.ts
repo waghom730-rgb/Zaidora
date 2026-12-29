@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  CLUE_PRICE, FUSION_RANKS, LEVEL_CAP, challenges, fusionState, masterSeals, missions, titles, viewOf, xpToNext, type Mission, type Title,
+  BANDS, CLUE_PRICE, FUSION_RANKS, LEVEL_CAP, bandOf, challenges, fusionState, masterSeals, missions, sashOpen, titles, viewOf, xpToNext, type Mission, type Title,
 } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
 import { FUSION_IDS, RECIPES } from '../combat/fusion';
@@ -15,6 +15,7 @@ import { fusionLines } from '../ui/masteryText';
 import { rewardText } from '../ui/rewardText';
 import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
+import { SASHES } from '../render/sashes';
 import type { ChallengeData } from './ChallengeScene';
 
 const CX = GAME_WIDTH / 2;
@@ -22,8 +23,8 @@ const COL = [48, 448, 848];
 const W = 384;
 const TOP = 196;
 const plain = { italic: false, strokeRatio: 0.25 };
-const PAGES = ['MISSIONS', 'CHALLENGES', 'TITLES'];
-const [MISSIONS, CHALLENGES, TITLES] = [0, 1, 2];
+const PAGES = ['MISSIONS', 'CHALLENGES', 'TITLES', 'LEVELS'];
+const [MISSIONS, CHALLENGES, TITLES, LEVELS] = [0, 1, 2, 3];
 
 export interface JourneyData {
   page?: number;
@@ -78,21 +79,22 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     const g = this.put(this.add.graphics());
     const most = s.level >= LEVEL_CAP;
     const need = xpToNext(s.level);
-    this.write(COL[0], 86, `LEVEL ${s.level}`, 22, '#ffd23f');
-    g.fillStyle(0x120a22, 1).fillRoundedRect(180, 90, 470, 18, 9);
-    g.fillStyle(0xffd23f, 1).fillRoundedRect(180, 90, Math.max(18, 470 * (most ? 1 : Math.min(1, s.xp / need))), 18, 9);
-    this.write(664, 88, most ? 'HIGHEST LEVEL' : `${s.xp} / ${need} XP`, 16);
+    this.write(COL[0], 86, `LEVEL ${s.level}  ·  ${bandOf(s.level).name.toUpperCase()}`, 20, '#ffd23f');
+    g.fillStyle(0x120a22, 1).fillRoundedRect(400, 90, 240, 18, 9);
+    g.fillStyle(0xffd23f, 1).fillRoundedRect(400, 90, Math.max(18, 240 * (most ? 1 : Math.min(1, s.xp / need))), 18, 9);
+    this.write(654, 88, most ? 'HIGHEST LEVEL' : `${s.xp} / ${need} XP`, 16);
     this.write(GAME_WIDTH - 48, 88, `COINS ${s.coins}    PULSE SHARDS ${s.shards}    SEALS ${masterSeals(s)}/30`, 16, '#ffcf9a', true);
     PAGES.forEach((p, i) => {
-      const x = CX + (i - 1) * 220;
+      const x = CX + (i - 1.5) * 220;
       this.put(this.add.text(x, 140, p, textStyle(22, i === this.page ? '#ffd23f' : '#9a90b0')).setOrigin(0.5));
       this.put(tapZone(this, x, 140, 210, 48, () => this.turn(i)));
     });
     if (this.page === MISSIONS) this.buildMissions(g);
     else if (this.page === CHALLENGES) this.buildChallenges(g);
-    else this.buildTitles(g);
+    else if (this.page === TITLES) this.buildTitles(g);
+    else this.buildLevels(g);
     if (!isTouch()) {
-      const own = [this.clueFor() ? '      C  buy a clue' : '', '      W A S D  choose      ENTER  begin', '      W A S D  choose      ENTER  wear / take off'][this.page];
+      const own = [this.clueFor() ? '      C  buy a clue' : '', '      W A S D  choose      ENTER  begin', '      W A S D  choose      ENTER  wear / take off', '      W / S  choose      ENTER  wear the sash / take it off'][this.page];
       const keys = `TAB  ${PAGES[this.following].toLowerCase()}${own}      ESC  back`;
       this.put(this.add.text(CX, 694, keys, textStyle(15, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8));
     }
@@ -243,6 +245,54 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     await this.change(profile.wearTitle(profile.save.title === t.id ? null : t.id), 'confirm');
   }
 
+  // ------------------------------------------------------------------ levels
+
+  /** The seven bands of levels: what each is for, what it paid or will pay, and its sash. */
+  private buildLevels(g: Phaser.GameObjects.Graphics): void {
+    const s = profile.save;
+    const now = bandOf(s.level);
+    const h = 52;
+    const w = COL[2] + W - COL[0];
+    BANDS.forEach((b, i) => {
+      const y = 172 + i * (h + 6);
+      const open = s.level >= b.from;
+      const worn = !!b.sash && s.settings.sash === b.id;
+      const on = i === this.picked && !isTouch();
+      const to = BANDS[i + 1] ? `${b.from}–${BANDS[i + 1].from - 1}` : `${b.from}`;
+      g.fillStyle(worn ? 0x3a2c12 : b === now ? 0x2a2148 : 0x140e24, 0.94).fillRoundedRect(COL[0], y, w, h, 10);
+      g.lineStyle(on ? 4 : 1.5, on ? 0xffd23f : b === now ? 0xffd98a : open ? 0x7dffb0 : 0x5a5070, 0.9).strokeRoundedRect(COL[0], y, w, h, 10);
+      this.put(this.add.text(COL[0] + 62, y + h / 2, to, textStyle(20, open ? '#ffd23f' : '#9a90b0', plain)).setOrigin(0.5));
+      this.write(COL[0] + 130, y + 7, b.name.toUpperCase(), 17, open ? '#ffffff' : '#9a90b0');
+      this.write(COL[0] + 130, y + 29, b.about, 13, open ? '#d9d2ea' : '#9a90b0');
+      if (b.sash) {
+        const { belt, beltShade } = SASHES[b.id];
+        const color = Phaser.Display.Color.HexStringToColor(belt).color;
+        g.fillStyle(Phaser.Display.Color.HexStringToColor(beltShade).color, open ? 1 : 0.4).fillRoundedRect(COL[0] + 700, y + 21, 64, 15, 4);
+        g.fillStyle(color, open ? 1 : 0.4).fillRoundedRect(COL[0] + 700, y + 14, 64, 15, 4);
+        this.write(COL[0] + 780, y + 7, b.sash, 16, open ? belt : '#9a90b0');
+        this.write(COL[0] + 780, y + 29, rewardText(b.reward ?? {}), 13, open ? '#7dffb0' : '#ffcf9a');
+      }
+      const state = worn ? 'WORN' : b === now ? 'YOU ARE HERE' : open ? 'REACHED' : `${b.from - s.level} TO GO`;
+      this.write(COL[0] + w - 16, y + 17, state, 14, worn ? '#ffd23f' : open ? '#7dffb0' : '#9a90b0', true);
+      this.put(tapZone(this, COL[0] + w / 2, y + h / 2, w, h, () => {
+        this.picked = i;
+        void this.wearSash();
+      }));
+    });
+    this.put(this.add.text(CX, 594, 'XP comes from fights, missions, challenges, stones and masters. A sash is only for looks.', textStyle(14, '#d9d2ea', plain)).setOrigin(0.5));
+  }
+
+  private async wearSash(): Promise<void> {
+    const b = BANDS[this.picked];
+    if (!sashOpen(profile.save, b.id)) {
+      audio.play('denied');
+      this.note = b.sash ? `Reach level ${b.from} to wear the ${b.sash}` : 'The first band has no sash: everyone wears their own';
+      this.build();
+      return;
+    }
+    await this.change(profile.saveSettings({ sash: profile.save.settings.sash === b.id ? null : b.id }), 'confirm');
+  }
+
   // ------------------------------------------------------------------ input
 
   private async change(what: ReturnType<typeof profile.wearTitle>, sound: 'powerup' | 'confirm'): Promise<void> {
@@ -285,12 +335,13 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     } else if (this.page === MISSIONS) {
       if (e.code === 'KeyC') void this.buyClue();
     } else if (step) {
-      const n = (this.page === TITLES ? titles(profile.save) : challenges(profile.save)).length;
-      this.picked = (this.picked + step + n) % n;
+      const n = this.page === LEVELS ? BANDS.length : (this.page === TITLES ? titles(profile.save) : challenges(profile.save)).length;
+      this.picked = (this.picked + (this.page === LEVELS ? Math.sign(step) : step) + n) % n;
       audio.play('select');
       this.build();
     } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ') {
       if (this.page === TITLES) void this.wear(titles(profile.save)[this.picked]);
+      else if (this.page === LEVELS) void this.wearSash();
       else if (!e.repeat) this.begin();
     }
   }

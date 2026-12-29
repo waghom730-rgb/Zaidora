@@ -96,6 +96,19 @@ async function guest(browser, url, t) {
   await tap(page, 'Enter', 200);
   await shot(page, 'titles');
   t.check('A won title can', (await inScene(page, 'JourneyScene', 'return profile.save.title')) === 'challenger');
+  await tap(page, 'Tab', 200);
+  await tap(page, 's', 80);
+  await tap(page, 'Enter', 200);
+  t.check('A sash waits for its level, and says which', (await inScene(page, 'JourneyScene', "return profile.save.settings.sash === null && s.note")) === 'Reach level 11 to wear the River Sash');
+  await inScene(page, 'JourneyScene', 'profile.save.level = 45; s.build();');
+  await tap(page, 'Enter', 200);
+  await shot(page, 'levels');
+  t.check('and is worn once it is reached', (await inScene(page, 'JourneyScene', 'return profile.save.settings.sash')) === 'fighter');
+  await start(page, { road: 'china' });
+  await scene(page, 'FightScene');
+  await wait(page, 900);
+  await shot(page, 'sash');
+  t.check('Kai fights in it', (await inScene(page, 'FightScene', "return s.p1.def.artKey + s.textures.exists('kai~fighter:torso')")) === 'kai~fightertrue');
   await page.reload();
   await scene(page, 'MenuScene');
   await wait(page, 300);
@@ -172,6 +185,13 @@ async function phone(browser, url, t) {
   await wait(page, 200);
   await shot(page, 'phone-titles');
   t.check('Phone: a tap wears a title', (await inScene(page, 'JourneyScene', 'return profile.save.title')) === 'challenger');
+  await inScene(page, 'JourneyScene', 'profile.save.level = 45;');
+  await tapKey(page, 'Tab');
+  await wait(page, 200);
+  await tapGame(page, 640, 260);
+  await wait(page, 200);
+  await shot(page, 'phone-levels');
+  t.check('Phone: a tap wears a sash', (await inScene(page, 'JourneyScene', 'return profile.save.settings.sash')) === 'fighter');
   await page.context().close();
 }
 

@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
 import { Effects } from '../effects/Effects';
+import { dressed } from '../render/sashes';
+import { profile } from '../services/profile';
 import { HEROES, HERO_IDS, type HeroId } from '../entities/fighterDefs';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
@@ -49,7 +51,7 @@ export class HeroSelectScene extends Phaser.Scene implements TouchScene {
     this.hint = this.add.text(CX, 702, '', textStyle(16, '#ffffff', plain)).setOrigin(0.5, 1).setAlpha(0.85).setDepth(DEPTH.hud);
 
     HERO_IDS.forEach((id, i) => {
-      const def = HEROES[id];
+      const def = dressed(this, HEROES[id], profile.save);
       this.showcase.add(def, colX(i), 1, 1.5, DEPTH.fighter);
       const text = (y: number, s: string, size: number, color: string, italic = false) =>
         this.add.text(colX(i), y, s, textStyle(size, color, { italic })).setOrigin(0.5, 0).setAlign('center').setLineSpacing(3).setDepth(DEPTH.hud);

@@ -4,6 +4,7 @@ import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fighterDefs';
 import { paintCharacter } from '../render/CharacterArt';
+import { dressed } from '../render/sashes';
 import type { Posture } from '../render/postures';
 import { ENDINGS, FAREWELL, REGIONS, foe as roadFoe, foeDef, heroFor, isBoss, placeOf, rankOf, regionIndex, taleOf } from '../road';
 import { forgetRoad } from '../road/memory';
@@ -166,7 +167,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
       case 'kai':
       case 'mira':
       case 'ren':
-        return role === this.hero ? heroFor(profile.save, this.foe) : HEROES[role];
+        return dressed(this, role === this.hero ? heroFor(profile.save, this.foe) : HEROES[role], profile.save);
       case 'devran':
         return INSTRUCTOR;
       case 'stranger':
