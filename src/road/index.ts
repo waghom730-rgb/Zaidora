@@ -36,7 +36,7 @@ export const placeOf = (f: Foe): StageId => HOMES[f.id] ?? `road:${f.id}`;
 /** Someone who lives along the road. They never fight. */
 export const personDef = (p: Person): FighterDef => ({
   ...BODIES[p.body], artKey: `person:${p.id}`, name: p.name, uiColor: p.color, styles: undefined, build: p.build, extras: p.extras,
-  look: { ...BODIES[p.body].look, mask: undefined, streak: undefined, ...p.look } as FighterDef['look'],
+  look: { ...BODIES[p.body].look, mask: undefined, streak: undefined, wayfinder: undefined, ...p.look } as FighterDef['look'],
 });
 
 /** What a foe looks like and fights with. */
@@ -56,7 +56,7 @@ export function foeDef(f: Foe): FighterDef {
     specialName: f.power,
     trailColor: parseInt(f.ui.slice(1), 16),
     ghostColor: parseInt((f.look.accent ?? f.ui).slice(1), 16),
-    look: { ...BODIES[f.body].look, mask: undefined, streak: undefined, ...f.look } as FighterDef['look'],
+    look: { ...BODIES[f.body].look, mask: undefined, streak: undefined, wayfinder: undefined, ...f.look } as FighterDef['look'],
     styles: f.styles,
     stance: f.styles ? undefined : f.kit.stance,
     build: f.build,

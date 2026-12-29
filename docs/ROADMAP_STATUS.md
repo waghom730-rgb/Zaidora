@@ -21,5 +21,5 @@
 ## For the owner to decide
 
 - The plan's endings (Balance Restored, New Sovereign, Eclipse) or the road's (preserve, share, release).
-- Ren's identity and conflict, and Dragon Tempest.
+- Ren's conflict, his origin (former scribe or travelling scholar; the two sheets differ) and Dragon Tempest. His look and the title "The Wayfinder" follow the owner's sheets and are in the game.
 - All names, titles and lines marked as proposals in the documents above.

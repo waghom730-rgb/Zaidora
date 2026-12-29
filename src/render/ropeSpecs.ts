@@ -83,6 +83,17 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
     const tail = (length: number, droop: number, phase: number): RopeOptions => ({
       segments: 5, length, gravity: 0.18, damping: 0.9, stiffness: 0.06, rest: { x: -1, y: droop }, flutter: 1, phase,
     });
+    if (L.wayfinder) {
+      // The long ends of his scarf, and the loose ends of his sash.
+      const scarf = (length: number, droop: number, phase: number): RopeOptions => ({
+        segments: 8, length, gravity: 0.17, damping: 0.92, stiffness: 0.035, rest: { x: -1, y: droop }, flutter: 1.2, phase,
+      });
+      return [
+        { space: 'torso', anchor: { x: -11, y: -60 }, front: false, w0: 11, w1: 7, color: css(L.accentShade), opts: scarf(62, 0.6, 41) },
+        { space: 'torso', anchor: { x: -11, y: -62 }, front: false, w0: 11, w1: 8, color: css(L.accent), opts: scarf(80, 0.28, 0) },
+        ...belts(css(L.belt), 5, 27, 20),
+      ];
+    }
     return [
       { space: 'torso', anchor: { x: -9, y: -61 }, front: false, w0: 6, w1: 2.5, color: css(L.belt), opts: tail(34, 0.3, 0) },
       { space: 'torso', anchor: { x: -9, y: -59 }, front: false, w0: 6, w1: 2.5, color: css(L.belt), opts: tail(26, 0.65, 41) },

@@ -298,7 +298,13 @@ coming." - Low health: "I have more to protect." - Victory: "A strong
 guard protects more than the body." - Defeat: "I need to understand what
 I missed."
 
-## 4.3 Ren --- The Wanderer
+## 4.3 Ren --- The Wayfinder
+
+Title changed from "The Wanderer" by the owner's sheets of 2026-12-29. Look
+from the same sheets: messy black-navy hair with teal streaks, long teal
+scarf, sleeveless navy coat with silver edges and patterned tails, off-white
+shirt and wraps, dark baggy trousers, muted gold ornaments, a flask, a teal
+earring and the compass crest. Age 21.
 
 **Combat identity:** speed, evasion, aerial movement and discovery.\
 **Personality:** curious, observant, playful under pressure;

@@ -49,6 +49,9 @@ function wraps(c: C, base: string, shade: string, y0: number, y1: number, w: num
   });
 }
 
+const GOLD = '#c6a257';
+const GOLD_SHADE = '#7a5f2a';
+
 export function paintUpperArm(c: C, def: FighterDef): void {
   const L = def.look;
   const m = def.build ?? BULK[def.id];
@@ -129,6 +132,16 @@ export function paintUpperArm(c: C, def: FighterDef): void {
       break;
     case 'ren': {
       bareUpperArm(c, def, m);
+      if (L.wayfinder) {
+        // Sleeveless: only the coat's shoulder, edged in silver, and a thin gold armlet.
+        line(c, [-7.6, 21, 0, 23.4, 7.6, 20.6], inkOf(GOLD_SHADE), 3.4);
+        line(c, [-7.4, 21, 0, 23.4, 7.4, 20.6], GOLD, 1.9);
+        form(c, curve(-10.4, 3, -11.6, -11.6, 0, -12.6, 11.6, -11.6, 10.6, 2, 6, 6.6, 0, 8, -6, 7, -10.4, 3), L.gi, L.giShade, 4.2, () => {
+          line(c, [-11, 1.6, -5, 5.6, 0, 6.4, 5.6, 5.2, 11, 0.8], L.trim, 1.8);
+          crease(c, -3, -10, -1, -4, -3, 2, 1, L.giShade);
+        });
+        break;
+      }
       // Short, rolled sleeve.
       form(c, limb([0, 9, 9], [11, 9, 9.4]), L.accent, L.accentShade, 4, () => crease(c, -5, -5, -2, 3, -5, 10, 1.1, L.accentShade));
       form(c, roundRect(-9.8, 10.4, 19.6, 6, 2.6), lighter(L.accent, 0.15), L.accentShade, 4);
@@ -209,6 +222,17 @@ export function paintForearm(c: C, def: FighterDef): void {
     case 'ren':
       bare();
       fist(c, L.skin, L.skinShade, 0.9);
+      if (L.wayfinder) {
+        // Off-white wraps to the knuckles under a navy guard with a gold edge.
+        wraps(c, L.hands, L.handsShade, 20, 35, 6.4);
+        form(c, curve(-6.8, 5, 0, 3, 7.4, 4.4, 6.8, 14, 5.6, 22, 0, 24, -5.6, 22.4, -7, 14, -6.8, 5), L.gi, L.giShade, 3.4, () => {
+          line(c, [-7.4, 6.6, 0, 4.6, 8, 6], GOLD, 1.4);
+          line(c, [-6.6, 20.4, 0, 22.4, 6.6, 20], GOLD, 1.4);
+          crease(c, -3, 10, 2, 13.6, 5, 9.6, 0.8, L.trim);
+          crease(c, -3, 14.4, 2, 18, 5, 14, 0.8, L.trim);
+        });
+        break;
+      }
       // Fingerless glove and a braided cord.
       form(c, curve(-5.6, 22, 0, 23.6, 5.8, 21.4, 8, 29, 7, 34, 0, 32.4, -6.6, 34.6, -7.4, 28, -5.6, 22), L.hands, L.handsShade, 3.2, () => line(c, [-6, 25, 0, 26.6, 6, 24.4], lighter(L.hands, 0.35), 0.9));
       line(c, [-6, 15, 0, 17.4, 6.2, 14.4], inkOf(L.beltShade), 3.6);
@@ -222,9 +246,11 @@ export function paintForearm(c: C, def: FighterDef): void {
 /** Loose trousers narrow very little toward the knee; fitted ones follow the leg. */
 const LOOSE: Record<CharacterId, number> = { kaen: 1, yoru: 0.7, kai: 1.2, mira: 1.05, ren: 0.75, masterKarate: 1.15, stranger: 0.6 };
 
+const loose = (def: FighterDef): number => (def.look.wayfinder ? 1.15 : LOOSE[def.id]);
+
 export function paintThigh(c: C, def: FighterDef): void {
   const L = def.look;
-  const w = LOOSE[def.id];
+  const w = loose(def);
   const m = def.id === 'mira' ? 0.94 : def.id === 'kai' ? 1.05 : 1;
   const fold = mix(L.pantsShade, L.pants, 0.15);
   form(c, limb([0, 11 * m, 11.4 * m], [14, 12.2 * m, 12 * m], [30, (9.8 + w) * m, (8.8 + w * 1.6) * m], [46, 7.6 + w * 1.8, 7.8 + w * 1.6]), L.pants, L.pantsShade, 5.4, () => {
@@ -250,7 +276,7 @@ export function paintThigh(c: C, def: FighterDef): void {
         crease(c, x0, y0, cx, cy, x1, y1, w, L.trim);
     }
   });
-  if (def.id === 'ren') {
+  if (def.id === 'ren' && !L.wayfinder) {
     // Pouch strapped to the thigh.
     line(c, [-11, 19, 0, 23, 12, 18], inkOf(L.beltShade), 4);
     line(c, [-11, 19, 0, 23, 12, 18], '#7a4c2a', 2.2);
@@ -285,7 +311,7 @@ const bareShin = (m = 1): PathFn => limb([0, 6.8 * m, 7 * m], [12, 6.6 * m, 9 * 
 /** Trouser leg from the knee to `y1`, `flare` wide at the hem. */
 function trouser(c: C, def: FighterDef, y1: number, flare: number): void {
   const L = def.look;
-  const k0 = 8 + LOOSE[def.id] * 1.6;
+  const k0 = 8 + loose(def) * 1.6;
   form(
     c,
     (k) => {
@@ -374,6 +400,22 @@ export function paintShin(c: C, def: FighterDef): void {
       form(c, curve(-7, 22.8, 0, 25.4, 7.4, 22.2, 7, 26.4, 0, 29, -6.8, 27, -7, 22.8), L.trim, darker(L.trim, 0.42), 2, undefined, 0.9);
       break;
     case 'ren':
+      if (L.wayfinder) {
+        // Baggy trousers tucked into dark boots, bound twice in teal.
+        const [boot, bootShade] = ['#33343f', '#191a21'];
+        foot(c, boot, bootShade, true);
+        form(c, curve(-7, 23, 0, 25, 7.2, 22.4, 6.4, 32, 5.4, 42, 5.2, 45, 0, 46.4, -5.4, 45, -5.6, 40, -6.6, 31, -7, 23), boot, bootShade, 3.2, () => {
+          line(c, [-7, 33, 0, 35.2, 7, 32.2], L.accent, 1.8);
+          line(c, [-7, 37, 0, 39.2, 7, 36.2], L.accent, 1.8);
+          line(c, [-6.4, 43.4, 0, 45, 6.4, 42.8], GOLD, 1.2);
+        });
+        form(c, curve(-9.6, -1, -8.8, -11.8, 0, -12.6, 8.8, -11.8, 9.6, -1, 13, 9, 12.4, 19, 8.2, 25.4, 0, 28, -8.2, 25.8, -13, 19, -13, 8, -9.6, -1), L.pants, L.pantsShade, 5, () => {
+          crease(c, -7, 2, 0, 6.4, 8, 1, 1.3, L.pantsShade);
+          for (const [x, bend] of [[-6, -9], [-1, 0], [4, 7]]) crease(c, x, 27, bend, 19, bend * 0.7, 10, 1.3, L.pantsShade);
+        });
+        form(c, curve(-7.6, 23.4, 0, 26.2, 7.8, 22.8, 7.4, 27, 0, 29.8, -7.2, 27.4, -7.6, 23.4), L.gi, L.giShade, 2.2, () => line(c, [-7.6, 25.4, 0, 28, 7.8, 24.8], L.trim, 1));
+        break;
+      }
       foot(c, '#8a5a34', '#53331d', true);
       trouser(c, def, 27, 9.2);
       // Soft travelling boots, folded at the top and laced.
@@ -703,7 +745,90 @@ function paintMiraTorso(c: C, def: FighterDef): void {
   crest(c, -3, 9, 2.5, '#5e3d0c');
 }
 
+/** The Wayfinder's crest: a compass star in a ring. */
+function compass(c: C, x: number, y: number, r: number, color: string): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(0.76, 1);
+  c.strokeStyle = color;
+  c.lineWidth = r * 0.15;
+  c.beginPath();
+  c.arc(0, 0, r * 0.74, 0, Math.PI * 2);
+  c.stroke();
+  const star: number[] = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8 - Math.PI / 2;
+    const d = i % 2 ? 0.2 : i % 4 ? 0.5 : 1.12;
+    star.push(Math.cos(a) * r * d, Math.sin(a) * r * d);
+  }
+  solid(c, poly(...star), color);
+  c.restore();
+}
+
+function paintWayfinderTorso(c: C, def: FighterDef): void {
+  const L = def.look;
+  const shirt = L.hands;
+  // Two long coat-tails: a silver edge, and a row of path marks above it.
+  const tail = (path: PathFn, edge: number[], marks: number[][], folds: number[][]): void =>
+    form(c, path, L.gi, L.giShade, 6, () => {
+      for (const [x0, y0, cx, cy, x1, y1] of folds) crease(c, x0, y0, cx, cy, x1, y1, 1.3, L.giShade);
+      line(c, edge, L.trim, 2.2);
+      for (const [x, y] of marks) {
+        line(c, [x - 2.6, y + 1.4, x, y - 1.8, x + 2.6, y + 1.4], L.trim, 0.9);
+        solid(c, ellipse(x, y + 2.4, 0.8, 0.8), GOLD);
+      }
+    });
+  tail(
+    curve(-14.4, 1, -22, 15, -28, 41, -20, 38, -13, 44, -6, 28, -3, 12, -0.6, 1),
+    [-28.6, 38, -20, 35, -13.6, 40.6, -7, 26, -3.6, 11],
+    [[-21, 28.4], [-14.6, 31], [-17, 20]],
+    [[-9, 4, -13, 17, -18, 34]],
+  );
+  tail(
+    curve(3, 1, 7, 13, 11, 27, 17, 35, 22, 28, 24, 24, 20, 11, 14.4, 1),
+    [4, 2, 8.4, 13, 12.4, 26, 17, 32, 25, 22.6],
+    [[17.6, 23]],
+    [[11, 3, 15, 13, 18, 26]],
+  );
+  form(c, trunk(0.98, 0.92), L.gi, L.giShade, 7.4, () => {
+    // Off-white wrap shirt in the open front.
+    const front = curve(-2, -64, 1.6, -36, 3.6, -3, 11.6, -3, 14, -8, 18.4, -38, 14, -64);
+    solid(c, front, L.handsShade);
+    inside(c, front, () => {
+      c.save();
+      c.translate(3, 0);
+      solid(c, front, shirt);
+      c.restore();
+      line(c, [0, -52, 7, -36, 15, -22], L.handsShade, 1.4);
+      line(c, [17, -52, 12, -42, 8, -34], L.handsShade, 1.4);
+      crease(c, 3, -20, 8, -16, 14, -20, 1, L.handsShade);
+      crease(c, 4, -11, 8, -9, 13, -12, 0.9, L.handsShade);
+    });
+    for (const edge of [[-2.6, -64, 1.2, -36, 3.4, -3], [14.6, -64, 19, -38, 14.4, -6]]) {
+      line(c, edge, inkOf(L.giShade), 4);
+      line(c, edge, L.trim, 2.3);
+    }
+    crease(c, -14, -31, -8, -24, -2, -25, 1.3, L.giShade);
+    crease(c, -11, -11, -5, -16, 1, -13, 1.3, L.giShade);
+    compass(c, -9.6, -39, 6.4, GOLD);
+  });
+  // Sash over a dark belt, a gold clasp, and a flask at the hip.
+  belt(c, L.gi, L.giShade, 6.8, 0.95);
+  belt(c, L.belt, L.beltShade, 4.4, 0.97);
+  form(c, curve(-12.6, 1, -8, 0, -5.6, 3, -4.6, 10, -7.6, 14.4, -12.4, 13.6, -14.6, 9, -12.6, 1), '#7a5236', '#472c1b', 2.6, () => line(c, [-14.4, 7, -9, 8.6, -4, 6.4], GOLD, 1.3));
+  form(c, roundRect(-11.6, -3, 4.6, 4.6, 1.2), GOLD, GOLD_SHADE, 1.2, undefined, 0.8);
+  form(c, ellipse(11.8, 0, 3.7, 4), GOLD, GOLD_SHADE, 1.5, undefined, 0.9);
+  compass(c, 11.8, 0, 2.6, GOLD_SHADE);
+  // Teal scarf, wound loosely.
+  form(c, curve(-13, -55, -17, -63, -10, -69, 0, -70, 10, -67.6, 17, -63, 15, -54, 9, -49, 2, -47.6, -6, -50, -13, -55), L.accent, L.accentShade, 5, () => {
+    crease(c, -14, -60, 0, -51, 15, -60, 1.3, L.accentShade);
+    crease(c, -9, -66, 2, -58, 13, -65, 1.1, L.accentShade);
+    crease(c, -11, -62.6, 1, -54.4, 13, -62.6, 0.7, lighter(L.accent, 0.4));
+  });
+}
+
 function paintRenTorso(c: C, def: FighterDef): void {
+  if (def.look.wayfinder) return paintWayfinderTorso(c, def);
   const L = def.look;
   // Asymmetric coat: short in front, long tail behind.
   form(c, curve(-14, 1, -23, 14, -26, 31, -17, 28, -8.6, 30, -4, 14, -0.6, 1), L.gi, L.giShade, 6, () => {

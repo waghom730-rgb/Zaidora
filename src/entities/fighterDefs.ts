@@ -23,7 +23,7 @@ export interface FighterLook {
   /** Hair gradient: roots, mid, tips. */
   hair: [string, string, string];
   iris: string;
-  /** Headband (Kaen), scarf (Yoru), wrap top (Kai) or shirt (Ren). */
+  /** Headband (Kaen), scarf (Yoru, Ren), wrap top (Kai). */
   accent: string;
   accentShade: string;
   /** Hand and ankle wraps, gloves or arm guards. */
@@ -31,8 +31,10 @@ export interface FighterLook {
   handsShade: string;
   /** Face mask (Yoru only). */
   mask?: string;
-  /** Locks or tips of another colour (Kai, Mira). */
+  /** Locks or tips of another colour (Kai, Mira, Ren). */
   streak?: string;
+  /** Ren's own coat, scarf and crest. Others who share his body wear a plain traveller's coat. */
+  wayfinder?: boolean;
 }
 
 /** The ground normals a fighter opens with (chains from them live in the move data). */
@@ -228,29 +230,31 @@ export const REN: FighterDef = {
   ...HERO_BASE,
   id: 'ren',
   name: 'REN',
-  style: 'The Wanderer',
+  style: 'The Wayfinder',
   blurb: ['Hunts the truth about the Order', 'Quick, playful, hard to pin', 'Opens in Capoeira'],
   vsLine: 'Try keeping up.',
-  uiColor: '#c4ee8a',
+  uiColor: '#7fe3d8',
   styles: ['capoeira', 'kalaripayattu', 'karate'],
-  trailColor: 0xb4ee3c,
-  ghostColor: 0x6fae2c,
+  trailColor: 0x3fd6c8,
+  ghostColor: 0x0f766e,
   look: {
     skin: '#f0c49c',
     skinShade: '#c48c64',
-    gi: '#5c8a3e',
-    giShade: '#355626',
-    pants: '#cdb688',
-    pantsShade: '#8c7650',
-    trim: '#f0e2b4',
-    belt: '#f07a2c',
-    beltShade: '#a84714',
-    hair: ['#8a5a22', '#dca848', '#ffe49a'],
-    iris: '#4fa84a',
-    accent: '#f4efe2',
-    accentShade: '#bdb3a2',
-    hands: '#6e4526',
-    handsShade: '#432714',
+    gi: '#203556',
+    giShade: '#0e1b2f',
+    pants: '#41424e',
+    pantsShade: '#24242c',
+    trim: '#d5d9df',
+    belt: '#a8b0bd',
+    beltShade: '#69717f',
+    hair: ['#0b1120', '#1b2742', '#38557f'],
+    iris: '#1f8f92',
+    accent: '#14887e',
+    accentShade: '#0a4f4a',
+    hands: '#e9e7e2',
+    handsShade: '#a29f98',
+    streak: '#2aa5b8',
+    wayfinder: true,
   },
 };
 
