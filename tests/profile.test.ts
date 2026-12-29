@@ -95,6 +95,23 @@ describe('a victory on the road while the server cannot take it', () => {
     expect(profile.save.coins).toBe(stored.coins);
   });
 
+  it('a victory the server refuses does not hold back the ones after it', async () => {
+    const { profile } = await import('../src/services/profile');
+    await profile.login('a', 'pass1234');
+    up = true;
+    const real = globalThis.fetch;
+    // An older server, which has never heard of the stories.
+    vi.stubGlobal('fetch', async (path: string, init?: { body?: string }) =>
+      init?.body?.includes('miraDevika') ? { ok: false, status: 400, json: async () => ({ error: 'unknown fighter' }) } : (real as unknown as (p: string, i?: object) => unknown)(path, init));
+    expect(await profile.clearRoad('miraDevika').saved).toContain('Not saved yet');
+    expect(await profile.clearRoad('japan').saved).toContain('Not saved yet');
+    expect(stored.campaign.cleared).toEqual(['japan']);
+    expect([profile.save.tales, profile.save.campaign.cleared]).toEqual([['miraDevika'], ['japan']]);
+    vi.stubGlobal('fetch', real);
+    expect(await profile.clearRoad('china').saved).toBeNull();
+    expect([stored.tales, stored.campaign.cleared]).toEqual([['miraDevika'], ['japan', 'china']]);
+  });
+
   it('keeps mastery and victories side by side until both are saved, each counted once', async () => {
     const { profile } = await import('../src/services/profile');
     await profile.login('a', 'pass1234');

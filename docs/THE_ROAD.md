@@ -75,6 +75,10 @@ Stand-ins play every fight without the screen (`tests/roadSim.ts`), 60 games eac
 
 These are stand-ins, not people. The numbers show the slope, not how it feels.
 
+## Mira's and Ren's own stories
+
+Five chapters each, described in [HERO_STORIES.md](HERO_STORIES.md). `T` on the map, or MIRA & REN by touch.
+
 ## Not done yet
 
 - Nobody has played it: not on a computer from start to end, and not on a real phone.

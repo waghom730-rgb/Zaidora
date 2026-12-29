@@ -4,8 +4,8 @@ import { CombatManager } from '../src/combat/CombatManager';
 import { EnergyManager } from '../src/combat/EnergyManager';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { Fighter } from '../src/entities/Fighter';
-import { KAI, STORY_KAI } from '../src/entities/fighterDefs';
-import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, patienceFor, regionIndex, skillFor, strengthFor } from '../src/road';
+import { HEROES, KAI, STORY_KAI } from '../src/entities/fighterDefs';
+import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, patienceFor, regionIndex, skillFor, strengthFor, taleOf } from '../src/road';
 import { Trial } from '../src/road/Trial';
 import { EnemyAI } from '../src/systems/EnemyAI';
 
@@ -42,8 +42,11 @@ export function player(sense: number): Bot {
 /** Two fighters and the rules between them, as FightScene sets them up. */
 export function meet(id: string, difficulty: Difficulty = 'normal') {
   const foe = roadFoe(id);
-  const region = regionIndex(id);
-  const kai = new Fighter(region >= ULTIMATE_AFTER ? KAI : STORY_KAI, 440, 1);
+  const region = Math.max(0, regionIndex(id));
+  const tale = taleOf(id);
+  // Mira has her ultimate for her last chapter only; Ren has none.
+  const hero = tale ? { ...HEROES[tale.id], ultimate: id === 'miraKai' ? HEROES.mira.ultimate : undefined } : region >= ULTIMATE_AFTER ? KAI : STORY_KAI;
+  const kai = new Fighter(hero, 440, 1);
   const him = new Fighter(foeDef(foe), 840, -1);
   kai.opponent = him;
   him.opponent = kai;

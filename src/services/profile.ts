@@ -199,7 +199,7 @@ class Profile {
   /** A save from the server, with the victories it is still missing. */
   private received(save: P.SaveData): P.SaveData {
     let s = P.sanitizeSave(save);
-    this.unsaved = this.unsaved.filter((id) => !s.campaign.cleared.includes(id));
+    this.unsaved = this.unsaved.filter((id) => !P.beaten(s, id));
     for (const id of this.unsaved) {
       const r = P.clearRoad(s, id);
       if (r.ok) s = r.save;
@@ -226,17 +226,20 @@ class Profile {
 
   private async sendRoad(): Promise<string | null> {
     const era = this.era;
-    try {
-      for (const next of [...this.unsaved]) {
+    let problem: string | null = null;
+    for (const next of [...this.unsaved]) {
+      try {
         const r = await api.clearRoad(next);
         if (era !== this.era) break;
         this.unsaved = this.unsaved.filter((k) => k !== next);
         this.save = this.received(r.save);
+      } catch (e) {
+        problem ??= `Not saved yet: ${message(e)}`;
+        // A server that refuses one victory (an older one doesn't know every story) may still take the others.
+        if (!(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401)) break;
       }
-      return null;
-    } catch (e) {
-      return `Not saved yet: ${message(e)}`;
     }
+    return problem;
   }
 
   equipStyles = (loadout: readonly P.StyleId[]) =>

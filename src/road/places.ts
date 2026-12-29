@@ -374,6 +374,48 @@ const embers: Prop = (c, rand) => {
   for (let i = 0; i < 130; i++) disc(c, rand() * W, 160 + rand() * 390, 1 + rand() * 1.6, 1 + rand() * 1.6, `rgba(255, ${120 + rand() * 90}, 60, ${0.3 + rand() * 0.5})`);
 };
 
+const rain: Prop = (c, rand) => {
+  for (let i = 0; i < 260; i++) {
+    const [x, y, l] = [rand() * W, rand() * FLOOR, 14 + rand() * 26];
+    lineTo(c, [[x, y], [x - l * 0.22, y + l]], `rgba(220, 234, 244, ${0.12 + rand() * 0.22})`, 1.4);
+  }
+};
+/** A bronze bell hung from a frame; `x, y` is its crown. */
+const bell = (x: number, y: number, k: number): Prop => (c) => {
+  for (const s of [-1, 1]) block(c, x + s * 104 * k - 8 * k, y - 34 * k, 16 * k, FLOOR - y + 34 * k, '#6c4430', '#3a2218');
+  box(c, x - 128 * k, y - 46 * k, 256 * k, 18 * k, '#7c5038');
+  box(c, x - 5 * k, y - 30 * k, 10 * k, 34 * k, '#3a2c28');
+  const g = c.createLinearGradient(x - 70 * k, 0, x + 70 * k, 0);
+  for (const [at, color] of [[0, '#7c5020'], [0.3, '#f0c060'], [0.55, '#b07c30'], [1, '#54340f']] as const) g.addColorStop(at, color);
+  c.fillStyle = g;
+  c.beginPath();
+  c.moveTo(x - 34 * k, y);
+  c.quadraticCurveTo(x, y - 14 * k, x + 34 * k, y);
+  c.quadraticCurveTo(x + 48 * k, y + 70 * k, x + 74 * k, y + 116 * k);
+  c.lineTo(x - 74 * k, y + 116 * k);
+  c.quadraticCurveTo(x - 48 * k, y + 70 * k, x - 34 * k, y);
+  c.fill();
+  for (const [v, w] of [[24, 39], [92, 62], [108, 71]]) box(c, x - w * k, y + v * k, w * 2 * k, 4 * k, 'rgba(70, 36, 10, 0.55)');
+  disc(c, x, y + 120 * k, 10 * k, 10 * k, '#54340f');
+};
+/** Shelves of things along both sides of a hall, leaving the middle free. */
+const shelves = (top: number, things: readonly string[], wood: string, inside: string, rows: number): Prop => (c, rand) => {
+  const h = (FLOOR - top) / rows;
+  for (const [x0, x1] of [[30, 520], [760, 1250]]) {
+    box(c, x0 - 10, top - 14, x1 - x0 + 20, FLOOR - top + 14, wood);
+    for (let r = 0; r < rows; r++) {
+      const y = top + r * h;
+      box(c, x0, y, x1 - x0, h - 11, inside);
+      for (let x = x0 + 5; x < x1 - 22; ) {
+        const w = 8 + rand() * 14;
+        const t = (h - 16) * (0.5 + rand() * 0.45);
+        block(c, x, y + h - 11 - t, w, t, things[Math.floor(rand() * things.length)], 'rgba(0, 0, 0, 0.28)');
+        x += w + (rand() < 0.16 ? 20 : 2);
+      }
+    }
+  }
+};
+
 // ------------------------------------------------------------------ the floor
 
 function paintFloor(c: Ctx2D, f: Floor, rand: Rand): void {
@@ -789,5 +831,103 @@ export const PLACES: Record<string, Place> = {
       columns([90, 240, 390, 890, 1040, 1190], 380, 58, '#4c2430', '#160a10'), (c) => { for (const [i, x] of [90, 240, 390, 890, 1040, 1190].entries()) for (let k = 0; k < 5; k++) disc(c, x, 230 + k * 56, 7, 7, ['#7fe0ff', '#c8f07a', '#ff7a5a', '#ffb06a', '#ffb040', '#c88aff'][(i + k) % 6]); }, crowd(470, '#0e060a', 1), lamps([[500, 456], [780, 456]], '255, 90, 70'),
     ],
     floor: { kind: 'tiles', far: '#4c1c28', near: '#0e060a', line: 'rgba(255, 90, 70, 0.3)', ring: 'rgba(255, 208, 96, 0.5)' }, dark: 'rgba(0, 0, 0, 0.7)', glows: [[640, 200, 0xff5a40, 6], [500, 440, 0xff5a46, 2], [780, 440, 0xff5a46, 2]], air: 'motes',
+  },
+  // ---------------------------------------------------------------- Mira's and Ren's stories
+  miraDevika: {
+    sky: [[0, '#3c5468'], [0.6, '#7c98a0'], [1, '#c8d0b8']], clouds: ['#4c6070', '#74909c', '#a8bcc0'],
+    ridges: [{ peaks: HILLS, rough: 12, top: '#4c7468', bottom: '#8ca894' }], haze: '210, 226, 220',
+    props: [
+      palms([[60, 380, 40], [1220, 360, -50], [420, 250, -20], [880, 260, 24]]), eaves(640, 620, 300, '#8c4a30', '#4c2418', '#5c3420', '#2a1812', 10), eaves(110, 330, 390, '#8c4a30', '#4c2418', '#5c3420', '#2a1812', 8), eaves(1170, 330, 390, '#8c4a30', '#4c2418', '#5c3420', '#2a1812', 8),
+      bushes([[330, 536, 80, 30], [950, 536, 80, 30]], GREEN), lamps([[420, 470], [860, 470]]), rain,
+    ],
+    floor: { kind: 'stone', far: '#9c7a64', near: '#4a342c', line: 'rgba(40, 24, 18, 0.4)' }, dark: 'rgba(14, 24, 34, 0.6)', glows: [[420, 454, 0xffa050, 1.8], [860, 454, 0xffa050, 1.8]], air: 'breeze',
+  },
+  miraBell: {
+    sky: [[0, '#24406c'], [0.5, '#7894b8'], [0.85, '#f4c8a0'], [1, '#ffe8c4']], sun: [1000, 300, 36, '#fff4d8', '255, 224, 170'], clouds: ['#8094b4', '#c0c8d4', '#fff0dc'],
+    ridges: [{ peaks: PEAKS, rough: 22, top: '#8ca0c4', bottom: '#d8dce4', light: 'rgba(255, 246, 230, 0.75)' }, { peaks: LOW, rough: 10, top: '#5c6c84', bottom: '#a0a4a8' }], haze: '255, 236, 214',
+    props: [
+      bunting([[40, 250, 420, 330, 40], [860, 330, 1240, 250, 40]], ['#3c78c0', '#f4f0e8', '#d8483c', '#3f9a5c', '#f0c040']),
+      (c) => { block(c, 60, 400, 190, FLOOR - 400, '#6c5c54', '#3c302c'); box(c, 92, 456, 126, FLOOR - 456, '#1c100c'); halo(c, 155, 510, 150, '255, 130, 50', 0.8); disc(c, 155, 530, 54, 22, '#ffb050'); block(c, 128, 270, 50, 134, '#5c4c46', '#342824'); for (let i = 0; i < 4; i++) disc(c, 160 + i * 16, 246 - i * 36, 22 + i * 9, 17 + i * 7, `rgba(90, 84, 96, ${0.4 - i * 0.08})`); },
+      bell(640, 300, 1.5), bell(1040, 440, 0.62), bell(1150, 452, 0.5),
+    ],
+    floor: { kind: 'stone', far: '#a89484', near: '#4c4244', line: 'rgba(50, 36, 34, 0.4)', ring: 'rgba(255, 200, 110, 0.4)' }, glows: [[155, 510, 0xff8030, 3.4]], air: 'motes',
+  },
+  miraTuner: {
+    sky: [[0, '#1c1e26'], [1, '#3c3e4a']],
+    props: [
+      hall({ wall: '#54565f', low: '#24262e', beam: '#3a3c46', n: 6 }),
+      (c) => { for (let r = 0; r < 5; r++) for (let i = 0; i < 16; i++) { const [x, y] = [i * 82 - 6 + (r % 2) * 30, 104 + r * 88]; box(c, x, y, 76, 82, (i + r) % 3 ? '#6c6e78' : '#5c5e68'); box(c, x + 34, y + 38, 6, 6, '#2c2e36'); } },
+      columns([110, 1170], 460, 64, '#7c7e88', '#3c3e48'),
+      seal(640, 330, 84, '200, 214, 226'),
+      (c) => { c.save(); c.translate(640, 330); for (const a of [0.5, -0.45, 1.5]) { c.save(); c.rotate(a); box(c, -112, -15, 224, 30, '#d0ccbe'); box(c, -112, 9, 224, 6, 'rgba(60, 56, 50, 0.4)'); c.restore(); } c.restore(); },
+      (c) => { for (const x of [300, 980]) { poly(c, [[x - 62, FLOOR], [x - 54, 452], [x + 50, 426], [x + 62, FLOOR]], '#1a1a20'); for (let i = 0; i < 9; i++) lineTo(c, [[x - 44 + i * 11, 462 - i * 3], [x - 44 + i * 11, FLOOR - 12]], '#8c8a80', 1.5); } }, lamps([[460, 468], [820, 468]], '214, 220, 230'),
+    ],
+    floor: { kind: 'boards', far: '#5c5450', near: '#1e1c20', line: 'rgba(10, 8, 12, 0.5)' }, dark: 'rgba(6, 8, 14, 0.62)', glows: [[640, 330, 0xc8d8f0, 3.2]], air: 'motes',
+  },
+  miraEcho: {
+    sky: [[0, '#060a1c'], [0.6, '#18285c'], [1, '#5478b8']], stars: true, sea: [430, '#6c90d0', '#101c44', 'rgba(220, 234, 255, 0.55)'],
+    props: [
+      (c, rand) => { for (const down of [true, false]) for (let i = 0; i < 22; i++) { const x = i * 62 + rand() * 30; const edge = Math.abs(x - 640) / 640; const h = (down ? 40 + 230 * edge : 10 + 120 * edge) * (0.6 + rand() * 0.6); const w = 22 + rand() * 34; const y = down ? 0 : FLOOR; poly(c, [[x - w, y], [x + w, y], [x + rand() * 8, down ? h : FLOOR - h]], i % 2 ? '#131c40' : '#1c2a58'); } },
+      (c) => { halo(c, 640, 300, 330, '170, 200, 255', 0.5); disc(c, 640, 268, 74, 74, '#eef4ff'); disc(c, 640, 452, 74, 14, 'rgba(238, 244, 255, 0.6)'); for (const k of [1, 1.7, 2.6]) { c.strokeStyle = `rgba(220, 234, 255, ${0.6 / k})`; c.lineWidth = 2.5; c.beginPath(); c.ellipse(640, 480, 130 * k, 17 * k, 0, 0, Math.PI * 2); c.stroke(); } },
+    ],
+    floor: { kind: 'tiles', far: '#4460a0', near: '#0c1434', line: 'rgba(200, 220, 255, 0.12)', ring: 'rgba(220, 234, 255, 0.45)' }, dark: 'rgba(2, 4, 20, 0.6)', glows: [[640, 268, 0xb8d4ff, 5]], air: 'petals',
+  },
+  miraKai: {
+    sky: [[0, '#5c9cd0'], [0.55, '#f0c4c0'], [1, '#fff0d0']], sun: [900, 260, 42, '#fffbe4', '255, 236, 190'], clouds: ['#c8a8c0', '#f4d8d4', '#fffaf0'],
+    ridges: [{ peaks: HILLS, rough: 10, top: '#6c9c88', bottom: '#b8d0ac' }, { peaks: LOW, rough: 8, top: '#4c8464', bottom: '#8cb488' }],
+    props: [
+      palms([[330, 270, -30], [960, 290, 30]]), eaves(640, 560, 300, '#c86c40', '#7c3a22', '#6c4028', '#3a2218', 10),
+      tree(130, 330, 190, '#5c3c34', ['#a84a78', '#d878a0', '#f4a8c4', '#ffdce8'], 0.4), tree(1150, 340, 200, '#5c3c34', ['#a84a78', '#d878a0', '#f4a8c4', '#ffdce8'], 0.4),
+      bushes([[380, 540, 70, 24], [900, 540, 70, 24]], GREEN), bunting([[250, 330, 440, 380, 26], [840, 380, 1030, 330, 26]], ['#ff9a5a', '#ffd84a', '#f48ab0'], true),
+    ],
+    floor: { kind: 'sand', far: '#d88c5c', near: '#8c4a30', line: 'rgba(255, 220, 180, 0.3)', ring: 'rgba(255, 244, 220, 0.45)' }, dark: 'rgba(50, 20, 40, 0.42)', glows: [], air: 'petals',
+  },
+  renScout: {
+    sky: [[0, '#070c1c'], [0.55, '#24284c'], [0.85, '#7c3c38'], [1, '#d8703c']], sun: [220, 120, 30, '#f0ecd8', '200, 210, 240'], stars: true,
+    ridges: [{ peaks: HILLS, rough: 14, top: '#141a34', bottom: '#3a2c3c', trees: '#0c1020' }],
+    props: [
+      houses([[40, 130, 440, '#2a2838', '#181622'], [1100, 140, 430, '#2a2838', '#181622']], '#ffb060'),
+      (c) => halo(c, 640, 380, 380, '255, 120, 50', 0.6), eaves(640, 560, 290, '#34303c', '#141218', '#3c2820', '#c8501c', 20),
+      (c, rand) => { for (let i = 0; i < 26; i++) { const x = 420 + rand() * 440; const y = i < 13 ? 408 + rand() * 40 : 500 + rand() * 48; const h = 60 + rand() * 110; const lean = (rand() - 0.3) * 40; for (const [k, color] of [[1, 'rgba(228, 84, 24, 0.8)'], [0.68, 'rgba(255, 146, 44, 0.85)'], [0.36, 'rgba(255, 226, 130, 0.9)']] as const) { const w = h * 0.3 * k; c.fillStyle = color; c.beginPath(); c.moveTo(x - w, y); c.bezierCurveTo(x - w * 1.5, y - h * 0.4 * k, x + lean * 0.2, y - h * 0.5 * k, x + lean, y - h * k); c.bezierCurveTo(x + lean * 0.6 + w * 0.6, y - h * 0.6 * k, x + w * 1.6, y - h * 0.4 * k, x + w, y); c.quadraticCurveTo(x, y + w * 0.6, x - w, y); c.fill(); } } for (let i = 0; i < 16; i++) disc(c, 520 + rand() * 330, 250 - i * 15, 34 + i * 5, 22 + i * 3, 'rgba(34, 28, 40, 0.24)'); }, embers,
+    ],
+    floor: { kind: 'stone', far: '#6c4c48', near: '#1c1824', line: 'rgba(14, 8, 16, 0.5)' }, dark: 'rgba(4, 4, 14, 0.66)', glows: [[540, 400, 0xff7a30, 4], [740, 400, 0xff7a30, 4]], air: 'motes',
+  },
+  renFerry: {
+    sky: [[0, '#081424'], [0.6, '#1c4454'], [1, '#5c8c8c']], sun: [980, 150, 38, '#f4f4dc', '200, 230, 220'], stars: true,
+    ridges: [{ peaks: LOW, rough: 7, top: '#0e2430', bottom: '#28505c' }], sea: [452, '#5c9094', '#0c2430', 'rgba(230, 246, 226, 0.5)'],
+    props: [
+      (c) => { block(c, 628, 40, 24, FLOOR - 40, '#6c4a34', '#3a2418'); lineTo(c, [[640, 60], [60, 470]], '#1a1410', 3); lineTo(c, [[640, 60], [1220, 470]], '#1a1410', 3); lineTo(c, [[640, 416], [1010, 380]], '#5c3c28', 13); c.fillStyle = gradient(c, 70, 410, [[0, '#d8c8a0'], [1, '#8c7c68']]); c.beginPath(); c.moveTo(652, 78); c.quadraticCurveTo(960, 190, 1000, 376); c.lineTo(652, 408); c.fill(); for (const y of [170, 260, 340]) lineTo(c, [[654, y], [690 + (y - 78) * 1.02, y + 3]], 'rgba(60, 44, 30, 0.35)', 2); },
+      (c) => { for (let x = 20; x < W; x += 78) block(c, x, 478, 11, FLOOR - 478, '#7c5438', '#402818'); box(c, 0, 468, W, 14, '#8c6444'); box(c, 0, 480, W, 4, 'rgba(0, 0, 0, 0.4)'); for (const [x, w, h] of [[90, 90, 72], [176, 66, 50], [1080, 96, 82]]) { block(c, x, FLOOR - h, w, h, '#7c5a38', '#483018'); lineTo(c, [[x + 4, FLOOR - h + 4], [x + w - 4, FLOOR - 4]], '#4c3420', 5); } }, lamps([[330, 430], [930, 430]]),
+    ],
+    floor: { kind: 'boards', far: '#8c6444', near: '#2c1c18', line: 'rgba(20, 10, 8, 0.55)' }, dark: 'rgba(4, 12, 22, 0.6)', glows: [[330, 414, 0xffa050, 2.2], [930, 414, 0xffa050, 2.2]], air: 'breeze',
+  },
+  renCollector: {
+    sky: [[0, '#1c1028'], [1, '#4c2c4c']],
+    props: [
+      hall({ wall: '#4c2c50', low: '#1c1024', beam: '#7c5030', n: 4 }),
+      shelves(130, ['#c8a040', '#b8443c', '#5c8cb0', '#e0d4bc', '#6c9c64', '#8c5cac'], '#5c3a24', '#24142a', 5),
+      (c) => { halo(c, 640, 330, 190, '255, 210, 120', 0.55); box(c, 560, 250, 160, 190, '#2a1430'); c.strokeStyle = '#f0c860'; c.lineWidth = 7; c.strokeRect(560, 250, 160, 190); c.save(); c.translate(640, 345); c.rotate(-0.5); box(c, -78, -11, 156, 22, '#8c5c34'); box(c, -78, 3, 156, 8, '#54341c'); box(c, -44, -11, 12, 22, '#d8b060'); box(c, 40, -11, 12, 22, '#d8b060'); c.restore(); }, lamps([[330, 460], [950, 460]], '255, 190, 100'),
+    ],
+    floor: { kind: 'tiles', far: '#8c3c44', near: '#2c1024', line: 'rgba(240, 200, 96, 0.28)' }, dark: 'rgba(14, 4, 20, 0.6)', glows: [[330, 444, 0xffb060, 2.2], [950, 444, 0xffb060, 2.2], [640, 330, 0xffd080, 3]], air: 'motes',
+  },
+  renArchive: {
+    sky: [[0, '#a8b0c4'], [1, '#e8e4d8']],
+    props: [
+      hall({ wall: '#dcd8cc', low: '#9c9cac', beam: '#f0ece0', n: 4 }),
+      shelves(120, ['#e8e0cc', '#d0c8b4', '#f4f0e4', '#b8b4a8', '#3a4a7c', '#dcd0b0'], '#f4f0e8', '#6c7084', 6),
+      (c) => { box(c, 560, 200, 160, FLOOR - 200, gradient(c, 200, FLOOR, [[0, '#1c2440'], [1, '#4c5c84']])); for (let i = 0; i < 5; i++) { const w = 70 - i * 12; box(c, 640 - w, 230 + i * 26, w * 2, FLOOR - 230 - i * 44, `rgba(226, 226, 232, ${0.1 + i * 0.05})`); } c.strokeStyle = '#f8f4ea'; c.lineWidth = 12; c.strokeRect(560, 200, 160, FLOOR - 194); },
+      (c) => { for (const x of [250, 1030]) { lineTo(c, [[x - 30, FLOOR], [x - 18, 210]], '#7c6048', 7); lineTo(c, [[x + 30, FLOOR], [x + 18, 210]], '#7c6048', 7); for (let y = 240; y < FLOOR; y += 34) lineTo(c, [[x - 27, y], [x + 27, y]], '#94745a', 6); } }, lamps([[470, 462], [810, 462]], '255, 214, 140'),
+    ],
+    floor: { kind: 'tiles', far: '#e0dccf', near: '#7c8098', line: 'rgba(60, 66, 100, 0.3)' }, dark: 'rgba(24, 30, 60, 0.5)', glows: [[470, 446, 0xffd080, 2], [810, 446, 0xffd080, 2]], air: 'motes',
+  },
+  renOrin: {
+    sky: [[0, '#0c1430'], [0.55, '#34406c'], [0.85, '#a07c94'], [1, '#f0b48c']], sun: [300, 160, 26, '#f8f4e4', '210, 220, 250'], stars: true,
+    ridges: [{ peaks: PEAKS, rough: 20, top: '#3a4674', bottom: '#8c7c9c', light: 'rgba(220, 226, 255, 0.4)' }, { peaks: HILLS, rough: 12, top: '#1c2848', bottom: '#4c4468', trees: '#101a30' }], haze: '220, 190, 210',
+    props: [
+      (c) => { for (const [x, w, h, a, b] of [[140, 260, 150, '#8c6c54', '#544038'], [1130, 280, 165, '#6c7c64', '#3c483c'], [380, 170, 96, '#7c5454', '#483034']] as const) { poly(c, [[x - w / 2, FLOOR + 2], [x, FLOOR - h], [x + w / 2, FLOOR + 2]], a); poly(c, [[x + w * 0.08, FLOOR + 2], [x, FLOOR - h], [x + w / 2, FLOOR + 2]], b); poly(c, [[x - w * 0.13, FLOOR + 2], [x - w * 0.02, FLOOR - h * 0.62], [x + w * 0.07, FLOOR + 2]], '#1c1420'); lineTo(c, [[x, FLOOR - h - 14], [x, FLOOR - h + 6]], '#3c2c24', 5); } },
+      (c) => { halo(c, 800, 510, 230, '255, 150, 70', 0.65); for (const s of [-1, 1]) lineTo(c, [[800 - 44 * s, FLOOR], [800 + 34 * s, FLOOR - 26]], '#4c3020', 11); for (const [k, color] of [[1, '#f0702c'], [0.62, '#ffc858']] as const) poly(c, [[800 - 32 * k, FLOOR - 16], [800 - 18 * k, FLOOR - 58 * k], [800 - 6 * k, FLOOR - 42 * k], [800 + 6 * k, FLOOR - 92 * k], [800 + 20 * k, FLOOR - 46 * k], [800 + 32 * k, FLOOR - 16]], color); },
+      bushes([[560, 540, 70, 22], [960, 542, 60, 20]], NIGHT),
+    ],
+    floor: { kind: 'grass', far: '#5c5c5c', near: '#1c2430', line: 'rgba(200, 200, 160, 0.25)' }, dark: 'rgba(6, 8, 26, 0.58)', glows: [[800, 500, 0xff9040, 4.4]], air: 'motes',
   },
 };

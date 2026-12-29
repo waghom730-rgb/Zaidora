@@ -191,6 +191,14 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect([save.styles.fusions, save.styles.routes, save.styles.loadout]).toEqual([before.styles.fusions, before.styles.routes, before.styles.loadout]);
   });
 
+  it('keeps the chapters of the other heroes\' stories, in order', async () => {
+    expect((await call('POST', '/api/road/clear', { id: 'renFerry' }, token)).status).toBe(400);
+    const first = await call('POST', '/api/road/clear', { id: 'renScout' }, token);
+    expect([first.status, first.body.rewards.coins]).toEqual([200, 40]);
+    const { save } = (await call('GET', '/api/me', undefined, token)).body;
+    expect([save.tales, save.campaign.cleared]).toEqual([['renScout'], ['japan', 'china', 'korea']]);
+  });
+
   it('two simultaneous saves both land (no lost updates)', async () => {
     const before = (await call('GET', '/api/me', undefined, token)).body.save.stats.matches;
     await Promise.all([call('POST', '/api/matches', win(), token), call('POST', '/api/matches', win(), token)]);

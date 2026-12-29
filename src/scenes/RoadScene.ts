@@ -72,7 +72,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     for (let i = 0; i < 4; i++) tapZone(this, cardX(i), CARD.y + CARD.h / 2, CARD.w, CARD.h, () => this.tapCard(i));
     this.hint = this.add.text(CX, isTouch() ? 613 : 628, '', textStyle(17, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud);
     this.difficultyText = this.add.text(GAME_WIDTH - 24, 20, '', textStyle(15, '#ffffff', plain)).setOrigin(1, 0).setDepth(DEPTH.hud).setVisible(!isTouch());
-    if (!isTouch()) this.add.text(CX, 690, 'A / D  choose      W / S  region      ENTER  go      F  difficulty      C  Chapter 1      ESC  menu', textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8).setDepth(DEPTH.hud);
+    if (!isTouch()) this.add.text(CX, 690, 'A / D  choose      W / S  region      ENTER  go      F  difficulty      C  Chapter 1      T  Mira & Ren      ESC  menu', textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8).setDepth(DEPTH.hud);
     onKeyPress(this, (e) => this.onKey(e));
     this.input.on('pointerdown', () => audio.unlock());
     this.build();
@@ -218,6 +218,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     return [
       { label: 'MENU', code: 'Escape' },
       { label: 'CHAPTER 1', code: 'KeyC' },
+      { label: 'MIRA & REN', code: 'KeyT' },
       { label: profile.save.settings.difficulty.toUpperCase(), code: 'KeyF' },
       { label: 'GO', code: 'Enter', main: true },
     ];
@@ -244,6 +245,8 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
         return;
       case 'KeyC':
         return this.go('StoryScene', {});
+      case 'KeyT':
+        return this.go('TalesScene', {});
       case 'Enter':
       case 'Space':
       case 'KeyJ':

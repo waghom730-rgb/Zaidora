@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ENDING_IDS, ROAD, chooseEnding, clearRoad, newSave, roadOpen, sanitizeSave, type SaveData } from '../shared/progression.js';
 import { MOVES } from '../src/combat/moves';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
-import { ENDINGS, FAREWELL, FOES, REGIONS, ULTIMATE_AFTER, foesOf, isBoss, kaiFor, kaiHealth, nextFoe, placeOf } from '../src/road';
+import { ENDINGS, FAREWELL, FOES, REGIONS, TALE_FOES, ULTIMATE_AFTER, foesOf, isBoss, kaiFor, kaiHealth, nextFoe, placeOf } from '../src/road';
 import { PLACES } from '../src/road/places';
 import { RULE_TEXT, alertFor } from '../src/road/rules';
 import { PHASE_BREAK, PULSE_WARNING } from '../src/road/Trial';
@@ -34,7 +34,7 @@ describe('the road: content', () => {
       expect(MOVES[f.kit.special].special, f.id).toBeDefined();
       expect(f.before.length && f.after.length && f.lost.length && f.lesson.length, f.id).toBeGreaterThan(0);
     }
-    expect(Object.keys(PLACES).every((id) => FOES.has(id))).toBe(true);
+    expect(Object.keys(PLACES).every((id) => FOES.has(id) || TALE_FOES.has(id))).toBe(true);
   });
 
   it('commanders have phases that go down from full health; masters have none', () => {
