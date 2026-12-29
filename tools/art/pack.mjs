@@ -34,7 +34,7 @@ const { png, json } = await page.evaluate(async (list) => {
   }).sort((a, b) => b.h - a.h);
   let x = 2, y = 2, row = 0, right = 0;
   for (const s of boxes) {
-    if (x + s.w + 2 > 2048) { x = 2; y += row + 4; row = 0; }
+    if (x + s.w + 4 > 2048) { x = 2; y += row + 4; row = 0; }
     s.at = [x, y]; x += s.w + 4; row = Math.max(row, s.h); right = Math.max(right, x);
   }
   const [sheet, g] = canvas(right, y + row + 2), frames = {};

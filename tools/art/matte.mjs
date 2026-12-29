@@ -19,7 +19,12 @@ export function matte(canvas) {
   for (let y = 0; y < h; y++) for (const i of [y * w, y * w + w - 1]) if (!seen[i] && open(i)) flood(i, open);
   // Holes, such as between an arm and the body: only where the colour is the backdrop's own. White wraps are brighter.
   const back = lum(5 * w + 5), hole = (i) => grey(i) && Math.abs(lum(i) - back) < 9;
-  for (let i = 0; i < w * h; i++) if (!seen[i] && hole(i)) { const got = flood(i, hole); if (got.length < 90) for (const j of got) seen[j] = 2; }
+  for (let i = 0; i < w * h; i++) if (!seen[i] && hole(i)) {
+    const got = flood(i, hole);
+    // Shade on a white wrap can have the backdrop's colour too, but then it touches white.
+    const white = got.filter((j) => [j - 3, j + 3, j - 3 * w, j + 3 * w].some((n) => n >= 0 && n < w * h && !seen[n] && lum(n) > 232)).length;
+    if (got.length < 90 || white > got.length * 0.08) for (const j of got) seen[j] = 2;
+  }
   // Soft edge: next to the backdrop, a pixel is ink mixed with backdrop.
   for (let i = 0; i < w * h; i++) {
     if (seen[i] === 1) { p[i * 4 + 3] = 0; continue; }
