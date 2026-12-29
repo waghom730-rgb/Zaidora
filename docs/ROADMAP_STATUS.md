@@ -1,0 +1,23 @@
+# Where the roadmap stands
+
+**Date:** 2026-12-29. Every branch below starts from the one above it, so merging the last brings all of them.
+
+| Stage | State | Where |
+|---|---|---|
+| 0 Save server | **Waits for the owner**: Manual Deploy on Render | [DEPLOY.md](DEPLOY.md) |
+| 1–2 Mastery on the road, XP, rewards, missions | Built | `feature/progression`, [STAGE9](STAGE9_PROGRESSION.md) |
+| 3 Chapter 1's side activities | Built: three lessons, the hidden shrine | `feature/challenges`, [STAGE11](STAGE11_CHALLENGES.md) |
+| 4 Capoeira fusion, fusion mastery, trials | Built: Monsoon Wheel, two trials | `feature/capoeira-fusion`, `feature/fusion-trials`, [STAGE8](STAGE8_FUSION.md) |
+| 5 Regions to explore | Built: ten regions on foot, ten stones | `feature/exploration`, [STAGE12](STAGE12_EXPLORATION.md) |
+| 6, 8, 9, 10 Chapters 2–10 | On `main` as the Road of Thirty Seals: 30 masters, 10 commanders. Not told as the plan's separate chapters | [THE_ROAD.md](THE_ROAD.md) |
+| 7 Tournaments, survival, boss rush | Built | `feature/challenges` |
+| 9 Character routes | Mira's and Ren's tales are being made in another branch, not part of this one | `feature/hero-stories` |
+| 9 Advanced fusion (Dragon Tempest) | **Not built.** Its design needs the owner | – |
+| 11 Endings, New Game+, last challenge | New Game+ and the challenge built. The road's own three endings are in; the plan's three are not | `feature/second-road`, [STAGE13](STAGE13_SECOND_ROAD.md) |
+| 12 Final checks | Automatic ones only. No person, real phone or weak laptop has tested it, and nobody who practises the arts has read it | – |
+
+## For the owner to decide
+
+- The plan's endings (Balance Restored, New Sovereign, Eclipse) or the road's (preserve, share, release).
+- Ren's identity and conflict, and Dragon Tempest.
+- All names, titles and lines marked as proposals in the documents above.

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearRoad, finishFight, gainMastery, newSave, type FightReport, type MasteryGains } from '../shared/progression.js';
+import { ROAD, chooseEnding, clearRoad, clearSecond, findStone, finishFight, gainMastery, newSave, type FightReport, type MasteryGains } from '../shared/progression.js';
 
 // The profile service against a fake server and browser storage: what a slow reply may overwrite.
 const data = new Map<string, string>();
@@ -124,6 +124,34 @@ describe('a victory on the road while the server cannot take it', () => {
     expect([stored.campaign.cleared, stored.styles.mastery.karate.combos]).toEqual([['japan', 'china'], 2]);
     expect(both()).toEqual([['japan', 'china'], 2, ['r1']]);
     expect(profile.save.coins).toBe(stored.coins);
+  });
+
+  it('stones and the Second Road wait for a server that knows them, each paid once', async () => {
+    const { profile } = await import('../src/services/profile');
+    stored.story.step = 'done';
+    for (const id of ROAD.flat()) stored = (clearRoad(stored, id) as { save: typeof stored }).save;
+    stored = (chooseEnding(stored, 'share') as { save: typeof stored }).save;
+    const usual = server;
+    const rules: Record<string, typeof findStone> = { '/api/road/stone': findStone, '/api/road/second': clearSecond as typeof findStone };
+    vi.stubGlobal('fetch', async (path: string, init?: { body?: string }) => {
+      const rule = rules[path];
+      if (!rule) return usual(path, init);
+      const r = up ? rule(stored, (JSON.parse(init!.body!) as { id: string }).id) : null;
+      if (!r?.ok) return { ok: false, status: 404, json: async () => ({ error: 'not found' }) };
+      stored = r.save;
+      return { ok: true, status: 200, json: async () => ({ save: r.save, rewards: r.rewards }) };
+    });
+    await profile.login('a', 'pass1234');
+    expect(profile.findStone('stone3')).toMatchObject({ xp: 40 });
+    expect(profile.findStone('stone3')).toBeNull();
+    expect(await profile.clearRoad('japan', true).saved).toContain('Not saved yet');
+    await profile.saveSettings({ difficulty: 'easy' });
+    const both = (s: typeof stored): unknown[] => [s.stones, s.campaign.second];
+    expect([both(profile.save), both(stored)]).toEqual([[['stone3'], ['japan']], [[], []]]);
+    up = true;
+    expect(await profile.clearRoad('china', true).saved).toBeNull();
+    expect(both(stored)).toEqual([['stone3'], ['japan', 'china']]);
+    expect([both(profile.save), profile.save.coins, profile.save.shards]).toEqual([both(stored), stored.coins, stored.shards]);
   });
 
   const report = { activity: 'road', id: 'japan', outcome: 'win', difficulty: 'normal', hits: 20, combos: 2, parries: 2, counters: 0, switches: 0, styles: ['karate'], taken: 0.5 } as const;
