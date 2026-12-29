@@ -35,7 +35,7 @@ case $kind in
   face:*) ask="Extreme close-up portrait, the head fills the whole picture, cropped at the neck. The same $person as the reference: $head$scar. Change only $him expression to: ${kind#face:}." ; w=640 h=640 ;;
   hand:*) ask="One single drawing of a hand and forearm, wearing a black forearm guard and a white cloth wrap around the palm and wrist like the reference, bare fingers. Pose: ${kind#hand:}. Correct anatomy: exactly four fingers and one thumb. Nothing else in the picture." ; w=640 h=640 ;;
   edit:*) ask="Keep this picture exactly the same: same figures, poses, faces, hair, costume, lines, colours and background. Change only this: ${kind#edit:}"
-    read -r w h < <(ffprobe -v error -show_entries stream=width,height -of csv=p=0:s=' ' "$1") ;;
+    IFS=, read -r w h < <(ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$1") ;;
   *) echo "unknown sheet: $kind" >&2; exit 1 ;;
 esac
 mkdir -p "$out"

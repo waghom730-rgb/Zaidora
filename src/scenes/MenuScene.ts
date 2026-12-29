@@ -1,8 +1,6 @@
 import Phaser from 'phaser';
 import { DIFFICULTIES, LADDER, TITLES, bandOf, missions, type Difficulty } from '../../shared/progression.js';
-import { Arena } from '../arena/Arena';
-import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { KAEN, YORU, withOutfit } from '../entities/fighterDefs';
+import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
 import { FOES } from '../road';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -14,9 +12,14 @@ import { controlLines } from '../systems/bindings';
 import { AudioPanel } from '../ui/AudioPanel';
 import { ControlsPanel } from '../ui/ControlsPanel';
 import { textStyle } from '../ui/textStyles';
-import { Showcase } from './showcase';
 
 const CX = GAME_WIDTH / 2;
+/** The three heroes, drawn facing right: where each stands, how tall, and who is in front. */
+const HEROES = [
+  { key: 'menu-ren', x: 1176, y: GROUND_Y - 56, height: 385, flip: true },
+  { key: 'menu-mira', x: 1000, y: GROUND_Y - 30, height: 405, flip: true },
+  { key: 'menu-kai', x: 190, y: GROUND_Y - 30, height: 440, flip: false },
+] as const;
 
 type ItemId = 'story' | 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'journey' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
 const ITEMS: ItemId[] = ['story', 'ladder', 'versus', 'training', 'lab', 'dojo', 'journey', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
@@ -26,7 +29,6 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   private items: Phaser.GameObjects.Text[] = [];
   private cursor!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
-  private showcase!: Showcase;
   private starting = false;
   /** The sound settings overlay (opened from the SOUND item). */
   private soundLayer!: Phaser.GameObjects.Container;
@@ -43,16 +45,16 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     return profile.save.settings.difficulty;
   }
 
+  preload(): void {
+    for (const key of ['menu-backdrop', ...HEROES.map((h) => h.key)]) if (!this.textures.exists(key)) this.load.image(key, `art/${key}.webp`);
+  }
+
   create(): void {
     this.selected = 0;
     this.starting = false;
     this.items = [];
 
-    new Arena(this);
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x07040f, 0.5).setOrigin(0).setDepth(DEPTH.dim);
-    this.showcase = new Showcase(this, this.add.graphics().setDepth(DEPTH.shadow));
-    this.showcase.add(withOutfit(KAEN, profile.outfit('kaen')), 205, 1, 1.2, DEPTH.fighter);
-    this.showcase.add(withOutfit(YORU, profile.outfit('yoru')), GAME_WIDTH - 205, -1, 1.2, DEPTH.fighter);
+    this.buildBackdrop();
 
     const logo = this.add.text(CX, 92, 'ZAIKORA', textStyle(110, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
     const grad = logo.context.createLinearGradient(0, 0, 0, logo.height);
@@ -95,6 +97,26 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     this.refreshMenu();
     onKeyPress(this, (e) => this.onKey(e));
     this.cameras.main.fadeIn(400);
+  }
+
+  /** The painted dojo and the three heroes, breathing gently. */
+  private buildBackdrop(): void {
+    this.cameras.main.setBackgroundColor(0x1a1028);
+    if (this.textures.exists('menu-backdrop')) this.add.image(CX, GAME_HEIGHT / 2, 'menu-backdrop').setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.bg);
+    // Darker behind the menu, clear at the sides where the heroes stand.
+    const shade = this.add.graphics().setDepth(DEPTH.dim);
+    const [side, mid] = [0.12, 0.62];
+    shade.fillGradientStyle(0x07040f, 0x07040f, 0x07040f, 0x07040f, side, mid, side, mid).fillRect(0, 0, CX - 150, GAME_HEIGHT);
+    shade.fillStyle(0x07040f, mid).fillRect(CX - 150, 0, 300, GAME_HEIGHT);
+    shade.fillGradientStyle(0x07040f, 0x07040f, 0x07040f, 0x07040f, mid, side, mid, side).fillRect(CX + 150, 0, CX - 150, GAME_HEIGHT);
+    HEROES.forEach((h, i) => {
+      if (!this.textures.exists(h.key)) return;
+      this.add.ellipse(h.x, h.y - 4, h.height * 0.62, 30, 0x000000, 0.38).setDepth(DEPTH.shadow);
+      const hero = this.add.image(h.x, h.y, h.key).setOrigin(0.5, 1).setFlipX(h.flip).setDepth(DEPTH.fighter + i * 0.1);
+      const scale = h.height / hero.height;
+      hero.setScale(scale);
+      this.tweens.add({ targets: hero, scaleY: scale * 1.008, duration: 1500 + i * 130, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    });
   }
 
   /** One column for the keyboard. By touch, two columns of buttons big enough for a thumb. */
@@ -142,10 +164,6 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     this.soundLayer.setVisible(open);
     this.soundPanel.refresh();
     this.refreshMenu();
-  }
-
-  update(_time: number, delta: number): void {
-    this.showcase.update(delta);
   }
 
   private label(id: ItemId): string {

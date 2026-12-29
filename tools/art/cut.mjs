@@ -3,10 +3,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { matte } from './matte.mjs';
 const [from, poses, out] = process.argv.slice(2);
 const data = (f) => `data:image/png;base64,${fs.readFileSync(f).toString('base64')}`;
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
 const page = await browser.newPage();
+await page.addScriptTag({ content: `window.matte = ${matte}` });
 fs.mkdirSync(out, { recursive: true });
 const table = [];
 for (const file of fs.readdirSync(from).filter((f) => f.endsWith('.png')).sort()) {
@@ -17,35 +19,7 @@ for (const file of fs.readdirSync(from).filter((f) => f.endsWith('.png')).sort()
     const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
     const img = await load(art), w = img.width, h = img.height, [c, g] = canvas(w, h);
     g.drawImage(img, 0, 0);
-    const d = g.getImageData(0, 0, w, h), p = d.data, seen = new Uint8Array(w * h);
-    const lum = (i) => (p[i * 4] + p[i * 4 + 1] + p[i * 4 + 2]) / 3;
-    const grey = (i) => Math.max(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) - Math.min(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) < 14;
-    const flood = (start, ok) => {
-      const todo = [start], got = [start];
-      seen[start] = 1;
-      while (todo.length) {
-        const i = todo.pop(), x = i % w;
-        for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < w * h && !seen[j] && ok(j)) { seen[j] = 1; todo.push(j); got.push(j); }
-      }
-      return got;
-    };
-    // The backdrop and the floor shadow, from the edges in.
-    const open = (i) => grey(i) && lum(i) > 118;
-    for (let x = 0; x < w; x++) for (const i of [x, (h - 1) * w + x]) if (!seen[i] && open(i)) flood(i, open);
-    for (let y = 0; y < h; y++) for (const i of [y * w, y * w + w - 1]) if (!seen[i] && open(i)) flood(i, open);
-    // Holes, such as between an arm and the body: only where the colour is the backdrop's own. White wraps are brighter.
-    const back = lum(5 * w + 5), hole = (i) => grey(i) && Math.abs(lum(i) - back) < 9;
-    for (let i = 0; i < w * h; i++) if (!seen[i] && hole(i)) { const got = flood(i, hole); if (got.length < 90) for (const j of got) seen[j] = 2; }
-    // Soft edge: next to the backdrop, a pixel is ink mixed with backdrop.
-    for (let i = 0; i < w * h; i++) {
-      if (seen[i] === 1) { p[i * 4 + 3] = 0; continue; }
-      const x = i % w;
-      if ((x && seen[i - 1] === 1) || (x < w - 1 && seen[i + 1] === 1) || seen[i - w] === 1 || seen[i + w] === 1) {
-        const a = Math.max(0, Math.min(1, 1 - (lum(i) - 15) / (back - 15)));
-        p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = 14; p[i * 4 + 3] = 255 * a;
-      }
-    }
-    g.putImageData(d, 0, 0);
+    window.matte(c);
     const [cell, k] = canvas(620, 560);
     k.imageSmoothingQuality = 'high';
     k.drawImage(c, 70, 15, 480, 480);
