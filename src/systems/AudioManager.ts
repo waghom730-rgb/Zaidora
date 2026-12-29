@@ -101,6 +101,7 @@ export function sceneMusic(scene: string, data?: unknown): TrackName | null | un
       return 'menu';
     case 'StoryScene':
     case 'RoadScene':
+    case 'TalesScene':
     case 'EncounterScene':
     case 'HeroSelectScene':
     case 'CharacterSelectScene':

@@ -1,15 +1,15 @@
 import Phaser from 'phaser';
-import type { EndingId, RoadRewards } from '../../shared/progression.js';
+import { beaten, type EndingId, type RoadRewards } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fighterDefs';
 import { paintCharacter } from '../render/CharacterArt';
 import type { Posture } from '../render/postures';
-import { ENDINGS, FAREWELL, REGIONS, ULTIMATE_AFTER, commandersBeaten, foe as roadFoe, foeDef, isBoss, kaiFor, placeOf, regionIndex } from '../road';
+import { ENDINGS, FAREWELL, REGIONS, foe as roadFoe, foeDef, heroFor, isBoss, placeOf, rankOf, regionIndex, taleOf } from '../road';
 import { forgetRoad } from '../road/memory';
 import { travel } from '../road/travel';
 import { greeting, onSecond, wonNow } from '../road/second';
-import type { Foe, Line, Speaker } from '../road/types';
+import type { Foe, Line, Speaker, Tale } from '../road/types';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { keyFor } from '../systems/bindings';
@@ -21,25 +21,25 @@ import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
 import type { FightData } from './FightScene';
 import type { RoadData } from './RoadScene';
+import type { TalesData } from './TalesScene';
 import { Showcase } from './showcase';
 
 export interface EncounterData {
-  /** Who Kai meets. */
+  /** Who the player meets. */
   id: string;
   at: 'before' | 'after' | 'lost';
 }
 
 const CX = GAME_WIDTH / 2;
 const SCALE = 1.7;
-/** Mira or Ren stands a step behind Kai. */
-const SPOTS = { kai: 400, friend: 180, guest: GAME_WIDTH - 390 } as const;
+/** Whoever's story it is stands in front, and a friend a step behind. */
+const SPOTS = { hero: 400, friend: 180, guest: GAME_WIDTH - 390 } as const;
 const LISTENING = 0xb9b3c8;
 const NOTE = textStyle(19, '#ffffff', { italic: false, strokeRatio: 0.2 });
 
 type Role = Exclude<Speaker, 'narrator'>;
 const POSTURE: Record<Role, Posture | null> = { kai: 'easy', mira: 'easy', ren: 'easy', devran: 'handsBehind', stranger: 'armsFolded', sovereign: 'handsBehind', foe: 'easy' };
 const NAMES: Record<Role, string> = { kai: 'KAI', mira: 'MIRA', ren: 'REN', devran: 'MASTER DEVRAN', stranger: 'STRANGER', sovereign: 'SOVEREIGN', foe: '' };
-const spotOf = (r: Role): keyof typeof SPOTS => (r === 'kai' ? 'kai' : r === 'mira' || r === 'ren' ? 'friend' : 'guest');
 
 interface Actor {
   layer: Phaser.GameObjects.Layer;
@@ -52,10 +52,17 @@ interface Choice {
   run(): void;
 }
 
-/** A meeting on the road: what is said before the fight, and what follows it. */
+/** A meeting on the road, or in Mira's or Ren's own story: what is said before the fight, and what follows it. */
 export class EncounterScene extends Phaser.Scene implements TouchScene {
   private foe!: Foe;
+  /** Set when this is Mira's or Ren's own story. */
+  private tale: Tale | undefined;
+  private hero: 'kai' | 'mira' | 'ren' = 'kai';
   private at: EncounterData['at'] = 'before';
+  /** On the Second Road. Mira's and Ren's stories are never part of it. */
+  private get again(): boolean {
+    return !this.tale && onSecond(profile.save);
+  }
   private dialogue!: DialogueBox;
   private lines: readonly Line[] = [];
   private index = -1;
@@ -72,7 +79,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   private choice = 0;
   private choiceTexts: Phaser.GameObjects.Text[] = [];
   private won: { rewards: RoadRewards | null; saved: Promise<string | null> } | null = null;
-  /** Kai learned his ultimate with this victory. */
+  /** The hero learned their ultimate with this victory. */
   private awakened = false;
 
   constructor() {
@@ -81,6 +88,8 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
 
   init(data: EncounterData): void {
     this.foe = roadFoe(data.id);
+    this.tale = taleOf(data.id);
+    this.hero = this.tale?.id ?? 'kai';
     this.at = data.at;
     this.lines = [];
     this.index = -1;
@@ -113,14 +122,14 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
 
   private begin(): void {
     const { foe } = this;
-    const region = REGIONS[regionIndex(foe.id)];
-    const place = `${foe.from}  ·  ${foe.place}`;
+    const chapter = this.tale ?? REGIONS[regionIndex(foe.id)];
+    const place = this.tale ? `${rankOf(foe)}  ·  ${foe.place}` : `${foe.from}  ·  ${foe.place}`;
     if (this.at === 'before') {
-      const again = onSecond(profile.save);
+      const again = this.again;
       const meet = () => this.read(place, again ? greeting(foe) : foe.before, () => this.fight(), true);
-      const started = [...region.masters, region.boss].some((f) => profile.save.campaign.cleared.includes(f.id));
+      const started = ('parts' in chapter ? chapter.parts : [...chapter.masters, chapter.boss]).some((f) => beaten(profile.save, f.id));
       if (started || again) meet();
-      else this.read(region.title, region.intro, meet);
+      else this.read(chapter.title, chapter.intro, meet);
       return;
     }
     if (this.at === 'lost') {
@@ -128,9 +137,9 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
       return;
     }
     // Winning is saved before anything is said.
-    const before = commandersBeaten(profile.save);
-    this.won = profile.clearRoad(foe.id, onSecond(profile.save));
-    this.awakened = before < ULTIMATE_AFTER && commandersBeaten(profile.save) >= ULTIMATE_AFTER;
+    const could = !!heroFor(profile.save, foe).ultimate;
+    this.won = profile.clearRoad(foe.id, this.again);
+    this.awakened = !could && !!heroFor(profile.save, foe).ultimate;
     this.read(place, foe.after, () => this.reward(), true);
   }
 
@@ -143,7 +152,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     for (const a of this.actors.values()) a.layer.setVisible(false);
     this.friend = null;
     this.guest = foeHere ? 'foe' : null;
-    this.show('kai');
+    this.show(this.hero);
     if (this.guest) this.show(this.guest);
     this.lines = lines;
     this.index = -1;
@@ -155,10 +164,9 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   private def(role: Role): FighterDef {
     switch (role) {
       case 'kai':
-        return kaiFor(profile.save);
       case 'mira':
       case 'ren':
-        return HEROES[role];
+        return role === this.hero ? heroFor(profile.save, this.foe) : HEROES[role];
       case 'devran':
         return INSTRUCTOR;
       case 'stranger':
@@ -170,12 +178,16 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     }
   }
 
+  private spotOf(r: Role): keyof typeof SPOTS {
+    return r === this.hero ? 'hero' : r in HEROES ? 'friend' : 'guest';
+  }
+
   private show(role: Role): Actor {
     let a = this.actors.get(role);
     if (!a) {
       const def = this.def(role);
       if (role === 'sovereign') paintCharacter(this, def);
-      const spot = spotOf(role);
+      const spot = this.spotOf(role);
       const layer = this.add.layer().setDepth(spot === 'friend' ? 3 : 4);
       const shadow = this.add.graphics().setDepth(DEPTH.shadow);
       layer.add(shadow);
@@ -194,8 +206,8 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     const [who, text] = this.lines[++this.index];
     // The Sovereign is the foe of the last fight, not a second figure beside them.
     const role: Role | null = who === 'narrator' ? null : who === 'sovereign' && this.guest === 'foe' && this.foe.id === 'sovereign' ? 'foe' : who;
-    if (role && role !== 'kai') {
-      const spot = spotOf(role) === 'friend' ? 'friend' : 'guest';
+    if (role && role !== this.hero) {
+      const spot = this.spotOf(role) === 'friend' ? 'friend' : 'guest';
       const there = this[spot];
       if (there !== role) {
         if (there) this.actors.get(there)?.layer.setVisible(false);
@@ -230,12 +242,13 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   // ------------------------------------------------------------------ after the words
 
   private fight(): void {
-    const data: FightData = { road: this.foe.id, difficulty: profile.save.settings.difficulty, second: onSecond(profile.save) };
+    const data: FightData = { road: this.foe.id, difficulty: profile.save.settings.difficulty, second: this.again };
     this.go('FightScene', data);
   }
 
   private toRoad(): void {
-    const data: RoadData = this.at === 'after' ? {} : { at: this.foe.id };
+    const data: RoadData & TalesData = this.at === 'after' && !this.tale ? {} : { at: this.foe.id };
+    if (this.tale) return this.go('TalesScene', data);
     if (travel.walking) return this.go('WalkScene', { at: this.foe.id });
     this.go('RoadScene', data);
   }
@@ -311,7 +324,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
         },
       });
     }
-    this.menu([...again, { label: 'BACK TO THE ROAD', run: () => this.toRoad() }], isTouch() ? 350 : 360);
+    this.menu([...again, { label: this.tale ? 'BACK TO THE STORIES' : 'BACK TO THE ROAD', run: () => this.toRoad() }], isTouch() ? 350 : 360);
   }
 
   /** Says that something is being saved, then how it went. Nobody has to wait for it. */
@@ -338,15 +351,15 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     const { foe } = this;
     const boss = isBoss(foe);
     const r = this.won?.rewards;
-    if (onSecond(profile.save)) this.title.setText(`THE SECOND ROAD  ·  ${wonNow(profile.save).length} OF 40`);
-    this.card(boss ? 'COMMANDER DEFEATED' : `THE SEAL OF ${foe.from}`, foe.ui, 150, 400);
+    if (this.again) this.title.setText(`THE SECOND ROAD  ·  ${wonNow(profile.save).length} OF 40`);
+    this.card(this.tale ? `${rankOf(foe)} COMPLETE` : boss ? 'COMMANDER DEFEATED' : `THE SEAL OF ${foe.from}`, foe.ui, 150, 400);
     audio.play('roundWin');
     this.put(this.add.text(CX, 262, `"${foe.lesson}"`, { ...textStyle(24, '#ffffff', { strokeRatio: 0.15 }), align: 'center', wordWrap: { width: 700 } }).setOrigin(0.5));
     const lines: Array<[string, string]> = [];
     if (r && r.xp > 0) lines.push([`+${r.coins} coins      +${r.xp} XP${r.levelUps ? '      LEVEL UP!' : ''}`, '#ffd23f']);
-    if (r && r.xp > 0 && boss && !onSecond(profile.save)) lines.push(['Kai has grown hardier: +4 health on the road', '#7dffb0']);
+    if (r && r.xp > 0 && boss && !this.again) lines.push(['Kai has grown hardier: +4 health on the road', '#7dffb0']);
     lines.push(...this.fightLines(2));
-    if (this.awakened) lines.push([`THE FIRST PULSE WAKES: Inferno Dragon  ${keyFor('ultimate')}  when energy is full`, '#ff9a5a']);
+    if (this.awakened) lines.push([this.tale ? `MIRA'S OWN ART OPENS: Flow Blossom  ${keyFor('ultimate')}  when energy is full` : `THE FIRST PULSE WAKES: Inferno Dragon  ${keyFor('ultimate')}  when energy is full`, '#ff9a5a']);
     const gap = lines.length > 3 ? 27 : 34;
     lines.forEach(([t, color], i) => this.put(this.add.text(CX, 342 + i * gap, t, textStyle(19, color, { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));
     if (this.won) this.saveNote(342 + lines.length * gap, this.won.saved);
@@ -355,6 +368,10 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
 
   private outro(): void {
     if (this.foe.id === 'sovereign') return this.chooseEnding();
+    if (this.tale) {
+      const last = this.tale.parts[this.tale.parts.length - 1] === this.foe;
+      return last ? this.read(this.tale.title, this.tale.outro, () => this.toRoad()) : this.toRoad();
+    }
     const region = REGIONS[regionIndex(this.foe.id)];
     if (!isBoss(this.foe)) return this.toRoad();
     this.read(region.title, region.outro, () => this.toRoad());

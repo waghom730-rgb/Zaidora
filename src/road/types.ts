@@ -1,5 +1,6 @@
 // The Road of Thirty Seals: ten regions, thirty masters, ten commanders of the Order. All of it is data;
 // RoadScene shows it, EncounterScene speaks it and FightScene fights it.
+import type { TaleId } from '../../shared/progression.js';
 import type { MoveId, MoveData } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
 import type { FighterLook } from '../entities/fighterDefs';
@@ -46,8 +47,8 @@ export type Rule =
   | { k: 'ghost' };
 export type RuleId = Rule['k'];
 
-/** Which body a character borrows. Kai's is his alone. */
-export type Body = 'kaen' | 'yoru' | 'mira' | 'ren' | 'masterKarate' | 'stranger';
+/** Which body a character borrows. Kai's is only for Kai himself, met in Mira's story. */
+export type Body = 'kai' | 'kaen' | 'yoru' | 'mira' | 'ren' | 'masterKarate' | 'stranger';
 
 /** What each button does, and how they stand. */
 export interface Kit {
@@ -117,6 +118,19 @@ export interface Foe {
   lost: string;
   /** What Kai takes away: the principle, in one sentence. */
   lesson: string;
+}
+
+/** A story of its own for one of the other heroes: five fights in a row. */
+export interface Tale {
+  id: TaleId;
+  title: string;
+  /** Under the title, on the page where it is chosen. */
+  about: string;
+  intro: readonly Line[];
+  parts: readonly Foe[];
+  outro: readonly Line[];
+  /** Shown on the last part while Kai's road has not come that far. */
+  waits: string;
 }
 
 export interface Region {

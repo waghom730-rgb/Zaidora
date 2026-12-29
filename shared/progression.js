@@ -112,6 +112,17 @@ export const ROAD = [
 export const ENDING_IDS = ['preserve', 'share', 'release'];
 const LAST_FOE = 'sovereign';
 
+/** Mira's and Ren's own stories: five fights each, one after the other. */
+export const TALES = {
+  mira: ['miraDevika', 'miraBell', 'miraTuner', 'miraEcho', 'miraKai'],
+  ren: ['renScout', 'renFerry', 'renCollector', 'renArchive', 'renOrin'],
+};
+/** The last part of each happens during Kai's road, and waits for this commander. */
+export const TALE_GATES = { miraKai: 'sovereign', renOrin: 'marshal' };
+const taleWith = (id) => Object.values(TALES).find((t) => t.includes(id));
+/** Whether this fighter, of the road or of a story, has been beaten. */
+export const beaten = (save, id) => save.campaign.cleared.includes(id) || save.tales.includes(id);
+
 /** A region opens when the commander before it is beaten; its own commander waits for all three masters. */
 const openIn = (won, id) => {
   const done = (k) => won.includes(k);
@@ -119,7 +130,11 @@ const openIn = (won, id) => {
   if (i < 0 || (i > 0 && !done(ROAD[i - 1][3]))) return false;
   return id !== ROAD[i][3] || ROAD[i].slice(0, 3).every(done);
 };
-export const roadOpen = (save, id) => openIn(save.campaign.cleared, id);
+export function roadOpen(save, id) {
+  const tale = taleWith(id);
+  if (!tale) return openIn(save.campaign.cleared, id);
+  return tale.slice(0, tale.indexOf(id)).every((k) => beaten(save, k)) && (!TALE_GATES[id] || beaten(save, TALE_GATES[id]));
+}
 /** The same road once more, after an ending. */
 export const secondOpen = (save, id) => save.campaign.ending !== null && openIn(save.campaign.second, id);
 
@@ -180,6 +195,7 @@ export function newSave(now = Date.now()) {
     queued: [],
     story: { step: 'new' },
     campaign: { cleared: [], ending: null, second: [] },
+    tales: [],
     shards: 0,
     title: null,
     missions: newMissions(now),
@@ -234,10 +250,11 @@ export function sanitizeSave(raw, now = Date.now()) {
   // An unknown step starts the story over rather than breaking it.
   if (STORY_STEPS.includes(raw.story?.step)) s.story = { step: raw.story.step };
   // Rebuilt in the road's own order, stopping where a region was never opened.
-  const beaten = Array.isArray(raw.campaign?.cleared) ? raw.campaign.cleared : [];
+  const won = Array.isArray(raw.campaign?.cleared) ? raw.campaign.cleared : [];
   for (const region of ROAD) {
-    for (const id of region) if (beaten.includes(id) && roadOpen(s, id)) s.campaign.cleared.push(id);
+    for (const id of region) if (won.includes(id) && roadOpen(s, id)) s.campaign.cleared.push(id);
   }
+  for (const id of Object.values(TALES).flat()) if (Array.isArray(raw.tales) && raw.tales.includes(id) && roadOpen(s, id)) s.tales.push(id);
   if (ENDING_IDS.includes(raw.campaign?.ending) && s.campaign.cleared.includes(LAST_FOE)) s.campaign.ending = raw.campaign.ending;
   if (s.campaign.ending && Array.isArray(raw.campaign.second)) {
     for (const id of ROAD.flat()) if (raw.campaign.second.includes(id) && secondOpen(s, id)) s.campaign.second.push(id);
@@ -561,9 +578,10 @@ export function validateFight(r) {
 
 /** What beating someone on the road is worth the first time. */
 function roadReward(id) {
-  const region = ROAD.findIndex((r) => r.includes(id));
+  const tale = taleWith(id);
+  const region = tale ? tale.indexOf(id) : ROAD.findIndex((r) => r.includes(id));
   if (region < 0) return { coins: 40, xp: 60 };
-  const boss = ROAD[region][3] === id;
+  const boss = tale ? region === tale.length - 1 : ROAD[region][3] === id;
   return { coins: (boss ? 120 : 40) + 10 * region, xp: (boss ? 150 : 60) + 10 * region };
 }
 
@@ -586,7 +604,7 @@ export function finishFight(save, raw, now = Date.now()) {
     if (win || m.losses < PAID_LOSSES) rewards.xp = ACTIVITIES[r.activity].xp + POINT_XP * kept.length;
     if (!win) m.losses++;
     // Beating someone again pays once a day.
-    if (win && r.activity === 'road' && s.campaign.cleared.includes(r.id) && !m.foes.includes(r.id)) {
+    if (win && r.activity === 'road' && beaten(s, r.id) && !m.foes.includes(r.id)) {
       const first = roadReward(r.id);
       rewards.rematch = true;
       rewards.coins = Math.round(first.coins * REMATCH_SHARE);
@@ -860,17 +878,18 @@ export function advanceStory(save, step, now = Date.now()) {
 }
 
 /**
- * Records a victory on the road. The first one pays coins and XP; fighting someone again is fine and pays nothing.
+ * Records a victory on the road or in a hero's story. The first one pays coins and XP; fighting someone again is fine and pays nothing.
  * Returns { save, rewards }.
  */
 export function clearRoad(save, id, now = Date.now()) {
-  if (!ROAD.some((r) => r.includes(id))) return fail('unknown fighter');
-  if (!roadOpen(save, id)) return fail('this part of the road is still closed');
+  const tale = taleWith(id);
+  if (!tale && !ROAD.some((r) => r.includes(id))) return fail('unknown fighter');
+  if (!roadOpen(save, id)) return fail('this part of the story is still closed');
   const s = clone(save);
   const rewards = { coins: 0, xp: 0, levelUps: 0, skillPoints: 0 };
-  if (!s.campaign.cleared.includes(id)) {
+  if (!beaten(s, id)) {
     Object.assign(rewards, roadReward(id));
-    s.campaign.cleared.push(id);
+    (tale ? s.tales : s.campaign.cleared).push(id);
     if (ROAD.some((r) => r[3] === id)) s.shards += COMMANDER_SHARDS;
     turnCalendar(s, now);
     s.missions.foes.push(id);

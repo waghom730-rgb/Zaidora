@@ -222,7 +222,7 @@ class Profile {
   /** A save from the server, with everything it is still missing. */
   private received(save: P.SaveData): P.SaveData {
     let s = P.sanitizeSave(save);
-    this.forget(this.outbox.filter((i) => (i.kind === 'road' && s.campaign.cleared.includes(i.id)) || (i.kind === 'second' && s.campaign.second.includes(i.id)) || (i.kind === 'stone' && s.stones.includes(i.id))));
+    this.forget(this.outbox.filter((i) => (i.kind === 'road' && P.beaten(s, i.id)) || (i.kind === 'second' && s.campaign.second.includes(i.id)) || (i.kind === 'stone' && s.stones.includes(i.id))));
     for (const i of [...this.outbox, ...this.earned.map((gains): Item => ({ kind: 'mastery', gains }))]) {
       const r = i.kind === 'road' ? P.clearRoad(s, i.id) : i.kind === 'second' ? P.clearSecond(s, i.id) : i.kind === 'stone' ? P.findStone(s, i.id) : i.kind === 'fight' ? P.finishFight(s, i.report) : i.kind === 'run' ? P.finishRun(s, i.report) : P.gainMastery(s, i.gains);
       if (r.ok) s = r.save;

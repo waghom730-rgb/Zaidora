@@ -93,6 +93,8 @@ export interface SaveData {
   receipts: string[];
   challenges: Record<string, number>;
   stones: string[];
+  /** The parts of Mira's and Ren's stories that are won. */
+  tales: string[];
   /** `loadout`: the styles in slots 1, 2 and 3. */
   styles: {
     loadout: StyleId[];
@@ -213,6 +215,10 @@ export function queueConsumable(save: SaveData, id: string, now?: number): Resul
 export function advanceStory(save: SaveData, step: string, now?: number): Result<{ save: SaveData }>;
 export const ROAD: ReadonlyArray<readonly string[]>;
 export const ENDING_IDS: readonly EndingId[];
+export type TaleId = 'mira' | 'ren';
+export const TALES: Readonly<Record<TaleId, readonly string[]>>;
+export const TALE_GATES: Readonly<Record<string, string>>;
+export function beaten(save: SaveData, id: string): boolean;
 export function roadOpen(save: SaveData, id: string): boolean;
 export function secondOpen(save: SaveData, id: string): boolean;
 export function clearSecond(save: SaveData, id: string, now?: number): Result<{ save: SaveData; rewards: RoadRewards & { shards: number } }>;

@@ -57,6 +57,13 @@ async function desk(browser, url, t) {
   await tap(page, 'Escape');
   await scene(page, 'RoadScene');
   await turn(page);
+  await turn(page);
+  await inScene(page, 'RoadScene', "s.scene.start('EncounterScene', { id: 'miraDevika', at: 'before' })");
+  await scene(page, 'EncounterScene');
+  t.check("Mira's story stays her own on the Second Road", await inScene(page, 'EncounterScene', "return s.again === false && s.hero === 'mira'"));
+  await inScene(page, 'EncounterScene', "s.scene.start('RoadScene', {})");
+  await scene(page, 'RoadScene');
+  await turn(page);
   t.check('R again is the first road, as it was', /THIRTY SEALS.*THE ROAD IS WALKED/.test(await words(page, 'RoadScene')));
   await tap(page, 'Enter');
   await scene(page, 'EncounterScene');

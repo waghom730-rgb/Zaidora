@@ -118,7 +118,8 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
 
   /**
    * Read-modify-write of a player's save with optimistic concurrency: the write only lands if
-   * nobody else changed the save in between (e.g. two open tabs); otherwise it retries.
+   * nobody else changed the save in between (e.g. two open tabs); otherwise it retries. Somebody lands in every
+   * round, so this many can be sent at the same moment.
    */
   async function mutateSave(player, fn) {
     // Of several at once, one always lands: as many tries as there may be at the same time.

@@ -4,9 +4,9 @@ import { CombatManager } from '../src/combat/CombatManager';
 import { EnergyManager } from '../src/combat/EnergyManager';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { Fighter } from '../src/entities/Fighter';
-import { KAI, STORY_KAI } from '../src/entities/fighterDefs';
+import { HEROES, KAI, STORY_KAI } from '../src/entities/fighterDefs';
 import { gradeFor, secondFoe } from '../src/road/second';
-import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, regionIndex } from '../src/road';
+import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, regionIndex, taleOf } from '../src/road';
 import { challengeOf, nextInRun, softness, startRun } from '../src/road/challenges';
 import { Trial } from '../src/road/Trial';
 import { EnemyAI } from '../src/systems/EnemyAI';
@@ -47,11 +47,14 @@ export function meet(id: string, difficulty: Difficulty = 'normal', second = fal
   const foe = second ? secondFoe(id) : roadFoe(id);
   const region = second ? 10 : regionIndex(id);
   const grade = gradeFor(foe, difficulty, second);
-  const kai = new Fighter(region >= ULTIMATE_AFTER ? KAI : STORY_KAI, 440, 1);
+  const tale = taleOf(id);
+  // Mira has her ultimate for her last chapter only; Ren has none.
+  const hero = tale ? { ...HEROES[tale.id], ultimate: id === 'miraKai' ? HEROES.mira.ultimate : undefined } : region >= ULTIMATE_AFTER ? KAI : STORY_KAI;
+  const kai = new Fighter(hero, 440, 1);
   const him = new Fighter(foeDef(foe), 840, -1);
   kai.opponent = him;
   him.opponent = kai;
-  kai.mods = { ...BASE_MODS, maxHp: 100 + 4 * region };
+  kai.mods = { ...BASE_MODS, maxHp: 100 + 4 * (tale ? 0 : region) };
   him.mods = { ...BASE_MODS, maxHp: foe.hp, damageMult: grade.might };
   kai.resetForRound(440, 1);
   him.resetForRound(840, -1);

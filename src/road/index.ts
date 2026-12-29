@@ -1,20 +1,26 @@
-import { ROAD, roadOpen, type Difficulty, type SaveData } from '../../shared/progression.js';
-import { KAEN, KAI, MASTER_KARATE, MIRA, REN, STORY_KAI, STRANGER, YORU, type FighterDef } from '../entities/fighterDefs';
+import { ROAD, beaten, roadOpen, type Difficulty, type SaveData } from '../../shared/progression.js';
+import { HEROES, KAEN, KAI, MASTER_KARATE, MIRA, REN, STORY_KAI, STRANGER, YORU, type FighterDef } from '../entities/fighterDefs';
 import type { StageId } from '../arena/Arena';
 import { SIDE_FOES } from './sideFoes';
 import { REGIONS_1 } from './regions1';
 import { REGIONS_2 } from './regions2';
 export { ENDINGS, FAREWELL } from './regions2';
-import type { Body, Foe, Region } from './types';
+import { TALES } from './tales';
+import type { Body, Foe, Region, Tale } from './types';
+export { TALES };
 
-const BODIES: Record<Body, FighterDef> = { kaen: KAEN, yoru: YORU, mira: MIRA, ren: REN, masterKarate: MASTER_KARATE, stranger: STRANGER };
+const BODIES: Record<Body, FighterDef> = { kai: KAI, kaen: KAEN, yoru: YORU, mira: MIRA, ren: REN, masterKarate: MASTER_KARATE, stranger: STRANGER };
 
 export const REGIONS: readonly Region[] = [...REGIONS_1, ...REGIONS_2];
 export const foesOf = (r: Region): readonly Foe[] => [...r.masters, r.boss];
 export const FOES: ReadonlyMap<string, Foe> = new Map(REGIONS.flatMap((r) => foesOf(r).map((f) => [f.id, f])));
 
+/** Everyone met in Mira's and Ren's stories. */
+export const TALE_FOES: ReadonlyMap<string, Foe> = new Map(TALES.flatMap((t) => t.parts.map((f) => [f.id, f])));
+export const taleOf = (id: string): Tale | undefined => TALES.find((t) => t.parts.some((f) => f.id === id));
+
 export function foe(id: string): Foe {
-  const f = FOES.get(id) ?? SIDE_FOES.find((s) => s.id === id);
+  const f = FOES.get(id) ?? TALE_FOES.get(id) ?? SIDE_FOES.find((s) => s.id === id);
   if (!f) throw new Error(`Unknown fighter on the road: ${id}`);
   return f;
 }
@@ -60,6 +66,23 @@ export const kaiFor = (save: SaveData): FighterDef => (commandersBeaten(save) >=
 /** Each commander beaten makes him a little hardier: the later fights are longer. */
 export const kaiHealth = (save: SaveData): number => 100 + 4 * commandersBeaten(save);
 
+
+/** Mira's own ultimate opens to her when she stops fighting her echo. */
+export const BLOSSOM_AFTER = 'miraEcho';
+/** Who the player is in this fight, as far as their story has come. Ren has no ultimate of his own yet. */
+export function heroFor(save: SaveData, f: Foe): FighterDef {
+  const tale = taleOf(f.id);
+  if (!tale) return kaiFor(save);
+  const own = tale.id === 'mira' && beaten(save, BLOSSOM_AFTER);
+  return { ...HEROES[tale.id], ultimate: own ? HEROES.mira.ultimate : undefined };
+}
+export const heroHealth = (save: SaveData, f: Foe): number => (taleOf(f.id) ? 100 : kaiHealth(save));
+/** What the fight is called on screen. */
+export function rankOf(f: Foe): string {
+  const tale = taleOf(f.id);
+  return tale ? `CHAPTER ${tale.parts.indexOf(f) + 1}` : isBoss(f) ? 'COMMANDER' : 'MASTER';
+}
+
 /**
  * How well each of them fights (0 easy, 1 normal, 2 hard; see EnemyAI) and how hard they hit against the listed
  * damage. Measured, not guessed: chosen by simulation so that an average player's chances fall gently along the
@@ -76,6 +99,8 @@ const LEVELS: Record<string, readonly [skill: number, might: number]> = {
   usa: [0.00, 0.74], uk: [0.57, 0.82], georgia: [0.00, 0.53], chainmaster: [0.04, 0.82],
   uzbekistan: [0.55, 0.84], iran: [0.15, 0.84], portugal: [0.74, 0.84], marshal: [0.00, 0.55],
   devranChange: [0.3, 0.6], devranHold: [0.8, 0.7], devranAnswer: [0.5, 0.65], echo: [0.6, 0.75], echoDragon: [0.4, 0.7], echoWheel: [0.4, 0.7],
+  miraDevika: [0.30, 0.70], miraBell: [0.20, 0.70], miraTuner: [0.20, 0.72], miraEcho: [0.20, 0.72], miraKai: [0.20, 0.68],
+  renScout: [0.20, 0.70], renFerry: [0.30, 0.70], renCollector: [0.20, 0.72], renArchive: [0.15, 0.69], renOrin: [0.30, 0.75],
   ethiopia: [0.27, 0.85], nigeria: [0.00, 0.84], brazil: [0.81, 0.85], sovereign: [0.04, 0.85],
 };
 export function skillFor(f: Foe, difficulty: Difficulty): number {
@@ -83,8 +108,9 @@ export function skillFor(f: Foe, difficulty: Difficulty): number {
 }
 /** On Easy they also hit more softly, for those already near the bottom of the scale. */
 export const strengthFor = (f: Foe, difficulty: Difficulty): number => (LEVELS[f.id]?.[1] ?? 0.7) * { easy: 0.8, normal: 1, hard: 1.1 }[difficulty];
+const patience = (f: Foe): number => (taleOf(f.id) ? ([6, 5, 4][taleOf(f.id)!.parts.indexOf(f)] ?? 3) : ([6, 4, 3][regionIndex(f.id)] ?? 2));
 /** How many attacks in a rush they let through before answering (more on Easy), and how often a combo makes them careful (see Trial). */
-export const patienceFor = (f: Foe, difficulty: Difficulty): number => ([6, 4, 3][regionIndex(f.id)] ?? 2) + (difficulty === 'easy' ? 3 : 0);
+export const patienceFor = (f: Foe, difficulty: Difficulty): number => patience(f) + (difficulty === 'easy' ? 3 : 0);
 export const cautionFor = (f: Foe): number => Math.min(1, 0.7 + 0.04 * Math.max(0, regionIndex(f.id)));
 
 /** Where the player is on the road: the first fight that is open and not yet won. */
