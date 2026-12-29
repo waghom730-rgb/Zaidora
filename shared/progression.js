@@ -113,12 +113,15 @@ export const ENDING_IDS = ['preserve', 'share', 'release'];
 const LAST_FOE = 'sovereign';
 
 /** A region opens when the commander before it is beaten; its own commander waits for all three masters. */
-export function roadOpen(save, id) {
-  const done = (k) => save.campaign.cleared.includes(k);
+const openIn = (won, id) => {
+  const done = (k) => won.includes(k);
   const i = ROAD.findIndex((r) => r.includes(id));
   if (i < 0 || (i > 0 && !done(ROAD[i - 1][3]))) return false;
   return id !== ROAD[i][3] || ROAD[i].slice(0, 3).every(done);
-}
+};
+export const roadOpen = (save, id) => openIn(save.campaign.cleared, id);
+/** The same road once more, after an ending. */
+export const secondOpen = (save, id) => save.campaign.ending !== null && openIn(save.campaign.second, id);
 
 const MAX_STACK = 99;
 
@@ -176,7 +179,7 @@ export function newSave(now = Date.now()) {
     outfits: { owned: [], equipped: Object.fromEntries(FIGHTER_IDS.map((f) => [f, 'default'])) },
     queued: [],
     story: { step: 'new' },
-    campaign: { cleared: [], ending: null },
+    campaign: { cleared: [], ending: null, second: [] },
     shards: 0,
     title: null,
     missions: newMissions(now),
@@ -236,6 +239,9 @@ export function sanitizeSave(raw, now = Date.now()) {
     for (const id of region) if (beaten.includes(id) && roadOpen(s, id)) s.campaign.cleared.push(id);
   }
   if (ENDING_IDS.includes(raw.campaign?.ending) && s.campaign.cleared.includes(LAST_FOE)) s.campaign.ending = raw.campaign.ending;
+  if (s.campaign.ending && Array.isArray(raw.campaign.second)) {
+    for (const id of ROAD.flat()) if (raw.campaign.second.includes(id) && secondOpen(s, id)) s.campaign.second.push(id);
+  }
   if (isLoadout(raw.styles?.loadout)) s.styles.loadout = [...raw.styles.loadout];
   if (Array.isArray(raw.styles?.routes)) s.styles.routes = Object.keys(ROUTE_STYLES).filter((id) => raw.styles.routes.includes(id));
   if (Array.isArray(raw.styles?.fusions)) s.styles.fusions = Object.keys(FUSIONS).filter((id) => raw.styles.fusions.includes(id));
@@ -400,6 +406,7 @@ export function viewOf(save) {
     commanders,
     ranks,
     mastered: ranks.filter((r) => r >= MASTERY_GOALS.length).length,
+    second: save.campaign.second.length,
     stones: save.stones.length,
     regions: ROAD.map((r) => cleared.includes(r[3])),
     challenges: Object.fromEntries(CHALLENGES.map((c) => [c.id, save.challenges[c.id] ?? 0])),
@@ -869,6 +876,26 @@ export function clearRoad(save, id, now = Date.now()) {
     s.coins += rewards.coins;
     s.stats.coinsEarned += rewards.coins;
     grantXp(s, rewards.xp, rewards);
+    journey(s, now, {}, rewards);
+  }
+  s.updatedAt = now;
+  return { ok: true, save: s, rewards };
+}
+
+/**
+ * Records a victory on the Second Road, which opens with an ending and in the same order as the first.
+ * It pays what the first road paid, once each.
+ */
+export function clearSecond(save, id, now = Date.now()) {
+  if (!ROAD.some((r) => r.includes(id))) return fail('unknown fighter');
+  if (!secondOpen(save, id)) return fail('this part of the second road is still closed');
+  const s = clone(save);
+  const rewards = { coins: 0, xp: 0, shards: 0, levelUps: 0, skillPoints: 0 };
+  if (!s.campaign.second.includes(id)) {
+    const pays = { ...roadReward(id), shards: ROAD.some((r) => r[3] === id) ? COMMANDER_SHARDS : 0 };
+    Object.assign(rewards, pays);
+    s.campaign.second.push(id);
+    pay(s, pays, rewards);
     journey(s, now, {}, rewards);
   }
   s.updatedAt = now;

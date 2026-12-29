@@ -121,7 +121,8 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
    * nobody else changed the save in between (e.g. two open tabs); otherwise it retries.
    */
   async function mutateSave(player, fn) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    // Of several at once, one always lands: as many tries as there may be at the same time.
+    for (let attempt = 0; attempt < 10; attempt++) {
       const { save, rev, exists } = await loadSave(player);
       const result = await fn(save);
       if (!result.ok) throw new HttpError(400, result.error);
@@ -277,6 +278,13 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
       const { report } = await readJson(req);
       const { player } = await authenticate(req);
       const { save, rewards } = await mutateSave(player, (s) => P.finishRun(s, report));
+      return { save, rewards };
+    },
+
+    'POST /api/road/second': async (req) => {
+      const { id } = await readJson(req);
+      const { player } = await authenticate(req);
+      const { save, rewards } = await mutateSave(player, (s) => P.clearSecond(s, id));
       return { save, rewards };
     },
 

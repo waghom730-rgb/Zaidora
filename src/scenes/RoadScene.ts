@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
-import { DIFFICULTIES, ROAD, roadOpen } from '../../shared/progression.js';
+import { DIFFICULTIES, ROAD } from '../../shared/progression.js';
 import { ARENA_RES, arenaKey, createArenaTexture } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { ART_RES, headKey, paintFace } from '../render/CharacterArt';
 import { ENDINGS, FOES, REGIONS, commandersBeaten, foeDef, foesOf, isBoss, nextFoe, placeOf, regionIndex } from '../road';
 import { RULE_TEXT } from '../road/rules';
-import { forgetRoad, travel } from '../road/memory';
+import { forgetRoad } from '../road/memory';
+import { travel } from '../road/travel';
+import { extraRule, onSecond, openNow, wonNow } from '../road/second';
 import type { Foe } from '../road/types';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -47,7 +49,8 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
   }
 
   init(data: RoadData): void {
-    const at = data.at && FOES.has(data.at) ? data.at : (nextFoe(profile.save) ?? 'sovereign');
+    const next = onSecond(profile.save) ? ROAD.flat().find((id) => openNow(profile.save, id) && !wonNow(profile.save).includes(id)) : nextFoe(profile.save);
+    const at = data.at && FOES.has(data.at) ? data.at : (next ?? 'sovereign');
     this.region = regionIndex(at);
     this.card = ROAD[this.region].indexOf(at);
     this.leaving = false;
@@ -57,11 +60,12 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
   create(): void {
     travel.walking = false;
     const save = profile.save;
+    const second = onSecond(save);
     const masters = save.campaign.cleared.length - commandersBeaten(save);
     const ending = ENDINGS.find((e) => e.id === save.campaign.ending);
-    this.add.text(CX, 44, 'THE ROAD OF THIRTY SEALS', textStyle(44, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.add.text(CX, 44, second ? 'THE SECOND ROAD' : 'THE ROAD OF THIRTY SEALS', textStyle(44, second ? '#ff9a5a' : '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
     this.add
-      .text(CX, 88, ending ? `THE ROAD IS WALKED  ·  ${ending.title}` : `SEALS ${masters}/30      COMMANDERS ${commandersBeaten(save)}/10`, textStyle(17, ending ? '#7dffb0' : '#ffffff', plain))
+      .text(CX, 88, second ? `WON AGAIN ${save.campaign.second.length}/40` : ending ? `THE ROAD IS WALKED  ·  ${ending.title}` : `SEALS ${masters}/30      COMMANDERS ${commandersBeaten(save)}/10`, textStyle(17, ending ? '#7dffb0' : '#ffffff', plain))
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
     this.path = this.add.graphics().setDepth(DEPTH.hud);
@@ -73,7 +77,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     for (let i = 0; i < 4; i++) tapZone(this, cardX(i), CARD.y + CARD.h / 2, CARD.w, CARD.h, () => this.tapCard(i));
     this.hint = this.add.text(CX, isTouch() ? 613 : 628, '', textStyle(17, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud);
     this.difficultyText = this.add.text(GAME_WIDTH - 24, 20, '', textStyle(15, '#ffffff', plain)).setOrigin(1, 0).setDepth(DEPTH.hud).setVisible(!isTouch());
-    if (!isTouch()) this.add.text(CX, 690, 'A / D  choose      W / S  region      ENTER  go      E  walk there      F  difficulty      C  Chapter 1      ESC  menu', textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8).setDepth(DEPTH.hud);
+    if (!isTouch()) this.add.text(CX, 690, `A / D  choose      W / S  region      ENTER  go      E  walk there      ${ending ? `R  ${second ? 'first' : 'second'} road      ` : ''}F  difficulty      C  Chapter 1      ESC  menu`, textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8).setDepth(DEPTH.hud);
     onKeyPress(this, (e) => this.onKey(e));
     this.input.on('pointerdown', () => audio.unlock());
     this.build();
@@ -106,8 +110,8 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
 
     this.foes.forEach((f, i) => {
       const x = cardX(i);
-      const open = roadOpen(profile.save, f.id);
-      const won = profile.save.campaign.cleared.includes(f.id);
+      const open = openNow(profile.save, f.id);
+      const won = wonNow(profile.save).includes(f.id);
       const def = foeDef(f);
       paintFace(this, def);
       const face = put(this.add.image(x, CARD.y + 10 + FACE_H / 2, headKey(def.artKey!, 'normal')).setScale(FACE / ART_RES).setDepth(DEPTH.hud + 1));
@@ -123,20 +127,20 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
       const bright = open ? '#ffffff' : '#8c84a0';
       text(196, open ? f.name : '? ? ?', 22, open ? f.ui : '#8c84a0', true);
       text(224, isBoss(f) ? f.art : `${f.from}  ·  ${f.art}`, 14, bright);
-      const rules = [...new Set([...f.rules, ...(f.phases ?? []).flatMap((p) => p.rules)].map((r) => RULE_TEXT[r.k].name))];
-      text(254, open ? (f.phases ? `${f.phases.length} PHASES` : rules.join('  ·  ')) : 'LOCKED', 13, open ? '#ffcf9a' : '#8c84a0');
+      const rules = [...new Set([...f.rules, ...(onSecond(profile.save) ? [extraRule(f)] : []), ...(f.phases ?? []).flatMap((p) => p.rules)].map((r) => RULE_TEXT[r.k].name))];
+      text(254, open ? (f.phases ? `${f.phases.length} PHASES${onSecond(profile.save) ? `  ·  ${RULE_TEXT[extraRule(f).k].name}` : ''}` : rules.join('  ·  ')) : 'LOCKED', 13, open ? '#ffcf9a' : '#8c84a0');
       text(298, won ? 'WON' : open ? (isBoss(f) ? 'COMMANDER' : 'MASTER') : isBoss(f) ? 'COMMANDER' : 'MASTER', 15, won ? '#7dffb0' : bright);
     });
     this.refresh();
   }
 
   private refresh(): void {
-    const { cleared } = profile.save.campaign;
+    const cleared = wonNow(profile.save);
     const g = this.path.clear();
     g.lineStyle(5, 0x3a3148, 1).lineBetween(nodeX(0), NODE_Y, nodeX(9), NODE_Y);
     REGIONS.forEach((r, i) => {
       const done = cleared.includes(r.boss.id);
-      const open = roadOpen(profile.save, r.masters[0].id);
+      const open = openNow(profile.save, r.masters[0].id);
       if (done && i < 9) g.lineStyle(5, 0x7dffb0, 0.9).lineBetween(nodeX(i), NODE_Y, nodeX(i + 1), NODE_Y);
       g.fillStyle(done ? 0x2f7a5c : open ? 0x7a5a1c : 0x1c1528, 1).fillCircle(nodeX(i), NODE_Y, 22);
       g.lineStyle(i === this.region ? 5 : 2, i === this.region ? 0xffd23f : done ? 0x7dffb0 : 0x8c84a0, 1).strokeCircle(nodeX(i), NODE_Y, i === this.region ? 26 : 22);
@@ -147,7 +151,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     this.foes.forEach((f, i) => {
       const on = i === this.card;
       const x = cardX(i) - CARD.w / 2;
-      const open = roadOpen(profile.save, f.id);
+      const open = openNow(profile.save, f.id);
       this.frames.fillStyle(0x120a22, on ? 0.94 : 0.8).fillRoundedRect(x, CARD.y, CARD.w, CARD.h, 16);
       this.frames.fillStyle(open ? parseInt(f.ui.slice(1), 16) : 0x3a3148, open ? 0.16 : 0.3).fillRoundedRect(x + 10, CARD.y + 10, CARD.w - 20, FACE_H, 10);
       this.frames.lineStyle(on ? 5 : 2, on ? 0xffd23f : isBoss(f) ? 0xff8a5a : 0xc8b6ff, on ? 1 : 0.4).strokeRoundedRect(x, CARD.y, CARD.w, CARD.h, 16);
@@ -158,8 +162,8 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
 
   private about(): string {
     const f = this.foe;
-    if (roadOpen(profile.save, f.id)) return profile.save.campaign.cleared.includes(f.id) ? `"${f.lesson}"` : `${f.place}  ·  ${f.power}`;
-    if (this.region > 0 && !profile.save.campaign.cleared.includes(ROAD[this.region - 1][3])) return `Defeat the commander of ${REGIONS[this.region - 1].title} to open this part of the road`;
+    if (openNow(profile.save, f.id)) return wonNow(profile.save).includes(f.id) ? `"${f.lesson}"` : `${f.place}  ·  ${f.power}`;
+    if (this.region > 0 && !wonNow(profile.save).includes(ROAD[this.region - 1][3])) return `Defeat the commander of ${REGIONS[this.region - 1].title} to open this part of the road`;
     return 'Earn the three seals of this region to face its commander';
   }
 
@@ -191,7 +195,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
 
   private enter(): void {
     if (this.leaving) return;
-    if (!roadOpen(profile.save, this.foe.id)) {
+    if (!openNow(profile.save, this.foe.id)) {
       audio.play('denied');
       return;
     }
@@ -201,7 +205,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
 
   /** Into the region itself, to the place of whoever is chosen. */
   private walk(): void {
-    if (!roadOpen(profile.save, REGIONS[this.region].masters[0].id)) {
+    if (!openNow(profile.save, REGIONS[this.region].masters[0].id)) {
       audio.play('denied');
       return;
     }
@@ -230,6 +234,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
       { label: 'CHAPTER 1', code: 'KeyC' },
       { label: profile.save.settings.difficulty.toUpperCase(), code: 'KeyF' },
       { label: 'WALK', code: 'KeyE' },
+      ...(profile.save.campaign.ending ? [{ label: onSecond(profile.save) ? 'FIRST ROAD' : 'SECOND ROAD', code: 'KeyR' }] : []),
       { label: 'GO', code: 'Enter', main: true },
     ];
   }
@@ -255,6 +260,10 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
         return;
       case 'KeyE':
         return this.walk();
+      case 'KeyR':
+        if (!profile.save.campaign.ending) return;
+        travel.second = !travel.second;
+        return this.go('RoadScene', {});
       case 'KeyC':
         return this.go('StoryScene', {});
       case 'Enter':

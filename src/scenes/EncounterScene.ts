@@ -6,7 +6,9 @@ import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fight
 import { paintCharacter } from '../render/CharacterArt';
 import type { Posture } from '../render/postures';
 import { ENDINGS, FAREWELL, REGIONS, ULTIMATE_AFTER, commandersBeaten, foe as roadFoe, foeDef, isBoss, kaiFor, placeOf, regionIndex } from '../road';
-import { forgetRoad, travel } from '../road/memory';
+import { forgetRoad } from '../road/memory';
+import { travel } from '../road/travel';
+import { greeting, onSecond, wonNow } from '../road/second';
 import type { Foe, Line, Speaker } from '../road/types';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -114,9 +116,10 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     const region = REGIONS[regionIndex(foe.id)];
     const place = `${foe.from}  ·  ${foe.place}`;
     if (this.at === 'before') {
-      const meet = () => this.read(place, foe.before, () => this.fight(), true);
+      const again = onSecond(profile.save);
+      const meet = () => this.read(place, again ? greeting(foe) : foe.before, () => this.fight(), true);
       const started = [...region.masters, region.boss].some((f) => profile.save.campaign.cleared.includes(f.id));
-      if (started) meet();
+      if (started || again) meet();
       else this.read(region.title, region.intro, meet);
       return;
     }
@@ -126,7 +129,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     }
     // Winning is saved before anything is said.
     const before = commandersBeaten(profile.save);
-    this.won = profile.clearRoad(foe.id);
+    this.won = profile.clearRoad(foe.id, onSecond(profile.save));
     this.awakened = before < ULTIMATE_AFTER && commandersBeaten(profile.save) >= ULTIMATE_AFTER;
     this.read(place, foe.after, () => this.reward(), true);
   }
@@ -227,7 +230,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   // ------------------------------------------------------------------ after the words
 
   private fight(): void {
-    const data: FightData = { road: this.foe.id, difficulty: profile.save.settings.difficulty };
+    const data: FightData = { road: this.foe.id, difficulty: profile.save.settings.difficulty, second: onSecond(profile.save) };
     this.go('FightScene', data);
   }
 
@@ -335,12 +338,13 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     const { foe } = this;
     const boss = isBoss(foe);
     const r = this.won?.rewards;
+    if (onSecond(profile.save)) this.title.setText(`THE SECOND ROAD  ·  ${wonNow(profile.save).length} OF 40`);
     this.card(boss ? 'COMMANDER DEFEATED' : `THE SEAL OF ${foe.from}`, foe.ui, 150, 400);
     audio.play('roundWin');
     this.put(this.add.text(CX, 262, `"${foe.lesson}"`, { ...textStyle(24, '#ffffff', { strokeRatio: 0.15 }), align: 'center', wordWrap: { width: 700 } }).setOrigin(0.5));
     const lines: Array<[string, string]> = [];
     if (r && r.xp > 0) lines.push([`+${r.coins} coins      +${r.xp} XP${r.levelUps ? '      LEVEL UP!' : ''}`, '#ffd23f']);
-    if (r && r.xp > 0 && boss) lines.push(['Kai has grown hardier: +4 health on the road', '#7dffb0']);
+    if (r && r.xp > 0 && boss && !onSecond(profile.save)) lines.push(['Kai has grown hardier: +4 health on the road', '#7dffb0']);
     lines.push(...this.fightLines(2));
     if (this.awakened) lines.push([`THE FIRST PULSE WAKES: Inferno Dragon  ${keyFor('ultimate')}  when energy is full`, '#ff9a5a']);
     const gap = lines.length > 3 ? 27 : 34;

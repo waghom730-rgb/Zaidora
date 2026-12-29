@@ -27,11 +27,12 @@ import { UltimateView } from '../effects/UltimateView';
 import { BASE_MODS, LADDER, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
 import { Duel, EXCHANGES } from '../story/duel';
-import { cautionFor, foe as roadFoe, foeDef, isBoss, kaiFor, kaiHealth, patienceFor, placeOf, skillFor, strengthFor } from '../road';
+import { cautionFor, foe as roadFoe, foeDef, isBoss, kaiFor, kaiHealth, placeOf } from '../road';
 import { challengeOf, softness, type Run } from '../road/challenges';
 import { RoadFight } from '../road/RoadFight';
 import { Trial as RoadTrial } from '../road/Trial';
-import { travel } from '../road/memory';
+import { travel } from '../road/travel';
+import { gradeFor, secondFoe } from '../road/second';
 import type { Foe } from '../road/types';
 import { paintCharacter } from '../render/CharacterArt';
 import type { ChallengeData } from './ChallengeScene';
@@ -82,6 +83,8 @@ export interface FightData {
   rematch?: boolean;
   /** A fight on the Road of Thirty Seals: the id of whoever Kai meets. One round, with rules of its own. */
   road?: string;
+  /** As they are on the Second Road. */
+  second?: boolean;
   /** The fight is one of a challenge: its rewards and what comes next are ChallengeScene's. `road` says who. */
   run?: Run;
 }
@@ -204,6 +207,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private stage = 0;
   private arenaId: StageId = 'dojo';
   private foe: Foe | null = null;
+  private second = false;
   /** The rules of a fight on the road, and what they look like. */
   private road: RoadFight | null = null;
   private run: Run | null = null;
@@ -241,7 +245,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.hero = data.hero ?? 'kai';
     this.story = data.story === true;
     if (this.story) this.arenaId = 'ruins';
-    this.foe = data.road ? roadFoe(data.road) : null;
+    this.second = data.second === true || data.run?.second === true;
+    this.foe = data.road ? (this.second ? secondFoe : roadFoe)(data.road) : null;
     this.road = null;
     this.run = data.run ?? null;
     if (this.foe) this.arenaId = placeOf(this.foe);
@@ -296,7 +301,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (this.foe) {
       this.p1.mods.maxHp = kaiHealth(profile.save);
       this.p2.mods.maxHp = this.foe.hp;
-      this.p2.mods.damageMult = strengthFor(this.foe, this.difficulty);
+      this.p2.mods.damageMult = this.grade(this.foe).might;
       if (this.run) {
         const soft = softness(challengeOf(profile.save, this.run.id), this.run.won);
         this.p2.mods.maxHp = Math.round(this.p2.mods.maxHp * soft.health);
@@ -313,7 +318,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.combat = new CombatManager(this.p1, this.p2);
     this.energy = new EnergyManager([this.p1, this.p2]);
     this.projectileViews.clear();
-    this.ai = this.makeAI(this.foe ? skillFor(this.foe, this.difficulty) : this.difficulty);
+    this.ai = this.makeAI(this.foe ? this.grade(this.foe).skill : this.difficulty);
     this.fx = new Effects(this, this.world);
     this.hud = new HUD(this, this.ui, p1Def, p2Def, this.difficulty);
     if (p1Def.ultimate) this.ultimate = new UltimateView(this, this.world, this.ui, p1Def);
@@ -327,10 +332,10 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       this.hud.setStyle(this.p1);
     }
     if (this.foe) {
-      const rules = new RoadTrial(this.p1, this.p2, this.foe, (f, n) => this.energy.add(f, n), patienceFor(this.foe, this.difficulty), cautionFor(this.foe));
+      const rules = new RoadTrial(this.p1, this.p2, this.foe, (f, n) => this.energy.add(f, n), this.grade(this.foe).patience, cautionFor(this.foe));
       this.road = new RoadFight(this, rules, { p1: this.p1, p2: this.p2, r2: this.r2, fx: this.fx, hud: this.hud, add: (o) => this.addWorld(o), pan: (x) => this.panAt(x), clear: () => this.combat.clearProjectiles() });
       const run = this.run && (this.run.foes.length > 1 ? `FIGHT ${this.run.won + 1}` : this.run.id === 'shrine' ? 'SHRINE' : 'LESSON');
-      this.hud.setRoad(run || (isBoss(this.foe) ? 'COMMANDER' : 'MASTER'), this.foe.from);
+      this.hud.setRoad(run || (this.second ? 'SECOND ROAD' : isBoss(this.foe) ? 'COMMANDER' : 'MASTER'), this.foe.from);
       this.hud.setStyle(this.p1);
     }
     if (this.duel || this.foe) {
@@ -1010,6 +1015,10 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private storyAfter(won: boolean): StoryData {
     if (this.rematch) return { at: 'done' };
     return won ? { at: 'chamber' } : { at: 'duel', lost: this.duel?.index ?? 0 };
+  }
+
+  private grade(f: Foe): ReturnType<typeof gradeFor> {
+    return gradeFor(f, this.difficulty, this.second);
   }
 
   private finishMatch(): void {

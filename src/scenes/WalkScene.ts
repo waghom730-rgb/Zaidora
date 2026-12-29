@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ROAD, STONES, roadOpen } from '../../shared/progression.js';
+import { ROAD, STONES } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y, STAGE_LEFT, STAGE_RIGHT, STEP_MS } from '../config';
@@ -7,8 +7,10 @@ import { Fighter } from '../entities/Fighter';
 import { paintCharacter } from '../render/CharacterArt';
 import { FighterRig } from '../render/FighterRig';
 import { REGIONS, foeDef, foesOf, isBoss, kaiFor, nextFoe, placeOf, regionIndex } from '../road';
-import { forgetRoad, travel } from '../road/memory';
+import { forgetRoad } from '../road/memory';
+import { travel } from '../road/travel';
 import { STONE_TEXTS } from '../road/stones';
+import { openNow, wonNow } from '../road/second';
 import type { Foe } from '../road/types';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -105,8 +107,8 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     // The four places, and where Kai is.
     foesOf(REGIONS[this.region]).forEach((f, i) => {
       const px = GAME_WIDTH - 220 + i * 52;
-      const won = save.campaign.cleared.includes(f.id);
-      g.fillStyle(won ? 0x2f7a5c : roadOpen(save, f.id) ? 0x7a5a1c : 0x1c1528, 1).fillCircle(px, 34, 13);
+      const won = wonNow(save).includes(f.id);
+      g.fillStyle(won ? 0x2f7a5c : openNow(save, f.id) ? 0x7a5a1c : 0x1c1528, 1).fillCircle(px, 34, 13);
       g.lineStyle(i === this.spot ? 4 : 2, i === this.spot ? 0xffd23f : won ? 0x7dffb0 : 0x8c84a0, 1).strokeCircle(px, 34, i === this.spot ? 17 : 13);
       if (i < 3) g.lineStyle(3, 0x8c84a0, 0.6).lineBetween(px + 18, 34, px + 34, 34);
     });
@@ -233,7 +235,7 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     if (spot < 0) [region, spot] = [region - 1, 3];
     if (spot > 3) [region, spot] = [region + 1, 0];
     const next = ROAD[region]?.[0];
-    if (!next || !roadOpen(profile.save, next)) {
+    if (!next || !openNow(profile.save, next)) {
       if (this.time.now > this.noteUntil) audio.play('denied');
       this.say(region < 0 ? 'The road begins here' : region > 9 ? 'The road ends here' : `Defeat ${this.foe.name} to go on`);
       return;
@@ -252,7 +254,7 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     }
     if (this.near === 'stone') return this.readStone();
     if (this.near !== 'master') return;
-    if (!roadOpen(profile.save, this.foe.id)) {
+    if (!openNow(profile.save, this.foe.id)) {
       audio.play('denied');
       this.say('Earn the three seals of this region first');
       return;

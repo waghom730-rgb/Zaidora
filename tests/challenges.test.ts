@@ -42,7 +42,7 @@ describe('when they open', () => {
     expect(open(road(done(), 3))).toEqual(['lesson1']);
     expect(open(road(done(), 4))).toEqual(['lesson1', 'survival', 'cup1']);
     expect(open(road(done(), 12))).toEqual(['lesson1', 'survival', 'bossRush', 'cup1', 'cup2', 'cup3']);
-    expect(open(road(done(), 40))).toHaveLength(CHALLENGES.length - 3);
+    expect(open(road(done(), 40))).toHaveLength(CHALLENGES.length - 4);
   });
 
   it('a closed one, an unknown one and an impossible run are refused', () => {

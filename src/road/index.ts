@@ -20,7 +20,7 @@ export function foe(id: string): Foe {
 }
 /** -1 for someone who isn't on the road itself. */
 export const regionIndex = (id: string): number => ROAD.findIndex((r) => r.includes(id));
-export const isBoss = (f: Foe): boolean => REGIONS[regionIndex(f.id)]?.boss === f;
+export const isBoss = (f: Foe): boolean => REGIONS[regionIndex(f.id)]?.boss.id === f.id;
 
 /** Three of the masters are at home in arenas the game already had. */
 const HOMES: Record<string, StageId> = { japan: 'dojo', india: 'kalari', brazil: 'roda', devranChange: 'dojo', devranHold: 'dojo', devranAnswer: 'dojo', echo: 'ruins' };

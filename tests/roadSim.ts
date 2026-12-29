@@ -5,7 +5,8 @@ import { EnergyManager } from '../src/combat/EnergyManager';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { Fighter } from '../src/entities/Fighter';
 import { KAI, STORY_KAI } from '../src/entities/fighterDefs';
-import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, patienceFor, regionIndex, skillFor, strengthFor } from '../src/road';
+import { gradeFor, secondFoe } from '../src/road/second';
+import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, regionIndex } from '../src/road';
 import { challengeOf, nextInRun, softness, startRun } from '../src/road/challenges';
 import { Trial } from '../src/road/Trial';
 import { EnemyAI } from '../src/systems/EnemyAI';
@@ -41,20 +42,22 @@ export function player(sense: number): Bot {
 }
 
 /** Two fighters and the rules between them, as FightScene sets them up. */
-export function meet(id: string, difficulty: Difficulty = 'normal') {
-  const foe = roadFoe(id);
-  const region = regionIndex(id);
+/** `second`: on the Second Road, where Kai is fully grown. */
+export function meet(id: string, difficulty: Difficulty = 'normal', second = false) {
+  const foe = second ? secondFoe(id) : roadFoe(id);
+  const region = second ? 10 : regionIndex(id);
+  const grade = gradeFor(foe, difficulty, second);
   const kai = new Fighter(region >= ULTIMATE_AFTER ? KAI : STORY_KAI, 440, 1);
   const him = new Fighter(foeDef(foe), 840, -1);
   kai.opponent = him;
   him.opponent = kai;
   kai.mods = { ...BASE_MODS, maxHp: 100 + 4 * region };
-  him.mods = { ...BASE_MODS, maxHp: foe.hp, damageMult: strengthFor(foe, difficulty) };
+  him.mods = { ...BASE_MODS, maxHp: foe.hp, damageMult: grade.might };
   kai.resetForRound(440, 1);
   him.resetForRound(840, -1);
   const combat = new CombatManager(kai, him);
   const energy = new EnergyManager([kai, him]);
-  const trial = new Trial(kai, him, foe, (f, n) => energy.add(f, n), patienceFor(foe, difficulty), cautionFor(foe));
+  const trial = new Trial(kai, him, foe, (f, n) => energy.add(f, n), grade.patience, cautionFor(foe));
   const step = (a: FighterInput, b: FighterInput): void => {
     const rest = trial.pause > 0;
     kai.setInput(rest ? EMPTY_INPUT : a);
@@ -91,14 +94,14 @@ export function meet(id: string, difficulty: Difficulty = 'normal') {
   return { foe, kai, him, combat, energy, trial, step };
 }
 
-export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal', health = 1, soft = { health: 1, damage: 1 }): { win: boolean; seconds: number; health: number } {
-  const m = meet(id, difficulty);
+export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal', health = 1, soft = { health: 1, damage: 1 }, second = false): { win: boolean; seconds: number; health: number } {
+  const m = meet(id, difficulty, second);
   const { kai, him, trial } = m;
   kai.hp = Math.max(1, Math.round(kai.mods.maxHp * health));
   him.hp = him.mods.maxHp = Math.round(him.mods.maxHp * soft.health);
   him.mods.damageMult *= soft.damage;
   const senses = { energy: (f: Fighter) => m.energy.get(f), projectiles: () => m.combat.projectiles };
-  const cpu = new EnemyAI(him, kai, skillFor(m.foe, difficulty), senses);
+  const cpu = new EnemyAI(him, kai, gradeFor(m.foe, difficulty, second).skill, senses);
   const me = new EnemyAI(kai, him, level, senses);
   let t = 0;
   for (; t < trial.seconds * 60 && kai.hp > 0 && him.hp > 0; t++) {
@@ -108,9 +111,9 @@ export function play(id: string, bot: Bot, level: number, difficulty: Difficulty
   const ahead = !trial.mustBeatClock && kai.hp / kai.mods.maxHp > him.hp / him.mods.maxHp;
   return { win: kai.hp > 0 && (him.hp <= 0 || ahead), seconds: t / 60, health: kai.hp / kai.mods.maxHp };
 }
-export function winRate(id: string, bot: Bot, level: number, games: number, difficulty: Difficulty = 'normal'): number {
+export function winRate(id: string, bot: Bot, level: number, games: number, difficulty: Difficulty = 'normal', second = false): number {
   let wins = 0;
-  for (let i = 0; i < games; i++) if (play(id, bot, level, difficulty).win) wins++;
+  for (let i = 0; i < games; i++) if (play(id, bot, level, difficulty, 1, undefined, second).win) wins++;
   return wins / games;
 }
 
@@ -119,7 +122,7 @@ export function playRun(save: SaveData, id: string, bot: Bot, level: number, dif
   const c = challengeOf(save, id);
   let run = startRun(save, id);
   while (run.won < run.foes.length) {
-    const r = play(run.foes[run.won], bot, level, difficulty, run.health, softness(c, run.won));
+    const r = play(run.foes[run.won], bot, level, difficulty, run.health, softness(c, run.won), run.second);
     if (!r.win) break;
     run = nextInRun(run, r.health, c.heal);
   }

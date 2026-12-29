@@ -110,6 +110,10 @@ export const CHALLENGES = [
     id: 'bossRush', activity: 'bossRush', name: 'Boss Rush', most: 10, heal: 0.5, soft: { health: 0.75, damage: 0.65, more: 0.02 }, size: (v) => v.commanders, open: (v) => v.commanders >= 3, how: 'Defeat three commanders',
     tiers: [{ at: 3, reward: { xp: 200, coins: 150, shards: 2 } }, { at: 6, reward: { xp: 300, coins: 250, shards: 3 } }, { at: 10, reward: { xp: 600, coins: 500, shards: 5 } }],
   },
+  {
+    id: 'legend', activity: 'bossRush', name: 'The Ten, Again', most: 10, second: true, heal: 0.6, soft: { health: 0.68, damage: 0.55, more: 0.02 }, open: (v) => v.second >= 40, how: 'Finish the Second Road',
+    tiers: [{ at: 3, reward: { xp: 300, coins: 250, shards: 3 } }, { at: 6, reward: { xp: 500, coins: 400, shards: 4 } }, { at: 10, reward: { xp: 1000, coins: 800, shards: 8 } }],
+  },
   ...CUPS.map((name, i) => ({
     id: `cup${i + 1}`, activity: 'tournament', name: `${name} Cup`, most: 3, heal: 0.7, soft: { health: 0.8, damage: 0.75, more: 0 }, open: (v) => v.regions[i], how: `Defeat the commander of region ${i + 1}`,
     tiers: [{ at: 3, reward: { xp: 100 + 15 * i, coins: 80 + 10 * i, shards: 1 } }],
@@ -141,6 +145,8 @@ export const TITLES = [
   { id: 'tenfold', name: 'Tenfold', emblem: '✵', color: '#ff8a5a', how: 'Win a Boss Rush of all ten', has: (v) => v.challenges.bossRush >= 10 },
   { id: 'cups', name: 'Keeper of Ten Cups', emblem: '✤', color: '#ffe08a', how: 'Win every regional tournament', has: (v) => CUPS.every((_, i) => v.challenges[`cup${i + 1}`] >= 3) },
   { id: 'stones', name: 'Reader of Stones', emblem: '❖', color: '#c9d3b8', how: 'Find the carved stone of every region', has: (v) => v.stones >= STONES.length },
+  { id: 'twice', name: 'Twice Around', emblem: '∞', color: '#ff9a5a', how: 'Finish the Second Road', has: (v) => v.second >= 40 },
+  { id: 'eclipse', name: 'Last One Standing', emblem: '☀', color: '#fff0a8', how: 'Win all of The Ten, Again', has: (v) => v.challenges.legend >= 10 },
   { id: 'arena', name: 'Arena Champion', emblem: '★', color: '#ff9ad0', how: 'Clear the Arcade Ladder', has: (v) => v.ladder >= 1 },
   { id: 'traveller', name: 'Seasoned Traveller', emblem: '✧', color: '#c8b6ff', how: 'Reach level 25', has: (v) => v.level >= 25 },
   { id: 'legend', name: 'Living Legend', emblem: '✪', color: '#ffffff', how: 'Reach level 100', has: (v) => v.level >= LEVEL_CAP },

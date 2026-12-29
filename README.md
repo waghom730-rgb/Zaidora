@@ -47,7 +47,8 @@ See [docs/STAGE7_MASTERY.md](docs/STAGE7_MASTERY.md) and [docs/STAGE8_FUSION.md]
 **Journey** (main menu) — your level, daily, weekly and long missions, the road and fusion so far, and the titles you have won.
 **Challenges**, its second page, has Devran's three lessons, a hidden shrine, ten regional tournaments, survival and a boss
 rush. See [docs/STAGE11_CHALLENGES.md](docs/STAGE11_CHALLENGES.md). **Walk** on the road's map (E) puts Kai in the region itself: from
-place to place, up to each master, with a carved stone to find in each. See [docs/STAGE12_EXPLORATION.md](docs/STAGE12_EXPLORATION.md). Road and story fights are graded and pay by how well they were fought. See [docs/STAGE9_PROGRESSION.md](docs/STAGE9_PROGRESSION.md).
+place to place, up to each master, with a carved stone to find in each. See [docs/STAGE12_EXPLORATION.md](docs/STAGE12_EXPLORATION.md). After an ending, **R** on the map opens the Second Road:
+the same forty, harder and with one rule more each. See [docs/STAGE13_SECOND_ROAD.md](docs/STAGE13_SECOND_ROAD.md). Road and story fights are graded and pay by how well they were fought. See [docs/STAGE9_PROGRESSION.md](docs/STAGE9_PROGRESSION.md).
 
 ## Run it
 
@@ -326,6 +327,7 @@ set `CHROME_PATH` to use another Chromium). It starts its own dev server and che
   from the menu to the fight and back.
 - **challenges** — a lesson, a survival run that carries its wounds, leaving, and all of it by touch.
 - **walk** — from place to place, a shut edge, a carved stone, a master, back from a fight, and by touch.
+- **second** — the Second Road: opened by an ending, a harder fight, its reward, the way back, and by touch.
 - **journey** — mastery and grades in road and story fights, the board, titles, the queue of an account that was offline.
 - **lab** — the Style Lab: switching, a combo through all three styles, trials, nothing leaking into normal fights.
 - **mastery** — goals, a rank earned by playing, every new attack, the fusion, the save and the profile page.

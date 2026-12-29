@@ -10,6 +10,3 @@ export function forgetRoad(scene: Phaser.Scene, keep?: Foe): void {
   forgetPlaces(scene, keep && placeOf(keep));
   for (const f of [...FOES.values(), ...SIDE_FOES]) if (f !== keep) forgetCharacter(scene, { id: f.body, artKey: `road:${f.id}` });
 }
-
-/** Whether Kai is walking the road rather than choosing from its map: after a meeting he is put back where he was. */
-export const travel = { walking: false };

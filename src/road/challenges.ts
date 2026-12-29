@@ -1,5 +1,5 @@
 // Who is fought in each challenge. When one opens, how long it is and what it pays are in shared/activities.js.
-import { ROAD, challenges, type Challenge, type SaveData } from '../../shared/progression.js';
+import { CHALLENGES, ROAD, challenges, type Challenge, type SaveData } from '../../shared/progression.js';
 
 /** A challenge on its way: carried from fight to fight. */
 export interface Run {
@@ -10,6 +10,8 @@ export interface Run {
   won: number;
   /** Share of health Kai starts the next fight with. */
   health: number;
+  /** They are as they are on the Second Road. */
+  second?: boolean;
 }
 
 const FIXED: Record<string, readonly string[]> = { lesson1: ['devranChange'], lesson2: ['devranHold'], lesson3: ['devranAnswer'], shrine: ['echo'] };
@@ -41,7 +43,7 @@ export function startRun(save: SaveData, id: string, random: () => number = Math
   const c = challengeOf(save, id);
   const cup = /^cup(\d+)$/.exec(id);
   const foes = FIXED[id] ?? (cup ? ROAD[Number(cup[1]) - 1].slice(0, 3) : c.activity === 'bossRush' ? ROAD.map((r) => r[3]).slice(0, c.size) : survivors(save, c.size, random));
-  return { id, foes, won: 0, health: 1 };
+  return { id, foes, won: 0, health: 1, ...(CHALLENGES.find((k) => k.id === id)?.second && { second: true }) };
 }
 
 /** After a victory with this share of health left. */

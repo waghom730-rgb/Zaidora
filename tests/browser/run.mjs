@@ -6,6 +6,7 @@ import { launchBrowser, startServer } from './harness.mjs';
 import * as audio from './audio.mjs';
 import * as challenges from './challenges.mjs';
 import * as walk from './walk.mjs';
+import * as second from './second.mjs';
 import * as controls from './controls.mjs';
 import * as cpu from './cpu.mjs';
 import * as depth from './depth.mjs';
@@ -23,7 +24,7 @@ import * as training from './training.mjs';
 import * as ultimate from './ultimate.mjs';
 
 const only = process.argv.slice(2);
-const suites = { flow, story, road, 'road-fights': { run: road.fights }, 'road-end': { run: road.end }, 'road-all': { run: road.all }, 'road-walk': { run: road.walk }, controls, specials, stability, progression, audio, cpu, training, touch, lab, mastery, journey, challenges, walk, depth, ultimate, blossom: { run: ultimate.blossom }, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
+const suites = { flow, story, road, 'road-fights': { run: road.fights }, 'road-end': { run: road.end }, 'road-all': { run: road.all }, 'road-walk': { run: road.walk }, controls, specials, stability, progression, audio, cpu, training, touch, lab, mastery, journey, challenges, walk, second, depth, ultimate, blossom: { run: ultimate.blossom }, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
 
 const server = await startServer();
 const browser = await launchBrowser();

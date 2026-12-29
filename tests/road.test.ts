@@ -105,9 +105,9 @@ describe('the road: progress', () => {
 
   it('old saves start at the beginning, and broken ones are put right', () => {
     const { campaign: _, ...old } = newSave();
-    expect(sanitizeSave(old).campaign).toEqual({ cleared: [], ending: null });
+    expect(sanitizeSave(old).campaign).toEqual({ cleared: [], ending: null, second: [] });
     const odd = { ...newSave(), campaign: { cleared: ['sovereign', 'china', 'china', 'nobody', 'gatekeeper', 'thailand', 7], ending: 'share' } };
-    expect(sanitizeSave(odd).campaign).toEqual({ cleared: ['china'], ending: null });
+    expect(sanitizeSave(odd).campaign).toEqual({ cleared: ['china'], ending: null, second: [] });
     const done = walk(newSave(), ALL);
     expect(sanitizeSave(JSON.parse(JSON.stringify(done))).campaign).toEqual(done.campaign);
   });

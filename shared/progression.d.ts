@@ -79,7 +79,7 @@ export interface SaveData {
   /** The act of Chapter 1 that plays next. */
   story: { step: StoryStep };
   /** The Road of Thirty Seals: who has been beaten, and what became of the seals. */
-  campaign: { cleared: string[]; ending: EndingId | null };
+  campaign: { cleared: string[]; ending: EndingId | null; second: string[] };
   /** Pulse Shards. */
   shards: number;
   /** The title being worn. */
@@ -214,6 +214,8 @@ export function advanceStory(save: SaveData, step: string, now?: number): Result
 export const ROAD: ReadonlyArray<readonly string[]>;
 export const ENDING_IDS: readonly EndingId[];
 export function roadOpen(save: SaveData, id: string): boolean;
+export function secondOpen(save: SaveData, id: string): boolean;
+export function clearSecond(save: SaveData, id: string, now?: number): Result<{ save: SaveData; rewards: RoadRewards & { shards: number } }>;
 export function clearRoad(save: SaveData, id: string, now?: number): Result<{ save: SaveData; rewards: RoadRewards }>;
 export function viewOf(save: SaveData): Journey;
 export function masterSeals(save: SaveData): number;

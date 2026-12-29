@@ -56,7 +56,7 @@ describe('one save holds everything', () => {
     delete branch.story;
     delete branch.campaign;
     const b = sanitizeSave(branch, T0);
-    expect([b.coins, b.styles, b.story, b.campaign]).toEqual([555, full.styles, { step: 'new' }, { cleared: [], ending: null }]);
+    expect([b.coins, b.styles, b.story, b.campaign]).toEqual([555, full.styles, { step: 'new' }, { cleared: [], ending: null, second: [] }]);
     // From before any of them.
     delete branch.styles;
     const c = sanitizeSave(branch, T0);

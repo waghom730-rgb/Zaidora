@@ -42,8 +42,8 @@ const store = {
 };
 
 /** Something for the server. A report carries a receipt, so sending it twice counts once. */
-type Item = { kind: 'road'; id: string } | { kind: 'stone'; id: string } | { kind: 'fight'; report: P.FightReport } | { kind: 'run'; report: P.RunReport } | { kind: 'mastery'; gains: P.MasteryGains };
-const keyOf = (i: Item): string => (i.kind === 'road' || i.kind === 'stone' ? `${i.kind}:${i.id}` : i.kind === 'fight' || i.kind === 'run' ? i.report.receipt : (i.gains.receipt ?? ''));
+type Item = { kind: 'road'; id: string } | { kind: 'second'; id: string } | { kind: 'stone'; id: string } | { kind: 'fight'; report: P.FightReport } | { kind: 'run'; report: P.RunReport } | { kind: 'mastery'; gains: P.MasteryGains };
+const keyOf = (i: Item): string => (i.kind === 'road' || i.kind === 'second' || i.kind === 'stone' ? `${i.kind}:${i.id}` : i.kind === 'fight' || i.kind === 'run' ? i.report.receipt : (i.gains.receipt ?? ''));
 const newReceipt = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong');
@@ -222,9 +222,9 @@ class Profile {
   /** A save from the server, with everything it is still missing. */
   private received(save: P.SaveData): P.SaveData {
     let s = P.sanitizeSave(save);
-    this.forget(this.outbox.filter((i) => (i.kind === 'road' && s.campaign.cleared.includes(i.id)) || (i.kind === 'stone' && s.stones.includes(i.id))));
+    this.forget(this.outbox.filter((i) => (i.kind === 'road' && s.campaign.cleared.includes(i.id)) || (i.kind === 'second' && s.campaign.second.includes(i.id)) || (i.kind === 'stone' && s.stones.includes(i.id))));
     for (const i of [...this.outbox, ...this.earned.map((gains): Item => ({ kind: 'mastery', gains }))]) {
-      const r = i.kind === 'road' ? P.clearRoad(s, i.id) : i.kind === 'stone' ? P.findStone(s, i.id) : i.kind === 'fight' ? P.finishFight(s, i.report) : i.kind === 'run' ? P.finishRun(s, i.report) : P.gainMastery(s, i.gains);
+      const r = i.kind === 'road' ? P.clearRoad(s, i.id) : i.kind === 'second' ? P.clearSecond(s, i.id) : i.kind === 'stone' ? P.findStone(s, i.id) : i.kind === 'fight' ? P.finishFight(s, i.report) : i.kind === 'run' ? P.finishRun(s, i.report) : P.gainMastery(s, i.gains);
       if (r.ok) s = r.save;
     }
     return s;
@@ -235,7 +235,7 @@ class Profile {
   }
   private onDisk(): Item[] {
     const list = store.json<Item[]>(this.outboxKey);
-    return Array.isArray(list) ? list.filter((i) => i && ['road', 'stone', 'fight', 'run', 'mastery'].includes(i.kind)) : [];
+    return Array.isArray(list) ? list.filter((i) => i && ['road', 'second', 'stone', 'fight', 'run', 'mastery'].includes(i.kind)) : [];
   }
   private keep(item: Item): void {
     if (this.outbox.some((i) => keyOf(i) === keyOf(item))) return;
@@ -266,7 +266,7 @@ class Profile {
       if (era !== this.era) break;
       if (!this.outbox.includes(item)) continue;
       try {
-        const { save } = await (item.kind === 'road' ? api.clearRoad(item.id) : item.kind === 'stone' ? api.findStone(item.id) : item.kind === 'fight' ? api.finishFight(item.report) : item.kind === 'run' ? api.finishRun(item.report) : api.gainMastery(item.gains));
+        const { save } = await (item.kind === 'road' ? api.clearRoad(item.id) : item.kind === 'second' ? api.clearSecond(item.id) : item.kind === 'stone' ? api.findStone(item.id) : item.kind === 'fight' ? api.finishFight(item.report) : item.kind === 'run' ? api.finishRun(item.report) : api.gainMastery(item.gains));
         if (era !== this.era) break;
         this.forget([item]);
         this.save = this.received(save);
@@ -275,7 +275,7 @@ class Profile {
         const status = e instanceof ApiError ? e.status : 0;
         problem ??= `Not saved yet: ${message(e)}`;
         // Refused for what it says: asking again won't help. A closed road or challenge may still open.
-        if (status === 400 && item.kind !== 'road' && item.kind !== 'stone' && item.kind !== 'run') this.forget([item]);
+        if (status === 400 && !['road', 'second', 'stone'].includes(item.kind) && item.kind !== 'run') this.forget([item]);
         // An older server that doesn't know one thing may still take the others.
         else if (status < 400 || status >= 500 || status === 401) break;
       }
@@ -288,11 +288,11 @@ class Profile {
    * again later. `saved` gives what went wrong, or null; it can take a minute when the server was asleep, so nobody
    * should have to wait for it.
    */
-  clearRoad(id: string): { rewards: P.RoadRewards | null; saved: Promise<string | null> } {
-    const local = P.clearRoad(this.save, id);
+  clearRoad(id: string, second = false): { rewards: P.RoadRewards | null; saved: Promise<string | null> } {
+    const local = second ? P.clearSecond(this.save, id) : P.clearRoad(this.save, id);
     if (!local.ok) return { rewards: null, saved: Promise.resolve(local.error) };
     this.save = local.save;
-    if (local.rewards.xp > 0) this.record({ kind: 'road', id });
+    if (local.rewards.xp > 0) this.record({ kind: second ? 'second' : 'road', id });
     return { rewards: local.rewards, saved: this.online ? this.flush() : Promise.resolve(null) };
   }
 

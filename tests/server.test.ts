@@ -149,7 +149,7 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect((await call('POST', '/api/road/ending', { ending: 'share' }, token)).status).toBe(400);
     expect((await call('POST', '/api/road/ending', { ending: 'share' })).status).toBe(401);
     const login = await call('POST', '/api/login', { username: 'Tester_1', password: 'hunter22' });
-    expect(login.body.save.campaign).toEqual({ cleared: ['japan'], ending: null });
+    expect(login.body.save.campaign).toEqual({ cleared: ['japan'], ending: null, second: [] });
   });
 
   it('saves mastery, adds to it, and needs a login', async () => {
@@ -228,6 +228,19 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     const { save } = (await call('GET', '/api/me', undefined, token)).body;
     expect(save.stones).toEqual(['stone1']);
     expect(Math.max(...both.map((r) => r.body.save.coins))).toBe(save.coins);
+  });
+
+  it('keeps the Second Road shut until there is an ending', async () => {
+    expect((await call('POST', '/api/road/second', { id: 'japan' })).status).toBe(401);
+    expect((await call('POST', '/api/road/second', { id: 'japan' }, token)).status).toBe(400);
+  });
+
+  it('eight at once all land', async () => {
+    const before = (await call('GET', '/api/me', undefined, token)).body.save.styles.mastery.karate.damage;
+    const gains = { styles: { karate: { damage: 5 } } };
+    const sent = await Promise.all(Array.from({ length: 8 }, () => call('POST', '/api/styles/mastery', { gains }, token)));
+    expect(sent.map((r) => r.status)).toEqual(Array(8).fill(200));
+    expect((await call('GET', '/api/me', undefined, token)).body.save.styles.mastery.karate.damage).toBe(before + 40);
   });
 
   it('two simultaneous saves both land (no lost updates)', async () => {
