@@ -106,7 +106,7 @@ describe('the stories: difficulty (played by stand-ins)', () => {
   const mean = (ids: readonly string[], ...how: [Parameters<typeof winRate>[1], number, number, ('easy' | 'normal')?]) => ids.reduce((s, id) => s + winRate(id, ...how), 0) / ids.length;
 
   it('is fair on average, no chapter is a wall, and blind mashing fails', () => {
-    for (const id of PARTS) expect(winRate(id, player(0.6), 1, 40), id).toBeGreaterThan(0.45);
+    for (const id of PARTS) expect(winRate(id, player(0.6), 1, 120), id).toBeGreaterThan(0.45);
     const all = mean(PARTS, player(0.6), 1, 40);
     expect(all).toBeGreaterThan(0.65);
     expect(all).toBeLessThan(0.95);

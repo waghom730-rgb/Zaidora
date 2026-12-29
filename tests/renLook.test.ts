@@ -12,7 +12,7 @@ describe('Ren, the Wayfinder', () => {
   });
 
   it('never lends his coat, scarf or streaks to people who share his body', () => {
-    const others = [...[...FOES.keys(), ...TALE_FOES.keys()].map((id) => foeDef(foe(id)!)), ...PEOPLE.map(personDef)].filter((d) => d.id === 'ren');
+    const others = [...[...FOES.keys(), ...TALE_FOES.keys()].map((id) => foeDef(foe(id)!)), ...PEOPLE.filter((p) => p.id !== 'ren').map(personDef)].filter((d) => d.id === 'ren');
     expect(others.length).toBeGreaterThan(3);
     for (const d of others) expect([d.name, d.look.wayfinder, d.look.streak]).toEqual([d.name, undefined, undefined]);
   });

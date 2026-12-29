@@ -46,7 +46,7 @@ const POSTURE: Record<Role, Posture | null> = { kai: 'easy', mira: 'easy', ren: 
 const NAMES: Record<Role, string> = { kai: 'KAI', mira: 'MIRA', ren: 'REN', devran: 'MASTER DEVRAN', stranger: 'STRANGER', sovereign: 'SOVEREIGN', foe: '' };
 
 /** How those sound who are only heard, in the pictures between chapters. */
-const VOICES: Partial<Record<Speaker, readonly [string, string]>> = { kai: ['KAI', '#ffd98a'], sovereign: ['SOVEREIGN', '#ff5a4a'], messenger: ['SHADOW MESSENGER', '#ff9a8a'] };
+const VOICES: Partial<Record<Speaker, readonly [string, string]>> = { kai: ['KAI', '#ffd98a'], ren: ['REN', '#7fe3d8'], sovereign: ['SOVEREIGN', '#ff5a4a'], messenger: ['SHADOW MESSENGER', '#ff9a8a'] };
 
 interface Actor {
   layer: Phaser.GameObjects.Layer;

@@ -106,4 +106,106 @@ export const PEOPLE: readonly Person[] = [
       idle: [['me', 'Roads are for going along. It is the only thing they are for.']],
     },
   },
+  // ------------------------------------------------------------------ 2: The River of Blades
+  {
+    id: 'mali', name: 'MALI, THE CAMP COOK', region: 1, spot: 0, x: 330, body: 'mira', build: 1.02, posture: 'easy', color: '#ffb7a0',
+    look: { skin: '#d29a6e', skinShade: '#99653f', gi: '#c8506a', giShade: '#7e2a3e', pants: '#3c4a6a', pantsShade: '#222c44', trim: '#ffe0a8', belt: '#f0c050', beltShade: '#a07a24', accent: '#f0c050', accentShade: '#a07a24', hair: ['#0f0d14', '#26222e', '#4a4452'], hands: '#d29a6e', handsShade: '#99653f' },
+    says: {
+      'song:0': [
+        ['me', 'Bowls are there, rice is there. Kru Somchai says half. I say he has never cooked.'],
+        ['narrator', 'She hums while she stirs. It is a short tune, and it stops in the middle, like a step that is not there.'],
+        ['kai', 'What is that?'],
+        ['me', 'An old man taught it to me, two years ago. Grey guards on both sides of him. They stopped one night to eat. He asked THEM if they had had enough.'],
+        ['me', 'He said it was one verse, and the next was for whoever fed him next. They went on by boat. Ask Mang Isko, down on the shore.'],
+      ],
+      'song:1?': [['me', 'Mang Isko, on the Boat Shore. He builds the boats, so they had to stop there. Hum it to him. You are flat, but he will know it.']],
+      'song:done': [['me', 'So it was for his student. I have been singing it to the rice for two years. I shall go on. The rice likes it.']],
+      idle: [['me', 'Sit down. Nobody has ever found anything out while hungry.']],
+    },
+  },
+  {
+    id: 'lungdam', name: 'LUNG DAM, THE DRUMMER', region: 1, spot: 0, x: 650, body: 'masterKarate', build: 0.94, posture: 'handsBehind', color: '#ffd27a',
+    look: { skin: '#a86f48', skinShade: '#744628', gi: '#e8dcc0', giShade: '#a89a78', pants: '#5a3a6a', pantsShade: '#352042', trim: '#d8a03a', belt: '#b8402c', beltShade: '#6e2216', accent: '#e8dcc0', accentShade: '#a89a78', hair: ['#4c4a52', '#8c8a92', '#c8c6cc'] },
+    extras: [{ k: 'moustache', color: '#c8c6cc' }],
+    says: {
+      'drum:0': [
+        ['me', 'Forty years I have played for the fights. When they speed up, I speed up. When they are afraid, I am loud.'],
+        ['me', 'You know what I am tired of? One fighter, one song. From the first bell to the last. I could do it asleep. I have done it asleep.'],
+        ['kai', 'I have three teachers. Three songs, maybe.'],
+        ['me', 'Then do not play them one after another! Change in the middle, while your hands are still landing. Twice in one fight. Then come and tell an old man about it.'],
+      ],
+      'drum:1?': [['me', 'In the MIDDLE of the combo. Hit, change, hit. Twice in one fight. If the drummer is not surprised, it does not count.']],
+      'drum:2': [
+        ['me', 'Say nothing. I had it from a boy who had it from a boatman. In the middle of the combo. Twice.'],
+        ['kai', 'It felt like falling, and then the floor was there after all.'],
+        ['me', 'That is the beat, young man. It is always there. You only have to dare to step where you cannot hear it yet.'],
+        ['me', 'Tonight I play something new. They are going to hate it.'],
+      ],
+      'drum:done': [['me', 'They hated it. Kru Somchai asked for it again.']],
+      idle: [['me', 'Listen before you hit. It is good advice for drums as well.']],
+    },
+  },
+  {
+    id: 'isko', name: 'MANG ISKO, THE BOATBUILDER', region: 1, spot: 1, x: 460, body: 'kaen', build: 1.04, posture: 'armsFolded', color: '#a8e0ff',
+    look: { skin: '#a86f48', skinShade: '#744628', gi: '#3f7a8c', giShade: '#234854', pants: '#c8b48c', pantsShade: '#88785a', trim: '#f0e4c4', belt: '#8a5a34', beltShade: '#54341c', accent: '#8a5a34', accentShade: '#54341c', hair: ['#4c4a52', '#8c8a92', '#c8c6cc'], hands: '#a86f48', handsShade: '#744628' },
+    extras: [{ k: 'brim', color: '#d8c088', band: '#7a5a34' }],
+    says: {
+      'song:1': [
+        ['narrator', 'Kai hums what Mali taught him. The hammer stops.'],
+        ['me', 'Where did you get the front of my song?'],
+        ['kai', 'At the Riverside Camp. She only has the front.'],
+        ['me', 'And I only have the middle. He sat on that hull for an hour. I was mending it and I was angry, because it was the Order\'s boat. He said: then mend it well, and be angry afterwards.'],
+        ['me', 'It goes like this. ...There. After that he looked up at the hills. Ibu Ratna, on the Terraces. She has ears like a cat.'],
+      ],
+      'song:2?': [['me', 'Up to the Terraces, to Ibu Ratna. And do not whistle it on the water. You will get somebody else\'s wind.']],
+      'song:done': [['me', 'A whole song. I shall have to build a longer boat, or I will be home before it is finished.']],
+      idle: [['me', 'Ligaya hits things with sticks until they learn. I hit things with a hammer until they float.']],
+    },
+  },
+  {
+    id: 'ratna', name: 'IBU RATNA, THE RICE GROWER', region: 1, spot: 2, x: 320, body: 'mira', build: 1.06, posture: 'handsBehind', color: '#c8f0a0',
+    look: { skin: '#a86f48', skinShade: '#744628', gi: '#5a7a3c', giShade: '#344a20', pants: '#7a4a2c', pantsShade: '#4a2a16', trim: '#f0d890', belt: '#e0a840', beltShade: '#94702c', accent: '#e0a840', accentShade: '#94702c', hair: ['#4c4a52', '#8c8a92', '#c8c6cc'], hands: '#a86f48', handsShade: '#744628' },
+    extras: [{ k: 'brim', color: '#e0c880', band: '#8a6a3a' }],
+    says: {
+      'song:2': [
+        ['me', 'Do not start at the beginning, I heard you coming up the hill. You want the third verse.'],
+        ['kai', 'You have the ending?'],
+        ['me', 'That is what I asked him. He laughed so hard that a guard had to hold him up. No. I have the third verse. It leans forward, listen.'],
+        ['narrator', 'It does lean. It stops with one foot in the air.'],
+        ['me', 'He said a boy would come for it. Thin, stubborn, always late. You are not him. But one like that went past this morning, toward the temple.'],
+      ],
+      'song:3?': [['me', 'The thin one. At the Drowned Temple, glaring at the water as if it owed him money.']],
+      'water:0': [
+        ['me', 'You see my terraces? They ought to be mirrors. Nine days, and they are mud.'],
+        ['me', 'All our water comes down through the old temple. The Order shut the gate there. So the temple drowns and the rice dries, and nobody is served.'],
+        ['kai', 'Who is guarding the gate?'],
+        ['me', 'The one who speaks with two voices. If it opens, come back up and tell me. I would like to be sitting down.'],
+      ],
+      'water:1?': [['me', 'The gate is in the Drowned Temple. Rice does not shout, young man, but it does not wait either.']],
+      'water:1': [
+        ['me', 'Hush. Listen.'],
+        ['narrator', 'It is a very small sound, and it comes from every step of the hill at once.'],
+        ['kai', 'The gate is open.'],
+        ['me', 'I know. It was the one with two voices who turned the wheel. Then sat down in the ditch, and cried, and asked me whose water it was.'],
+        ['me', 'I said: whoever is next down the hill. Here. Take this. By the harvest you will be somewhere cold.'],
+      ],
+      'water:done': [['me', 'Look. The mountain is back in the water. Pak Surya is unbearable about it.']],
+      idle: [['me', 'Water goes down the hill one neighbour at a time. It is the oldest agreement we have.']],
+    },
+  },
+  {
+    id: 'ren', name: 'REN', region: 1, spot: 3, x: 440, body: 'ren', posture: 'armsFolded', color: '#7fe3d8', look: { wayfinder: true, streak: '#2aa5b8' },
+    says: {
+      'song:3': [
+        ['kai', 'Ren. Three people on this river asked me to give you something.'],
+        ['narrator', 'Kai hums it. The first verse, then the second. At the third, Ren sits down on the wet stone.'],
+        ['me', 'That is his. That is... They had guards on him. He was a prisoner, and he was giving LESSONS?'],
+        ['kai', 'One verse at every stop. He said a boy would come for it.'],
+        ['me', 'Two years. I looked for tracks and papers and names. I never thought to ask anybody what they were singing.'],
+        ['me', 'It still has no ending. That is so like him. ...Once more. From the top. You were flat.'],
+      ],
+      'song:done': [['me', 'I am not humming.'], ['narrator', 'He is humming.']],
+      idle: [['me', 'I count exits when I am nervous. This place has one, and it is under water.']],
+    },
+  },
 ];

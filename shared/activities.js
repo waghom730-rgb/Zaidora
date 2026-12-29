@@ -98,7 +98,10 @@ export const LONG_TERM = [
 ];
 
 /** Finishing a chapter: its three masters and its commander. */
-export const CHAPTERS = [{ id: 'chapter:1', name: 'Chapter 1 complete', goal: 1, value: (v) => (v.regions[0] ? 1 : 0), reward: { xp: 150, coins: 100, shards: 2 }, chapter: true }];
+export const CHAPTERS = [
+  { id: 'chapter:1', name: 'Chapter 1 complete', goal: 1, value: (v) => (v.regions[0] ? 1 : 0), reward: { xp: 150, coins: 100, shards: 2 }, chapter: true },
+  { id: 'chapter:2', name: 'Chapter 2 complete', goal: 1, value: (v) => (v.regions[1] ? 1 : 0), reward: { xp: 200, coins: 120, shards: 2 }, chapter: true },
+];
 /** Everything that pays once: the long missions, chapters, and each band of levels. */
 export const ONCE = [...LONG_TERM, ...CHAPTERS, ...BANDS.slice(1).map((b) => ({ id: `band:${b.id}`, name: `Level ${b.from}: ${b.name}`, goal: b.from, value: (v) => v.level, reward: b.reward, band: true }))];
 
@@ -173,6 +176,27 @@ export const QUESTS = [
   {
     id: 'pass', region: 0, name: 'Eleven Days of Onions', reward: { xp: 100, coins: 80, shards: 1 },
     steps: [{ talk: 'marta', text: 'Speak to Marta at the Iron Pass' }, { talk: 'marta', needs: (v) => v.regions[0], text: 'Open the Iron Pass, then tell Marta' }],
+  },
+  {
+    id: 'song', region: 1, name: 'A Song in Pieces', reward: { xp: 120, coins: 80, shards: 1 },
+    steps: [
+      { talk: 'mali', text: 'Speak to Mali at the Riverside Camp' },
+      { talk: 'isko', text: 'Ask Mang Isko at the Boat Shore for the second verse' },
+      { talk: 'ratna', text: 'Ask Ibu Ratna at the Terraces for the third verse' },
+      { talk: 'ren', text: 'Bring the song to Ren at the Drowned Temple' },
+    ],
+  },
+  {
+    id: 'drum', region: 1, name: 'One Drum, Two Songs', reward: { xp: 90, coins: 60 },
+    steps: [
+      { talk: 'lungdam', text: 'Speak to Lung Dam at the Riverside Camp' },
+      { fight: (r) => r.switches >= 2, text: 'Change style inside a combo twice in one fight' },
+      { talk: 'lungdam', text: 'Go back to Lung Dam at the Riverside Camp' },
+    ],
+  },
+  {
+    id: 'water', region: 1, name: 'Nine Days Without Water', reward: { xp: 110, coins: 90, shards: 1 },
+    steps: [{ talk: 'ratna', text: 'Speak to Ibu Ratna at the Terraces' }, { talk: 'ratna', needs: (v) => v.regions[1], text: 'Defeat the Twin Fang, then tell Ibu Ratna at the Terraces' }],
   },
 ];
 

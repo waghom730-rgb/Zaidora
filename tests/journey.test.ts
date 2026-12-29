@@ -140,11 +140,11 @@ describe('missions', () => {
     const s = sanitizeSave(json(old), T0);
     expect(s.missions.once).toEqual([]);
     const paid = ok(gainMastery(s, {}, T0)).save;
-    expect(paid.missions.once).toEqual(['seals10', 'chapter:1']);
-    expect(paid.coins).toBe(s.coins + 150 + 100);
+    expect(paid.missions.once).toEqual(['seals10', 'chapter:1', 'chapter:2']);
+    expect(paid.coins).toBe(s.coins + 150 + 100 + 120);
     expect(ok(gainMastery(paid, {}, T0)).save.coins).toBe(paid.coins);
-    expect(finishedSince(s, paid, T0).map((m) => m.id)).toEqual(['seals10', 'chapter:1']);
-    expect(missionLines(finishedSince(s, paid, T0))).toEqual(['✓  Hold 10 Master Seals   +200 XP  +150 coins  +2 shards', '✓  Chapter 1 complete   +150 XP  +100 coins  +2 shards']);
+    expect(finishedSince(s, paid, T0).map((m) => m.id)).toEqual(['seals10', 'chapter:1', 'chapter:2']);
+    expect(missionLines(finishedSince(s, paid, T0))).toEqual(['✓  Hold 10 Master Seals   +200 XP  +150 coins  +2 shards', '✓  and 2 more missions']);
   });
 
   it('every one can be finished', () => {
@@ -161,7 +161,7 @@ describe('missions', () => {
 describe('seals, shards and titles', () => {
   it('a commander pays shards once, and older victories count', () => {
     const s = road(newSave(T0), 8);
-    expect([masterSeals(s), s.shards]).toEqual([6, 2 * COMMANDER_SHARDS + CHAPTERS[0].reward.shards!]);
+    expect([masterSeals(s), s.shards]).toEqual([6, 2 * COMMANDER_SHARDS + CHAPTERS[0].reward.shards! + CHAPTERS[1].reward.shards!]);
     expect(ok(clearRoad(s, 'gatekeeper', T0)).save.shards).toBe(s.shards);
     const { shards: _, ...old } = json(s);
     expect(sanitizeSave(old, T0).shards).toBe(2 * COMMANDER_SHARDS);

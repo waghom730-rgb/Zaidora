@@ -235,6 +235,29 @@ export const REGIONS_1: readonly Region[] = [
       ['kai', 'I was not going to.'],
       ['ren', 'You were breathing in.'],
     ],
+    closing: [
+      {
+        panel: 'north',
+        lines: [
+          ['narrator', 'Far to the north stands a fortress the colour of ash. One of its windows has a light in it.'],
+          ['narrator', 'Somebody in there is playing a flute. The guards have stopped walking, so that their boots do not get in the way.'],
+          ['messenger', 'The Twin Fang will not come back. And he does not walk alone any more.'],
+          ['sovereign', 'How many seals?'],
+          ['messenger', 'Six have answered him. He leaves every one where it is. People have begun to stand in their doors when he goes by.'],
+          ['sovereign', 'Then blades are the wrong tool. Let the law have him. Wake the Judge.'],
+        ],
+      },
+      {
+        panel: 'river',
+        lines: [
+          ['ren', 'North is the other way. You know that.'],
+          ['kai', 'I know. The seals go west first. We will get to him, Ren.'],
+          ['ren', 'You said "we".'],
+          ['kai', 'You said not to make a speech about it.'],
+          ['narrator', 'Lamps come out along the river, one after another. Neither of them says anything for a long time. It is not that kind of quiet.'],
+        ],
+      },
+    ],
   },
   // ================================================================== 3
   {

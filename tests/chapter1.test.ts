@@ -131,7 +131,7 @@ describe('the chapter', () => {
     for (const id of ['tomo', 'bo', 'marta', 'jiwoo']) s = speak(s, id);
     s = win(fight(s, { parries: 2 }), ROAD[0]);
     for (const id of ['bo', 'marta']) s = speak(s, id);
-    expect(quests(s).every((q) => q.done)).toBe(true);
+    expect(quests(s).filter((q) => q.region === 0).every((q) => q.done)).toBe(true);
     for (let spot = 0; spot < 4; spot++) expect(peopleAt(0, spot).length).toBeGreaterThan(0);
     expect(REGIONS[0].closing!.map((c) => c.panel)).toEqual(['order', 'road']);
   });

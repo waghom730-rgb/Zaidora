@@ -38,4 +38,4 @@ then signed-in players keep their quests on the device.
 
 - Nobody has played it from start to end. Nobody from Japan, China or Korea has read it.
 - The people borrow bodies the game already has.
-- Chapters 2 to 10 have their fights, places, stones and words, but no people, quests or closing pictures yet.
+- Chapters 3 to 10 have their fights, places, stones and words, but no people, quests or closing pictures yet.

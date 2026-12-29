@@ -101,7 +101,7 @@ async function desk(browser, url, t) {
   for (const k of ['Escape', 'Enter', 'Escape', 'Escape', 'Escape', 'Enter']) await tap(page, k, 350);
   await place(page, 1, 0);
   t.check('and the way on leads into Chapter 2, on foot', (await activeScenes(page)).join() === 'WalkScene' && (await walk(page, 'return s.tracker.text')).startsWith('CHAPTER 2'));
-  t.check('where nobody lives yet', (await walk(page, 'return s.locals.length')) === 0);
+  t.check('where two new people are waiting', (await walk(page, "return s.locals.map((l) => l.mark.text).join('')")) === '!!');
   await page.close();
 }
 

@@ -137,7 +137,7 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     this.showStone();
 
     this.prompt = this.add.text(0, 0, '', { ...textStyle(17, '#ffd23f', plain), align: 'center' }).setOrigin(0.5, 1).setDepth(DEPTH.hud);
-    this.note = this.add.text(CX, 172, '', textStyle(19, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.note = this.add.text(CX, 206, '', textStyle(19, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud);
     this.tracker = this.add.text(36, 90, '', textStyle(isTouch() ? 18 : 15, '#ffffff', plain)).setLineSpacing(5).setDepth(DEPTH.hud);
     this.track();
     this.dialogue = new DialogueBox(this);
