@@ -14,12 +14,12 @@
 | 9 Character routes | Mira's and Ren's tales, five chapters each | `feature/hero-stories`, merged into `feature/chapter1-complete` |
 | Plan 2, levels 1-100 | Built: seven bands, sashes | `feature/chapter1-complete`, [STAGE9](STAGE9_PROGRESSION.md) |
 | Plan 2, complete Chapter 1 | Built: people, side quests, closing scenes. The First Duel is the prologue | `feature/chapter1-complete`, [CHAPTER1](CHAPTER1_THE_THREE_GATES.md) |
-| 9 Advanced fusion (Dragon Tempest) | **Not built.** Its design needs the owner | – |
-| 11 Endings, New Game+, last challenge | New Game+ and the challenge built. The road's own three endings are in; the plan's three are not | `feature/second-road`, [STAGE13](STAGE13_SECOND_ROAD.md) |
+| 9 Advanced fusion (Dragon Tempest) | **Not built.** The owner's sheets describe it. It waits for the ability system on `feature/abilities`, which changes the same combat code | – |
+| 11 Endings, New Game+, last challenge | New Game+ and the challenge built. The road's three endings (preserve, share, release) are in, and the owner's plan of 2026-12-29 names the same three | `feature/second-road`, [STAGE13](STAGE13_SECOND_ROAD.md) |
 | 12 Final checks | Automatic ones only. No person, real phone or weak laptop has tested it, and nobody who practises the arts has read it | – |
 
 ## For the owner to decide
 
-- The plan's endings (Balance Restored, New Sovereign, Eclipse) or the road's (preserve, share, release).
+- The final wording of the three endings (preserve, share, release).
 - Ren's conflict, his origin (former scribe or travelling scholar; the two sheets differ) and Dragon Tempest. His look and the title "The Wayfinder" follow the owner's sheets and are in the game.
 - All names, titles and lines marked as proposals in the documents above.
