@@ -225,7 +225,7 @@ joined fingers, feet cut off.
 
 ### Draft 1: how it was made and what is left
 
-Scripts: `tools/art/sheet.sh` (prompts), `tools/art/retouch-kai.mjs` (hand corrections), `tools/art/board.mjs`
+Scripts: `tools/art/sheet.sh` (prompts), `tools/art/retouch-kai.mjs` and `tools/art/correct.mjs` (corrections), `tools/art/board.mjs`
 (layout). Originals and rejected pictures are in `~/zaikora-art-tools/kai-originals`, outside the project. The prompts for
 faces and the stance were improved between rounds. Each PNG holds its own prompt and seed, except the retouched
 turnaround, which combines seeds 11 and 51.
@@ -246,3 +246,15 @@ Still to correct:
 - The sash hangs behind in the side view but is missing from the back view. The back badge is on one side only.
 - In the stance the chest faces the viewer too much for a side-on fighting game.
 - No usable knife hand or floor hand. Generated versions had missing fingers.
+
+### Mira and Ren: draft sheets, waiting for approval
+
+[Mira](art/mira-model-sheet.jpg): turnaround from seeds 111, 121 and 122, stance 131, faces 141–146.
+[Ren](art/ren-model-sheet.jpg): turnaround 212, stance 231, faces 241–246.
+
+To correct once approved:
+
+- Mira: the white elbow sleeves blend into the skin. Two gold medallions instead of one. Most of the gold trouser swirls
+  are missing. The blossom hairpin is missing from the stance. Hurt has both eyes shut.
+- Ren: the coat tails are longer than in the game and there is a pouch on each side. The side view faces left. The stance
+  has crossed arms and three scarf tails, and the front hand is unclear.
