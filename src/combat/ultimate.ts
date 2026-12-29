@@ -22,20 +22,26 @@ const CUTS: ReadonlyArray<readonly [number, number]> = [
   [95, 120],
 ];
 
+/** Dragon Tempest has other shots: two of the three turns, and the dragon gathering. */
+export const TEMPEST_CUTS: typeof CUTS = [
+  [6, 44],
+  [70, 90],
+];
+
 /** Which frame of the full shot list plays at step `t`. */
-export function shotAt(t: number, full: boolean): number {
+export function shotAt(t: number, full: boolean, cuts = CUTS): number {
   let shot = t;
-  if (!full) for (const [from, to] of CUTS) if (shot >= from) shot += to - from;
+  if (!full) for (const [from, to] of cuts) if (shot >= from) shot += to - from;
   return shot;
 }
 
-/** The fight standing still: first for the activation, then, if it hits, for the cinematic. */
+/** The fight standing still: first for the activation, then, if it hits, for the cinematic. Or for a change of form. */
 export interface Cinematic {
-  kind: 'activation' | 'strikes';
+  kind: 'activation' | 'strikes' | 'transform';
   attacker: Fighter;
   defender: Fighter;
   t: number;
-  /** Shot frame (strikes only). */
+  /** Shot frame (strikes and transform). */
   shot: number;
   full: boolean;
   /** This hit's place in the combo, fixed when it connected. */

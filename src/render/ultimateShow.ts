@@ -5,10 +5,11 @@ import { K, type AnimSet, type Clip } from './animations';
 import type { ClipChoice } from './clipSelect';
 import { withPose } from './poses';
 import { STRIKE_LIMB, type StrikeLimb } from './strikeLimb';
+import { TEMPEST } from '../combat/tempest';
 
 export interface Strike {
   at: number;
-  move: MoveId | 'uppercut' | 'bloom' | 'needle';
+  move: MoveId | 'uppercut' | 'bloom' | 'needle' | 'dive';
 }
 /** The five strikes: one from each art, a high kick, then the uppercut that calls the dragon. */
 export const STRIKES: readonly Strike[] = [
@@ -34,18 +35,40 @@ export const NORTH_STRIKES: readonly Strike[] = [
   { at: 75, move: 'caCrescent' },
   { at: 85, move: 'needle' },
 ];
-const strikesOf = (f: Fighter): readonly Strike[] => (f.def.ultimate === 'flowBlossom' ? BLOSSOM_STRIKES : f.def.ultimate === 'trueNorth' ? NORTH_STRIKES : STRIKES);
+/**
+ * Dragon Tempest keeps the owner's own timeline: the 30 steps of the activation, then turns from shot 18, the dragon rising from
+ * 54, the dive from 90 and the floor at 120. The dive has no small hit of its own: it lands with the last one.
+ */
+export const TEMPEST_STRIKES: readonly Strike[] = [
+  { at: 20, move: 'dtArc' },
+  { at: 32, move: 'dtArc' },
+  { at: 44, move: 'dtArc' },
+  { at: 64, move: 'dtFang' },
+  { at: 88, move: 'dive' },
+];
+export function strikesOf(f: Fighter): readonly Strike[] {
+  switch (f.ultimateId) {
+    case 'dragonTempest':
+      return TEMPEST_STRIKES;
+    case 'flowBlossom':
+      return BLOSSOM_STRIKES;
+    case 'trueNorth':
+      return NORTH_STRIKES;
+    default:
+      return STRIKES;
+  }
+}
 /** Frames from the start of a strike until it connects. */
 export const CONTACT = 4;
 
 /** The strike showing at a shot frame, or -1 before the first. */
-export function strikeAt(shot: number): number {
+export function strikeAt(shot: number, list: readonly Strike[] = STRIKES): number {
   let i = -1;
-  while (i + 1 < STRIKES.length && shot >= STRIKES[i + 1].at) i++;
+  while (i + 1 < list.length && shot >= list[i + 1].at) i++;
   return i;
 }
 /** The strike that connects on exactly this frame, or -1. */
-export const contactAt = (shot: number): number => STRIKES.findIndex((s) => s.at + CONTACT === shot);
+export const contactAt = (shot: number, list: readonly Strike[] = STRIKES): number => list.findIndex((s) => s.move !== 'dive' && s.at + CONTACT === shot);
 
 const uppercuts = new Map<AnimSet, Clip>();
 function uppercut(A: AnimSet): Clip {
@@ -89,21 +112,54 @@ function needle(A: AnimSet): Clip {
   return clip;
 }
 
+/** Off the floor, over the top of the picture's middle, then down feet first with the whole dragon behind. */
+const dives = new Map<AnimSet, Clip>();
+function dive(A: AnimSet): Clip {
+  let clip = dives.get(A);
+  if (!clip) {
+    const low = withPose(A.stance, { lean: 34, bodyX: -10, head: -14, squash: 0.9, armF: [-40, 60], armB: [-80, 60], legF: [82, -116], legB: [10, -100] });
+    const top = withPose(A.stance, { lean: 14, bodyX: -30, head: -14, squash: 1.03, lift: 176, armF: [140, 10], armB: [-140, 10], legF: [96, -126], legB: [40, -120] });
+    const fall = withPose(top, { lean: -20, bodyX: 0, head: 10, lift: 120, armF: [120, 10], armB: [-160, 6], legF: [62, -4], legB: [50, -110] });
+    const floor = withPose(A.stance, { lean: 40, bodyX: 22, head: -10, squash: 0.88, armF: [70, 10], armB: [-120, 6], legF: [92, -104], legB: [-50, -16] });
+    clip = { keys: [K(0, low), K(5, low, 'out'), K(14, top, 'out'), K(22, top, 'io'), K(28, fall, 'in'), K(32, floor, 'in'), K(40, floor, 'out'), K(60, A.stance, 'io')] };
+    dives.set(A, clip);
+  }
+  return clip;
+}
+
+/** Feet planted, the fire drawn up through the body, then thrown open; it closes on them, and they stand ready. */
+const changes = new Map<AnimSet, Clip>();
+function change(A: AnimSet): Clip {
+  let clip = changes.get(A);
+  if (!clip) {
+    const plant = withPose(A.stance, { lean: 12, head: -14, squash: 0.94, armF: [30, 70], armB: [-20, 80], legF: [60, -76], legB: [-48, -20] });
+    const draw = withPose(plant, { lean: 20, head: -20, squash: 0.91, armF: [60, 124], armB: [40, 126] });
+    const roar = withPose(plant, { lean: -14, head: 20, squash: 1.03, armF: [110, 30], armB: [-120, -30], legF: [50, -56], legB: [-44, -8] });
+    clip = { keys: [K(0, A.stance), K(9, plant, 'out'), K(20, draw, 'io'), K(28, draw, 'io'), K(33, roar, 'in'), K(48, withPose(roar, { lean: -16, squash: 1.05 }), 'io'), K(TEMPEST.change, A.stance, 'io')] };
+    changes.set(A, clip);
+  }
+  return clip;
+}
+
 export function cinematicClip(f: Fighter, A: AnimSet): ClipChoice {
   const { role, shot } = f.cinematic!;
+  if (role === 'transform') return { key: 'tempest', clip: change(A), time: shot, blend: 3 };
   const strikes = strikesOf(f);
-  const opening = A.attacks[f.def.ultimate ?? 'infernoDragon'];
+  const opening = A.attacks[f.ultimateId ?? 'infernoDragon'];
   if (role === 'charge') return { key: `atk${f.moveSerial}`, clip: opening, time: Math.min(3, shot / 8), blend: 5 };
   if (role === 'target') {
-    const hit = strikeAt(shot - CONTACT);
+    // The dive is seen coming: until it lands they are still reeling from the blow before it.
+    const theirs = (f.opponent ? strikesOf(f.opponent) : STRIKES).filter((s) => s.move !== 'dive');
+    const hit = strikeAt(shot - CONTACT, theirs);
     const clip = hit === 0 || hit === 2 || hit === 4 ? A.hitHigh : hit < 0 ? A.hitHeavy : A.hitBody;
-    return { key: `ultHit${hit}`, clip, time: hit < 0 ? shot : shot - CONTACT - STRIKES[hit].at, blend: 1 };
+    return { key: `ultHit${hit}`, clip, time: hit < 0 ? shot : shot - CONTACT - theirs[hit].at, blend: 1 };
   }
-  const i = strikeAt(shot);
+  const i = strikeAt(shot, strikes);
   if (i < 0) return { key: 'ultOpen', clip: opening, time: MOVES.infernoDragon.startup + 1, blend: 2 };
   const { at, move } = strikes[i];
   if (move === 'uppercut') return { key: 'ultUp', clip: uppercut(A), time: shot - at, blend: 1 };
   if (move === 'needle') return { key: 'ultNeedle', clip: needle(A), time: shot - at, blend: 1 };
+  if (move === 'dive') return { key: 'ultDive', clip: dive(A), time: shot - at, blend: 2 };
   if (move === 'bloom') return { key: 'ultBloom', clip: bloom(A), time: shot - at, blend: 1 };
   const m = MOVES[move];
   return { key: `ult${i}`, clip: A.attacks[move], time: Math.min(m.startup + m.active, m.startup - CONTACT + shot - at), blend: 2 };
@@ -111,9 +167,12 @@ export function cinematicClip(f: Fighter, A: AnimSet): ClipChoice {
 
 /** The limb that leaves the trail: the current strike's. Null while nothing is being thrown. */
 export function cinematicLimb(shot: number, f?: Fighter): StrikeLimb | null {
-  const i = strikeAt(shot);
-  if (i < 0 || shot > STRIKES[i].at + CONTACT + 3) return null;
-  const { move } = (f ? strikesOf(f) : STRIKES)[i];
+  const list = f ? strikesOf(f) : STRIKES;
+  const i = strikeAt(shot, list);
+  if (i < 0) return null;
+  const { at, move } = list[i];
+  if (move === 'dive') return shot > at + 20 && shot < at + 33 ? 'toeF' : null;
+  if (shot > at + CONTACT + 3) return null;
   if (move === 'needle') return 'handF';
   return move === 'uppercut' || move === 'bloom' ? 'handB' : STRIKE_LIMB[move];
 }

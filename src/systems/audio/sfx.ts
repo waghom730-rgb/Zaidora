@@ -63,6 +63,11 @@ export type Sfx =
   | 'clash'
   | 'deflect'
   | 'ultNorth'
+  | 'tpCharge'
+  | 'tpWind'
+  | 'tpRise'
+  | 'tpLow'
+  | 'tpEnd'
   | 'ko'
   // Match flow
   | 'vs'
@@ -623,6 +628,65 @@ export const SFX: Record<Sfx, SfxSpec> = {
     noise(c, o, t, { filter: 'bandpass', f0: 800, f1: 4200, q: 1, dur: 0.22, vol: 0.6, attack: 0.05 });
   }, { max: 1 }),
   // True North: the wind drops, and one struck note rings on.
+  // Dragon Tempest. The change: a drum, fire drawn in, and at the end a short roar over a rising wind.
+  tpCharge: spec(
+    'game',
+    1.5,
+    0.9,
+    (c, o, t) => {
+      tone(c, o, t, { f0: 96, f1: 34, dur: 0.45, vol: 1 });
+      noise(c, o, t + 0.05, { filter: 'bandpass', f0: 220, f1: 2600, q: 1.1, dur: 0.55, vol: 0.55, attack: 0.45 });
+      for (const [f, vol] of [[55, 0.28], [82.5, 0.2], [110, 0.14]]) tone(c, o, t + 0.5, { type: 'sawtooth', f0: f, f1: f * 1.7, dur: 0.75, vol, attack: 0.08 });
+      noise(c, o, t + 0.5, { filter: 'bandpass', f0: 1300, f1: 320, q: 1.4, dur: 0.75, vol: 0.8, attack: 0.05, offset: 0.4 });
+      noise(c, o, t + 0.55, { filter: 'highpass', f0: 3800, dur: 0.8, vol: 0.2, attack: 0.3, offset: 0.8 });
+    },
+    { max: 1, gapMs: 300 },
+  ),
+  // A wide sweep of wind round the leg.
+  tpWind: spec(
+    'game',
+    0.5,
+    0.7,
+    (c, o, t) => {
+      noise(c, o, t, { filter: 'bandpass', f0: 420, f1: 2400, q: 1.5, dur: 0.24, vol: 0.9, attack: 0.09 });
+      noise(c, o, t + 0.16, { filter: 'bandpass', f0: 2400, f1: 380, q: 1.5, dur: 0.3, vol: 0.7, attack: 0.02, offset: 0.4 });
+    },
+    { max: 2 },
+  ),
+  // Up: the pitch climbs with the fist.
+  tpRise: spec(
+    'game',
+    0.5,
+    0.7,
+    (c, o, t) => {
+      noise(c, o, t, { filter: 'bandpass', f0: 300, f1: 4200, q: 1.3, dur: 0.32, vol: 0.8, attack: 0.05 });
+      tone(c, o, t, { type: 'triangle', f0: 120, f1: 520, dur: 0.3, vol: 0.4, attack: 0.02 });
+    },
+    { max: 2 },
+  ),
+  // The fist meeting the floor.
+  tpLow: spec(
+    'game',
+    0.8,
+    0.95,
+    (c, o, t) => {
+      tone(c, o, t, { f0: 105, f1: 28, dur: 0.55, vol: 1 });
+      noise(c, o, t, { filter: 'lowpass', f0: 1800, f1: 120, dur: 0.4, vol: 0.9 });
+      noise(c, o, t + 0.05, { filter: 'bandpass', f0: 700, f1: 240, q: 1, dur: 0.5, vol: 0.4, offset: 0.7 });
+    },
+    { max: 1, gapMs: 120 },
+  ),
+  // The fire going out.
+  tpEnd: spec(
+    'game',
+    0.7,
+    0.5,
+    (c, o, t) => {
+      noise(c, o, t, { filter: 'bandpass', f0: 1800, f1: 200, q: 0.9, dur: 0.6, vol: 0.7, attack: 0.03 });
+      tone(c, o, t, { type: 'triangle', f0: 220, f1: 82, dur: 0.5, vol: 0.3 });
+    },
+    { max: 1, gapMs: 300 },
+  ),
   ultNorth: spec('game', 1.5, 0.85, (c, o, t) => {
     noise(c, o, t, { filter: 'bandpass', f0: 2600, f1: 300, q: 1.1, dur: 0.5, vol: 0.8, attack: 0.05 });
     for (const [f, vol] of [[110, 0.4], [165, 0.3], [330, 0.2]]) tone(c, o, t + 0.34, { type: 'triangle', f0: f, f1: f, dur: 1, vol, attack: 0.02 });
@@ -791,10 +855,14 @@ const KICKS = new Set<string>([
   'kaSide',
   'caSweep',
   'caLongTurn',
+  'dtArc',
 ]);
 
+const TEMPEST_SWING: Partial<Record<string, Sfx>> = { dtArc: 'tpWind', dtFang: 'tpRise', dtBreaker: 'tpLow' };
 /** The swing heard as an attack reaches its active frames. */
 export function swingSfx(move: MoveData): Sfx {
+  const tempest = TEMPEST_SWING[move.id];
+  if (tempest) return tempest;
   if (move.special?.kind === 'dash') return 'dash';
   if (move.heavy) return 'heavySwing';
   return KICKS.has(move.id) ? 'kickSwing' : 'punchSwing';

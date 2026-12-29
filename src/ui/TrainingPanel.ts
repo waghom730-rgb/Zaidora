@@ -72,7 +72,10 @@ export class TrainingPanel {
 
   /** The style in use: its rank, what the next one takes, and what it opens. */
   setMastery(text: string): void {
-    if (this.mastery.text !== text) this.mastery.setText(text);
+    if (this.mastery.text === text) return;
+    this.mastery.setText(text);
+    // A Master's lines can be long: what the last move did goes below them.
+    if (this.lab && !isTouch()) this.readout.y = Math.max(432, this.mastery.y + this.mastery.height + 10);
   }
 
   setReadout(r: Readout | null): void {

@@ -93,6 +93,7 @@ export function meet(id: string, difficulty: Difficulty = 'normal', second = fal
       for (const e of f.events) {
         if (e === 'projectile') combat.spawnProjectile(f);
         else if (e === 'ultimate') combat.startUltimate(f);
+        else if (e === 'tempest') combat.startTransform(f);
       }
       f.events.length = 0;
     }

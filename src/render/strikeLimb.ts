@@ -43,4 +43,9 @@ export const STRIKE_LIMB: Record<MoveId, StrikeLimb> = {
   infernoDragon: 'handB',
   flowBlossom: 'toeF',
   trueNorth: 'handF',
+  dtStep: 'handF',
+  dtArc: 'toeF',
+  dtFang: 'handB',
+  dtBreaker: 'handB',
+  dragonTempest: 'handB',
 };

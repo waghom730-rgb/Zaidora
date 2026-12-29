@@ -2,6 +2,7 @@ import { FUSIONS, type MasteryGains } from '../../shared/progression.js';
 import type { HitEvent, ThrowEvent } from '../combat/CombatManager';
 import type { StyleId } from '../combat/styles';
 import { FUSION_IDS, RECIPES } from '../combat/fusion';
+import { isTempestMove } from '../combat/tempest';
 import type { Fighter } from '../entities/Fighter';
 import { STYLE_ROUTES, routeMoves } from './styleRoutes';
 
@@ -63,7 +64,7 @@ export class MasteryTracker {
     const landed = this.chain.join();
     const routes = ROUTES.filter((r) => r.moves === landed).map((r) => r.id);
     if (!routes.length && !Object.keys(g).length) return null;
-    return { routes, ...(fusions?.length && { fusions }), ...(fusionHits && { fusionHits }), styles: { [style]: g } };
+    return { routes, ...(fusions?.length && { fusions }), ...(fusionHits && { fusionHits }), ...(this.realFight() && isTempestMove(h.move.id) && { tempestHits: 1 }), styles: { [style]: g } };
   }
 
   onThrow(t: ThrowEvent): void {

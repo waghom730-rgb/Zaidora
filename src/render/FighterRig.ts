@@ -12,7 +12,8 @@ import type { HeroId } from '../entities/fighterDefs';
 import { ABILITY_LIMB } from './abilityAnims';
 import type { MoveId } from '../combat/moves';
 import { STRIKE_LIMB } from './strikeLimb';
-import { cinematicLimb, contactAt } from './ultimateShow';
+import { cinematicLimb, contactAt, strikesOf } from './ultimateShow';
+import { isTempestMove } from '../combat/tempest';
 import { reducedEffects } from '../systems/effectsSetting';
 
 const DEG = Math.PI / 180;
@@ -228,7 +229,7 @@ export class FighterRig {
   private pickExpression(): Expression {
     const f = this.f;
     if (f.cinematic?.role === 'target') return 'hurt';
-    if (f.cinematic?.role === 'striker') return 'shout';
+    if (f.cinematic?.role === 'striker' || (f.cinematic?.role === 'transform' && f.cinematic.shot > 30)) return 'shout';
     switch (f.state) {
       case 'hitstun':
       case 'parried':
@@ -344,7 +345,7 @@ export class FighterRig {
   private maybeGhost(): void {
     const f = this.f;
     if (f.cinematic) {
-      if (f.cinematic.role === 'striker' && contactAt(f.cinematic.shot + 1) >= 0) this.spawnGhost();
+      if (f.cinematic.role === 'striker' && (contactAt(f.cinematic.shot + 1, strikesOf(f)) >= 0 || (f.ultimateId === 'dragonTempest' && f.cinematic.shot > 108 && f.cinematic.shot < 120 && f.cinematic.shot % 3 === 0))) this.spawnGhost();
       return;
     }
     const m = f.move;
@@ -401,6 +402,7 @@ export class FighterRig {
   /** The colour of a hero's own abilities, while one is being used. */
   private get light(): number | undefined {
     const m = this.f.move;
+    if (this.f.tempest > 0 || (m && isTempestMove(m.id))) return 0xff5a2a;
     // Mira's and Ren's ultimates are drawn in their own light; Kai's keeps the colour of his style.
     const hero = m?.ability ? kitOwner(m.id) : this.f.cinematic && this.f.def.ultimate !== 'infernoDragon' ? this.f.def.id : undefined;
     return hero && hero in HERO_LIGHT ? HERO_LIGHT[hero as HeroId].main : undefined;

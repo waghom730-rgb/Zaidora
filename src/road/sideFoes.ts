@@ -54,6 +54,14 @@ export const SIDE_FOES: readonly Foe[] = [
     lesson: 'Two movements become one when neither waits for the other.',
   },
   {
+    ...echo, id: 'echoTempest', from: 'THE THIRTY SEALS', kit: KITS.straight, hp: 110, temper: { aggression: 0.95, evade: 0.8, punish: 1.1 },
+    rules: [{ k: 'bound', by: 'dragonTempest', open: 420, energy: 0.32 }],
+    before: [['foe', 'Two masters stand in you, and each is waiting for the other to go first. Let neither. Let the storm.']],
+    after: [['foe', 'It burned, and you put it out yourself. That was the trial. The fire was only the door.']],
+    lost: 'Fill your energy, land a heavy blow, change between Karate and Kalaripayattu, and let go of everything at once.',
+    lesson: 'A storm is not strong because it is loud. It is strong because it ends.',
+  },
+  {
     ...echo, id: 'echo', art: 'ALL THREE ARTS', kit: KITS.serpent, styles: ['kalaripayattu', 'karate', 'capoeira'], temper: { aggression: 1, evade: 1.3, retreat: 1.1 }, hp: 130,
     rules: [],
     phases: [

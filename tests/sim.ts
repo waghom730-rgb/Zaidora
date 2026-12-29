@@ -55,6 +55,7 @@ export class Sim {
       for (const e of f.events)
         if (e === 'projectile') this.combat.spawnProjectile(f);
         else if (e === 'ultimate') this.combat.startUltimate(f);
+        else if (e === 'tempest') this.combat.startTransform(f);
       f.events.length = 0;
     }
     this.combat.pruneProjectiles();

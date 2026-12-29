@@ -11,7 +11,7 @@ import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
-import { fusionLines } from '../ui/masteryText';
+import { fusionLines, tempestLines } from '../ui/masteryText';
 import { rewardText } from '../ui/rewardText';
 import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
@@ -162,6 +162,7 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
       lines.push(known.length ? 'There is another to find.' : 'Two styles can become one move.');
       lines.push(`A clue costs ${CLUE_PRICE} Pulse Shards${isTouch() ? ': tap here' : ':  C'}`);
     }
+    lines.push(...tempestLines(s));
     return lines;
   }
 

@@ -1,8 +1,9 @@
 import {
-  FUSIONS, MASTERY_GOALS, MASTERY_RANKS, fusionState, masteryProgress, masteryRank, type FusionId, type MasteryGoal, type SaveData, type StyleId,
+  FUSIONS, MASTERY_GOALS, TEMPEST_RANKS, tempestOpen, tempestRank, MASTERY_RANKS, fusionState, masteryProgress, masteryRank, type FusionId, type MasteryGoal, type SaveData, type StyleId,
 } from '../../shared/progression.js';
 import { FUSION_IDS, RECIPES } from '../combat/fusion';
 import { MOVES } from '../combat/moves';
+import { TEMPEST } from '../combat/tempest';
 import { STYLES } from '../combat/styles';
 import { TECHNIQUES } from '../combat/techniques';
 import { keyFor, type Action } from '../systems/bindings';
@@ -41,6 +42,21 @@ export function fusionLines(save: SaveData, id: FusionId): string[] {
     default:
       return ['FUSION  ·  UNKNOWN', 'Masters find what two styles can do together'];
   }
+}
+
+/** How to take on the Dragon Tempest. */
+export const tempestHow = (): string => `Full energy: ${keyFor('heavy')}, ${TEMPEST.styles.map((s) => STYLES[s].short).join(' ↔ ')}, ${keyFor('ultimate')}`;
+
+/** What the player knows of it. Nothing at all until they are a Master of one of its styles. */
+export function tempestLines(save: SaveData): string[] {
+  const ready = TEMPEST.styles.filter((s) => masteryRank(save, s) >= MASTERY_GOALS.length).length;
+  if (tempestOpen(save)) {
+    const at = tempestRank(save);
+    const next = TEMPEST_RANKS[at];
+    return [`${TEMPEST.name.toUpperCase()}  ·  ${TEMPEST_RANKS[at - 1].name}${next ? `, ${save.styles.tempestHits}/${next.hits}` : ''}`, tempestHow()];
+  }
+  if (ready === TEMPEST.styles.length) return [`${TEMPEST.name.toUpperCase()}`, 'Win the trial: Tempest of the Seals'];
+  return ready ? ['A storm waits behind two masteries.'] : [];
 }
 
 /** What reaching a rank opens, with the player's own keys. */
@@ -83,7 +99,7 @@ export function masteryLines(save: SaveData, style: StyleId): string {
   const v = masteryView(save, style);
   if (!v.reward) {
     const fusions = FUSION_IDS.filter((id) => FUSIONS[id].styles.includes(style)).flatMap((id) => fusionLines(save, id));
-    return [rankName(v.rank), ...(fusions.length ? fusions : ['Everything in this style is open'])].join('\n');
+    return [rankName(v.rank), ...(fusions.length ? fusions : ['Everything in this style is open']), ...(tempestOpen(save) && TEMPEST.styles.includes(style) ? tempestLines(save) : [])].join('\n');
   }
   return [`${rankName(v.rank)}  ›  ${rankName(v.rank + 1)}`, ...v.goals.map((g) => `${g.done ? '✓' : '·'}  ${g.text}`), `Opens  ${v.reward}`].join('\n');
 }

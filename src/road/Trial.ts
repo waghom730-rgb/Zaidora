@@ -1,5 +1,6 @@
 // The rules of one fight on the road, and a commander's phases. Pure: FightScene steps it and shows what it reports.
 import { RECIPES } from '../combat/fusion';
+import { isTempestMove } from '../combat/tempest';
 import { MOVES, type MoveData } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
 import type { HitEvent, ThrowEvent } from '../combat/CombatManager';
@@ -183,7 +184,7 @@ export class Trial {
       if (this.rules.has('seen')) k *= this.repeated(move);
       if (this.sealed && style === this.sealed) k *= 0.2;
       const bound = this.rule('bound');
-      if (bound && move.id === RECIPES[bound.by].move) this.breakOpen(bound.open);
+      if (bound && (bound.by === 'dragonTempest' ? isTempestMove(move.id) : move.id === RECIPES[bound.by].move)) this.breakOpen(bound.open);
       if (this.fortified) k *= 0.25;
     }
     let dealt = k === 0 ? 0 : Math.max(1, Math.round(damage * k));

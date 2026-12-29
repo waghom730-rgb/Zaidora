@@ -192,6 +192,43 @@ const KEYS: Record<Exclude<StyleMoveId, 'kaBreaker' | 'caLongTurn' | 'klStrike'>
     strike: { lean: 34, bodyX: 22, squash: 1, head: -22, armF: [104, 0], armB: [-96, 6], legF: [76, -78], legB: [-62, 2] },
     follow: { lean: 36, bodyX: 24, squash: 1, head: -24, armF: [106, 0], armB: [-100, 6], legF: [76, -78], legB: [-62, 2] },
   },
+
+  // ---------------------------------------------------------------- the Dragon Tempest form
+  // Dragon Step: sinks, then the whole body goes along the floor behind the open hand.
+  dtStep: {
+    windup: { lean: 34, bodyX: -14, head: -20, squash: 0.93, armF: [40, 90], armB: [-70, 60], legF: [78, -108], legB: [8, -100] },
+    strike: { lean: 36, bodyX: 20, head: -26, squash: 1, armF: [104, 0], armB: [-110, 10], legF: [84, -86], legB: [-66, 2] },
+    follow: { lean: 32, bodyX: 22, head: -22, squash: 1, armF: [108, 0], armB: [-114, 8], legF: [80, -80], legB: [-62, 2] },
+  },
+  // Tempest Arc: back turned, arms wide, and the leg comes round like a wing.
+  dtArc: {
+    windup: { turn: 0.4, lean: 22, bodyX: -10, head: -10, squash: 0.94, armF: [80, 60], armB: [40, 90], legF: [60, -100], legB: [4, -80] },
+    coil: { turn: 1.4, lean: 10, bodyX: -6, squash: 0.97, armF: [90, 20], armB: [-60, 40], legF: [70, -110], legB: [-6, -44] },
+    strike: { turn: 2, lean: -34, bodyX: 4, head: 16, squash: 1.02, lift: 10, armF: [60, 6], armB: [-120, 6], legF: [104, 0], legB: [-16, -14] },
+    follow: { turn: 2, lean: -36, bodyX: 6, head: 16, squash: 1.02, lift: 8, armF: [40, 10], armB: [-130, 6], legF: [110, 0], legB: [-18, -12] },
+    after: { lean: -8, lift: 0, squash: 0.97, armF: [60, 40], armB: [-60, 50], legF: [84, -84], legB: [-24, -30] },
+  },
+  // Rising Fang: from under everything, up behind the rear fist.
+  dtFang: {
+    windup: { lean: 38, bodyX: -6, head: -18, squash: 0.9, armF: [70, 80], armB: [-40, 60], legF: [80, -114], legB: [10, -100] },
+    strike: { lean: -4, bodyX: 14, head: 10, squash: 1.05, lift: 10, armF: [-60, 80], armB: [150, 4], legF: [54, -90], legB: [-28, -4] },
+    follow: { lean: -10, bodyX: 14, head: 14, squash: 1.05, lift: 14, armF: [-70, 70], armB: [158, 2], legF: [60, -104], legB: [-26, -8] },
+    after: { lean: 6, lift: 0, squash: 0.96, armF: [30, 90], armB: [110, 40], legF: [60, -72], legB: [-24, -40] },
+  },
+  // Storm Breaker: the fist is drawn all the way up, then the whole weight comes down behind it.
+  dtBreaker: {
+    windup: { lean: -10, bodyX: -10, head: 10, squash: 1.02, armF: [120, 10], armB: [-160, 20], legF: [50, -64], legB: [-20, -20] },
+    coil: { lean: -22, bodyX: -16, head: 18, squash: 1.05, lift: 14, armF: [130, 6], armB: [-186, 24], legF: [92, -110], legB: [-14, -12] },
+    strike: { lean: 44, bodyX: 26, head: -20, squash: 0.93, lift: 0, armF: [-60, 50], armB: [80, -2], legF: [84, -92], legB: [-58, 0] },
+    follow: { lean: 52, bodyX: 26, head: -24, squash: 0.9, lift: 0, armF: [-70, 40], armB: [64, -2], legF: [88, -98], legB: [-56, -4] },
+  },
+  // The last blow: both fists drawn back under the wind, then driven through.
+  dragonTempest: {
+    windup: { lean: 10, bodyX: -14, head: -6, squash: 0.93, armF: [-20, 100], armB: [-80, 100], legF: [70, -96], legB: [-4, -70] },
+    coil: { lean: 4, bodyX: -20, head: 0, squash: 0.91, armF: [-30, 104], armB: [-92, 104], legF: [76, -104], legB: [2, -80] },
+    strike: { lean: 24, bodyX: 26, squash: 1, head: -8, armF: [84, 6], armB: [100, -4], legF: [68, -66], legB: [-56, 4] },
+    follow: { lean: 26, bodyX: 28, squash: 1, head: -10, armF: [84, 6], armB: [100, -4], legF: [68, -66], legB: [-56, 4] },
+  },
 };
 
 /** The advanced specials are the same techniques done further, so they share their poses. */

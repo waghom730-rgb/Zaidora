@@ -29,7 +29,12 @@ export type StyleMoveId =
   | 'monsoonWheel'
   | 'infernoDragon'
   | 'flowBlossom'
-  | 'trueNorth';
+  | 'trueNorth'
+  | 'dtStep'
+  | 'dtArc'
+  | 'dtFang'
+  | 'dtBreaker'
+  | 'dragonTempest';
 
 const base = {
   knockdown: false,
@@ -593,4 +598,91 @@ export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
   infernoDragon: ultimate,
   flowBlossom: { ...ultimate, id: 'flowBlossom', name: 'Flow Blossom' },
   trueNorth: { ...ultimate, id: 'trueNorth', name: 'True North' },
+  // ---------------------------------------------------------------- the Dragon Tempest form (tempest.ts)
+  // Big, committed blows: every one of them can be punished when it is guarded, the last ones badly.
+  // Closes the gap, low.
+  dtStep: {
+    ...base,
+    id: 'dtStep',
+    name: 'Dragon Step',
+    startup: 7,
+    active: 5,
+    recovery: 12,
+    damage: 6,
+    hitstun: 22,
+    blockstun: 10,
+    guardDamage: 12,
+    knockback: 3,
+    blockPush: 3,
+    hitstop: 7,
+    hitbox: { x: 24, y: -150, w: 80, h: 60 },
+    energyGain: 9,
+    chain: { kick: 'dtArc', heavyKick: 'dtFang', heavy: 'dtBreaker' },
+    special: { kind: 'dash', energyCost: 0, dashSpeed: 19 },
+  },
+  // A wide turning kick that clears both sides.
+  dtArc: {
+    ...base,
+    id: 'dtArc',
+    name: 'Tempest Arc',
+    startup: 12,
+    active: 6,
+    recovery: 17,
+    damage: 10,
+    hitstun: 27,
+    blockstun: 12,
+    guardDamage: 26,
+    knockback: 4,
+    blockPush: 5,
+    hitstop: 10,
+    lunge: 3,
+    hitbox: { x: -40, y: -166, w: 156, h: 74 },
+    heavy: true,
+    energyGain: 12,
+    chain: { heavyKick: 'dtFang', heavy: 'dtBreaker' },
+  },
+  // Straight up: it lifts what it hits.
+  dtFang: {
+    ...base,
+    id: 'dtFang',
+    name: 'Rising Fang',
+    startup: 9,
+    active: 5,
+    recovery: 16,
+    damage: 8,
+    hitstun: 24,
+    blockstun: 11,
+    guardDamage: 16,
+    knockback: 3,
+    blockPush: 4,
+    hitstop: 10,
+    lunge: 2,
+    hitbox: { x: 14, y: -246, w: 82, h: 160 },
+    heavy: true,
+    energyGain: 12,
+    launch: 'hit',
+  },
+  // Down with everything, through a guard and into the floor.
+  dtBreaker: {
+    ...base,
+    id: 'dtBreaker',
+    name: 'Storm Breaker',
+    startup: 15,
+    active: 4,
+    recovery: 23,
+    damage: 15,
+    hitstun: 0,
+    blockstun: 13,
+    guardDamage: 80,
+    knockback: 8,
+    blockPush: 6,
+    hitstop: 15,
+    lunge: 4,
+    hitbox: { x: 40, y: -140, w: 98, h: 104 },
+    knockdown: true,
+    heavy: true,
+    energyGain: 14,
+  },
+  // Ends the form, whether it lands or not.
+  dragonTempest: { ...ultimate, id: 'dragonTempest', name: 'Dragon Tempest', damage: 36, special: { kind: 'strike', energyCost: 50 } },
 };

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { DEPTH } from '../config';
+import { TEMPEST } from '../combat/tempest';
 import { STYLES, SWITCH, type StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
 import { SLOT_ACTIONS, keyFor } from '../systems/bindings';
@@ -20,6 +21,7 @@ export class StyleChips {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly names: Phaser.GameObjects.Text[];
   private readonly warning: Phaser.GameObjects.Text;
+  private inForm = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -37,6 +39,21 @@ export class StyleChips {
     if (!isTouch()) layer.add([text(x - 14, keyFor('stylePrev'), 15), text(this.left(3) + 8, keyFor('styleNext'), 15)]);
   }
 
+  /** Dragon Tempest: one bar in place of the three styles, emptying as the form runs out. */
+  private drawForm(f: Fighter): void {
+    const { g, x, y } = this;
+    const full = this.left(3) - GAP - x;
+    const u = f.tempest / TEMPEST.length;
+    if (!this.inForm) {
+      this.inForm = true;
+      this.names.forEach((n, i) => n.setVisible(i === 1));
+      this.names[1].setText(TEMPEST.name.toUpperCase()).setX(x + full / 2).setAlpha(1);
+    }
+    g.fillStyle(0x1c0606, 0.92).fillRoundedRect(x - 2, y - 2, full + 4, H + 4, 6);
+    g.fillStyle(f.tempest < TEMPEST.fading && f.tempest % 16 < 8 ? 0xffc85a : 0xe8431c, 1).fillRect(x + 2, y + 2, (full - 4) * u, H - 4);
+    g.lineStyle(2.5, 0xffdf8a, 1).strokeRoundedRect(x - 2, y - 2, full + 4, H + 4, 6);
+  }
+
   private left(i: number): number {
     return this.x + i * (W + GAP);
   }
@@ -46,6 +63,14 @@ export class StyleChips {
     this.warning.setVisible(read >= READ_WARNING);
     const { g, y } = this;
     g.clear();
+    if (f.tempest > 0) {
+      this.drawForm(f);
+      return;
+    }
+    if (this.inForm) {
+      this.inForm = false;
+      this.names.forEach((n, i) => n.setX(this.left(i) + W / 2 + 10).setVisible(true));
+    }
     f.loadout.forEach((id, i) => {
       const on = f.style?.id === id;
       const color = STYLES[id].color;

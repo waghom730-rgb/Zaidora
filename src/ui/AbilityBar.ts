@@ -58,6 +58,7 @@ export class AbilityBar {
   private readonly tip: Phaser.GameObjects.Text;
   private readonly states: AbilityState[] = [];
   private pulse = 0;
+  private inForm = false;
   private tipFor = -1;
   private readonly used = loadUsed();
 
@@ -83,11 +84,16 @@ export class AbilityBar {
       this.slots.push(slot);
       layer.add([slot.key, slot.name, slot.note]);
       this.fit(slot.key.setText(keyFor(i < 4 ? ABILITY_ACTIONS[i] : 'ultimate')), 28);
-      const title = i < 4 ? f.kit[i].name : f.def.ultimate ? MOVES[f.def.ultimate].name : 'Ultimate';
-      this.fit(slot.name.setText(title.toUpperCase()), W - 38);
+      if (i < 4) this.fit(slot.name.setText(f.kit[i].name.toUpperCase()), W - 38);
     }
+    this.nameUltimate();
     this.tip = text(GAME_WIDTH / 2, Y - 10, 14).setOrigin(0.5, 1).setVisible(false).setBackgroundColor('#0c0716d9');
     layer.add(this.tip);
+  }
+
+  private nameUltimate(): void {
+    const id = this.inForm ? 'dragonTempest' : this.f.def.ultimate;
+    this.fit(this.slots[4].name.setText((id ? MOVES[id].name : 'Ultimate').toUpperCase()), W - 38);
   }
 
   private fit(t: Phaser.GameObjects.Text, wide: number): void {
@@ -105,11 +111,16 @@ export class AbilityBar {
     this.pulse += dt;
     g.clear();
     const light = HERO_LIGHT[this.hero];
+    const inForm = this.storm;
+    if (inForm !== this.inForm) {
+      this.inForm = inForm;
+      this.nameUltimate();
+    }
     for (let i = 0; i < 5; i++) {
       const s = this.slots[i];
       if (s.denied > 0) s.denied -= dt;
       const ult = i === 4;
-      const cost = ult ? ENERGY_RULES.max : f.kit[i].energyCost;
+      const cost = ult ? this.ultimateCost : f.kit[i].energyCost;
       const state = ult ? this.ultimateState(energy) : f.abilityState(i, energy);
       const ready = state === 'ready';
       const locked = state === 'locked';
@@ -139,11 +150,21 @@ export class AbilityBar {
     this.hover();
   }
 
+  /** In the Dragon Tempest, its last blow included. */
+  private get storm(): boolean {
+    return this.f.tempest > 0 || this.f.move?.id === 'dragonTempest';
+  }
+
+  /** In the Dragon Tempest the slot is its last blow, which costs less. */
+  private get ultimateCost(): number {
+    return this.storm ? MOVES.dragonTempest.special!.energyCost : ENERGY_RULES.max;
+  }
+
   private ultimateState(energy: number): AbilityState {
     const { f } = this;
-    if (!f.def.ultimate) return 'locked';
+    if (!f.def.ultimate && f.tempest <= 0 && !f.canTempest) return 'locked';
     if (f.move?.ultimate && f.state === 'attack') return 'executing';
-    return energy >= ENERGY_RULES.max ? 'ready' : 'energy';
+    return energy >= this.ultimateCost ? 'ready' : 'energy';
   }
 
   private note(i: number, state: AbilityState, cost: number): string {

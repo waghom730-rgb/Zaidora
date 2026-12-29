@@ -57,6 +57,8 @@ export interface MasteryGains {
   fusions?: FusionId[];
   styles?: Partial<Record<StyleId, Partial<Record<MasteryCount, number>>>>;
   fusionHits?: Partial<Record<FusionId, number>>;
+  /** Blows of the Dragon Tempest landed. */
+  tempestHits?: number;
   /** Sent again under the same name, it only counts once. */
   receipt?: string;
 }
@@ -106,6 +108,8 @@ export interface SaveData {
     clues: FusionId[];
     /** How often each fusion landed on someone who fought back. */
     fusionHits: Record<FusionId, number>;
+    /** Blows of the Dragon Tempest landed on someone who fought back. */
+    tempestHits: number;
     mastery: Record<StyleId, Record<MasteryCount, number>>;
   };
   settings: { difficulty: Difficulty; muted: boolean; /** The band whose sash the heroes wear, or null for their own. */ sash: string | null };
@@ -211,6 +215,8 @@ export function masteryProgress(save: SaveData, style: StyleId): Record<MasteryG
 export function masteryRank(save: SaveData, style: StyleId): number;
 export const ABILITY_UNLOCKS: ReadonlyArray<{ level: number; rank: number }>;
 export function abilitiesOpen(save: SaveData): boolean[];
+export function tempestOpen(save: SaveData): boolean;
+export function tempestRank(save: SaveData): number;
 export function fusionState(save: SaveData, id: FusionId): FusionState;
 export function sumMastery(list: MasteryGains[]): MasteryGains;
 export function gainMastery(save: SaveData, gains: MasteryGains, now?: number): Result<{ save: SaveData }>;

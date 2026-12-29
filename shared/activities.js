@@ -61,6 +61,8 @@ export const COMMANDER_SHARDS = 3;
 /** What a hint about an undiscovered fusion costs, in Pulse Shards. */
 export const CLUE_PRICE = 5;
 
+/** Blows of the Dragon Tempest landed on someone who fights back. Also only for show. */
+export const TEMPEST_RANKS = [{ name: 'Awakened', hits: 0 }, { name: 'Gale', hits: 15 }, { name: 'Storm', hits: 45 }, { name: 'Dragon', hits: 90 }, { name: 'Tempest', hits: 160 }];
 /** Landing a fusion on someone who fights back, this many times. For show: it changes no numbers. */
 export const FUSION_RANKS = [{ name: 'Learned', hits: 0 }, { name: 'Practised', hits: 10 }, { name: 'Mastered', hits: 30 }];
 
@@ -124,6 +126,7 @@ export const CHALLENGES = [
   { id: 'shrine', activity: 'shrine', name: 'The Hidden Shrine', most: 1, open: (v) => v.challenges.lesson3 >= 1, how: "Finish Devran's three lessons", tiers: [{ at: 1, reward: { xp: 150, coins: 100, shards: 2 } }] },
   { id: 'dragonTrial', activity: 'fusionTrial', name: 'Trial: Coiled Dragon', most: 1, open: (v) => v.fusionsKnown.includes('coiledDragon'), how: 'Discover Coiled Dragon', tiers: [{ at: 1, reward: { xp: 150, coins: 100, shards: 2 } }] },
   { id: 'wheelTrial', activity: 'fusionTrial', name: 'Trial: Monsoon Wheel', most: 1, open: (v) => v.fusionsKnown.includes('monsoonWheel'), how: 'Discover Monsoon Wheel', tiers: [{ at: 1, reward: { xp: 150, coins: 100, shards: 2 } }] },
+  { id: 'tempestTrial', activity: 'fusionTrial', name: 'Trial: Tempest of the Seals', most: 1, open: (v) => v.ranks[0] >= 4 && v.ranks[2] >= 4, how: 'Master Karate and Kalaripayattu', tiers: [{ at: 1, reward: { xp: 250, coins: 200, shards: 4 } }] },
   {
     id: 'survival', activity: 'survival', name: 'Survival', most: 30, heal: 0.3, soft: { health: 0.7, damage: 0.55, more: 0.04 }, open: (v) => v.commanders >= 1, how: 'Defeat the first commander',
     tiers: [{ at: 3, reward: { xp: 80, coins: 50 } }, { at: 6, reward: { xp: 150, coins: 100, shards: 1 } }, { at: 10, reward: { xp: 250, coins: 200, shards: 2 } }, { at: 15, reward: { xp: 400, coins: 300, shards: 3 } }],
@@ -187,6 +190,7 @@ export const TITLES = [
   { id: 'threePaths', name: 'Walker of Three Paths', emblem: '❖', color: '#bff5e4', how: 'Master all three styles', has: (v) => v.mastered >= 3 },
   { id: 'coiled', name: 'The Coiled Dragon', emblem: '◈', color: '#ffd23f', how: 'Land Coiled Dragon 30 times', has: (v) => v.fusionMastered.includes('coiledDragon') },
   { id: 'monsoon', name: 'The Monsoon Wheel', emblem: '✺', color: '#8fe8c0', how: 'Land Monsoon Wheel 30 times', has: (v) => v.fusionMastered.includes('monsoonWheel') },
+  { id: 'tempest', name: 'Tempest Dragon', emblem: '❈', color: '#ff8a4a', how: 'Reach the last rank of Dragon Tempest', has: (v) => v.tempest >= TEMPEST_RANKS.length },
   { id: 'shrine', name: 'Shrine Walker', emblem: '❂', color: '#bfe8ff', how: 'Finish the Hidden Shrine', has: (v) => v.challenges.shrine >= 1 },
   { id: 'unbroken', name: 'The Unbroken', emblem: '✚', color: '#7dffb0', how: 'Win 15 fights in a row in Survival', has: (v) => v.challenges.survival >= 15 },
   { id: 'tenfold', name: 'Tenfold', emblem: '✵', color: '#ff8a5a', how: 'Win a Boss Rush of all ten', has: (v) => v.challenges.bossRush >= 10 },

@@ -3,7 +3,8 @@ import type { Fighter } from '../entities/Fighter';
 import type { MoveData } from './moves';
 import { Projectile } from './Projectile';
 import { THROW } from './throwRules';
-import { ULTIMATE, shotAt, type Cinematic } from './ultimate';
+import { TEMPEST, isTempestMove } from './tempest';
+import { TEMPEST_CUTS, ULTIMATE, shotAt, type Cinematic } from './ultimate';
 import { boxesOverlap, overlapCenter, type Box } from './types';
 
 export interface HitEvent {
@@ -55,6 +56,9 @@ export class CombatManager {
   cinematic: Cinematic | null = null;
   /** Fighters whose ultimate has been seen in full this match. */
   private readonly shown = new Set<Fighter>();
+  /** The same for the change into Dragon Tempest, and its last blow. */
+  private readonly changed = new Set<Fighter>();
+  private readonly finished = new Set<Fighter>();
 
   constructor(
     private readonly a: Fighter,
@@ -259,7 +263,18 @@ export class CombatManager {
   /** Everything stops as `f`'s ultimate begins. */
   startUltimate(f: Fighter): void {
     const defender = f === this.a ? this.b : this.a;
-    this.cinematic = { kind: 'activation', attacker: f, defender, t: 0, shot: 0, full: !this.shown.has(f), hitNumber: 0, landed: false };
+    this.cinematic = { kind: 'activation', attacker: f, defender, t: 0, shot: 0, full: !this.seen(f).has(f), hitNumber: 0, landed: false };
+  }
+
+  private seen(f: Fighter): Set<Fighter> {
+    return f.move && isTempestMove(f.move.id) ? this.finished : this.shown;
+  }
+
+  /** Everything stops while `f` takes on the Dragon Tempest. */
+  startTransform(f: Fighter): void {
+    const defender = f === this.a ? this.b : this.a;
+    this.cinematic = { kind: 'transform', attacker: f, defender, t: 0, shot: 0, full: !this.changed.has(f), hitNumber: 0, landed: false };
+    this.changed.add(f);
   }
 
   private startStrikes(attacker: Fighter, defender: Fighter): void {
@@ -271,11 +286,11 @@ export class CombatManager {
       defender,
       t: 0,
       shot: 0,
-      full: !this.shown.has(attacker),
+      full: !this.seen(attacker).has(attacker),
       hitNumber: defender.isBeingComboed ? attacker.combo + 1 : 1,
       landed: false,
     };
-    this.shown.add(attacker);
+    this.seen(attacker).add(attacker);
   }
 
   /** One step of the frozen fight. Returns the hit on the step it lands. */
@@ -288,8 +303,15 @@ export class CombatManager {
       if (c.t >= ULTIMATE.activation) this.endCinematic();
       return [];
     }
+    if (c.kind === 'transform') {
+      const steps = c.full ? TEMPEST.change : TEMPEST.again;
+      c.shot = Math.round((c.t / steps) * TEMPEST.change);
+      c.attacker.cinematic = { role: 'transform', shot: c.shot };
+      if (c.t >= steps) this.endCinematic();
+      return [];
+    }
     const { attacker: att, defender: def } = c;
-    c.shot = shotAt(c.t, c.full);
+    c.shot = shotAt(c.t, c.full, att.move && isTempestMove(att.move.id) ? TEMPEST_CUTS : undefined);
     att.cinematic = { role: 'striker', shot: c.shot };
     if (!c.landed) {
       def.cinematic = { role: 'target', shot: c.shot };

@@ -8,6 +8,7 @@ import { FUSION_WINDOW, RECIPES, fusionOf } from '../combat/fusion';
 import type { FusionId } from '../../shared/progression.js';
 import { LAUNCH, THROW } from '../combat/throwRules';
 import { ULTIMATE } from '../combat/ultimate';
+import { TEMPEST, TEMPEST_MOVES, tempestPair } from '../combat/tempest';
 import { FLOW_COUNTER, HEALS_PER_ROUND, finishOf, type AbilityDef, type AbilityRefusal, type AbilityState } from '../combat/abilities';
 import type { FighterDef } from './fighterDefs';
 
@@ -57,6 +58,9 @@ export type FighterEvent =
   | 'evade'
   | 'switch'
   | 'ultimate'
+  /** Dragon Tempest began, or its time ran out. */
+  | 'tempest'
+  | 'tempestEnd'
   | 'ability'
   | 'abilityRefused'
   /** A part of a heal arrived; protection began; an attack was slipped; a hit was shrugged off. */
@@ -132,7 +136,7 @@ export class Fighter {
   /** Grabbed, and pressed throw in time to break free. */
   escaping = false;
   /** While the fight stands still for an ultimate: gathering for it, giving or taking the strikes, and the frame showing. */
-  cinematic: { role: 'charge' | 'striker' | 'target'; shot: number } | null = null;
+  cinematic: { role: 'charge' | 'striker' | 'target' | 'transform'; shot: number } | null = null;
 
   /** Guard meter: drained by blocking, refilled by not blocking. */
   guard: number = PHYS.guardMax;
@@ -211,6 +215,11 @@ export class Fighter {
   ranks: Partial<Record<StyleId, number>> = {};
   /** Fusions this fighter has unlocked. */
   fusions: readonly FusionId[] = [];
+  /** Whether this fighter can take on the Dragon Tempest at all, and the steps of it left. */
+  canTempest = false;
+  tempest = 0;
+  /** Until when a full bar becomes Dragon Tempest: a moment after a combo switch between its two styles. */
+  private tempestUntil = -1;
   /** The style a combo switch just left, while the special button can still give a fusion. */
   private leaving: { style: StyleId; until: number } | null = null;
   private readonly ownMoves: StyleMoves;
@@ -234,6 +243,7 @@ export class Fighter {
 
   /** What mastery has opened in the style in use, from `rank` on. */
   private technique(kind: 'variation' | 'advanced', rank: number = RANK[kind]): MoveId | null {
+    if (this.tempest > 0) return null;
     const id = this.style?.id;
     return id && (this.ranks[id] ?? 0) >= rank ? TECHNIQUES[id][kind] : null;
   }
@@ -282,7 +292,18 @@ export class Fighter {
 
   /** What each button does now. */
   get moves(): StyleMoves {
-    return this.style?.moves ?? this.ownMoves;
+    const usual = this.style?.moves ?? this.ownMoves;
+    return this.tempest > 0 ? { ...TEMPEST_MOVES, special: usual.special } : usual;
+  }
+
+  /** What the ultimate button gives now, if anything: their own, or the last blow of Dragon Tempest. */
+  get ultimateId(): MoveId | undefined {
+    return this.move?.ultimate ? (this.move.id as MoveId) : this.tempest > 0 ? 'dragonTempest' : this.def.ultimate;
+  }
+
+  /** The ultimate button would begin the Dragon Tempest now. */
+  get tempestReady(): boolean {
+    return this.canTempest && this.tempest <= 0 && this.clock <= this.tempestUntil;
   }
 
   resetForRound(x: number, facing: 1 | -1): void {
@@ -307,6 +328,8 @@ export class Fighter {
     this.grabSafeUntil = -1;
     this.styleBuffer = null;
     this.leaving = null;
+    this.tempest = 0;
+    this.tempestUntil = -1;
     this.cooldowns.fill(0);
     this.healsUsed = 0;
     this.ward = null;
@@ -433,7 +456,7 @@ export class Fighter {
       if (this.state === 'thrown') this.escaping ||= this.stateTime < THROW.escapeFrames;
       else this.throwBuffer = this.bufferFrames;
     }
-    const ultimate = input.ultimate && !!this.def.ultimate;
+    const ultimate = input.ultimate && (!!this.def.ultimate || this.canTempest);
     if (ultimate) this.ultimateBuffer = this.bufferFrames;
     if (input.up && !this.held.up) this.jumpBuffer = this.bufferFrames;
     // A fresh block press opens a short parry window — unless one was opened very
@@ -445,7 +468,8 @@ export class Fighter {
     this.held = input;
     // Presses are buffered for a few frames so combos don't need frame-perfect timing.
     // On a controller the ultimate comes with its two buttons' own presses, which it replaces.
-    const button = PRESS_ORDER.find((b) => input[b]);
+    let button = PRESS_ORDER.find((b) => input[b]);
+    if (button === 'special' && this.tempest > 0) button = 'heavy';
     if (ultimate) this.buffer = null;
     else if (button) this.buffer = { button, low: input.down, frames: this.bufferFrames };
     if (this.kit.length) {
@@ -463,6 +487,7 @@ export class Fighter {
     this.stateTime++;
     this.idleSteps++;
     if (this.hitFlash > 0) this.hitFlash--;
+    this.stepTempest();
     for (let i = 0; i < 4; i++) if (this.cooldowns[i] > 0) this.cooldowns[i]--;
     if (this.ward && --this.ward.left <= 0) this.ward = null;
     if (this.abilityBuffer && this.state !== 'switch' && --this.abilityBuffer.frames <= 0) this.abilityBuffer = null;
@@ -641,6 +666,15 @@ export class Fighter {
     this.integrate();
   }
 
+  /** The form runs out by itself, but never in the middle of a blow. */
+  private stepTempest(): void {
+    if (this.tempest <= 0) return;
+    const over = this.state === 'ko' || this.state === 'victory' || this.state === 'lose';
+    if (!over && (this.tempest > 1 || this.state !== 'attack')) this.tempest--;
+    if (over) this.tempest = 0;
+    if (this.tempest === 0) this.events.push('tempestEnd');
+  }
+
   setState(state: FighterState): void {
     this.state = state;
     this.stateTime = 0;
@@ -689,7 +723,7 @@ export class Fighter {
 
   /** Buffers a style press: a slot, or a step round. Asking for the style in use takes back an earlier request. */
   private askForStyle(input: FighterInput): void {
-    if (!this.style || this.slots.length < 2) return;
+    if (!this.style || this.slots.length < 2 || this.tempest > 0) return;
     const n = this.slots.length;
     let slot = [input.style1, input.style2, input.style3].indexOf(true);
     if (slot < 0 && input.styleNext !== input.stylePrev) slot = (this.slots.indexOf(this.style.id) + (input.styleNext ? 1 : -1) + n) % n;
@@ -702,6 +736,7 @@ export class Fighter {
     // Not while the opponent is in the air after a launch.
     if (!this.styleBuffer || !this.style || this.opponent?.state === 'launched') return false;
     this.leaving = combo ? { style: this.style.id, until: this.clock + FUSION_WINDOW } : null;
+    this.tempestUntil = combo && tempestPair(this.style.id, this.styleBuffer.to) ? this.clock + FUSION_WINDOW : -1;
     this.style = STYLES[this.styleBuffer.to];
     this.styleBuffer = null;
     this.comboSwitch = combo;
@@ -714,8 +749,19 @@ export class Fighter {
   }
 
   private tryUltimate(): boolean {
-    const id = this.def.ultimate;
-    if (this.ultimateBuffer <= 0 || !id || !this.grounded) return false;
+    if (this.ultimateBuffer <= 0 || !this.grounded) return false;
+    if (this.tempestReady && this.spendEnergy(TEMPEST.cost)) {
+      this.dropPlans();
+      this.leaving = null;
+      this.tempestUntil = -1;
+      this.tempest = TEMPEST.length;
+      this.vx = 0;
+      this.setState('idle');
+      this.events.push('tempest');
+      return true;
+    }
+    const id = this.tempest > 0 ? 'dragonTempest' : this.def.ultimate;
+    if (!id) return false;
     this.ultimateBuffer = 0;
     const m = MOVES[id];
     if (!this.spendEnergy(m.special?.energyCost ?? Infinity)) {
@@ -723,6 +769,8 @@ export class Fighter {
       return false;
     }
     this.dropPlans();
+    // The last blow is the end of the form, landed or not.
+    this.tempest = 0;
     this.startMove(m);
     this.events.push('ultimate');
     return true;
@@ -733,7 +781,7 @@ export class Fighter {
     const m = this.move;
     if (this.ultimateBuffer <= 0 || !m || m.ultimate || this.moveFrame >= THROW.replaceFrames) return false;
     const { heavyKick, special } = this.moves;
-    if (!([heavyKick, special, this.technique('variation'), this.technique('advanced'), ...this.fusions.map((id) => RECIPES[id].move)] as Array<string | null>).includes(m.id)) return false;
+    if (!([heavyKick, special, this.tempest > 0 && this.moves.heavy, this.technique('variation'), this.technique('advanced'), ...this.fusions.map((id) => RECIPES[id].move)] as Array<string | null | false>).includes(m.id)) return false;
     const paid = m.special?.energyCost ?? 0;
     this.spendEnergy(-paid);
     if (this.tryUltimate()) return true;
@@ -872,7 +920,7 @@ export class Fighter {
     }
 
     // Out of a heavy or a light kick that hit.
-    if (this.moveLanded && (m.id === this.moves.heavy || m.id === this.moves.kick) && this.tryUltimate()) return;
+    if (this.moveLanded && !m.knockdown && (m.id === this.moves.heavy || m.id === this.moves.kick) && this.tryUltimate()) return;
 
     // A launcher that hit can be chased into the air: toward them unless back is held.
     if (this.launchLanded && (this.held.up || this.jumpBuffer > 0)) {

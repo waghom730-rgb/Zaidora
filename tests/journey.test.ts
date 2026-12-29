@@ -154,7 +154,7 @@ describe('missions', () => {
     s = ok(gainMastery(s, { fusions: ['coiledDragon', 'monsoonWheel'], fusionHits: { coiledDragon: 30, monsoonWheel: 30 } }, T0)).save;
     expect(s.missions.once.filter((id) => !/^(band|chapter):/.test(id))).toEqual(LONG_TERM.map((m) => m.id));
     expect(viewOf(s)).toMatchObject({ seals: 30, commanders: 10, mastered: 3, fusions: 2, fusionMastered: ['coiledDragon', 'monsoonWheel'] });
-    expect(titles(s).filter((t) => !t.owned).map((t) => t.id)).toEqual(['shrine', 'unbroken', 'tenfold', 'cups', 'stones', 'twice', 'eclipse', 'arena', 'traveller', 'legend']);
+    expect(titles(s).filter((t) => !t.owned).map((t) => t.id)).toEqual(['tempest', 'shrine', 'unbroken', 'tenfold', 'cups', 'stones', 'twice', 'eclipse', 'arena', 'traveller', 'legend']);
   });
 });
 

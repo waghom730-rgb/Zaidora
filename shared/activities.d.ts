@@ -25,7 +25,7 @@ export interface Journey {
   chapter1: boolean; seals: number; commanders: number; ranks: number[]; mastered: number;
   /** Which commanders are beaten, and the best run of each challenge (0 when never won). */
   fusionsKnown: string[]; second: number; stones: number; regions: boolean[]; challenges: Record<string, number>;
-  fusions: number; fusionMastered: string[]; ladder: number; level: number;
+  fusions: number; fusionMastered: string[]; /** Rank of the Dragon Tempest from 1 to 5, or 0 before it opens. */ tempest: number; ladder: number; level: number;
 }
 export interface CountedMission { id: string; name: string; count: Counter; goal: number; reward: Reward }
 export interface LongMission { id: string; name: string; goal: number; value(v: Journey): number; reward: Reward }
@@ -56,6 +56,7 @@ export const PAID_LOSSES: number;
 export const REMATCH_SHARE: number;
 export const COMMANDER_SHARDS: number;
 export const CLUE_PRICE: number;
+export const TEMPEST_RANKS: Array<{ name: string; hits: number }>;
 export const FUSION_RANKS: Array<{ name: string; hits: number }>;
 export const COUNTERS: Counter[];
 export const DAILY: CountedMission[];

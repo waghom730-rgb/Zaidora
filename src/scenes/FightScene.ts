@@ -26,7 +26,7 @@ import { AbilityView } from '../effects/AbilityView';
 import { Effects } from '../effects/Effects';
 import { FireballView } from '../effects/ProjectileView';
 import { UltimateView } from '../effects/UltimateView';
-import { BASE_MODS, LADDER, abilitiesOpen, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains } from '../../shared/progression.js';
+import { BASE_MODS, LADDER, abilitiesOpen, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains, tempestOpen } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
 import { Duel, EXCHANGES } from '../story/duel';
 import { cautionFor, foe as roadFoe, foeDef, heroFor, heroHealth, placeOf, rankOf, taleOf, teachFoe } from '../road';
@@ -44,7 +44,8 @@ import type { StoryData } from './StoryScene';
 import { FIGHTERS, HEROES, STORY_KAI, STRANGER, opponentOf, withOutfit, type FighterDef, type FighterId, type HeroId } from '../entities/fighterDefs';
 import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
-import { STRIKES, contactAt } from '../render/ultimateShow';
+import { contactAt, strikesOf } from '../render/ultimateShow';
+import { TEMPEST, isTempestMove } from '../combat/tempest';
 import { audio } from '../systems/AudioManager';
 import { abilitySfx, hurtSfx, impactSfx, swingSfx, switchSfx, throwSfx, ultimateSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
@@ -179,6 +180,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   /** The player's ultimate as a cinematic, and the opponent's; only for a fighter who has one. */
   private ultimate: UltimateView | null = null;
   private foeUltimate: UltimateView | null = null;
+  /** The Dragon Tempest form and its last blow, for a player who can take it on. */
+  private tempest: UltimateView | null = null;
   /** The light of the heroes' abilities, when anyone here has them. */
   private abilityFx: AbilityView | null = null;
   private abilityBar: AbilityBar | null = null;
@@ -282,7 +285,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.notice = null;
     this.stats = newTelemetry();
     this.koFocus.t = 0;
-    this.ultimate = this.foeUltimate = null;
+    this.ultimate = this.foeUltimate = this.tempest = null;
     this.abilityFx = null;
     this.abilityBar = null;
     this.ultimateReady = false;
@@ -305,6 +308,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     // The duel keeps the player's slots, but always opens in Karate.
     this.p1.equip(profile.save.styles.loadout, !this.story);
     this.p1.fusions = profile.save.styles.fusions;
+    // Its trial lends it.
+    this.p1.canTempest = !this.story && (tempestOpen(profile.save) || !!this.foe?.rules.some((r) => r.k === 'bound' && r.by === 'dragonTempest'));
     this.p1.ranks = this.masteryRanks();
     this.p2 = new Fighter(p2Def, START_X[1], -1);
     this.openAbilities();
@@ -340,6 +345,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const ultimate = (def: FighterDef): UltimateView | null => (def.ultimate ? new UltimateView(this, this.world, this.ui, def) : null);
     this.ultimate = ultimate(p1Def);
     this.foeUltimate = ultimate(p2Def);
+    if (this.p1.canTempest) this.tempest = new UltimateView(this, this.world, this.ui, p1Def, 'dragonTempest');
     if (this.p1.kit.length || this.p2.kit.length) this.abilityFx = new AbilityView(this, this.world);
     // By touch the buttons themselves show all this.
     if (this.p1.kit.length && !isTouch()) this.abilityBar = new AbilityBar(this, this.ui, this.p1, p1Def.id as HeroId);
@@ -419,7 +425,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   /** Whether the player's fighter can use this at all: styles and ultimates are not for everyone. */
   hasAction(a: Action): boolean {
     if (a.startsWith('ability')) return this.p1.kit.length > 0;
-    if (a === 'ultimate') return !!this.p1.def.ultimate;
+    if (a === 'ultimate') return !!this.p1.def.ultimate || this.p1.canTempest;
     return a.startsWith('style') ? !!this.p1.def.styles : true;
   }
 
@@ -462,7 +468,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   /** Which energy moves the player can afford right now. */
   get readyActions(): { special: boolean; ultimate: boolean } {
     const e = this.energy.get(this.p1);
-    return { special: e >= specialCost(this.p1), ultimate: e >= ENERGY_RULES.max };
+    return { special: e >= specialCost(this.p1), ultimate: e >= (this.p1.tempest > 0 ? MOVES.dragonTempest.special!.energyCost : ENERGY_RULES.max) };
   }
 
   /** By touch the move list fills the screen, and the fight buttons step aside for it. */
@@ -570,14 +576,14 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.r1.setDepth(p1Front ? DEPTH.fighterFront : DEPTH.fighter);
     this.r2.setDepth(p1Front ? DEPTH.fighter : DEPTH.fighterFront);
 
-    this.eachUltimate((v, f) => v.step(null, f.move?.ultimate && f.movePhase !== 'recovery' ? f : null));
+    this.eachUltimate((v, f) => v.step(null, f.move?.id === v.id && f.movePhase !== 'recovery' ? f : null, v === this.tempest && f.tempest > 0 ? f : null));
     this.updatePhase();
   }
 
   /** One step of the ultimate: the fight, the clock and the guard meters stand still. */
   private stepUltimate(): void {
     const c = this.combat.cinematic!;
-    const starting = c.kind === 'activation';
+    const starting = c.kind !== 'strikes';
     // The other fighter may already choose an answer while everything stands still.
     this.p2.setInput(starting && this.phase === 'fight' ? this.opponentInput() : EMPTY_INPUT);
     const was = c.shot;
@@ -588,20 +594,24 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       audio.play('punchHeavy', { pan });
       audio.duckMusic(0.2, 2.3);
     }
-    const strike = starting ? -1 : contactAt(c.shot);
+    const list = strikesOf(c.attacker);
+    const strike = starting ? -1 : contactAt(c.shot, list);
     const theme = this.ultimateOf(c.attacker)?.theme;
     if (strike >= 0) {
       audio.play('ultFlurry', { pan, variant: strike });
       this.fx.ultimateStrike(c.defender.x - c.attacker.facing * 14, c.defender.y - (strike % 2 ? 112 : 142), theme?.main, theme?.pale);
-      if (strike === STRIKES.length - 1) shake(this.cameras.main, 120, 0.005);
+      if (strike === list.length - 1) shake(this.cameras.main, 120, 0.005);
     }
-    if (c.full && reached(95)) audio.play(ultimateSfx(c.attacker.def.ultimate), { pan });
+    const storm = c.attacker.move?.id === 'dragonTempest';
+    if (storm ? reached(90) : c.full && reached(95)) audio.play(ultimateSfx(c.attacker.move?.id), { pan });
+    if (storm && !starting && strike >= 0 && strike < 3) audio.play('tpWind', { pan });
     for (const hit of landed) this.onHit(hit);
     this.r1.tick();
     this.r2.tick();
     this.r1.setDepth(c.attacker === this.p1 ? DEPTH.fighterFront : DEPTH.fighter);
     this.r2.setDepth(c.attacker === this.p1 ? DEPTH.fighter : DEPTH.fighterFront);
-    this.eachUltimate((v, f) => v.step(f === c.attacker ? c : null, f === c.attacker ? f : null));
+    const showing = c.kind === 'transform' ? this.tempest : this.ultimateOf(c.attacker);
+    this.eachUltimate((v, f) => v.step(v === showing ? c : null, v === showing && c.kind !== 'transform' ? f : null));
   }
 
   private render(delta: number): void {
@@ -614,7 +624,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       v.draw();
       dark ||= v.silhouettes;
     });
-    if (this.ultimate || this.foeUltimate) {
+    if (this.ultimate || this.foeUltimate || this.tempest) {
       this.training?.panel.setQuiet(this.combat.cinematic?.kind === 'strikes');
       this.r1.setSilhouette(dark);
       this.r2.setSilhouette(dark);
@@ -670,7 +680,9 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     const cam = this.cameras.main;
     const mid = (this.p1.x + this.p2.x) / 2;
     const k = this.koFocus.t;
-    const mine = this.ultimate?.camera;
+    const own = this.ultimate?.camera;
+    const storm = this.tempest?.camera;
+    const mine = storm && storm.k > (own?.k ?? 0) ? storm : own;
     const his = this.foeUltimate?.camera;
     const ult = his && his.k > (mine?.k ?? 0) ? his : mine;
     const seen = mid + (this.koFocus.x - mid) * k * 0.6;
@@ -909,6 +921,20 @@ export class FightScene extends Phaser.Scene implements TouchScene {
           audio.play('ultStart', { pan });
           audio.duckMusic(0.35, 0.8);
           this.hud.portraitShout(f === this.p1 ? 0 : 1);
+          this.hud.setStyle(this.p1);
+          break;
+        case 'tempest':
+          if (this.phase !== 'fight') break;
+          this.combat.startTransform(f);
+          audio.play('tpCharge', { pan });
+          audio.duckMusic(0.35, 1);
+          this.hud.portraitShout(0);
+          this.hud.callout(0, TEMPEST.name.toUpperCase(), '#ff9a5a');
+          this.hud.setStyle(f);
+          break;
+        case 'tempestEnd':
+          audio.play('tpEnd', { pan });
+          this.hud.setStyle(f);
           break;
       }
     }
@@ -949,10 +975,12 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private eachUltimate(use: (v: UltimateView, f: Fighter) => void): void {
     if (this.ultimate) use(this.ultimate, this.p1);
     if (this.foeUltimate) use(this.foeUltimate, this.p2);
+    if (this.tempest) use(this.tempest, this.p1);
   }
 
   private ultimateOf(f: Fighter): UltimateView | null {
-    return f === this.p1 ? this.ultimate : this.foeUltimate;
+    if (f !== this.p1) return this.foeUltimate;
+    return f.move && isTempestMove(f.move.id) ? this.tempest : this.ultimate;
   }
 
   // ------------------------------------------------------------------ rounds

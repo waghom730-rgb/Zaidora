@@ -42,8 +42,8 @@ export type Rule =
   | { k: 'seal' }
   /** Hardly hurt until the guard is broken, a throw lands or a blow is parried. */
   | { k: 'fortress'; open: number }
-  /** Hardly hurt until one particular fusion lands. Energy for it comes by itself. */
-  | { k: 'bound'; by: FusionId; open: number; energy: number }
+  /** Hardly hurt until one particular fusion lands, or any blow of the Dragon Tempest. Energy for it comes by itself. */
+  | { k: 'bound'; by: FusionId | 'dragonTempest'; open: number; energy: number }
   /** Fades from sight at a distance. */
   | { k: 'ghost' };
 export type RuleId = Rule['k'];

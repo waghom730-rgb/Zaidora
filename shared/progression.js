@@ -3,7 +3,7 @@
 // Everything here is a pure function over plain JSON, so it is easy to test and to trust.
 
 import {
-  ACTIVITIES, BANDS, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, ONCE, PAID_LOSSES, PERFORMANCE, POINT_XP, QUESTS,
+  ACTIVITIES, BANDS, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, TEMPEST_RANKS, ONCE, PAID_LOSSES, PERFORMANCE, POINT_XP, QUESTS,
   REMATCH_SHARE, STONES, STONE_REWARD, TITLES, WEEKLY, dailiesOf, dayNumber, gradeOf, weekNumber,
 } from './activities.js';
 export * from './activities.js';
@@ -216,7 +216,7 @@ export function newSave(now = Date.now()) {
     stones: [],
     /** Steps finished of each side quest that was begun, by id. */
     quests: {},
-    styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], clues: [], fusionHits: Object.fromEntries(Object.keys(FUSIONS).map((id) => [id, 0])), mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
+    styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], clues: [], fusionHits: Object.fromEntries(Object.keys(FUSIONS).map((id) => [id, 0])), tempestHits: 0, mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
     settings: { difficulty: 'normal', muted: false, sash: null },
     stats: newStats(),
     createdAt: now,
@@ -279,6 +279,7 @@ export function sanitizeSave(raw, now = Date.now()) {
   }
 
   if (Array.isArray(raw.styles?.clues)) s.styles.clues = Object.keys(FUSIONS).filter((id) => raw.styles.clues.includes(id));
+  s.styles.tempestHits = clampInt(raw.styles?.tempestHits, 0, 1e6, 0);
   for (const id of Object.keys(FUSIONS)) s.styles.fusionHits[id] = clampInt(raw.styles?.fusionHits?.[id], 0, 1e6, 0);
 
   if (Array.isArray(raw.stones)) s.stones = STONES.filter((id) => raw.stones.includes(id));
@@ -447,6 +448,7 @@ export function viewOf(save) {
     fusions: save.styles.fusions.length,
     fusionsKnown: save.styles.fusions,
     fusionMastered: save.styles.fusions.filter((id) => save.styles.fusionHits[id] >= most),
+    tempest: tempestRank(save),
     ladder: save.ladder.clears,
     level: save.level,
   };
@@ -830,13 +832,21 @@ export function masteryRank(save, style) {
   return short < 0 ? MASTERY_GOALS.length : short;
 }
 
-/** How near a fusion is: 'unknown', 'clue' (one style is ready), 'challenge' (both are), 'unlocked'. */
 /** Which ability slots are open. */
 export function abilitiesOpen(save) {
   const best = Math.max(...STYLE_IDS.map((id) => masteryRank(save, id)));
   return ABILITY_UNLOCKS.map((u) => save.level >= u.level && best >= u.rank);
 }
 
+/**
+ * Dragon Tempest: Master of Karate and of Kalaripayattu, and the trial Tempest of the Seals won. Worked out from what the save
+ * already has, like the abilities, so no report can claim it.
+ */
+export const tempestOpen = (save) => (save.challenges.tempestTrial ?? 0) >= 1 && ['karate', 'kalaripayattu'].every((id) => masteryRank(save, id) >= MASTERY_GOALS.length);
+/** 1 to 5, or 0 while it is not open. */
+export const tempestRank = (save) => (tempestOpen(save) ? TEMPEST_RANKS.filter((r) => save.styles.tempestHits >= r.hits).length : 0);
+
+/** How near a fusion is: 'unknown', 'clue' (one style is ready), 'challenge' (both are), 'unlocked'. */
 export function fusionState(save, id) {
   const { styles, rank } = FUSIONS[id];
   if (save.styles.fusions.includes(id)) return 'unlocked';
@@ -847,7 +857,7 @@ export function fusionState(save, id) {
 /** Several gains as one. */
 export function sumMastery(list) {
   const all = (k) => [...new Set(list.flatMap((g) => g[k] ?? []))];
-  const sum = { routes: all('routes'), fusions: all('fusions'), fusionHits: {}, styles: {} };
+  const sum = { routes: all('routes'), fusions: all('fusions'), fusionHits: {}, tempestHits: list.reduce((n, g) => n + (g.tempestHits ?? 0), 0), styles: {} };
   for (const g of list) {
     for (const [id, n] of Object.entries(g.fusionHits ?? {})) sum.fusionHits[id] = (sum.fusionHits[id] ?? 0) + n;
     for (const [id, counts] of Object.entries(g.styles ?? {})) {
@@ -875,6 +885,7 @@ export function gainMastery(save, gains, now = Date.now()) {
   const done = Array.isArray(gains.fusions) ? gains.fusions : [];
   s.styles.fusions = Object.keys(FUSIONS).filter((id) => s.styles.fusions.includes(id) || (done.includes(id) && fusionState(s, id) === 'challenge'));
   for (const id of s.styles.fusions) s.styles.fusionHits[id] = Math.min(1e6, s.styles.fusionHits[id] + clampInt(gains.fusionHits?.[id], 0, 200, 0));
+  if (tempestOpen(s)) s.styles.tempestHits = Math.min(1e6, s.styles.tempestHits + clampInt(gains.tempestHits, 0, 200, 0));
   journey(s, now);
   s.updatedAt = now;
   return { ok: true, save: s };

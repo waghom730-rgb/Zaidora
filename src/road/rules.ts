@@ -1,6 +1,7 @@
 // What the player is told about each rule: its name, what it does and what to do about it.
 import { FUSIONS } from '../../shared/progression.js';
 import { RECIPES } from '../combat/fusion';
+import { TEMPEST } from '../combat/tempest';
 import { STYLES } from '../combat/styles';
 import type { Action } from '../systems/bindings';
 import type { Trial } from './Trial';
@@ -32,8 +33,10 @@ export const RULE_TEXT: Record<RuleId, RuleText> = {
   bound: {
     name: 'JOINED PATHS',
     about: (k, r) => {
-      const { styles } = FUSIONS[(r as Extract<Rule, { k: 'bound' }>).by];
-      return `Only ${RECIPES[(r as Extract<Rule, { k: 'bound' }>).by].name} opens the way: land a blow, switch ${styles.map((s) => STYLES[s].name).join(' / ')}, then at once  ${k('special')}`;
+      const { by } = r as Extract<Rule, { k: 'bound' }>;
+      if (by === 'dragonTempest') return `Only ${TEMPEST.name} opens the way. Energy full: land  ${k('heavy')},  switch ${TEMPEST.styles.map((s) => STYLES[s].name).join(' / ')}, then at once  ${k('ultimate')}`;
+      const { styles } = FUSIONS[by];
+      return `Only ${RECIPES[by].name} opens the way: land a blow, switch ${styles.map((s) => STYLES[s].name).join(' / ')}, then at once  ${k('special')}`;
     },
   },
   ghost: { name: 'FADING', about: () => 'Hard to see from far away. Stay close' },

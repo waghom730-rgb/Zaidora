@@ -6,6 +6,7 @@ import type { FighterDef } from '../entities/fighterDefs';
 import { FighterRig } from '../render/FighterRig';
 import { reducedEffects } from '../systems/effectsSetting';
 import { MOVES, type MoveId } from '../combat/moves';
+import { TEMPEST } from '../combat/tempest';
 import { textStyle } from '../ui/textStyles';
 
 interface Theme {
@@ -21,6 +22,9 @@ interface Theme {
 const DRAGON_THEME: Theme = { main: 0xffc94a, pale: 0xffeeb0, deep: 0xff9d1e, ink: 0x120806, bands: [0x120806, 0x3a1c08, 0x6b3a0c], shout: '#ffe9a8' };
 const BLOSSOM_THEME: Theme = { main: 0xff8fc4, pale: 0xffe3f1, deep: 0xc04a9a, ink: 0x180818, bands: [0x140818, 0x3c1440, 0x7a2f68], shout: '#ffdcec' };
 const NORTH_THEME: Theme = { main: 0x3fdccb, pale: 0xdcfff8, deep: 0x127a8e, ink: 0x04141a, bands: [0x04141a, 0x0a3a48, 0x12707c], shout: '#d4fff6' };
+const TEMPEST_THEME: Theme = { main: 0xff5a26, pale: 0xffc85a, deep: 0xb81414, ink: 0x160404, bands: [0x160404, 0x4a0c08, 0x8a2a0c], shout: '#ffd9a0' };
+/** The wind of the Tempest: thin and golden. */
+const GOLD_WIND = 0xffdf8a;
 const CLOSE_UP = [12, 45] as const;
 const DRAGON = [95, 120] as const;
 const IMPACT = 120;
@@ -46,7 +50,7 @@ export class UltimateView {
   /** What the fight camera should look at, and how strongly (0 = the normal view). */
   readonly camera = { k: 0, x: 0, zoom: 1.5 };
   readonly theme: Theme;
-  private readonly id: MoveId;
+  readonly id: MoveId;
   private readonly back: Phaser.GameObjects.Graphics;
   private readonly aura: Phaser.GameObjects.Graphics;
   private readonly front: Phaser.GameObjects.Graphics;
@@ -62,10 +66,13 @@ export class UltimateView {
   private c: Cinematic | null = null;
   private feet = { x: 0, y: GROUND_Y };
   private crack = { x: 0, left: 0 };
+  /** Whoever is in the Dragon Tempest form, and how strongly it shows. */
+  private form: Fighter | null = null;
+  private formGlow = 0;
 
-  constructor(scene: Phaser.Scene, world: Phaser.GameObjects.Layer, ui: Phaser.GameObjects.Layer, def: FighterDef) {
-    this.id = def.ultimate ?? 'infernoDragon';
-    this.theme = this.id === 'flowBlossom' ? BLOSSOM_THEME : this.id === 'trueNorth' ? NORTH_THEME : DRAGON_THEME;
+  constructor(scene: Phaser.Scene, world: Phaser.GameObjects.Layer, ui: Phaser.GameObjects.Layer, def: FighterDef, id = def.ultimate) {
+    this.id = id ?? 'infernoDragon';
+    this.theme = this.id === 'dragonTempest' ? TEMPEST_THEME : this.id === 'flowBlossom' ? BLOSSOM_THEME : this.id === 'trueNorth' ? NORTH_THEME : DRAGON_THEME;
     const g = (layer: Phaser.GameObjects.Layer, depth: number) => {
       const o = scene.add.graphics().setDepth(depth);
       layer.add(o);
@@ -91,21 +98,28 @@ export class UltimateView {
   /** Back to nothing at once (round start, reset). */
   reset(): void {
     this.c = null;
-    this.dim = this.glow = this.camera.k = this.crack.left = 0;
+    this.dim = this.glow = this.camera.k = this.crack.left = this.formGlow = 0;
+    this.form = null;
     this.draw();
   }
 
-  /** One logic step. `attacker` is mid-ultimate, or null. */
-  step(c: Cinematic | null, attacker: Fighter | null): void {
+  /** One logic step. `attacker` is mid-ultimate, or null. `form`: in the Dragon Tempest. */
+  step(c: Cinematic | null, attacker: Fighter | null, form: Fighter | null = null): void {
+    if (form) this.form = form;
+    this.formGlow = c?.kind === 'transform' ? 1 : Math.max(0, Math.min(1, this.formGlow + (form ? 1 / 20 : -1 / 16)));
+    // Storm Breaker reaches the floor.
+    if (form?.move?.id === 'dtBreaker' && form.moveFrame === form.move.startup) this.crack = { x: form.x + form.facing * 84, left: CRACK_STEPS };
     this.clock++;
     this.c = c;
     const ease = (from: number, to: number, by: number): number => (from < to ? Math.min(to, from + by) : Math.max(to, from - by));
     const strikes = c?.kind === 'strikes';
     // The zoom is over before the 10 frames in which the other fighter can answer.
-    const charging = c?.kind === 'activation' && c.t < 18;
+    const charging = (c?.kind === 'activation' && c.t < 18) || (c?.kind === 'transform' && c.shot < 48);
     this.dim = ease(this.dim, strikes ? 0.74 : c ? 0.62 : attacker ? 0.45 : 0, 1 / 18);
     this.glow = ease(this.glow, c && c.shot < IMPACT ? 1 : attacker ? 0.6 : 0, 1 / 12);
     this.camera.k = ease(this.camera.k, strikes || charging ? 1 : 0, strikes ? 1 / 6 : 1 / 12);
+    // Room above for the storm's dive.
+    if (this.id === 'dragonTempest') this.camera.zoom = strikes ? 1.5 - 0.35 * clamp01((c.shot - 60) / 24) : 1.5;
     if (c) {
       this.camera.x = strikes ? (c.attacker.x + c.defender.x) / 2 : c.attacker.x;
       this.feet = { x: c.attacker.x, y: c.attacker.y };
@@ -117,7 +131,7 @@ export class UltimateView {
 
   private get closing(): boolean {
     const c = this.c;
-    return c?.kind === 'strikes' && c.shot >= CLOSE_UP[0] && c.shot < CLOSE_UP[1];
+    return this.id !== 'dragonTempest' && c?.kind === 'strikes' && c.shot >= CLOSE_UP[0] && c.shot < CLOSE_UP[1];
   }
 
   /** The black-and-gold first frames: the fighters are drawn as plain shapes. */
@@ -132,13 +146,14 @@ export class UltimateView {
     const full = !reducedEffects();
     if (this.dim > 0) back.fillStyle(this.silhouettes ? this.theme.main : 0x05030a, this.silhouettes ? 1 : this.dim).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     if (this.glow > 0 && !this.silhouettes) this.drawAura(this.glow);
+    if (this.id === 'dragonTempest') this.drawTempest(full);
     if (this.crack.left > 0) this.drawCrack();
     if (full && shot > 3 && shot < CLOSE_UP[0] && c) this.drawStreaks((c.attacker.x + c.defender.x) / 2, GROUND_Y - 130, shot);
-    if (shot >= DRAGON[0] && shot < IMPACT + 8 && c) {
+    if (this.id !== 'dragonTempest' && shot >= DRAGON[0] && shot < IMPACT + 8 && c) {
       const mid = (c.attacker.x + c.defender.x) / 2;
       if (this.id === 'flowBlossom') this.drawBlossom(mid, shot);
       else if (this.id === 'trueNorth') this.drawNorth(mid, shot);
-      else this.drawDragon(mid, shot);
+      else this.drawDragon(mid, clamp01((shot - DRAGON[0]) / 19), shot < IMPACT ? 1 : 1 - (shot - IMPACT) / 8);
     }
     // One bright flash on the last hit, gone within 6 frames.
     if (full && shot >= IMPACT && shot < IMPACT + 6) screen.fillStyle(0xfff6d8, 0.85 * (1 - (shot - IMPACT) / 6)).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -305,21 +320,166 @@ export class UltimateView {
     }
   }
 
-  /** The dragon: one long body winding up around the pair, with its head at the leading end. */
-  private drawDragon(x: number, shot: number): void {
-    const grown = clamp01((shot - DRAGON[0]) / 19);
+  // ------------------------------------------------------------------ Dragon Tempest
+
+  /** Everything of the form: the change into it, the light while it lasts, and its last blow. */
+  private drawTempest(full: boolean): void {
+    const { c } = this;
+    if (c?.kind === 'transform') this.drawChange(c, full);
+    else if (c?.kind === 'strikes') this.drawStorm(c, full);
+    else if (!c && this.form && this.formGlow > 0) this.drawForm(this.form, this.formGlow, full);
+  }
+
+  /** Red fire in the hands and feet; golden wind; the dragon behind; then all of it drawn in to the body. */
+  private drawChange(c: Cinematic, full: boolean): void {
+    const { x, y } = c.attacker;
+    const s = c.shot;
+    const close = clamp01((s - 46) / 12);
+    const fire = clamp01(s / 14) * (1 - close * 0.6);
+    // Hands and feet, which stay near these places while they stand planted.
+    for (const [dx, dy, r] of [[34, -118, 26], [-30, -112, 24], [38, -14, 22], [-42, -12, 22]] as const) {
+      const beat = 1 + 0.16 * Math.sin(this.clock / 2.4 + dx);
+      const [px, py] = [x + dx * c.attacker.facing * (1 - close * 0.6), y + dy * (1 - close * 0.2)];
+      this.aura.fillStyle(this.theme.deep, 0.32 * fire).fillCircle(px, py, r * 1.6 * beat);
+      this.aura.fillStyle(this.theme.main, 0.5 * fire).fillCircle(px, py, r * beat);
+      this.aura.fillStyle(this.theme.pale, 0.6 * fire).fillCircle(px, py, r * 0.45 * beat);
+    }
+    const wind = clamp01((s - 12) / 12);
+    if (wind > 0) this.drawWind(x, y, wind * (1 - close * 0.7), 1.25 - close * 0.75, full ? 7 : 4);
+    if (s > 22 && s < 58) this.drawDragon(x, clamp01((s - 22) / 22), clamp01((s - 22) / 8) * (1 - close) * 0.75, 1 - close * 0.55);
+    if (close > 0) {
+      const r = 210 * (1 - close) + 46;
+      this.front.lineStyle(3 + 6 * close, this.theme.pale, 0.85 * (1 - close * 0.4)).strokeEllipse(x, y - 92, r * 1.3, r * 1.9);
+      if (close >= 1) this.front.lineStyle(4, 0xffffff, 0.8).strokeEllipse(x, y + 2, 240, 34);
+    }
+  }
+
+  /** While it lasts: low flames and a few threads of wind. It flickers before it goes out. */
+  private drawForm(f: Fighter, k: number, full: boolean): void {
+    const ending = f.tempest > 0 && f.tempest < TEMPEST.fading;
+    const glow = k * (ending ? 0.55 + 0.45 * Math.sin(this.clock * (0.25 + 0.3 * (1 - f.tempest / TEMPEST.fading))) : 1);
+    const { x, y } = f;
+    for (let i = 0; i < 7; i++) {
+      const at = (i - 3) / 3;
+      const sway = Math.sin(this.clock / 5 + i * 1.9);
+      const h = (112 - Math.abs(at) * 52 + sway * 14) * glow;
+      const bx = x + at * 46;
+      this.aura.fillStyle(this.theme.main, 0.42 * glow).fillTriangle(bx - 13, y + 2, bx + 13, y + 2, bx + sway * 8 - f.facing * 6, y - h);
+      this.aura.fillStyle(this.theme.pale, 0.4 * glow).fillTriangle(bx - 5, y + 2, bx + 5, y + 2, bx + sway * 6 - f.facing * 4, y - h * 0.62);
+    }
+    this.aura.fillStyle(this.theme.main, 0.3 * glow).fillEllipse(x, y + 2, 160, 22);
+    this.drawWind(x, y, 0.8 * glow, 0.85, full ? 4 : 2);
+    const m = f.move;
+    if (m && f.movePhase !== 'startup' && f.moveFrame < m.startup + m.active + 8) this.drawBlow(f, clamp01((f.moveFrame - m.startup) / (m.active + 8)), full);
+  }
+
+  /** The light each blow leaves: a line, a wide ring, a rising spiral, or a pillar on the floor. */
+  private drawBlow(f: Fighter, u: number, full: boolean): void {
+    const { x, y, facing } = f;
+    const a = 1 - u;
+    const g = this.front;
+    switch (f.move?.id) {
+      case 'dtStep':
+        for (let i = 0; i < 5; i++) {
+          const yy = y - 34 - i * 27;
+          g.fillStyle(i % 2 ? GOLD_WIND : this.theme.main, 0.75 * a).fillTriangle(x + facing * 40, yy - 3, x + facing * 40, yy + 3, x - facing * (120 + fixed(i) * 110), yy);
+        }
+        break;
+      case 'dtArc':
+        for (let i = 0; i < (full ? 4 : 2); i++) this.arc(g, x, y - 122 + i * 6, 96 + i * 13 + u * 34, 24 + i * 3, u * 5 - i * 0.3, 3.6, i % 2 ? GOLD_WIND : this.theme.main, 0.9 * a, 6 - i);
+        break;
+      case 'dtFang':
+        for (let i = 0; i < 16; i++) {
+          const v = i / 16;
+          if (v > u * 2.4) break;
+          const [p, q] = [v, v + 0.07].map((w) => ({ x: x + facing * 40 + Math.sin(w * 11) * (34 - w * 12), y: y - 30 - w * 260 }));
+          g.lineStyle(9 * (1 - v) + 2, i % 3 ? this.theme.main : GOLD_WIND, 0.9 * a).lineBetween(p.x, p.y, q.x, q.y);
+        }
+        break;
+      case 'dtBreaker': {
+        const px = x + facing * 84;
+        g.lineStyle(7 * a + 1, this.theme.pale, 0.9 * a).strokeEllipse(px, y + 3, 50 + 270 * u, 12 + 46 * u);
+        for (let i = 0; i < 7; i++) {
+          const dx = (i - 3) * 26 * (0.5 + u);
+          const h = (110 - Math.abs(i - 3) * 24) * Math.sin(Math.min(1, u * 1.6 + 0.2) * Math.PI);
+          if (h > 0) this.aura.fillStyle(i % 2 ? this.theme.pale : this.theme.main, 0.7 * a).fillTriangle(px + dx - 9, y + 4, px + dx + 9, y + 4, px + dx * 1.3, y - h);
+        }
+        break;
+      }
+    }
+  }
+
+  /** Part of a flat ring, as a chain of short lines that thins toward its tail. */
+  private arc(g: Phaser.GameObjects.Graphics, x: number, y: number, rx: number, ry: number, from: number, len: number, color: number, alpha: number, w: number): void {
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [from - (len * i) / n, from - (len * (i + 1)) / n];
+      g.lineStyle(Math.max(1, w * (1 - i / n)), color, alpha * (1 - i / n)).lineBetween(x + Math.cos(a) * rx, y + Math.sin(a) * ry, x + Math.cos(b) * rx, y + Math.sin(b) * ry);
+    }
+  }
+
+  /** Thin golden threads circling a body, each at its own height; the near half in front of it. */
+  private drawWind(x: number, y: number, k: number, wide: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const up = (fixed(i + 3) + this.clock / (70 + i * 9)) % 1;
+      const r = (52 + 50 * up + fixed(i) * 16) * wide;
+      const a = this.clock / (5 + fixed(i + 7) * 3) + i * 2.1;
+      const near = Math.sin(a) > 0;
+      this.arc(near ? this.front : this.back, x, y - 12 - up * 200, r, r * 0.24, a, 1.9, i % 3 ? GOLD_WIND : this.theme.main, k * Math.min(1, (1 - up) * 4) * 0.85, 3);
+    }
+  }
+
+  /** The last blow on the owner's timeline: turns, the dragon gathering, the dive, the floor. */
+  private drawStorm(c: Cinematic, full: boolean): void {
+    const { shot, attacker, defender } = c;
+    const mid = (attacker.x + defender.x) / 2;
+    if (shot > 14 && shot < 62) {
+      const k = clamp01((shot - 14) / 6) * clamp01((62 - shot) / 8);
+      for (let i = 0; i < (full ? 5 : 3); i++) this.arc(i % 2 ? this.back : this.front, attacker.x, attacker.y - 60 - i * 26, 120 + i * 12, 30 + i * 3, shot / 2.6 - i * 0.7, 3.4, i % 2 ? GOLD_WIND : this.theme.main, 0.9 * k, 7 - i);
+    }
+    if (shot >= 54 && shot < 96) this.drawDragon(mid, clamp01((shot - 54) / 30), clamp01((96 - shot) / 6));
+    if (shot >= 92 && shot < IMPACT + 8) this.drawDive(defender.x, attacker.facing, shot);
+    if (full && shot >= IMPACT && shot < IMPACT + 24) {
+      const u = (shot - IMPACT) / 24;
+      for (let i = 0; i < 26; i++) {
+        const a = Math.PI * (1 + fixed(i));
+        const r = 40 + u * (180 + fixed(i + 30) * 260);
+        this.front.fillStyle(i % 3 ? this.theme.pale : this.theme.main, 1 - u).fillCircle(defender.x + Math.cos(a) * r, GROUND_Y - 6 + Math.sin(a) * r * 0.8 + u * u * 120, 4 - 3 * u);
+      }
+    }
+  }
+
+  /** The dragon comes down out of the top of the picture, onto them. */
+  private drawDive(x: number, facing: number, shot: number): void {
+    const head = clamp01((shot - 96) / (IMPACT - 96)) ** 1.6;
+    if (head <= 0) return;
     const fade = shot < IMPACT ? 1 : 1 - (shot - IMPACT) / 8;
+    // u: 0 at the tail, 1 at the head. The path bends in from behind the attacker.
+    this.paintDragon((u) => {
+      const q = head * 1.15 - (1 - u) * 0.95;
+      const sway = Math.sin(u * 9 - this.clock / 4) * 26 * (1 - q * 0.6);
+      return { x: x - facing * (330 * (1 - q) ** 1.7 * Math.sign(1 - q)) + sway, y: -170 + (GROUND_Y + 130) * q, near: true };
+    }, fade);
+  }
+
+  /** The dragon: one long body winding up around the pair, with its head at the leading end. */
+  private drawDragon(x: number, grown: number, fade: number, size = 1): void {
     const turn = this.clock / 14;
-    const at = (u: number): P & { near: boolean } => {
+    this.paintDragon((r) => {
+      const u = r * grown;
       const a = u * Math.PI * 4.3 - turn;
-      return { x: x + Math.sin(a) * (70 + 62 * u), y: GROUND_Y - 16 - u * 318 + Math.cos(a) * 14, near: Math.cos(a) > 0 };
-    };
+      return { x: x + Math.sin(a) * (70 + 62 * u) * size, y: GROUND_Y - 16 - u * 318 * size + Math.cos(a) * 14, near: Math.cos(a) > 0 };
+    }, fade);
+  }
+
+  /** Its body along any path, from tail to head. */
+  private paintDragon(at: (u: number) => P & { near: boolean }, fade: number): void {
     const n = 150;
     /** Points along the body, each with its half width and the direction across it. */
     const body: Array<P & { near: boolean; w: number; nx: number; ny: number }> = [];
     for (let i = 0; i <= n; i++) {
       const r = i / n;
-      body.push({ ...at(r * grown), w: 3 + 19 * Math.sin(Math.min(1, r * 1.5) * (Math.PI / 2)) - (r > 0.9 ? (r - 0.9) * 50 : 0), nx: 0, ny: 0 });
+      body.push({ ...at(r), w: 3 + 19 * Math.sin(Math.min(1, r * 1.5) * (Math.PI / 2)) - (r > 0.9 ? (r - 0.9) * 50 : 0), nx: 0, ny: 0 });
     }
     body.forEach((p, i) => {
       const [a, b] = [body[Math.max(0, i - 1)], body[Math.min(n, i + 1)]];

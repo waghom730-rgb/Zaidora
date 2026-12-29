@@ -32,7 +32,7 @@ export const regionIndex = (id: string): number => ROAD.findIndex((r) => r.inclu
 export const isBoss = (f: Foe): boolean => REGIONS[regionIndex(f.id)]?.boss.id === f.id;
 
 /** Three of the masters are at home in arenas the game already had. */
-const HOMES: Record<string, StageId> = { japan: 'dojo', india: 'kalari', brazil: 'roda', devranChange: 'dojo', devranHold: 'dojo', devranAnswer: 'dojo', echo: 'ruins', echoDragon: 'ruins', echoWheel: 'ruins' };
+const HOMES: Record<string, StageId> = { japan: 'dojo', india: 'kalari', brazil: 'roda', devranChange: 'dojo', devranHold: 'dojo', devranAnswer: 'dojo', echo: 'ruins', echoDragon: 'ruins', echoWheel: 'ruins', echoTempest: 'ruins' };
 export const placeOf = (f: Foe): StageId => HOMES[f.id] ?? `road:${f.id}`;
 
 /** Someone who lives along the road. They never fight. */
@@ -115,7 +115,7 @@ const LEVELS: Record<string, readonly [skill: number, might: number]> = {
   switzerland: [0.00, 0.63], iceland: [0.32, 0.81], mexico: [0.00, 0.70], colossus: [0.00, 0.68],
   usa: [0.00, 0.74], uk: [0.57, 0.82], georgia: [0.00, 0.53], chainmaster: [0.04, 0.82],
   uzbekistan: [0.55, 0.84], iran: [0.15, 0.84], portugal: [0.74, 0.84], marshal: [0.00, 0.55],
-  devranChange: [0.3, 0.6], devranHold: [0.8, 0.7], devranAnswer: [0.5, 0.65], echo: [0.6, 0.75], echoDragon: [0.4, 0.7], echoWheel: [0.4, 0.7],
+  devranChange: [0.3, 0.6], devranHold: [0.8, 0.7], devranAnswer: [0.5, 0.65], echo: [0.6, 0.75], echoDragon: [0.4, 0.7], echoWheel: [0.4, 0.7], echoTempest: [0.5, 0.64],
   miraDevika: [0.30, 0.70], miraBell: [0.20, 0.70], miraTuner: [0.20, 0.72], miraEcho: [0.20, 0.72], miraKai: [0.20, 0.68],
   renScout: [0.20, 0.70], renFerry: [0.30, 0.70], renCollector: [0.20, 0.72], renArchive: [0.15, 0.69], renOrin: [0.30, 0.75],
   ethiopia: [0.27, 0.85], nigeria: [0.00, 0.84], brazil: [0.81, 0.85], sovereign: [0.04, 0.85],
