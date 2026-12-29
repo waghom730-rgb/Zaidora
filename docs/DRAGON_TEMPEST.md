@@ -55,3 +55,5 @@ Browser suites: `tempest`, `tempest-touch`.
 
 - On a phone in the Style Lab, the last line of the practice notes comes close to the stick.
 - **The save server must know the trial and the hits**, or it won't keep them: it needs a deploy after the merge.
+- Speed on a fast Mac: about 60 frames a second, with 4.5 ms of work per frame in a fight. The form adds nothing measurable to that;
+  joining `feature/abilities` added about 1.1 ms (3.4 before). Look there first if a weak laptop struggles.

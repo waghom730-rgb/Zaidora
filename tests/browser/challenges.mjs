@@ -8,6 +8,17 @@ const inScene = (page, key, body) => page.evaluate(([k, b]) => new Function('s',
 const words = (page) => inScene(page, 'ChallengeScene', "return s.children.list.filter((o) => o.text).map((o) => o.text).join(' | ')");
 const board = (page) => inScene(page, 'JourneyScene', "return s.shown.filter((o) => o.text).map((o) => o.text).join(' | ')");
 
+/** Along the board with real keys, to the challenge with this id. */
+async function walkTo(page, id) {
+  const to = await page.evaluate(async (id) => (await import('/shared/progression.js')).challenges(window.zaikora.profile.save).findIndex((c) => c.id === id), id);
+  for (let i = 0; i < 30; i++) {
+    const at = await inScene(page, 'JourneyScene', 'return s.picked;');
+    if (at === to) return;
+    await tap(page, to - at >= 3 ? 's' : to > at ? 'd' : 'a', 80);
+  }
+  throw new Error(`Cannot reach ${id}`);
+}
+
 /** The fight ends now, with this much health left. */
 async function end(page, won, health) {
   await scene(page, 'FightScene');
@@ -54,8 +65,7 @@ async function desk(browser, url, t) {
   t.check('Back on the board the next lesson is open', (await board(page)).includes('Lesson: Take Hold | OPEN'), (await board(page)).slice(0, 220));
 
   // Survival: the wounds come along, a quarter heals.
-  await tap(page, 's', 80);
-  await tap(page, 's', 80);
+  await walkTo(page, 'survival');
   await tap(page, 'Enter');
   await scene(page, 'ChallengeScene');
   t.check('Survival begins at full health', /SURVIVAL.*FIGHT 1.*HEALTH 100%/.test(await words(page)), await words(page));
