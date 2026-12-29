@@ -11,6 +11,7 @@ import { tapZone } from '../ui/tapZone';
 import { controlLines } from '../systems/bindings';
 import { AudioPanel } from '../ui/AudioPanel';
 import { ControlsPanel } from '../ui/ControlsPanel';
+import { MenuButton, type ButtonLook } from '../ui/MenuButton';
 import { SealRing } from '../ui/SealRing';
 import { textStyle } from '../ui/textStyles';
 
@@ -22,6 +23,23 @@ const MAIN = 6;
 
 type ItemId = 'story' | 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'journey' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
 const ITEMS: ItemId[] = ['story', 'ladder', 'versus', 'training', 'lab', 'dojo', 'journey', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
+
+/** By touch: one big button in the middle, three down each side where the thumbs rest, and the settings along the bottom. */
+const SIDE = { w: 330, h: 104, size: 29 }, FOOT = { w: 238, h: 84, size: 24, color: 0xb7a4e8 };
+const TOUCH: Record<ItemId, { x: number; y: number; look: ButtonLook }> = {
+  story: { x: CX, y: 486, look: { w: 460, h: 118, size: 46, color: 0xffd23f, main: true } },
+  ladder: { x: 191, y: 214, look: { ...SIDE, color: 0xffc04a, icon: 'ladder' } },
+  versus: { x: 191, y: 336, look: { ...SIDE, color: 0xff6a4e, icon: 'versus' } },
+  dojo: { x: 191, y: 458, look: { ...SIDE, color: 0xff9ac0, icon: 'dojo' } },
+  training: { x: GAME_WIDTH - 191, y: 214, look: { ...SIDE, color: 0x6fd8ff, icon: 'training' } },
+  lab: { x: GAME_WIDTH - 191, y: 336, look: { ...SIDE, color: 0x7be07a, icon: 'lab' } },
+  journey: { x: GAME_WIDTH - 191, y: 458, look: { ...SIDE, color: 0xc8a2ff, icon: 'journey' } },
+  profile: { x: 145, y: 656, look: FOOT },
+  difficulty: { x: 392.5, y: 656, look: FOOT },
+  sound: { x: CX, y: 656, look: FOOT },
+  controls: { x: 887.5, y: 656, look: FOOT },
+  logout: { x: 1135, y: 656, look: FOOT },
+};
 
 export class MenuScene extends Phaser.Scene implements TouchScene {
   private selected = 0;
@@ -36,6 +54,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   private controlsPanel!: ControlsPanel;
   private help!: Phaser.GameObjects.Text;
   private ring!: SealRing;
+  /** The buttons, by touch only. */
+  private buttons: MenuButton[] = [];
 
   constructor() {
     super('MenuScene');
@@ -77,7 +97,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     this.buildItems();
     this.cursor = this.add.text(0, 0, '▶', textStyle(24, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud).setVisible(!isTouch());
     this.tweens.add({ targets: this.cursor, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
-    this.hint = this.add.text(CX, isTouch() ? 628 : 618, '', textStyle(isTouch() ? 18 : 16, '#ffe0b8', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.hint = this.add.text(CX, isTouch() ? 580 : 618, '', textStyle(isTouch() ? 19 : 16, '#ffe0b8', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
 
     this.help = this.add
       .text(CX, 618, controlLines().join('\n'), textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.3 }))
@@ -109,24 +129,21 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     this.ring = new SealRing(this, CX, SUN_Y, 138, DEPTH.shadow);
   }
 
-  /** The ways to play on the road (by touch, big buttons in two columns), everything else along the bottom. */
+  /** The ways to play on the road, everything else along the bottom. */
   private buildItems(): void {
-    const big = isTouch();
-    const plates = this.add.graphics().setDepth(DEPTH.hud - 1);
-    const small = ITEMS.length - MAIN, step = (GAME_WIDTH - 40) / small;
+    this.buttons = isTouch() ? ITEMS.map((id, i) => new MenuButton(this, TOUCH[id].x, TOUCH[id].y, TOUCH[id].look, DEPTH.hud, () => this.tapItem(i))) : [];
+    if (this.buttons.length) {
+      this.items = this.buttons.map((b) => b.title);
+      return;
+    }
+    const step = (GAME_WIDTH - 40) / (ITEMS.length - MAIN);
     this.items = ITEMS.map((_, i) => {
       const main = i < MAIN;
-      const x = !main ? 20 + step * (i - MAIN + 0.5) : big ? CX + (i % 2 ? 205 : -205) : CX;
-      const y = !main ? 678 : big ? 446 + Math.floor(i / 2) * 64 : 430 + i * 30;
-      const [w, h] = !main ? [step - 8, big ? 58 : 34] : big ? [396, 58] : [480, 30];
-      if (big) {
-        plates.fillStyle(0x120a22, main ? 0.85 : 0.6).fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
-        plates.lineStyle(2, main ? 0xffd9a0 : 0xc8b6ff, main ? 0.55 : 0.3).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 14);
-      }
+      const [x, y, w, h] = main ? [CX, 430 + i * 30, 480, 30] : [20 + step * (i - MAIN + 0.5), 678, step - 8, 34];
       tapZone(this, x, y, w, h, () => this.tapItem(i));
-      return this.add.text(x, y, '', textStyle(!main ? (big ? 16 : 15) : big ? 21 : 25, '#ffffff', main ? {} : { italic: false, strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
+      return this.add.text(x, y, '', textStyle(main ? 25 : 15, '#ffffff', main ? {} : { italic: false, strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
     });
-    if (!big) plates.lineStyle(1, 0xffd9a0, 0.3).lineBetween(60, 650, GAME_WIDTH - 60, 650);
+    this.add.graphics().setDepth(DEPTH.hud - 1).lineStyle(1, 0xffd9a0, 0.3).lineBetween(60, 650, GAME_WIDTH - 60, 650);
   }
 
   private tapItem(i: number): void {
@@ -221,8 +238,18 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     }
   }
 
+  /** A button's title, and what belongs in smaller letters under it. */
+  private buttonLabel(id: ItemId): [string, string?] {
+    if (id === 'difficulty') return ['CPU', this.difficulty.toUpperCase()];
+    if (id === 'sound') return ['SETTINGS', audio.muted ? 'SOUND OFF' : `SOUND ${Math.round(audio.volumes.master * 100)}%`];
+    if (id === 'journey') return ['JOURNEY', this.label(id).replace('JOURNEY  ', 'TODAY ')];
+    const [title, ...rest] = this.label(id).split('  ·  ');
+    return [title, rest.join('  ')];
+  }
+
   private refreshMenu(): void {
-    this.items.forEach((t, i) => {
+    this.buttons.forEach((b, i) => b.setLabel(...this.buttonLabel(ITEMS[i])));
+    if (!this.buttons.length) this.items.forEach((t, i) => {
       t.setText(this.label(ITEMS[i]));
       t.setColor(i === this.selected ? '#ffd23f' : i < MAIN ? '#ffffff' : '#d8cce6');
       t.setScale(i === this.selected ? 1.06 : 1);
