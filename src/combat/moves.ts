@@ -69,7 +69,7 @@ export interface MoveData {
   /** Whether this move can cancel into the character's special when it connects. */
   readonly specialCancel: boolean;
   /** Sends the defender into the air: when pressed with down held, or only on a counter hit. */
-  readonly launch?: 'down' | 'counter';
+  readonly launch?: 'down' | 'counter' | 'hit';
   readonly special?: SpecialData;
   /** Freezes the fight as it starts and plays a cinematic if it hits. */
   readonly ultimate?: true;

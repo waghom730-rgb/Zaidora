@@ -23,7 +23,7 @@ export type Grade = 'S' | 'A' | 'B' | 'C';
 /** What the save says about the player's journey so far. */
 export interface Journey {
   chapter1: boolean; seals: number; commanders: number; ranks: number[]; mastered: number;
-  fusions: number; fusionMastered: number; ladder: number; level: number;
+  fusions: number; fusionMastered: string[]; ladder: number; level: number;
 }
 export interface CountedMission { id: string; name: string; count: Counter; goal: number; reward: Reward }
 export interface LongMission { id: string; name: string; goal: number; value(v: Journey): number; reward: Reward }

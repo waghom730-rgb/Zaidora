@@ -2,8 +2,8 @@
 
 **Branch:** `feature/style-fusion`, from `feature/style-mastery` at `c4dfd81`. **Date:** 2026-12-28. Combined with Chapter 1, the road and Flow Blossom on `feature/style-integration`, 2026-12-29.
 
-A fusion joins two mastered styles into one new special. There is one so far. **Coiled Dragon is a working name and needs
-the owner's approval.**
+A fusion joins two mastered styles into one new special. There are two: Coiled Dragon, whose name is approved, and
+Monsoon Wheel (section 6), whose **name and design are proposals**. Both are made up for this game; no martial art teaches them.
 
 ## 1. Coiled Dragon
 
@@ -58,3 +58,27 @@ The server opens a fusion only for a Master of both styles, but trusts the game 
 
 - `p1.fusions` on `Fighter` decides what can be used. Empty means none, so story fights work without it.
 - The CPU does not use fusions.
+
+## 6. Monsoon Wheel
+
+**Branch:** `feature/capoeira-fusion`, from `feature/progression`. **Date:** 2026-12-29.
+
+Capoeira + Kalaripayattu: the turning body of one on the leap of the other. Coiled Dragon ends a combo; this one lifts the
+opponent and leaves the rest to the player.
+
+| | |
+|---|---|
+| Input | A hit, a switch between the two styles (either way), then `L` within 14 steps of the switch |
+| Cost | 60 energy |
+| Startup / active / recovery | 12 / 8 / 22 |
+| Damage | 10 before combo scaling, launches |
+| On block | −16 |
+| Weakness | Passes over someone crouching |
+
+- After a heavy hit it combos with `L` up to 10 steps after the switch key.
+- Then `W`, `J`, `U` in the air, or `I` from the ground with about a quarter of a second to press it. At the wall, `I` on the
+  very first step can miss, as after Capoeira's usual launcher.
+- The usual limits hold: three hits after a launch, no switching while they are up, 50 damage in one combo. The combo search
+  in `gate.test.ts` includes it.
+- It opens like the first: Master of both styles, then a 5-hit combo through both on a CPU that fights back.
+- Old saves have none of it and lose nothing. **The save server must know it too**, or it won't keep it.

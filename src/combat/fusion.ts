@@ -24,6 +24,8 @@ export interface FusionRecipe {
 export const RECIPES: Record<FusionId, FusionRecipe> = {
   // Low and quick like the serpent, ending in the straight fist of the dragon.
   coiledDragon: { name: 'Coiled Dragon', blend: { karate: 'STRIKE', kalaripayattu: 'MOBILITY' }, move: 'coiledDragon' },
+  // Capoeira's turning body on Kalaripayattu's leap: over the guard line, and up.
+  monsoonWheel: { name: 'Monsoon Wheel', blend: { capoeira: 'MOBILITY', kalaripayattu: 'AERIAL' }, move: 'monsoonWheel' },
 };
 export const FUSION_IDS = Object.keys(RECIPES) as FusionId[];
 

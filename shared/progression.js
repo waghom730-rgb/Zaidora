@@ -39,6 +39,7 @@ export const ROUTE_STYLES = {
  */
 export const FUSIONS = {
   coiledDragon: { styles: ['karate', 'kalaripayattu'], rank: 4, hits: 5 },
+  monsoonWheel: { styles: ['capoeira', 'kalaripayattu'], rank: 4, hits: 5 },
 };
 /** The counted goals, with the most one report may add. */
 const MASTERY_LIMITS = { combos: 500, parries: 500, counters: 500, damage: 20000, streak: 5000 };
@@ -390,7 +391,7 @@ export function viewOf(save) {
     ranks,
     mastered: ranks.filter((r) => r >= MASTERY_GOALS.length).length,
     fusions: save.styles.fusions.length,
-    fusionMastered: save.styles.fusions.filter((id) => save.styles.fusionHits[id] >= most).length,
+    fusionMastered: save.styles.fusions.filter((id) => save.styles.fusionHits[id] >= most),
     ladder: save.ladder.clears,
     level: save.level,
   };

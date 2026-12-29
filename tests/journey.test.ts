@@ -151,9 +151,9 @@ describe('missions', () => {
     let s = newSave(T0);
     for (const step of ['stranger', 'duel', 'chamber', 'warning', 'done']) s = ok(advanceStory(s, step, T0)).save;
     s = master(road(s, 40));
-    s = ok(gainMastery(s, { fusions: ['coiledDragon'], fusionHits: { coiledDragon: 30 } }, T0)).save;
+    s = ok(gainMastery(s, { fusions: ['coiledDragon', 'monsoonWheel'], fusionHits: { coiledDragon: 30, monsoonWheel: 30 } }, T0)).save;
     expect(s.missions.once).toEqual(LONG_TERM.map((m) => m.id));
-    expect(viewOf(s)).toMatchObject({ seals: 30, commanders: 10, mastered: 3, fusions: 1, fusionMastered: 1 });
+    expect(viewOf(s)).toMatchObject({ seals: 30, commanders: 10, mastered: 3, fusions: 2, fusionMastered: ['coiledDragon', 'monsoonWheel'] });
     expect(titles(s).filter((t) => !t.owned).map((t) => t.id)).toEqual(['arena', 'traveller', 'legend']);
   });
 });

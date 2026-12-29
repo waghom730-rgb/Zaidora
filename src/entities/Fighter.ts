@@ -723,7 +723,7 @@ export class Fighter {
     this.moveConnected = false;
     this.moveLanded = false;
     this.moveHitDone = false;
-    this.launching = low && m.launch === 'down';
+    this.launching = m.launch === 'hit' || (low && m.launch === 'down');
     this.launchLanded = false;
     if (!m.air) this.vx = carried;
   }

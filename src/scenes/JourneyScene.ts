@@ -97,16 +97,7 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
 
     const y = 392;
     this.panel(g, COL[0], y, 'THE ROAD OF THIRTY SEALS', this.roadLines());
-    const id = FUSION_IDS[0];
-    const s = profile.save;
-    const lines = [...fusionLines(s, id).slice(1)];
-    if (fusionState(s, id) === 'unlocked') {
-      const n = s.styles.fusionHits[id];
-      const at = FUSION_RANKS.filter((r) => n >= r.hits).length - 1;
-      const next = FUSION_RANKS[at + 1];
-      lines.push(`${FUSION_RANKS[at].name}${next ? `   ·   ${n}/${next.hits} landed to ${next.name}` : `   ·   landed ${n} times`}`);
-    } else if (this.clueFor()) lines.push(`A clue costs ${CLUE_PRICE} Pulse Shards${isTouch() ? ': tap here' : ':  C'}`);
-    this.panel(g, COL[1], y, fusionState(s, id) === 'unlocked' ? `FUSION  ·  ${RECIPES[id].name.toUpperCase()}` : 'FUSION', lines);
+    this.panel(g, COL[1], y, 'FUSION', this.fusionPanel());
     if (this.clueFor()) this.put(tapZone(this, COL[1] + W / 2, y + 107, W, 214, () => void this.buyClue()));
   }
 
@@ -143,6 +134,23 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     return [`Master Seals  ${v.seals}/30`, `Commanders defeated  ${v.commanders}/10`, foe ? `Next:  ${foe.name}, ${foe.from}` : 'The road is walked.', 'Road and story fights raise your styles.', 'A rematch pays once a day.'];
   }
 
+  private fusionPanel(): string[] {
+    const s = profile.save;
+    const known = FUSION_IDS.filter((id) => fusionState(s, id) !== 'unknown');
+    const lines = known.flatMap((id) => {
+      if (fusionState(s, id) !== 'unlocked') return fusionLines(s, id).slice(1);
+      const n = s.styles.fusionHits[id];
+      const at = FUSION_RANKS.filter((r) => n >= r.hits).length - 1;
+      const next = FUSION_RANKS[at + 1];
+      return [`${RECIPES[id].name.toUpperCase()}  ·  ${FUSION_RANKS[at].name}${next ? `, ${n}/${next.hits}` : ''}`, fusionLines(s, id)[1]];
+    });
+    if (known.length < FUSION_IDS.length) {
+      lines.push(known.length ? 'There is another to find.' : 'Two styles can become one move.');
+      lines.push(`A clue costs ${CLUE_PRICE} Pulse Shards${isTouch() ? ': tap here' : ':  C'}`);
+    }
+    return lines;
+  }
+
   private clueFor() {
     return FUSION_IDS.find((id) => fusionState(profile.save, id) === 'unknown') ?? null;
   }
@@ -156,20 +164,19 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
 
   private buildTitles(g: Phaser.GameObjects.Graphics): void {
     const list = titles(profile.save);
-    const w = 584;
-    const h = isTouch() ? 62 : 68;
+    const h = 56;
     list.forEach((t, i) => {
-      const x = i % 2 ? CX + 8 : CX - 8 - w;
-      const y = 180 + Math.floor(i / 2) * (h + 8);
+      const x = COL[i % 3];
+      const y = 176 + Math.floor(i / 3) * (h + 8);
       const worn = profile.save.title === t.id;
       const color = Phaser.Display.Color.HexStringToColor(t.color).color;
-      g.fillStyle(worn ? 0x3a2c12 : 0x140e24, 0.94).fillRoundedRect(x, y, w, h, 10);
-      g.lineStyle(i === this.picked && !isTouch() ? 4 : 1.5, i === this.picked && !isTouch() ? 0xffd23f : t.owned ? color : 0x5a5070, 0.9).strokeRoundedRect(x, y, w, h, 10);
-      this.put(this.add.text(x + 34, y + h / 2, t.emblem, textStyle(30, t.owned ? t.color : '#4a4260', plain)).setOrigin(0.5));
-      this.write(x + 66, y + 12, t.name, 19, t.owned ? t.color : '#9a90b0');
-      this.write(x + 66, y + 39, t.how, 13, t.owned ? '#d9d2ea' : '#9a90b0');
-      if (t.owned) this.write(x + w - 16, y + 14, worn ? 'WORN' : 'WON', 14, worn ? '#ffd23f' : '#7dffb0', true);
-      this.put(tapZone(this, x + w / 2, y + h / 2, w, h, () => {
+      g.fillStyle(worn ? 0x3a2c12 : 0x140e24, 0.94).fillRoundedRect(x, y, W, h, 10);
+      g.lineStyle(i === this.picked && !isTouch() ? 4 : 1.5, i === this.picked && !isTouch() ? 0xffd23f : t.owned ? color : 0x5a5070, 0.9).strokeRoundedRect(x, y, W, h, 10);
+      this.put(this.add.text(x + 30, y + h / 2, t.emblem, textStyle(26, t.owned ? t.color : '#4a4260', plain)).setOrigin(0.5));
+      this.write(x + 56, y + 8, t.name, 17, t.owned ? t.color : '#9a90b0');
+      this.write(x + 56, y + 32, t.how, 13, t.owned ? '#d9d2ea' : '#9a90b0');
+      if (t.owned) this.write(x + W - 14, y + 32, worn ? 'WORN' : 'WON', 14, worn ? '#ffd23f' : '#7dffb0', true);
+      this.put(tapZone(this, x + W / 2, y + h / 2, W, h, () => {
         this.picked = i;
         void this.wear(t);
       }));
@@ -214,7 +221,7 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
   private onKey(e: KeyboardEvent): void {
     audio.unlock();
     if (this.leaving || this.busy) return;
-    const step = { KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1, KeyW: -2, ArrowUp: -2, KeyS: 2, ArrowDown: 2 }[e.code];
+    const step = { KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1, KeyW: -3, ArrowUp: -3, KeyS: 3, ArrowDown: 3 }[e.code];
     if (e.code === 'Tab') this.turn(1 - this.page);
     else if (e.code === 'Escape') {
       this.leaving = true;

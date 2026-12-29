@@ -26,6 +26,7 @@ export type StyleMoveId =
   | 'klRise'
   | 'klStrike'
   | 'coiledDragon'
+  | 'monsoonWheel'
   | 'infernoDragon'
   | 'flowBlossom';
 
@@ -565,6 +566,27 @@ export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
     heavy: true,
     energyGain: 0,
     special: { kind: 'dash', energyCost: 65, dashSpeed: 14 },
+  },
+  // Out of a combo switch between Capoeira and Kalaripayattu. A made-up technique, taught by neither art. It lifts what it
+  // hits, so the rest is up to the player; it turns over the head of anyone crouching.
+  monsoonWheel: {
+    ...base,
+    id: 'monsoonWheel',
+    name: 'Monsoon Wheel',
+    startup: 12,
+    active: 8,
+    recovery: 22,
+    damage: 10,
+    hitstun: 0,
+    blockstun: 14,
+    guardDamage: 26,
+    knockback: 6,
+    blockPush: 7,
+    hitstop: 11,
+    hitbox: { x: -24, y: -226, w: 124, h: 112 },
+    energyGain: 0,
+    special: { kind: 'dash', energyCost: 60, dashSpeed: 12 },
+    launch: 'hit',
   },
   // ---------------------------------------------------------------- the ultimate, the same in every style
   infernoDragon: ultimate,

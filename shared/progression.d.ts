@@ -49,7 +49,7 @@ export type StyleId = 'karate' | 'capoeira' | 'kalaripayattu';
 export const STYLE_IDS: StyleId[];
 export type MasteryCount = 'combos' | 'parries' | 'counters' | 'damage' | 'streak';
 export type MasteryGoal = MasteryCount | 'routes';
-export type FusionId = 'coiledDragon';
+export type FusionId = 'coiledDragon' | 'monsoonWheel';
 export type FusionState = 'unknown' | 'clue' | 'challenge' | 'unlocked';
 export const FUSIONS: Record<FusionId, { styles: StyleId[]; rank: number; hits: number }>;
 export interface MasteryGains {

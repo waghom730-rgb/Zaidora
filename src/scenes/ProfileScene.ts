@@ -172,7 +172,8 @@ export class ProfileScene extends Phaser.Scene implements TouchScene {
       const next = v.reward ? [`FOR ${rankName(v.rank + 1)}, IN THE LAB OR ON THE ROAD`, ...v.goals.map((goal) => `${goal.done ? '✓' : '·'}  ${goal.text}`)] : ['MASTER OF THIS STYLE'];
       c.add(this.add.text(x + 18, 500, next.join('\n'), textStyle(15, '#ffe9b0', plain)).setLineSpacing(8));
     });
-    c.add(this.add.text(CX, 154, FUSION_IDS.map((id) => fusionLines(save, id).join('   ')).join('\n'), textStyle(15, '#ffd23f', plain)).setOrigin(0.5));
+    const fusions = this.add.text(CX, 154, FUSION_IDS.map((id) => fusionLines(save, id).join('   ')).join('          '), textStyle(15, '#ffd23f', plain)).setOrigin(0.5);
+    c.add(fusions.setScale(Math.min(1, (GAME_WIDTH - 96) / fusions.width)));
     return c;
   }
 

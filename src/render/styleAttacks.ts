@@ -161,6 +161,15 @@ const KEYS: Record<Exclude<StyleMoveId, 'kaBreaker' | 'caLongTurn' | 'klStrike'>
     follow: { lean: 10, bodyX: 26, head: 0, squash: 1.02, armF: [-76, 50], armB: [114, -2], legF: [60, -54], legB: [-56, 2] },
   },
 
+  // Monsoon Wheel: gathered low, then the body goes over sideways and the leg comes round on top.
+  monsoonWheel: {
+    windup: { turn: 0.35, lean: 42, bodyX: -10, head: -20, squash: 0.94, armF: [50, 50], armB: [-60, 30], legF: [82, -118], legB: [10, -100] },
+    coil: { turn: 1.65, lean: 0, bodyX: -4, head: 0, squash: 1.02, lift: 18, armF: [80, 20], armB: [60, 30], legF: [70, -90], legB: [-20, -60] },
+    strike: { turn: 2, lean: -40, bodyX: 0, head: 16, squash: 1.02, lift: 30, armF: [40, 10], armB: [-110, 8], legF: [136, -4], legB: [20, -70] },
+    follow: { turn: 2, lean: -34, bodyX: 4, head: 12, squash: 1, lift: 26, armF: [60, 10], armB: [-100, 8], legF: [106, -4], legB: [4, -60] },
+    after: { lean: 10, bodyX: 0, squash: 0.94, lift: 0, armF: [50, 50], armB: [-40, 40], legF: [64, -84], legB: [-22, -44] },
+  },
+
   // The ultimate's opening blow: fists gathered at the hip, then one straight punch.
   infernoDragon: {
     windup: { lean: -6, bodyX: -12, squash: 0.95, armF: [70, 60], armB: [-70, 120], legF: [56, -86], legB: [-22, -38] },

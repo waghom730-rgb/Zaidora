@@ -192,3 +192,94 @@ describe('Coiled Dragon', () => {
     expect(s.a.comboDamage).toBeLessThanOrEqual(50);
   });
 });
+
+describe('Monsoon Wheel', () => {
+  const PAIRS = [['capoeira', 'kalaripayattu'], ['kalaripayattu', 'capoeira']] as const;
+  /** Heavy, switch, special; then `chase` once it has landed, each press as soon as the last one hits. */
+  const chased = (from: StyleId, to: StyleId, chase: Press[], gap = 80, x = 500): Sim => {
+    const s = start(from, 100, gap);
+    s.a.x = x;
+    s.b.x = x + gap;
+    s.step(input({ heavy: true }));
+    while (!s.hits.length) s.step();
+    s.step(input(SLOT[to]));
+    s.step(input({ special: true }));
+    for (let t = 0; t < 60 && s.hits.length < 2; t++) s.step();
+    let seen = 1;
+    let i = 0;
+    for (let t = 0; t < 120; t++) {
+      const jumped = i > 0 && chase[i - 1].up && s.a.state === 'air' && s.a.vy > -9;
+      const pause = i > 0 && !Object.keys(chase[i - 1]).length;
+      const ready = i < chase.length && (s.hits.length > seen || jumped || pause);
+      if (ready) seen = Math.max(seen, s.hits.length);
+      s.step(input(ready ? chase[i++] : {}), input({ block: true }));
+    }
+    return s;
+  };
+
+  it('comes out of a heavy hit and a switch, either way round, costs 60 and lifts them', () => {
+    for (const [from, to] of PAIRS) {
+      const s = start(from);
+      let up = false;
+      s.step(input({ heavy: true }));
+      while (!s.hits.length) s.step();
+      s.step(input(SLOT[to]));
+      for (let t = 0; t < 60; t++) {
+        s.step(input(t === 3 ? { special: true } : {}), input({ block: true }));
+        up ||= s.b.state === 'launched';
+      }
+      expect(ids(s)).toEqual([STYLES[from].moves.heavy, 'monsoonWheel']);
+      expect([s.hits[1].blocked, s.hits[1].combo, up]).toEqual([false, 2, true]);
+      expect(s.energy.get(s.a)).toBeLessThanOrEqual(40 + 10);
+    }
+  });
+
+  it('gives a person time: the special may come up to 10 steps after the switch key', () => {
+    for (const [from, to] of PAIRS) for (let late = 0; late <= 10; late++) expect(after(start(from), { heavy: true }, to, { special: true }, late).hits[1], `${from} ${late}`).toMatchObject({ blocked: false });
+  });
+
+  it('can be followed into the air or from the ground, also at the wall, and stays under the damage limit', () => {
+    for (const [from, to] of PAIRS)
+      for (const [gap, x] of [[70, 500], [100, 500], [70, 1148]]) {
+        const air = chased(from, to, [{ up: true }, { punch: true }, { kick: true }], gap, x);
+        expect(ids(air).slice(2), `air ${from} ${gap} ${x}`).toEqual(['airPunch', 'airKick']);
+        // Pressed a moment later: at the wall the very first step is too early, as after the usual launchers.
+        const ground = chased(from, to, [{}, { heavyKick: true }], gap, x);
+        expect(ids(ground).slice(2), `ground ${from} ${gap} ${x}`).toEqual([STYLES[to].moves.heavyKick]);
+        for (const s of [air, ground]) {
+          expect(s.hits.every((h) => !h.blocked)).toBe(true);
+          expect(s.a.comboDamage).toBeLessThanOrEqual(50);
+        }
+      }
+  });
+
+  it('does less than Coiled Dragon by itself, and passes over someone crouching', () => {
+    expect(MOVES.monsoonWheel.damage).toBeLessThan(MOVES.coiledDragon.damage);
+    // Off a jab there is time to guard it, or to duck.
+    const s = after(start('capoeira'), { punch: true }, 'kalaripayattu', { special: true });
+    expect(ids(s)).toEqual(['caSlap', 'monsoonWheel']);
+    expect(s.hits[1].blocked).toBe(true);
+    const low = start('capoeira');
+    low.step(input({ punch: true }));
+    while (!low.hits.length) low.step();
+    low.step(input(SLOT.kalaripayattu));
+    for (let t = 0; t < 60; t++) low.step(input(t === 3 ? { special: true } : {}), input({ down: true }));
+    expect(ids(low)).toEqual(['caSlap']);
+  });
+
+  it('opens after Masters of both and the challenge, apart from the other fusion', () => {
+    const pair = master('capoeira', 'kalaripayattu');
+    expect([fusionState(pair, 'monsoonWheel'), fusionState(pair, 'coiledDragon')]).toEqual(['challenge', 'clue']);
+    expect(add(pair, { fusions: ['monsoonWheel', 'coiledDragon'] }).styles.fusions).toEqual(['monsoonWheel']);
+    const all = add(master(...STYLE_IDS), { fusions: ['monsoonWheel', 'coiledDragon'] });
+    expect(all.styles.fusions).toEqual(['coiledDragon', 'monsoonWheel']);
+    expect(add(all, { fusionHits: { monsoonWheel: 4 } }).styles.fusionHits).toEqual({ coiledDragon: 0, monsoonWheel: 4 });
+  });
+
+  it('a save from before it has none and loses nothing', () => {
+    const old = JSON.parse(JSON.stringify(add(master('karate', 'kalaripayattu'), { fusions: ['coiledDragon'], fusionHits: { coiledDragon: 7 } })));
+    delete old.styles.fusionHits.monsoonWheel;
+    const s = sanitizeSave(old, T0);
+    expect([s.styles.fusions, s.styles.fusionHits]).toEqual([['coiledDragon'], { coiledDragon: 7, monsoonWheel: 0 }]);
+  });
+});

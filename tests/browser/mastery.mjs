@@ -12,8 +12,8 @@ const lab = async (page) => {
   await waitForFight(page);
   await wait(page, 300);
 };
-/** Presses keys as soon as the hit before lands; from number `quick` on, without waiting. */
-async function combo(page, keys, quick = 99) {
+/** Presses keys as soon as the hit before lands; from number `quick` on, without waiting. `then` comes after that many hits. */
+async function combo(page, keys, quick = 99, then = null) {
   await place(page, 600, 690, 100);
   await fight(page, "s.__log = []; if (!s.__hooked) { s.__hooked = true; const on = s.onHit.bind(s); s.onHit = (h) => { s.__log.push(h.move.id); on(h); }; }");
   for (let i = 0; i < keys.length; i++) {
@@ -21,6 +21,10 @@ async function combo(page, keys, quick = 99) {
     for (const k of keys[i]) await page.keyboard.down(k);
     await page.waitForTimeout(25);
     for (const k of keys[i]) await page.keyboard.up(k);
+  }
+  if (then) {
+    await page.waitForFunction((n) => window.game.scene.getScene('FightScene').__log.length >= n, then.hits, { timeout: 3000, polling: 4 }).catch(() => {});
+    await tap(page, then.key);
   }
   await wait(page, 700);
   return fight(page, 'return s.__log;');
@@ -117,6 +121,26 @@ export async function run(browser, url) {
     await fight(page, 's.setPaused(false);');
   }
 
+  // The second one, and what follows it.
+  await fight(page, "s.earnMastery({ fusions: ['monsoonWheel'] });");
+  await wait(page, 350);
+  t.check('The second challenge opens Monsoon Wheel', (await text()).startsWith('NEW  Monsoon Wheel: K hits, switch CAPOEIRA ↔ KALARI, L'), (await text()).replaceAll('\n', ' | '));
+  await shot(page, 'fusion2-open');
+  for (const [style, key, heavy] of [['capoeira', '3', 'caArmada'], ['kalaripayattu', '2', 'klLunge']]) {
+    await wait(page, 1500);
+    if ((await fight(page, 'return s.p1.style.id;')) !== style) await tap(page, style === 'capoeira' ? '2' : '3', 1000);
+    log = await combo(page, [['k'], [key], ['l']], 2, { hits: 2, key: 'i' });
+    t.check(`K, ${key}, L, I from ${style}: Monsoon Wheel lifts, and the kick follows`, log.join() === `${heavy},monsoonWheel,${key === '3' ? 'klLeap' : 'caCompass'}`, log.join());
+  }
+  for (const [name, frame] of [['coil', 10], ['strike', 13], ['follow', 19]]) {
+    await wait(page, 1500);
+    if ((await fight(page, 'return s.p1.style.id;')) !== 'capoeira') await tap(page, '2', 1000);
+    await fight(page, `const r = s.r1.tick.bind(s.r1), was = s.r1.tick; s.r1.tick = () => { r(); if (s.p1.move?.id === 'monsoonWheel' && s.p1.moveFrame >= ${frame}) { s.r1.tick = was; s.setPaused(true); s.pauseLayer.setVisible(false); } };`);
+    await combo(page, [['k'], ['3'], ['l']], 2);
+    await shot(page, `fusion2-${name}`);
+    await fight(page, 's.setPaused(false);');
+  }
+
   await tap(page, 'Escape', 200);
   await tap(page, 'q', 900);
   await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('ProfileScene'));
@@ -131,7 +155,7 @@ export async function run(browser, url) {
   await wait(page, 500);
   await lab(page);
   t.check('After a reload the ranks are still there', (await fight(page, 'return Object.values(s.p1.ranks).join();')) === '4,4,4');
-  t.check('and the fusion', (await fight(page, 'return s.p1.fusions.join();')) === 'coiledDragon');
+  t.check('and the fusion', (await fight(page, 'return s.p1.fusions.join();')) === 'coiledDragon,monsoonWheel');
 
   // ---------------------------------------------------------------- the same mastery for Mira, and on the road
   const enter = async (data) => {
@@ -149,7 +173,7 @@ export async function run(browser, url) {
 
   await page.evaluate(() => { const { profile } = window.zaikora; profile.save.story.step = 'done'; profile.persistGuest(); });
   await enter({ road: 'japan' });
-  t.check('On the road Kai has his ranks and fusion, and the master has none', (await fight(page, 'return [Object.values(s.p1.ranks).join(), s.p1.fusions.join(), Object.keys(s.p2.ranks).length, s.p2.fusions.length].join("|");')) === '4,4,4|coiledDragon|0|0');
+  t.check('On the road Kai has his ranks and fusion, and the master has none', (await fight(page, 'return [Object.values(s.p1.ranks).join(), s.p1.fusions.join(), Object.keys(s.p2.ranks).length, s.p2.fusions.length].join("|");')) === '4,4,4|coiledDragon,monsoonWheel|0|0');
   if ((await fight(page, 'return s.p1.style.id;')) !== 'karate') await tap(page, '1', 1000);
   await fight(page, 's.energy.add(s.p1, 100);');
   log = await combo(page, [['k'], ['3'], ['l']], 2);
@@ -159,7 +183,7 @@ export async function run(browser, url) {
   await page.waitForFunction(() => window.game.scene.isActive('EncounterScene'), null, { timeout: 30000 });
   await wait(page, 400);
   const both = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('zaikora.guestSave')); return [g.campaign.cleared.join(), g.story.step, g.styles.fusions.join(), g.styles.mastery.karate.combos >= 8].join('|'); });
-  t.check('The victory is saved beside the mastery', both === 'japan|done|coiledDragon|true', both);
+  t.check('The victory is saved beside the mastery', both === 'japan|done|coiledDragon,monsoonWheel|true', both);
   await page.close();
   return t;
 }

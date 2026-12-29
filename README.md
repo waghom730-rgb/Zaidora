@@ -40,7 +40,8 @@ launcher follow-ups to land, practice only. With a full energy bar, `R` is the u
 Each style has a **mastery** rank, Initiate to Master, earned in the Style Lab, on the road and in the story by
 combos, parries, counters and damage.
 Ranks add an attack on `S + I`, a route into it and a stronger special on `S + L`; nothing usual is ever locked.
-Masters of Karate and Kalaripayattu can open a **fusion** of the two, Coiled Dragon.
+Masters of two styles can open a **fusion**: Coiled Dragon (Karate and Kalaripayattu) or Monsoon Wheel (Capoeira and
+Kalaripayattu).
 See [docs/STAGE7_MASTERY.md](docs/STAGE7_MASTERY.md) and [docs/STAGE8_FUSION.md](docs/STAGE8_FUSION.md).
 
 **Journey** (main menu) — your level, daily, weekly and long missions, the road and fusion so far, and the titles you have won.
@@ -296,7 +297,7 @@ tests/
 ├── controls.test.ts         Crouch, low kick, key and controller layouts, unchanged frame data
 ├── styles.test.ts           Style switching, the 13 combos, traits, damage scaling
 ├── mastery.test.ts          Goals, ranks, what counts, and the attacks they open
-├── fusion.test.ts           Recipe rules, how a fusion opens, and Coiled Dragon
+├── fusion.test.ts           Recipe rules, how a fusion opens, Coiled Dragon and Monsoon Wheel
 ├── depth.test.ts            Throws and escapes, launchers, air combos, scaling, the CPU's throws
 ├── ultimate.test.ts, ultimateShow.test.ts  The ultimate's rules, answers and poses; reduced effects
 ├── gate.test.ts             Searches for infinites and combos over 50 damage; keeps Hard Kaen vs Hard Yoru even
