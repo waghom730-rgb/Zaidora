@@ -9,6 +9,7 @@ import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { finishedSince, missionLines } from '../ui/rewardText';
 import { textStyle } from '../ui/textStyles';
 import { Showcase } from './showcase';
 
@@ -102,7 +103,8 @@ export class ResultScene extends Phaser.Scene implements TouchScene {
   }
 
   private async saveMatch(): Promise<void> {
-    const before = achievements(profile.save);
+    const then = profile.save;
+    const before = achievements(then);
     const res = await profile.reportMatch(this.result.report);
     if (!this.scene.isActive()) return;
     this.saved = true;
@@ -111,6 +113,7 @@ export class ResultScene extends Phaser.Scene implements TouchScene {
     const had = new Set(before.filter((a) => a.done).map((a) => a.id));
     const earned = achievements(profile.save).filter((a) => a.done && !had.has(a.id));
     if (earned.length) lines.push(`★ Achievement${earned.length > 1 ? 's' : ''}: ${earned.map((a) => a.name).join(', ')}`);
+    if (res.ok) lines.push(...missionLines(finishedSince(then, profile.save)));
     if (!res.ok) lines.push(`⚠ ${res.error}`);
     this.rewardText.setText(lines.join('\n'));
     if (!res.ok) this.rewardText.setColor('#ffb0b0');

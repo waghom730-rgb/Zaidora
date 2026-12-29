@@ -1,0 +1,104 @@
+// What there is to do in ZAIKORA and what it pays: data only, plus the small rules that read it.
+// The save changes themselves are in progression.js. To add an activity, a mission or a title, add a line here.
+// All names are proposals for the owner to change.
+
+/** The player's own level stops here. Styles have ranks of their own (MASTERY_RANKS). */
+export const LEVEL_CAP = 100;
+
+/**
+ * Everything that can be done. `reports`: its fights are reported with finishFight and pay by performance.
+ * `open: false` is planned: it is refused by the rules and not shown to players.
+ */
+export const ACTIVITIES = {
+  arcade: { name: 'Arcade fights', open: true },
+  lab: { name: 'Style Lab', open: true, mastery: true },
+  story: { name: 'Story duel', open: true, mastery: true, reports: true, xp: 10 },
+  road: { name: 'Road fight', open: true, mastery: true, reports: true, xp: 10 },
+  tournament: { name: 'Regional tournament', open: false, mastery: true, reports: true, xp: 15 },
+  survival: { name: 'Survival', open: false, mastery: true, reports: true, xp: 10 },
+  bossRush: { name: 'Boss rush', open: false, mastery: true, reports: true, xp: 20 },
+  shrine: { name: 'Hidden shrine', open: false, mastery: true, reports: true, xp: 15 },
+  fusionTrial: { name: 'Fusion trial', open: false, mastery: true, reports: true, xp: 15 },
+};
+
+/** How well a fight was fought. Each one kept is a point; points make the grade and pay XP. */
+export const PERFORMANCE = [
+  { id: 'won', name: 'Victory', test: (r) => r.outcome === 'win' },
+  { id: 'combos', name: 'Two different combos', test: (r) => r.combos >= 2 },
+  { id: 'defence', name: 'Parry or counter twice', test: (r) => r.parries + r.counters >= 2 },
+  { id: 'styles', name: 'Hit with two martial arts', test: (r) => r.styles.length >= 2 },
+  { id: 'switch', name: 'Switch inside a combo', test: (r) => r.switches >= 1 },
+  { id: 'healthy', name: 'Lose under 40% health', test: (r) => r.taken < 0.4 },
+];
+export const POINT_XP = 5;
+/** Fewest points for each grade, best first. */
+export const GRADES = [['S', 6], ['A', 4], ['B', 2], ['C', 0]];
+export const gradeOf = (points) => GRADES.find(([, least]) => points >= least)[0];
+/** A fight with fewer landed hits than this pays nothing: standing still is not training. */
+export const FEWEST_HITS = 5;
+/** Lost or drawn fights that still pay XP, in one day. */
+export const PAID_LOSSES = 10;
+/** Share of the first victory's reward that beating someone again pays, once per opponent and day. */
+export const REMATCH_SHARE = 0.4;
+/** Pulse Shards for a commander's first defeat. */
+export const COMMANDER_SHARDS = 3;
+/** What a hint about an undiscovered fusion costs, in Pulse Shards. */
+export const CLUE_PRICE = 5;
+
+/** Landing a fusion on someone who fights back, this many times. For show: it changes no numbers. */
+export const FUSION_RANKS = [{ name: 'Learned', hits: 0 }, { name: 'Practised', hits: 10 }, { name: 'Mastered', hits: 30 }];
+
+// ------------------------------------------------------------------ missions
+
+/** What daily and weekly missions count. */
+export const COUNTERS = ['fights', 'wins', 'parries', 'combos', 'road', 'graded', 'strong'];
+
+/** Three of these each day, in turn. All of them can be done in the arcade as well as on the road. Missing a day costs nothing. */
+export const DAILY = [
+  { id: 'dWins', name: 'Win 3 fights', count: 'wins', goal: 3, reward: { xp: 60, coins: 40 } },
+  { id: 'dParries', name: 'Parry 5 attacks', count: 'parries', goal: 5, reward: { xp: 50, coins: 30 } },
+  { id: 'dFights', name: 'Fight 5 times', count: 'fights', goal: 5, reward: { xp: 50, coins: 30 } },
+  { id: 'dCombos', name: 'Land a combo in 4 fights', count: 'combos', goal: 4, reward: { xp: 50, coins: 30 } },
+  { id: 'dStrong', name: 'Win on Normal or Hard', count: 'strong', goal: 1, reward: { xp: 40, coins: 30 } },
+  { id: 'dManyParries', name: 'Parry 10 attacks', count: 'parries', goal: 10, reward: { xp: 80, coins: 50 } },
+];
+export const WEEKLY = [
+  { id: 'wRoad', name: 'Finish 10 road fights', count: 'road', goal: 10, reward: { xp: 200, coins: 120, shards: 2 } },
+  { id: 'wWins', name: 'Win 15 fights', count: 'wins', goal: 15, reward: { xp: 200, coins: 120, shards: 1 } },
+  { id: 'wGrades', name: 'Earn grade A or S 5 times', count: 'graded', goal: 5, reward: { xp: 200, coins: 100, shards: 2 } },
+];
+/** Once each, worked out from the save, so what was done before they existed counts too. `v` is what `viewOf` in progression.js gives. */
+export const LONG_TERM = [
+  { id: 'chapter1', name: 'Finish Chapter 1', goal: 1, value: (v) => (v.chapter1 ? 1 : 0), reward: { xp: 100, coins: 100, shards: 1 } },
+  { id: 'seals10', name: 'Hold 10 Master Seals', goal: 10, value: (v) => v.seals, reward: { xp: 200, coins: 150, shards: 2 } },
+  { id: 'seals20', name: 'Hold 20 Master Seals', goal: 20, value: (v) => v.seals, reward: { xp: 300, coins: 250, shards: 3 } },
+  { id: 'seals30', name: 'Hold all 30 Master Seals', goal: 30, value: (v) => v.seals, reward: { xp: 500, coins: 400, shards: 5 } },
+  { id: 'expert', name: 'Become an Expert in one style', goal: 3, value: (v) => Math.max(...v.ranks), reward: { xp: 150, coins: 100, shards: 1 } },
+  { id: 'master1', name: 'Master one style', goal: 1, value: (v) => v.mastered, reward: { xp: 250, coins: 150, shards: 2 } },
+  { id: 'master3', name: 'Master all three styles', goal: 3, value: (v) => v.mastered, reward: { xp: 500, coins: 300, shards: 5 } },
+  { id: 'fusion', name: 'Discover a fusion', goal: 1, value: (v) => v.fusions, reward: { xp: 200, coins: 150, shards: 2 } },
+];
+
+/** UTC days since 1970, and weeks that begin on Monday. */
+export const dayNumber = (ms) => Math.floor(ms / 86400000);
+export const weekNumber = (ms) => Math.floor((dayNumber(ms) + 3) / 7);
+/** The three daily missions of a day. */
+export const dailiesOf = (day) => [0, 1, 3].map((k) => DAILY[(((day + k) % DAILY.length) + DAILY.length) % DAILY.length]);
+
+// ------------------------------------------------------------------ titles
+
+/** A title and the emblem beside it. Worked out from the save, so they can't be lost or paid for. */
+export const TITLES = [
+  { id: 'challenger', name: 'The Challenger', emblem: '◆', color: '#ffd98a', how: 'Finish Chapter 1', has: (v) => v.chapter1 },
+  { id: 'gatebreaker', name: 'Gate Breaker', emblem: '▲', color: '#ffb27a', how: 'Defeat the first commander', has: (v) => v.commanders >= 1 },
+  { id: 'oathkeeper', name: 'Oath Keeper', emblem: '✦', color: '#9fd8ff', how: 'Defeat five commanders', has: (v) => v.commanders >= 5 },
+  { id: 'sealbearer', name: 'Bearer of Thirty Seals', emblem: '✹', color: '#ffd23f', how: 'Finish the Road of Thirty Seals', has: (v) => v.commanders >= 10 },
+  { id: 'karate', name: 'Master of Karate', emblem: '■', color: '#ff7a66', how: 'Reach Master in Karate', has: (v) => v.ranks[0] >= 4 },
+  { id: 'capoeira', name: 'Master of Capoeira', emblem: '●', color: '#7fe07a', how: 'Reach Master in Capoeira', has: (v) => v.ranks[1] >= 4 },
+  { id: 'kalari', name: 'Master of Kalaripayattu', emblem: '▲', color: '#f0c050', how: 'Reach Master in Kalaripayattu', has: (v) => v.ranks[2] >= 4 },
+  { id: 'threePaths', name: 'Walker of Three Paths', emblem: '❖', color: '#bff5e4', how: 'Master all three styles', has: (v) => v.mastered >= 3 },
+  { id: 'coiled', name: 'The Coiled Dragon', emblem: '◈', color: '#ffd23f', how: 'Land Coiled Dragon 30 times on fighting opponents', has: (v) => v.fusionMastered >= 1 },
+  { id: 'arena', name: 'Arena Champion', emblem: '★', color: '#ff9ad0', how: 'Clear the Arcade Ladder', has: (v) => v.ladder >= 1 },
+  { id: 'traveller', name: 'Seasoned Traveller', emblem: '✧', color: '#c8b6ff', how: 'Reach level 25', has: (v) => v.level >= 25 },
+  { id: 'legend', name: 'Living Legend', emblem: '✪', color: '#ffffff', how: 'Reach level 100', has: (v) => v.level >= LEVEL_CAP },
+];

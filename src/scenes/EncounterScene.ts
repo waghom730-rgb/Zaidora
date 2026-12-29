@@ -14,6 +14,7 @@ import { keyFor } from '../systems/bindings';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { DialogueBox } from '../ui/DialogueBox';
+import { finishedSince, gradeLine, missionLines, nextPoint } from '../ui/rewardText';
 import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
 import type { FightData } from './FightScene';
@@ -291,7 +292,9 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
 
   private lostMenu(): void {
     const { difficulty } = profile.save.settings;
-    this.card('NOT YET', '#c8b6ff', 170, isTouch() ? 392 : 330);
+    this.card('NOT YET', '#c8b6ff', 170, isTouch() ? 430 : 372);
+    const tip = profile.lastFight && nextPoint(profile.lastFight);
+    [...this.fightLines(1), ...(tip ? [[tip, '#ffcf9a']] : [])].slice(0, 2).forEach(([t, color], i) => this.put(this.add.text(CX, (isTouch() ? 558 : 498) + i * 24, t, { ...NOTE, fontSize: '16px', color }).setOrigin(0.5)));
     this.put(this.add.text(CX, 278, `"${this.foe.lost}"`, { ...textStyle(18, '#ffffff', { strokeRatio: 0.15 }), align: 'center', wordWrap: { width: 720 } }).setOrigin(0.5));
     const again: Choice[] = [{ label: 'TRY AGAIN', run: () => this.fight() }];
     if (difficulty !== 'easy') {
@@ -319,6 +322,13 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     });
   }
 
+  /** The grade of the fight just fought, and the missions it finished. */
+  private fightLines(most: number): Array<[string, string]> {
+    const { beforeFight, lastFight } = profile;
+    if (!beforeFight || !lastFight) return [];
+    return [[gradeLine(lastFight), '#c8b6ff'], ...missionLines(finishedSince(beforeFight, profile.save), most).map((l): [string, string] => [l, '#7dffb0'])];
+  }
+
   /** What the victory brought. The saving may still be under way. */
   private reward(): void {
     const { foe } = this;
@@ -329,11 +339,12 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     this.put(this.add.text(CX, 262, `"${foe.lesson}"`, { ...textStyle(24, '#ffffff', { strokeRatio: 0.15 }), align: 'center', wordWrap: { width: 700 } }).setOrigin(0.5));
     const lines: Array<[string, string]> = [];
     if (r && r.xp > 0) lines.push([`+${r.coins} coins      +${r.xp} XP${r.levelUps ? '      LEVEL UP!' : ''}`, '#ffd23f']);
-    else lines.push(['A rematch: nothing to earn but practice', '#c8b6ff']);
     if (r && r.xp > 0 && boss) lines.push(['Kai has grown hardier: +4 health on the road', '#7dffb0']);
+    lines.push(...this.fightLines(2));
     if (this.awakened) lines.push([`THE FIRST PULSE WAKES: Inferno Dragon  ${keyFor('ultimate')}  when energy is full`, '#ff9a5a']);
-    lines.forEach(([t, color], i) => this.put(this.add.text(CX, 342 + i * 34, t, textStyle(19, color, { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));
-    if (this.won) this.saveNote(342 + lines.length * 34, this.won.saved);
+    const gap = lines.length > 3 ? 27 : 34;
+    lines.forEach(([t, color], i) => this.put(this.add.text(CX, 342 + i * gap, t, textStyle(19, color, { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));
+    if (this.won) this.saveNote(342 + lines.length * gap, this.won.saved);
     this.menu([{ label: 'CONTINUE', run: () => this.outro() }], 506);
   }
 

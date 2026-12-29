@@ -28,8 +28,8 @@ and so are the places: none copies a particular building. Before release, someon
 - Kai has all three of his styles from the start. His ultimate wakes after the second commander. Each commander beaten adds
   4 health on the road. Dojo upgrades do not count here, so that the difficulty is the same for everyone.
 - What Kai has opened by mastering a style works here too: the extra attacks, the advanced specials and Coiled Dragon
-  ([STAGE7_MASTERY.md](STAGE7_MASTERY.md), [STAGE8_FUSION.md](STAGE8_FUSION.md)). Progress towards it is earned in the Style
-  Lab only. Measured on 2026-12-29 with a stand-in using all of it, 100 games against each of the forty: 76% won with full
+  ([STAGE7_MASTERY.md](STAGE7_MASTERY.md), [STAGE8_FUSION.md](STAGE8_FUSION.md)). Progress towards it is earned on the road
+  too ([STAGE9_PROGRESSION.md](STAGE9_PROGRESSION.md)). Measured on 2026-12-29 with a stand-in using all of it, 100 games against each of the forty: 76% won with full
   mastery, 79% without, so the difficulty stands.
 - A first victory pays coins and XP (master 40/60, commander 120/150, and 10 more of each per region). A rematch pays nothing.
 

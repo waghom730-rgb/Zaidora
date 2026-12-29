@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearRoad, gainMastery, newSave, type MasteryGains } from '../shared/progression.js';
+import { clearRoad, finishFight, gainMastery, newSave, type FightReport, type MasteryGains } from '../shared/progression.js';
 
 // The profile service against a fake server and browser storage: what a slow reply may overwrite.
 const data = new Map<string, string>();
@@ -50,17 +50,20 @@ describe('a victory on the road while the server cannot take it', () => {
   let up: boolean;
   let stored: ReturnType<typeof newSave>;
   let sent: string[];
+  /** The server takes fight reports, but its answers don't arrive. */
+  let lost: boolean;
+  let server: (path: string, init?: { body?: string }) => Promise<unknown>;
 
   beforeEach(() => {
     vi.resetModules();
     data.clear();
-    up = false;
+    up = lost = false;
     stored = newSave();
     sent = [];
     const json = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 404, json: async () => body });
     vi.stubGlobal('localStorage', storage);
     vi.stubGlobal('window', { localStorage: storage, addEventListener: () => undefined });
-    vi.stubGlobal('fetch', async (path: string, init?: { body?: string }) => {
+    server = async (path: string, init?: { body?: string }) => {
       if (path === '/api/login') return json({ token: 't', player: { username: 'a', createdAt: 0 }, save: stored });
       if (path === '/api/styles/mastery' && up) {
         const r = gainMastery(stored, (JSON.parse(init!.body!) as { gains: MasteryGains }).gains);
@@ -68,7 +71,14 @@ describe('a victory on the road while the server cannot take it', () => {
         stored = r.save;
         return json({ save: stored });
       }
-      if (path !== '/api/road/clear' && path !== '/api/styles/mastery') return json({ sessionId: 's1', save: stored });
+      if (path === '/api/fights' && up) {
+        const r = finishFight(stored, (JSON.parse(init!.body!) as { report: FightReport }).report);
+        if (!r.ok) return json({ error: r.error }, false);
+        stored = r.save;
+        if (lost) throw new Error('the answer got lost');
+        return json({ save: stored, rewards: r.rewards });
+      }
+      if (path !== '/api/fights' && path !== '/api/road/clear' && path !== '/api/styles/mastery') return json({ sessionId: 's1', save: stored });
       if (!up) return json({ error: 'not found' }, false);
       const { id } = JSON.parse(init!.body!) as { id: string };
       sent.push(id);
@@ -76,7 +86,8 @@ describe('a victory on the road while the server cannot take it', () => {
       if (!r.ok) return json({ error: r.error }, false);
       stored = r.save;
       return json({ save: stored, rewards: r.rewards });
-    });
+    };
+    vi.stubGlobal('fetch', server);
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -102,16 +113,61 @@ describe('a victory on the road while the server cannot take it', () => {
     profile.earnMastery({ routes: ['r1'], styles: { karate: { combos: 2 } } });
     await profile.saveMastery();
     expect(profile.masteryUnsaved).toBe(true);
-    const both = (): unknown[] => [profile.withMastery.campaign.cleared, profile.withMastery.styles.mastery.karate.combos, profile.withMastery.styles.routes];
+    const both = (): unknown[] => [profile.save.campaign.cleared, profile.save.styles.mastery.karate.combos, profile.save.styles.routes];
     expect(both()).toEqual([['japan'], 2, ['r1']]);
-    // Mastery reaches the server first; its reply knows nothing of the victory.
+    // What was waiting goes with it, oldest first.
     up = true;
     await profile.saveMastery();
-    expect([stored.styles.mastery.karate.combos, stored.campaign.cleared]).toEqual([2, []]);
+    expect([stored.styles.mastery.karate.combos, stored.campaign.cleared]).toEqual([2, ['japan']]);
     expect(both()).toEqual([['japan'], 2, ['r1']]);
     expect(await profile.clearRoad('china').saved).toBeNull();
     expect([stored.campaign.cleared, stored.styles.mastery.karate.combos]).toEqual([['japan', 'china'], 2]);
     expect(both()).toEqual([['japan', 'china'], 2, ['r1']]);
     expect(profile.save.coins).toBe(stored.coins);
+  });
+
+  const report = { activity: 'road', id: 'japan', outcome: 'win', difficulty: 'normal', hits: 20, combos: 2, parries: 2, counters: 0, switches: 0, styles: ['karate'], taken: 0.5 } as const;
+
+  it('nothing is lost when the page closes: it waits on this device, for that account only', async () => {
+    let { profile } = await import('../src/services/profile');
+    await profile.login('Anna', 'pass1234');
+    profile.earnMastery({ styles: { karate: { combos: 2 } } });
+    profile.finishFight({ ...report, styles: ['karate'] });
+    await profile.clearRoad('japan').saved;
+    const { level, xp, coins } = profile.save;
+    // The page closes without a goodbye. Someone else plays as a guest, then another player signs in.
+    vi.resetModules();
+    ({ profile } = await import('../src/services/profile'));
+    profile.startGuest();
+    expect([profile.save.campaign.cleared, profile.save.styles.mastery.karate.combos, profile.save.receipts]).toEqual([[], 0, []]);
+    await profile.logout();
+    vi.stubGlobal('fetch', async (path: string) => ({ ok: path === '/api/login', status: 500, json: async () => ({ token: 'u', player: { username: 'ben', createdAt: 0 }, save: newSave() }) }));
+    await profile.login('ben', 'pass1234');
+    expect(profile.save.campaign.cleared).toEqual([]);
+    await profile.logout();
+    // Anna comes back, and the server is awake.
+    up = true;
+    vi.stubGlobal('fetch', server);
+    vi.resetModules();
+    ({ profile } = await import('../src/services/profile'));
+    await profile.login('anna', 'pass1234');
+    expect([profile.save.level, profile.save.xp, profile.save.coins]).toEqual([level, xp, coins]);
+    await vi.waitFor(() => expect(stored.campaign.cleared).toEqual(['japan']));
+    expect([stored.styles.mastery.karate.combos, stored.level, stored.xp, stored.coins]).toEqual([2, level, xp, coins]);
+    await vi.waitFor(() => expect([...data.keys()].filter((k) => k.includes('outbox'))).toEqual([]));
+  });
+
+  it('a lost answer never counts a fight twice', async () => {
+    const { profile } = await import('../src/services/profile');
+    await profile.login('a', 'pass1234');
+    up = lost = true;
+    profile.finishFight({ ...report, styles: ['karate'] });
+    await vi.waitFor(() => expect(stored.receipts.length).toBe(1));
+    const once = stored;
+    lost = false;
+    expect(await profile.clearRoad('japan').saved).toBeNull();
+    expect(stored.receipts).toEqual(once.receipts);
+    expect(stored.missions.today.road).toBe(1);
+    expect([profile.save.xp, profile.save.coins]).toEqual([stored.xp, stored.coins]);
   });
 });

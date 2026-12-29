@@ -49,6 +49,7 @@ import { DUMMY_LABEL, DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyIn
 import { profile } from '../services/profile';
 import { AudioPanel } from '../ui/AudioPanel';
 import { fusionHow, masteryLines, rankName, rankReward } from '../ui/masteryText';
+import { FightLog } from '../systems/FightLog';
 import { MasteryTracker } from '../systems/Mastery';
 import { LoadoutRow, SLOT_CODES } from '../ui/LoadoutRow';
 import { STYLE_ROUTES, routeKeys } from '../systems/styleRoutes';
@@ -95,6 +96,8 @@ interface TrainingState {
 
 /** Training: health comes back this long after the last hit. */
 const REFILL_AFTER = 70;
+/** In a fight, the same three-hit combo counts towards mastery this often. */
+const SAME_COMBO = 3;
 /** Steps between saves of new mastery while practising (a new rank is saved at once). */
 const MASTERY_SAVE_EVERY = 900;
 
@@ -167,6 +170,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   private pausePanel!: AudioPanel;
   private loadoutRow: LoadoutRow | null = null;
   private mastery: MasteryTracker | null = null;
+  /** How a road or story fight goes, for its grade. */
+  private log: FightLog | null = null;
   /** What the newest rank opened, shown above the goals for a few seconds. */
   private opened = '';
   private openedTimer: Phaser.Time.TimerEvent | null = null;
@@ -239,6 +244,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.strangerSwitch = false;
     this.training = null;
     this.mastery = null;
+    this.log = null;
     this.opened = '';
     this.openedTimer = null;
     this.demoAI = null;
@@ -273,7 +279,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.p1 = new Fighter(p1Def, START_X[0], 1);
     // The duel keeps the player's slots, but always opens in Karate.
     this.p1.equip(profile.save.styles.loadout, !this.story);
-    this.p1.fusions = profile.withMastery.styles.fusions;
+    this.p1.fusions = profile.save.styles.fusions;
     this.p1.ranks = this.masteryRanks();
     this.p2 = new Fighter(p2Def, START_X[1], -1);
     // Upgrades, skills and queued items for the player; tougher CPUs further up the ladder.
@@ -313,6 +319,12 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       this.road = new RoadFight(this, rules, { p1: this.p1, p2: this.p2, r2: this.r2, fx: this.fx, hud: this.hud, add: (o) => this.addWorld(o), pan: (x) => this.panAt(x), clear: () => this.combat.clearProjectiles() });
       this.hud.setRoad(isBoss(this.foe) ? 'COMMANDER' : 'MASTER', this.foe.from);
       this.hud.setStyle(this.p1);
+    }
+    if (this.duel || this.foe) {
+      const real = (): boolean => (this.duel ? this.duel.exchange.cpu : this.difficulty) !== 'easy';
+      this.mastery = new MasteryTracker(this.p1, real, SAME_COMBO);
+      this.log = new FightLog(this.p1);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => void profile.saveMastery());
     }
     if (this.wantsTraining) this.startTraining();
     // Energy Tonic: a head start for this match only.
@@ -609,6 +621,10 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.energy.onHit(h);
     if (this.training) this.trainingHit(this.training, h);
     this.road?.trial.onHit(h);
+    if (this.log && !this.demoAI) {
+      this.log.onHit(h);
+      this.earnMastery(this.mastery?.onHit(h) ?? null);
+    }
     if (this.duel?.onHit(h)) this.hud.announce('DON\'T RUSH', { color: '#ff9a8a', size: 48, hold: 500 });
     if (h.defender === this.p1 && h.parried) this.stats.parries++;
     else if (h.defender === this.p1 && h.blocked) this.stats.blocks++;
@@ -697,6 +713,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (this.training) this.trainingThrow(this.training, t);
     this.duel?.onThrow(t);
     this.road?.trial.onThrow(t);
+    if (this.log) this.mastery?.onThrow(t);
     // No freeze on the grab or the escape: the escape is timed in real frames.
     switch (t.kind) {
       case 'grab':
@@ -982,6 +999,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.phase = 'matchOver';
     const [w1, w2] = this.wins;
     const outcome = w1 === w2 ? 'draw' : w1 > w2 ? 'win' : 'lose';
+    this.reportFight(outcome);
     if (this.story) {
       this.cameras.cameras.forEach((c) => c.fadeOut(500, 0, 0, 0));
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('StoryScene', this.storyAfter(outcome === 'win')));
@@ -1030,6 +1048,13 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   }
 
   // ------------------------------------------------------------------ progression helpers
+
+  /** A road or story fight is over: its grade, XP and missions. */
+  private reportFight(outcome: 'win' | 'lose' | 'draw'): void {
+    if (!this.log || this.demoAI) return;
+    profile.finishFight({ activity: this.foe ? 'road' : 'story', id: this.foe?.id ?? 'stranger', outcome, difficulty: this.difficulty, ...this.log.marks() });
+    this.log = null;
+  }
 
   /** Counts every move the player starts (habits: favourite moves, special usage). */
   private trackPlayerMoves(): void {
@@ -1091,6 +1116,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.combat.releaseThrows();
     this.slowMo = 60;
     this.hud.clearGoal();
+    this.reportFight('win');
     audio.music(null, 1.2);
     audio.play('powerup');
     flash(this.cameras.main, 400, 230, 255, 245);
@@ -1114,7 +1140,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
       this.hud.setSubtitle('STYLE LAB');
       this.mastery = new MasteryTracker(this.p1, () => this.training?.dummy === 'cpu' && this.difficulty !== 'easy');
       // Combos ticked off on this device before mastery existed count too.
-      const known = new Set(profile.withMastery.styles.routes);
+      const known = new Set(profile.save.styles.routes);
       const routes = [...tracker.done].filter((id) => id in ROUTE_STYLES && !known.has(id));
       if (routes.length) this.earnMastery({ routes });
       this.showMastery();
@@ -1129,7 +1155,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   // ------------------------------------------------------------------ mastery
 
   private masteryRanks(): Partial<Record<StyleId, number>> {
-    const save = profile.withMastery;
+    const save = profile.save;
     return Object.fromEntries(this.p1.loadout.map((id) => [id, masteryRank(save, id)]));
   }
 
@@ -1138,14 +1164,16 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (!g || !this.p1.style) return;
     profile.earnMastery(g);
     const before = this.p1.ranks;
-    const fused = profile.withMastery.styles.fusions.find((id) => !this.p1.fusions.includes(id));
+    const fused = profile.save.styles.fusions.find((id) => !this.p1.fusions.includes(id));
     this.p1.ranks = this.masteryRanks();
-    this.p1.fusions = profile.withMastery.styles.fusions;
+    this.p1.fusions = profile.save.styles.fusions;
     const up = this.p1.loadout.find((id) => (this.p1.ranks[id] ?? 0) > (before[id] ?? 0));
     if (up || fused) {
       const rank = up ? (this.p1.ranks[up] ?? 0) : 0;
       audio.play('powerup');
-      this.hud.announce((up ? `${STYLES[up].short}: ${rankName(rank)}` : `FUSION: ${RECIPES[fused!].name}`).toUpperCase(), { color: '#ffd23f', size: 36, hold: 1400 });
+      const news = (up ? `${STYLES[up].short}: ${rankName(rank)}` : `FUSION: ${RECIPES[fused!].name}`).toUpperCase();
+      // In a fight there is no list of goals, so the banner says what it opened.
+      this.hud.announce(this.training ? news : `${news}\n${up ? rankReward(up, rank) : fusionHow(fused!)}`, { color: '#ffd23f', size: this.training ? 36 : 30, hold: this.training ? 1400 : 2400 });
       // Above the goals and for a while: the banner and callouts are gone before anyone has read a key.
       this.opened = `NEW  ${up ? rankReward(up, rank) : fusionHow(fused!)}`;
       this.openedTimer?.remove();
@@ -1159,7 +1187,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   }
 
   private showMastery(): void {
-    if (this.p1.style) this.training?.panel.setMastery((this.opened && `${this.opened}\n`) + masteryLines(profile.withMastery, this.p1.style.id) + (profile.masteryUnsaved ? '\nNot saved yet: will try again' : ''));
+    if (this.p1.style) this.training?.panel.setMastery((this.opened && `${this.opened}\n`) + masteryLines(profile.save, this.p1.style.id) + (profile.masteryUnsaved ? '\nNot saved yet: will try again' : ''));
   }
 
   /** Speed test: both sides fight on their own, with specials always ready. Nothing is recorded. */

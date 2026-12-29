@@ -10,7 +10,7 @@ import {
   equipStyles,
   STYLE_IDS as SAVED_STYLES,
   fighterMods,
-  newSave,
+  missions, newSave,
   queueConsumable,
   recordSessionStart,
   sanitizeSave,
@@ -60,7 +60,9 @@ describe('match rewards', () => {
     const { save, rewards } = apply(newSave(T0), { difficulty: 'hard' });
     expect(rewards.coins).toBe(55);
     expect(rewards.xp).toBe(60);
-    expect(save.coins).toBe(55);
+    // Today's missions pay on top.
+    const extra = missions(save, T0).filter((m) => m.done).reduce((sum, m) => sum + (m.reward.coins ?? 0), 0);
+    expect(save.coins).toBe(55 + extra);
     expect(save.stats.matches).toBe(1);
     expect(save.stats.wins).toBe(1);
     expect(save.stats.byFighter.kaen).toEqual({ matches: 1, wins: 1 });

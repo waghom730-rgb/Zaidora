@@ -10,6 +10,10 @@ export type ReportResult = { ok: true; rewards: P.Rewards } | { ok: false; error
 
 const GUEST_FLAG = 'zaikora.guest';
 const GUEST_SAVE = 'zaikora.guestSave';
+/** One per account: never the guest's, never another player's. */
+const OUTBOX = 'zaikora.outbox.';
+/** How long signing out waits for the server. What it didn't take stays on this device for the next sign-in. */
+const GOODBYE_MS = 3000;
 const GUEST_MATCHES = 'zaikora.guestMatches';
 
 const store = {
@@ -36,6 +40,11 @@ const store = {
     }
   },
 };
+
+/** Something for the server. A report carries a receipt, so sending it twice counts once. */
+type Item = { kind: 'road'; id: string } | { kind: 'fight'; report: P.FightReport } | { kind: 'mastery'; gains: P.MasteryGains };
+const keyOf = (i: Item): string => (i.kind === 'road' ? `road:${i.id}` : i.kind === 'fight' ? i.report.receipt : (i.gains.receipt ?? ''));
+const newReceipt = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong');
 
@@ -105,14 +114,16 @@ class Profile {
   }
 
   async logout(): Promise<void> {
-    await this.saveMastery();
+    this.packMastery();
+    if (this.online && this.outbox.length) await Promise.race([this.flush(), new Promise((r) => setTimeout(r, GOODBYE_MS))]);
     this.earned = [];
-    this.sending = [];
     this.masteryUnsaved = false;
+    this.beforeFight = this.lastFight = null;
     this.endSession();
     this.sessionId = null;
     this.era++;
-    this.unsaved = [];
+    this.outbox = [];
+    this.line = Promise.resolve();
     if (this.online) await api.logout().catch(() => undefined);
     tokenStore.set(null);
     store.set(GUEST_FLAG, null);
@@ -124,7 +135,9 @@ class Profile {
   private becomeOnline(username: string, save: P.SaveData): void {
     this.kind = 'online';
     this.username = username;
-    this.save = P.sanitizeSave(save);
+    this.outbox = this.onDisk();
+    this.save = this.received(save);
+    if (this.outbox.length) void this.flush();
     store.set(GUEST_FLAG, null);
     this.trackSession();
     const era = this.era;
@@ -144,7 +157,10 @@ class Profile {
     this.sessionStart = Date.now();
     if (this.closeHooked) return;
     this.closeHooked = true;
-    window.addEventListener('pagehide', () => this.endSession());
+    window.addEventListener('pagehide', () => {
+      this.packMastery();
+      this.endSession();
+    });
   }
 
   private endSession(): void {
@@ -193,85 +209,142 @@ class Profile {
   advanceStory = (step: P.StoryStep) => this.mutate(() => api.advanceStory(step), (s) => P.advanceStory(s, step));
   chooseEnding = (ending: P.EndingId) => this.mutate(() => api.chooseEnding(ending), (s) => P.chooseEnding(s, ending));
 
-  /** Victories on the road that the server hasn't taken yet, oldest first. */
-  private unsaved: string[] = [];
+  wearTitle = (id: string | null) => this.mutate(() => api.wearTitle(id), (s) => P.wearTitle(s, id));
+  buyClue = (id: P.FusionId) => this.mutate(() => api.buyClue(id), (s) => P.buyClue(s, id));
 
-  /** A save from the server, with the victories it is still missing. */
+  // ------------------------------------------------------------------ what the server still has to take
+
+  /** Oldest first. Also kept on this device under the account's name, so closing the page loses nothing. */
+  private outbox: Item[] = [];
+  /** Mastery earned since the last save of it. */
+  private earned: P.MasteryGains[] = [];
+
+  /** A save from the server, with everything it is still missing. */
   private received(save: P.SaveData): P.SaveData {
     let s = P.sanitizeSave(save);
-    this.unsaved = this.unsaved.filter((id) => !s.campaign.cleared.includes(id));
-    for (const id of this.unsaved) {
-      const r = P.clearRoad(s, id);
+    this.forget(this.outbox.filter((i) => i.kind === 'road' && s.campaign.cleared.includes(i.id)));
+    for (const i of [...this.outbox, ...this.earned.map((gains): Item => ({ kind: 'mastery', gains }))]) {
+      const r = i.kind === 'road' ? P.clearRoad(s, i.id) : i.kind === 'fight' ? P.finishFight(s, i.report) : P.gainMastery(s, i.gains);
       if (r.ok) s = r.save;
     }
     return s;
   }
 
+  private get outboxKey(): string {
+    return OUTBOX + this.username.toLowerCase();
+  }
+  private onDisk(): Item[] {
+    const list = store.json<Item[]>(this.outboxKey);
+    return Array.isArray(list) ? list.filter((i) => i && ['road', 'fight', 'mastery'].includes(i.kind)) : [];
+  }
+  private keep(item: Item): void {
+    if (this.outbox.some((i) => keyOf(i) === keyOf(item))) return;
+    this.outbox.push(item);
+    store.set(this.outboxKey, JSON.stringify([...this.onDisk().filter((i) => keyOf(i) !== keyOf(item)), item].slice(-200)));
+  }
+  private forget(items: Item[]): void {
+    if (!items.length) return;
+    const gone = new Set(items.map(keyOf));
+    this.outbox = this.outbox.filter((i) => !gone.has(keyOf(i)));
+    // Another tab may have added to it.
+    const left = this.onDisk().filter((i) => !gone.has(keyOf(i)));
+    store.set(this.outboxKey, left.length ? JSON.stringify(left) : null);
+  }
+
+  private line: Promise<unknown> = Promise.resolve();
+  /** Sends what is waiting, one after the other. Gives what went wrong, or null. */
+  private flush(): Promise<string | null> {
+    const next = this.line.then(() => this.send());
+    this.line = next;
+    return next;
+  }
+
+  private async send(): Promise<string | null> {
+    const era = this.era;
+    let problem: string | null = null;
+    for (const item of [...this.outbox]) {
+      if (era !== this.era) break;
+      if (!this.outbox.includes(item)) continue;
+      try {
+        const { save } = await (item.kind === 'road' ? api.clearRoad(item.id) : item.kind === 'fight' ? api.finishFight(item.report) : api.gainMastery(item.gains));
+        if (era !== this.era) break;
+        this.forget([item]);
+        this.save = this.received(save);
+      } catch (e) {
+        if (era !== this.era) break;
+        const status = e instanceof ApiError ? e.status : 0;
+        problem ??= `Not saved yet: ${message(e)}`;
+        // Refused for what it says: asking again won't help. A closed road may still open.
+        if (status === 400 && item.kind !== 'road') this.forget([item]);
+        // An older server that doesn't know one thing may still take the others.
+        else if (status < 400 || status >= 500 || status === 401) break;
+      }
+    }
+    return problem;
+  }
+
   /**
-   * Records a victory on the road. If the server can't be reached, the road still opens for this visit, and the
-   * victory is sent again with the next one. `saved` gives what went wrong, or null; it can take a minute when the
-   * server was asleep, so nobody should have to wait for it.
+   * Records a victory on the road. If the server can't be reached, the road still opens, and the victory is sent
+   * again later. `saved` gives what went wrong, or null; it can take a minute when the server was asleep, so nobody
+   * should have to wait for it.
    */
   clearRoad(id: string): { rewards: P.RoadRewards | null; saved: Promise<string | null> } {
     const local = P.clearRoad(this.save, id);
     if (!local.ok) return { rewards: null, saved: Promise.resolve(local.error) };
     this.save = local.save;
-    if (!this.online) {
-      this.persistGuest();
-      return { rewards: local.rewards, saved: Promise.resolve(null) };
-    }
-    if (local.rewards.xp > 0 && !this.unsaved.includes(id)) this.unsaved.push(id);
-    return { rewards: local.rewards, saved: this.sendRoad() };
+    if (local.rewards.xp > 0) this.record({ kind: 'road', id });
+    return { rewards: local.rewards, saved: this.online ? this.flush() : Promise.resolve(null) };
   }
 
-  private async sendRoad(): Promise<string | null> {
-    const era = this.era;
-    try {
-      for (const next of [...this.unsaved]) {
-        const r = await api.clearRoad(next);
-        if (era !== this.era) break;
-        this.unsaved = this.unsaved.filter((k) => k !== next);
-        this.save = this.received(r.save);
-      }
-      return null;
-    } catch (e) {
-      return `Not saved yet: ${message(e)}`;
-    }
+  /** The save as it was before the last road or story fight ended, to tell what the fight brought. */
+  beforeFight: P.SaveData | null = null;
+  lastFight: P.FightRewards | null = null;
+
+  /** Records how a road or story fight went, won or lost. */
+  finishFight(report: Omit<P.FightReport, 'receipt'>): void {
+    void this.saveMastery();
+    const full = { ...report, receipt: newReceipt() };
+    const local = P.finishFight(this.save, full);
+    this.beforeFight = this.save;
+    this.lastFight = local.ok ? local.rewards : null;
+    if (!local.ok) return;
+    this.save = local.save;
+    this.record({ kind: 'fight', report: full });
+    if (this.online) void this.flush();
+  }
+
+  private record(item: Item): void {
+    if (this.online) this.keep(item);
+    else this.persistGuest();
   }
 
   equipStyles = (loadout: readonly P.StyleId[]) =>
     this.mutate(() => api.equipStyles(loadout), (s) => P.equipStyles(s, loadout));
-  /** Mastery earned but not saved yet, and the part of it on its way to the server. */
-  private earned: P.MasteryGains[] = [];
-  private sending: P.MasteryGains[] = [];
-
-  /** The save with everything earned so far, saved or not. */
-  get withMastery(): P.SaveData {
-    return [...this.sending, ...this.earned].reduce((s, g) => {
-      const r = P.gainMastery(s, g);
-      return r.ok ? r.save : s;
-    }, this.save);
-  }
-
   /** Whether some mastery could not be saved yet. It is tried again with the next save. */
   masteryUnsaved = false;
 
   earnMastery(g: P.MasteryGains): void {
+    const r = P.gainMastery(this.save, g);
+    if (!r.ok) return;
+    this.save = r.save;
     this.earned.push(g);
   }
 
-  /** Saves what was earned, as one change. */
-  async saveMastery(): Promise<void> {
-    if (!this.earned.length || this.sending.length) return;
-    const era = this.era;
-    this.sending = this.earned;
+  /** Puts what was earned with the things to send, as one change. */
+  private packMastery(): void {
+    if (!this.earned.length) return;
+    const gains = { ...P.sumMastery(this.earned), receipt: newReceipt() };
     this.earned = [];
-    const sum = P.sumMastery(this.sending);
-    const r = await this.mutate(() => api.gainMastery(sum), (s) => P.gainMastery(s, sum));
-    if (era !== this.era) return;
-    if (!r.ok) this.earned = [...this.sending, ...this.earned];
-    this.sending = [];
-    this.masteryUnsaved = !r.ok;
+    this.record({ kind: 'mastery', gains });
+  }
+
+  async saveMastery(): Promise<void> {
+    if (!this.earned.length && !this.masteryUnsaved) return;
+    this.packMastery();
+    if (!this.online) return;
+    const era = this.era;
+    await this.flush();
+    if (era === this.era) this.masteryUnsaved = this.outbox.some((i) => i.kind === 'mastery');
   }
 
   saveSettings = (settings: Partial<P.SaveData['settings']>) =>

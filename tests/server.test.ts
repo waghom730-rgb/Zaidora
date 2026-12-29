@@ -191,6 +191,23 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect([save.styles.fusions, save.styles.routes, save.styles.loadout]).toEqual([before.styles.fusions, before.styles.routes, before.styles.loadout]);
   });
 
+  it('takes a fight report once, pays shards and titles, and needs a login', async () => {
+    const report = { receipt: 'server-test-1', activity: 'road', id: 'japan', outcome: 'win', difficulty: 'normal', hits: 20, combos: 2, parries: 2, counters: 0, switches: 1, styles: ['karate', 'capoeira'], taken: 0.2 };
+    expect((await call('POST', '/api/fights', { report })).status).toBe(401);
+    expect((await call('POST', '/api/fights', { report: { ...report, activity: 'survival' } }, token)).status).toBe(400);
+    const both = await Promise.all([call('POST', '/api/fights', { report }, token), call('POST', '/api/fights', { report }, token)]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    const { save } = (await call('GET', '/api/me', undefined, token)).body;
+    expect(save.missions.today.road).toBe(1);
+    expect(save.receipts.filter((r: string) => r === report.receipt).length).toBe(1);
+    expect((await call('PUT', '/api/title', { id: 'sealbearer' }, token)).status).toBe(400);
+    expect((await call('PUT', '/api/title', { id: 'karate' }, token)).body.save.title).toBe('karate');
+    expect((await call('PUT', '/api/title', { id: 'karate' })).status).toBe(401);
+    expect((await call('POST', '/api/fusions/clue', { id: 'coiledDragon' }, token)).status).toBe(400);
+    const again = await call('POST', '/api/login', { username: 'Tester_1', password: 'hunter22' });
+    expect([again.body.save.title, again.body.save.missions.today.road]).toEqual(['karate', 1]);
+  });
+
   it('two simultaneous saves both land (no lost updates)', async () => {
     const before = (await call('GET', '/api/me', undefined, token)).body.save.stats.matches;
     await Promise.all([call('POST', '/api/matches', win(), token), call('POST', '/api/matches', win(), token)]);

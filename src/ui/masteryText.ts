@@ -37,7 +37,7 @@ export function fusionLines(save: SaveData, id: FusionId): string[] {
     case 'challenge':
       return ['FUSION CHALLENGE', `${hits}-hit combo: ${names(styles, ' and ')}`, 'on a CPU that fights back'];
     case 'clue':
-      return ['FUSION  ·  A CLUE', `${names(styles, ' and ')} fit together. Become a Master of both`];
+      return ['FUSION  ·  A CLUE', `${names(styles, ' and ')} fit together.`, 'Become a Master of both'];
     default:
       return ['FUSION  ·  UNKNOWN', 'Masters find what two styles can do together'];
   }

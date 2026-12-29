@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DIFFICULTIES, LADDER, type Difficulty } from '../../shared/progression.js';
+import { DIFFICULTIES, LADDER, TITLES, missions, type Difficulty } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { KAEN, YORU, withOutfit } from '../entities/fighterDefs';
@@ -18,8 +18,8 @@ import { Showcase } from './showcase';
 
 const CX = GAME_WIDTH / 2;
 
-type ItemId = 'story' | 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
-const ITEMS: ItemId[] = ['story', 'ladder', 'versus', 'training', 'lab', 'dojo', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
+type ItemId = 'story' | 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'journey' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
+const ITEMS: ItemId[] = ['story', 'ladder', 'versus', 'training', 'lab', 'dojo', 'journey', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
 
 export class MenuScene extends Phaser.Scene implements TouchScene {
   private selected = 0;
@@ -64,6 +64,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
 
     // Account badge.
     const s = profile.save;
+    const title = TITLES.find((t) => t.id === s.title);
+    if (title) this.add.text(GAME_WIDTH - 24, 42, `${title.emblem}  ${title.name}`, textStyle(16, title.color, { italic: false, strokeRatio: 0.3 })).setOrigin(1, 0).setDepth(DEPTH.hud);
     const who = profile.online ? `${profile.username}` : 'Guest (this device only)';
     this.add
       .text(GAME_WIDTH - 24, 20, `${who}   ·   Lv ${s.level}   ·   ${s.coins} coins${s.skillPoints ? `   ·   ${s.skillPoints} skill pt` : ''}`, textStyle(15, '#ffffff', { italic: false, strokeRatio: 0.3 }))
@@ -102,8 +104,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     const plates = this.add.graphics().setDepth(DEPTH.hud - 1);
     this.items = ITEMS.map((_, i) => {
       const x = big ? CX + (i < half ? -205 : 205) : CX;
-      const y = big ? 220 + (i % half) * 68 : 220 + i * 29;
-      const [w, h] = big ? [396, 62] : [440, 28];
+      const y = big ? 220 + (i % half) * 68 : 220 + i * 27;
+      const [w, h] = big ? [396, 62] : [440, 26];
       if (big) {
         plates.fillStyle(0x120a22, 0.85).fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
         plates.lineStyle(2, 0xc8b6ff, 0.45).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 14);
@@ -162,6 +164,10 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         return 'STYLE LAB';
       case 'dojo':
         return 'DOJO';
+      case 'journey': {
+        const today = missions(profile.save).filter((m) => m.kind === 'daily');
+        return `JOURNEY  ·  TODAY ${today.filter((m) => m.done).length}/${today.length}`;
+      }
       case 'profile':
         return 'PROFILE';
       case 'difficulty':
@@ -190,6 +196,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         return 'Train as Kai, Mira or Ren and switch styles mid-combo: Karate, Capoeira and Kalaripayattu. Practice only.';
       case 'dojo':
         return 'Spend coins on upgrades and items, skill points on skills, and change outfits.';
+      case 'journey':
+        return 'Your level, today\'s and this week\'s missions, fusions, and the titles you have won.';
       case 'profile':
         return 'Your level, records, fighting habits and achievements.';
       case 'difficulty':
@@ -273,6 +281,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         return this.go('HeroSelectScene', {});
       case 'dojo':
         return this.go('DojoScene', { back: 'MenuScene' });
+      case 'journey':
+        return this.go('JourneyScene', {});
       case 'profile':
         return this.go('ProfileScene', {});
       case 'difficulty':

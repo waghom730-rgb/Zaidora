@@ -374,7 +374,7 @@ async function account(browser, url, t, server) {
   await wait(page, 400);
   const label = await inScene(page, 'MenuScene', 'return s.items[0].text');
   const back = await page.evaluate(() => [window.zaikora.profile.username, window.zaikora.profile.save.campaign.cleared.join(), window.zaikora.profile.save.coins]);
-  t.check('Signed in: a victory reaches the server and is there after a reload', made.ok && label.includes('1/40') && back[0] === who && back[1] === 'japan' && back[2] === 40, JSON.stringify([label, ...back]));
+  t.check('Signed in: a victory reaches the server and is there after a reload', made.ok && label.includes('1/40') && back[0] === who && back[1] === 'japan' && back[2] === 140 /* and 100 for finishing Chapter 1 */, JSON.stringify([label, ...back]));
   await page.close();
 }
 

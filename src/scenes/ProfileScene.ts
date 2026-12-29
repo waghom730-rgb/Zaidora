@@ -145,7 +145,7 @@ export class ProfileScene extends Phaser.Scene implements TouchScene {
 
   /** The mastery page: a card per martial art with its five ranks and what the next one takes. */
   private buildMastery(): Phaser.GameObjects.Container {
-    const save = profile.withMastery;
+    const save = profile.save;
     const c = this.add.container(0, 0).setDepth(DEPTH.hud).setVisible(false);
     const g = this.add.graphics();
     const plain = { italic: false, strokeRatio: 0.25 };
@@ -169,7 +169,7 @@ export class ProfileScene extends Phaser.Scene implements TouchScene {
           this.add.text(x + 48, y + 22, rankReward(id, rank), textStyle(13, open ? '#d9d2ea' : '#9a90b0', plain)),
         ]);
       });
-      const next = v.reward ? [`FOR ${rankName(v.rank + 1)}, IN THE STYLE LAB`, ...v.goals.map((goal) => `${goal.done ? '✓' : '·'}  ${goal.text}`)] : ['MASTER OF THIS STYLE'];
+      const next = v.reward ? [`FOR ${rankName(v.rank + 1)}, IN THE LAB OR ON THE ROAD`, ...v.goals.map((goal) => `${goal.done ? '✓' : '·'}  ${goal.text}`)] : ['MASTER OF THIS STYLE'];
       c.add(this.add.text(x + 18, 500, next.join('\n'), textStyle(15, '#ffe9b0', plain)).setLineSpacing(8));
     });
     c.add(this.add.text(CX, 154, FUSION_IDS.map((id) => fusionLines(save, id).join('   ')).join('\n'), textStyle(15, '#ffd23f', plain)).setOrigin(0.5));

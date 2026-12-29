@@ -264,6 +264,26 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
       return { save: (await mutateSave(player, (s) => P.gainMastery(s, gains))).save };
     },
 
+    // A road or story fight, won or lost. Sending the same one again is fine: it only counts once.
+    'POST /api/fights': async (req) => {
+      const { report } = await readJson(req);
+      const { player } = await authenticate(req);
+      const { save, rewards } = await mutateSave(player, (s) => P.finishFight(s, report));
+      return { save, rewards };
+    },
+
+    'PUT /api/title': async (req) => {
+      const { id } = await readJson(req);
+      const { player } = await authenticate(req);
+      return { save: (await mutateSave(player, (s) => P.wearTitle(s, id ?? null))).save };
+    },
+
+    'POST /api/fusions/clue': async (req) => {
+      const { id } = await readJson(req);
+      const { player } = await authenticate(req);
+      return { save: (await mutateSave(player, (s) => P.buyClue(s, id))).save };
+    },
+
     'POST /api/road/clear': async (req) => {
       const { id } = await readJson(req);
       const { player } = await authenticate(req);

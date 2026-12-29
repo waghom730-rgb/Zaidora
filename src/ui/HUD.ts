@@ -258,6 +258,7 @@ export class HUD {
     ];
 
     this.banner = text(CX, 300, '', textStyle(120, '#ffffff'))
+      .setAlign('center')
       .setOrigin(0.5)
       .setDepth(DEPTH.hud + 1)
       .setAlpha(0);

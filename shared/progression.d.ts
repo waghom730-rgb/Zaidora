@@ -1,5 +1,8 @@
 // Types for shared/progression.js (plain JS so the Node server can use it without a build step).
 
+import type { Counter, FightReport, Grade, Journey, Reward } from './activities.js';
+export * from './activities.js';
+
 export type FighterId = 'kaen' | 'yoru';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type Mode = 'ladder' | 'versus';
@@ -53,6 +56,9 @@ export interface MasteryGains {
   routes?: string[];
   fusions?: FusionId[];
   styles?: Partial<Record<StyleId, Partial<Record<MasteryCount, number>>>>;
+  fusionHits?: Partial<Record<FusionId, number>>;
+  /** Sent again under the same name, it only counts once. */
+  receipt?: string;
 }
 export const MASTERY_RANKS: string[];
 export const MASTERY_GOALS: Array<Partial<Record<MasteryGoal, number>>>;
@@ -74,12 +80,27 @@ export interface SaveData {
   story: { step: StoryStep };
   /** The Road of Thirty Seals: who has been beaten, and what became of the seals. */
   campaign: { cleared: string[]; ending: EndingId | null };
+  /** Pulse Shards. */
+  shards: number;
+  /** The title being worn. */
+  title: string | null;
+  missions: {
+    day: number; week: number;
+    today: Record<Counter, number>; thisWeek: Record<Counter, number>;
+    paid: string[]; once: string[]; foes: string[]; losses: number;
+  };
+  /** The last reports counted, so that none counts twice. */
+  receipts: string[];
   /** `loadout`: the styles in slots 1, 2 and 3. */
   styles: {
     loadout: StyleId[];
     /** Listed combos landed at least once. */
     routes: string[];
     fusions: FusionId[];
+    /** Fusions hinted at for Pulse Shards. */
+    clues: FusionId[];
+    /** How often each fusion landed on someone who fought back. */
+    fusionHits: Record<FusionId, number>;
     mastery: Record<StyleId, Record<MasteryCount, number>>;
   };
   settings: { difficulty: Difficulty; muted: boolean };
@@ -95,6 +116,17 @@ export interface RoadRewards {
   levelUps: number;
   skillPoints: number;
 }
+
+export interface FightRewards extends RoadRewards {
+  grade: Grade;
+  /** The points of PERFORMANCE that were kept. */
+  kept: string[];
+  rematch: boolean;
+  /** Enough hits landed for the fight to pay at all. */
+  effort: boolean;
+}
+export interface Mission { kind: 'daily' | 'weekly' | 'long'; id: string; name: string; goal: number; progress: number; done: boolean; reward: Reward }
+export interface Title { id: string; name: string; emblem: string; color: string; how: string; owned: boolean }
 
 export interface FighterMods {
   maxHp: number;
@@ -181,6 +213,14 @@ export const ROAD: ReadonlyArray<readonly string[]>;
 export const ENDING_IDS: readonly EndingId[];
 export function roadOpen(save: SaveData, id: string): boolean;
 export function clearRoad(save: SaveData, id: string, now?: number): Result<{ save: SaveData; rewards: RoadRewards }>;
+export function viewOf(save: SaveData): Journey;
+export function masterSeals(save: SaveData): number;
+export function missions(save: SaveData, now?: number): Mission[];
+export function titles(save: SaveData): Title[];
+export function wearTitle(save: SaveData, id: string | null, now?: number): Result<{ save: SaveData }>;
+export function buyClue(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
+export function validateFight(r: unknown): Result<{ report: FightReport }>;
+export function finishFight(save: SaveData, report: FightReport, now?: number): Result<{ save: SaveData; rewards: FightRewards }>;
 export function chooseEnding(save: SaveData, ending: string, now?: number): Result<{ save: SaveData }>;
 export function updateSettings(save: SaveData, settings: Partial<SaveData['settings']>, now?: number): Result<{ save: SaveData }>;
 export function recordSessionStart(save: SaveData, now?: number): SaveData;

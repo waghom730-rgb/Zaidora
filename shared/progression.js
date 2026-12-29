@@ -2,6 +2,12 @@
 // the browser) and the server (accounts stored in MongoDB, where the server is authoritative).
 // Everything here is a pure function over plain JSON, so it is easy to test and to trust.
 
+import {
+  ACTIVITIES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, LONG_TERM, PAID_LOSSES, PERFORMANCE, POINT_XP,
+  REMATCH_SHARE, TITLES, WEEKLY, dailiesOf, dayNumber, gradeOf, weekNumber,
+} from './activities.js';
+export * from './activities.js';
+
 export const SAVE_VERSION = 1;
 export const FIGHTER_IDS = ['kaen', 'yoru'];
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
@@ -126,8 +132,8 @@ const fail = (error) => ({ ok: false, error });
 /** Calendar day (UTC) used for play streaks. */
 export const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-/** XP needed to go from `level` to `level + 1`. */
-export const xpToNext = (level) => 80 + 40 * level;
+/** XP needed to go from `level` to `level + 1`. Flat from level 8 on, so that the later levels stay in reach. */
+export const xpToNext = (level) => Math.min(400, 80 + 40 * level);
 
 export const upgradeCost = (id, level) => Math.round(UPGRADES[id].baseCost * Math.pow(level + 1, 1.5));
 
@@ -150,6 +156,11 @@ function newStats() {
   };
 }
 
+/** Today's and this week's counts, who was already beaten again today, and every mission that has paid. */
+const newMissions = (now) => ({ day: dayNumber(now), week: weekNumber(now), today: newCounts(), thisWeek: newCounts(), paid: [], once: [], foes: [], losses: 0 });
+const newCounts = () => Object.fromEntries(COUNTERS.map((k) => [k, 0]));
+const RECEIPTS_KEPT = 60;
+
 export function newSave(now = Date.now()) {
   return {
     version: SAVE_VERSION,
@@ -165,7 +176,11 @@ export function newSave(now = Date.now()) {
     queued: [],
     story: { step: 'new' },
     campaign: { cleared: [], ending: null },
-    styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
+    shards: 0,
+    title: null,
+    missions: newMissions(now),
+    receipts: [],
+    styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], clues: [], fusionHits: Object.fromEntries(Object.keys(FUSIONS).map((id) => [id, 0])), mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
     settings: { difficulty: 'normal', muted: false },
     stats: newStats(),
     createdAt: now,
@@ -181,7 +196,7 @@ export function sanitizeSave(raw, now = Date.now()) {
   const base = newSave(now);
   if (!raw || typeof raw !== 'object') return base;
   const s = base;
-  s.level = clampInt(raw.level, 1, 999, 1);
+  s.level = clampInt(raw.level, 1, LEVEL_CAP, 1);
   s.xp = clampInt(raw.xp, 0, 1e9, 0);
   s.coins = clampInt(raw.coins, 0, 1e9, 0);
   s.skillPoints = clampInt(raw.skillPoints, 0, 999, 0);
@@ -223,6 +238,24 @@ export function sanitizeSave(raw, now = Date.now()) {
     for (const k of Object.keys(MASTERY_LIMITS)) s.styles.mastery[id][k] = clampInt(raw.styles?.mastery?.[id]?.[k], 0, 1e6, 0);
   }
 
+  if (Array.isArray(raw.styles?.clues)) s.styles.clues = Object.keys(FUSIONS).filter((id) => raw.styles.clues.includes(id));
+  for (const id of Object.keys(FUSIONS)) s.styles.fusionHits[id] = clampInt(raw.styles?.fusionHits?.[id], 0, 1e6, 0);
+
+  // Commanders beaten before shards existed count.
+  s.shards = clampInt(raw.shards, 0, 1e6, COMMANDER_SHARDS * viewOf(s).commanders);
+  if (Array.isArray(raw.receipts)) s.receipts = raw.receipts.filter(isReceipt).slice(-RECEIPTS_KEPT);
+  const m = raw.missions;
+  if (m && typeof m === 'object') {
+    const known = (list, ids) => (Array.isArray(list) ? ids.filter((id) => list.includes(id)) : []);
+    s.missions.once = known(m.once, LONG_TERM.map((x) => x.id));
+    s.missions.day = clampInt(m.day, 0, 1e6, s.missions.day);
+    s.missions.week = clampInt(m.week, 0, 1e6, s.missions.week);
+    for (const part of ['today', 'thisWeek']) for (const k of COUNTERS) s.missions[part][k] = clampInt(m[part]?.[k], 0, 1e6, 0);
+    s.missions.paid = known(m.paid, [...DAILY, ...WEEKLY].map((x) => x.id));
+    s.missions.foes = Array.isArray(m.foes) ? [...new Set(m.foes.filter((id) => typeof id === 'string' && id.length <= 40))].slice(0, 200) : [];
+    s.missions.losses = clampInt(m.losses, 0, 1e6, 0);
+  }
+
   if (DIFFICULTIES.includes(raw.settings?.difficulty)) s.settings.difficulty = raw.settings.difficulty;
   s.settings.muted = raw.settings?.muted === true;
 
@@ -239,8 +272,10 @@ export function sanitizeSave(raw, now = Date.now()) {
   s.stats.lastPlayedDay = typeof st.lastPlayedDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(st.lastPlayedDay) ? st.lastPlayedDay : null;
   s.stats.lastPlayedAt = typeof st.lastPlayedAt === 'number' ? st.lastPlayedAt : null;
 
+  if (TITLES.some((t) => t.id === raw.title && t.has(viewOf(s)))) s.title = raw.title;
   s.createdAt = typeof raw.createdAt === 'number' ? raw.createdAt : now;
   s.updatedAt = typeof raw.updatedAt === 'number' ? raw.updatedAt : now;
+  grantXp(s, 0, { levelUps: 0, skillPoints: 0 }); // later levels cost less than they used to
   return s;
 }
 
@@ -330,13 +365,192 @@ function touchDay(stats, now) {
 
 function grantXp(s, xp, rewards) {
   s.xp += xp;
-  while (s.xp >= xpToNext(s.level)) {
+  while (s.level < LEVEL_CAP && s.xp >= xpToNext(s.level)) {
     s.xp -= xpToNext(s.level);
     s.level++;
     s.skillPoints++;
     rewards.levelUps++;
     rewards.skillPoints++;
   }
+  if (s.level >= LEVEL_CAP) s.xp = 0;
+}
+
+// ------------------------------------------------------------------ the journey: missions, titles, shards
+
+/** What missions and titles look at. */
+export function viewOf(save) {
+  const { cleared } = save.campaign;
+  const commanders = ROAD.filter((r) => cleared.includes(r[3])).length;
+  const ranks = STYLE_IDS.map((id) => masteryRank(save, id));
+  const most = FUSION_RANKS[FUSION_RANKS.length - 1].hits;
+  return {
+    chapter1: save.story.step === 'done',
+    seals: masterSeals(save),
+    commanders,
+    ranks,
+    mastered: ranks.filter((r) => r >= MASTERY_GOALS.length).length,
+    fusions: save.styles.fusions.length,
+    fusionMastered: save.styles.fusions.filter((id) => save.styles.fusionHits[id] >= most).length,
+    ladder: save.ladder.clears,
+    level: save.level,
+  };
+}
+
+/** One for each master of the road who has been beaten. Never stored, so never paid twice. */
+export const masterSeals = (save) => ROAD.reduce((n, r) => n + r.slice(0, 3).filter((id) => save.campaign.cleared.includes(id)).length, 0);
+
+/** A new day or week starts its counts again. */
+function turnCalendar(s, now) {
+  const m = s.missions;
+  const [day, week] = [dayNumber(now), weekNumber(now)];
+  if (m.day !== day) {
+    Object.assign(m, { day, today: newCounts(), foes: [], losses: 0 });
+    m.paid = m.paid.filter((id) => !DAILY.some((d) => d.id === id));
+  }
+  if (m.week !== week) {
+    Object.assign(m, { week, thisWeek: newCounts() });
+    m.paid = m.paid.filter((id) => !WEEKLY.some((w) => w.id === id));
+  }
+}
+
+function pay(s, reward, rewards) {
+  const coins = reward.coins ?? 0;
+  s.coins += coins;
+  s.stats.coinsEarned += coins;
+  s.shards += reward.shards ?? 0;
+  grantXp(s, reward.xp ?? 0, rewards);
+}
+
+/** Counts what was done and pays every mission it finishes, once. Their pay is not part of `rewards`, but the levels are. */
+function journey(s, now, counts = {}, rewards = { levelUps: 0, skillPoints: 0 }) {
+  turnCalendar(s, now);
+  const m = s.missions;
+  for (const [k, n] of Object.entries(counts)) {
+    m.today[k] += n;
+    m.thisWeek[k] += n;
+  }
+  for (const [list, have] of [[dailiesOf(m.day), m.today], [WEEKLY, m.thisWeek]]) {
+    for (const x of list) {
+      if (have[x.count] < x.goal || m.paid.includes(x.id)) continue;
+      m.paid.push(x.id);
+      pay(s, x.reward, rewards);
+    }
+  }
+  const v = viewOf(s);
+  for (const x of LONG_TERM) {
+    if (m.once.includes(x.id) || x.value(v) < x.goal) continue;
+    m.once = LONG_TERM.map((l) => l.id).filter((id) => id === x.id || m.once.includes(id));
+    pay(s, x.reward, rewards);
+  }
+}
+
+/** Every mission on the board now, with how far it is. */
+export function missions(save, now = Date.now()) {
+  const s = clone(save);
+  turnCalendar(s, now);
+  const v = viewOf(s);
+  const row = (kind, x, have, done) => ({ kind, id: x.id, name: x.name, goal: x.goal, progress: done ? x.goal : Math.min(x.goal, have), done, reward: x.reward });
+  return [
+    ...dailiesOf(s.missions.day).map((x) => row('daily', x, s.missions.today[x.count], s.missions.paid.includes(x.id))),
+    ...WEEKLY.map((x) => row('weekly', x, s.missions.thisWeek[x.count], s.missions.paid.includes(x.id))),
+    ...LONG_TERM.map((x) => row('long', x, x.value(v), s.missions.once.includes(x.id))),
+  ];
+}
+
+export const titles = (save) => TITLES.map((t) => ({ id: t.id, name: t.name, emblem: t.emblem, color: t.color, how: t.how, owned: t.has(viewOf(save)) }));
+
+/** Wears a title, or none with null. */
+export function wearTitle(save, id, now = Date.now()) {
+  if (id !== null && !titles(save).some((t) => t.id === id && t.owned)) return fail('that title is not yours yet');
+  const s = clone(save);
+  s.title = id;
+  s.updatedAt = now;
+  return { ok: true, save: s };
+}
+
+/** Pays Pulse Shards for a hint about a fusion nothing is known about. */
+export function buyClue(save, id, now = Date.now()) {
+  if (!Object.hasOwn(FUSIONS, id)) return fail('unknown fusion');
+  if (fusionState(save, id) !== 'unknown') return fail('you already know about this one');
+  if (save.shards < CLUE_PRICE) return fail(`needs ${CLUE_PRICE} Pulse Shards`);
+  const s = clone(save);
+  s.shards -= CLUE_PRICE;
+  s.styles.clues = Object.keys(FUSIONS).filter((k) => k === id || s.styles.clues.includes(k));
+  s.updatedAt = now;
+  return { ok: true, save: s };
+}
+
+const isReceipt = (r) => typeof r === 'string' && /^[\w-]{8,40}$/.test(r);
+/** True when this was already counted: the game sends a report again if the answer got lost. */
+function counted(s, receipt) {
+  if (s.receipts.includes(receipt)) return true;
+  s.receipts = [...s.receipts, receipt].slice(-RECEIPTS_KEPT);
+  return false;
+}
+
+/** Checks a fight report from the game. */
+export function validateFight(r) {
+  if (!r || typeof r !== 'object') return fail('missing report');
+  if (!isReceipt(r.receipt)) return fail('bad receipt');
+  if (!Object.hasOwn(ACTIVITIES, r.activity) || !ACTIVITIES[r.activity].open || !ACTIVITIES[r.activity].reports) return fail('bad activity');
+  if (typeof r.id !== 'string' || !r.id || r.id.length > 40) return fail('bad opponent');
+  if (!OUTCOMES.includes(r.outcome)) return fail('bad outcome');
+  if (!DIFFICULTIES.includes(r.difficulty)) return fail('bad difficulty');
+  const n = (k, most) => clampInt(r[k], 0, most, 0);
+  return {
+    ok: true,
+    report: {
+      receipt: r.receipt, activity: r.activity, id: r.id, outcome: r.outcome, difficulty: r.difficulty,
+      hits: n('hits', 500), combos: n('combos', 60), parries: n('parries', 60), counters: n('counters', 60), switches: n('switches', 60),
+      styles: STYLE_IDS.filter((id) => Array.isArray(r.styles) && r.styles.includes(id)),
+      taken: clampNum(r.taken, 0, 1, 1),
+    },
+  };
+}
+
+/** What beating someone on the road is worth the first time. */
+function roadReward(id) {
+  const region = ROAD.findIndex((r) => r.includes(id));
+  if (region < 0) return { coins: 40, xp: 60 };
+  const boss = ROAD[region][3] === id;
+  return { coins: (boss ? 120 : 40) + 10 * region, xp: (boss ? 150 : 60) + 10 * region };
+}
+
+/**
+ * The end of a road or story fight, won or lost: XP by performance, a rematch's pay, and the missions.
+ * The first victory's own reward is clearRoad's. Returns { save, rewards }.
+ */
+export function finishFight(save, raw, now = Date.now()) {
+  const v = validateFight(raw);
+  if (!v.ok) return v;
+  const r = v.report;
+  const s = clone(save);
+  const kept = PERFORMANCE.filter((p) => p.test(r)).map((p) => p.id);
+  const rewards = { coins: 0, xp: 0, levelUps: 0, skillPoints: 0, grade: gradeOf(kept.length), kept, rematch: false, effort: r.hits >= FEWEST_HITS };
+  if (counted(s, r.receipt)) return { ok: true, save, rewards };
+  turnCalendar(s, now);
+  const m = s.missions;
+  const win = r.outcome === 'win';
+  if (rewards.effort) {
+    if (win || m.losses < PAID_LOSSES) rewards.xp = ACTIVITIES[r.activity].xp + POINT_XP * kept.length;
+    if (!win) m.losses++;
+    // Beating someone again pays once a day.
+    if (win && r.activity === 'road' && s.campaign.cleared.includes(r.id) && !m.foes.includes(r.id)) {
+      const first = roadReward(r.id);
+      rewards.rematch = true;
+      rewards.coins = Math.round(first.coins * REMATCH_SHARE);
+      rewards.xp += Math.round(first.xp * REMATCH_SHARE);
+      m.foes.push(r.id);
+    }
+    pay(s, rewards, rewards);
+    journey(s, now, {
+      fights: 1, wins: win ? 1 : 0, parries: r.parries, combos: r.combos ? 1 : 0, road: r.activity === 'road' ? 1 : 0,
+      graded: win && kept.length >= 4 ? 1 : 0, strong: win && r.difficulty !== 'easy' ? 1 : 0,
+    }, rewards);
+  }
+  touchDay(s.stats, now);
+  s.updatedAt = now;
+  return { ok: true, save: s, rewards };
 }
 
 /**
@@ -438,6 +652,7 @@ export function applyMatchReport(save, report, now = Date.now()) {
   st.playTimeSec += r.durationSec;
   st.coinsEarned += coins;
   touchDay(st, now);
+  if (r.damageDealt > 0) journey(s, now, { fights: 1, wins: win ? 1 : 0, parries: r.parries, combos: r.maxCombo >= 3 ? 1 : 0, strong: win && r.difficulty !== 'easy' ? 1 : 0 }, rewards);
 
   s.updatedAt = now;
   return { ok: true, save: s, rewards };
@@ -530,14 +745,15 @@ export function fusionState(save, id) {
   const { styles, rank } = FUSIONS[id];
   if (save.styles.fusions.includes(id)) return 'unlocked';
   const ready = styles.filter((s) => masteryRank(save, s) >= rank).length;
-  return ready === styles.length ? 'challenge' : ready ? 'clue' : 'unknown';
+  return ready === styles.length ? 'challenge' : ready || save.styles.clues.includes(id) ? 'clue' : 'unknown';
 }
 
 /** Several gains as one. */
 export function sumMastery(list) {
   const all = (k) => [...new Set(list.flatMap((g) => g[k] ?? []))];
-  const sum = { routes: all('routes'), fusions: all('fusions'), styles: {} };
+  const sum = { routes: all('routes'), fusions: all('fusions'), fusionHits: {}, styles: {} };
   for (const g of list) {
+    for (const [id, n] of Object.entries(g.fusionHits ?? {})) sum.fusionHits[id] = (sum.fusionHits[id] ?? 0) + n;
     for (const [id, counts] of Object.entries(g.styles ?? {})) {
       const m = (sum.styles[id] ??= {});
       for (const [k, n] of Object.entries(counts)) m[k] = k === 'streak' ? Math.max(m[k] ?? 0, n) : (m[k] ?? 0) + n;
@@ -546,10 +762,11 @@ export function sumMastery(list) {
   return sum;
 }
 
-/** Adds what was earned: `routes` are combo ids, `fusions` are challenges done (they only count once both styles are ready), `styles` has counts per style. `streak` keeps the best. */
+/** Adds what was earned: `routes` are combo ids, `fusions` are challenges done (they only count once both styles are ready), `styles` has counts per style. `streak` keeps the best, `fusionHits` counts unlocked fusions landed. With a `receipt`, the same report only counts once. */
 export function gainMastery(save, gains, now = Date.now()) {
   if (!gains || typeof gains !== 'object') return fail('missing gains');
   const s = clone(save);
+  if (isReceipt(gains.receipt) && counted(s, gains.receipt)) return { ok: true, save };
   const routes = Array.isArray(gains.routes) ? gains.routes : [];
   s.styles.routes = Object.keys(ROUTE_STYLES).filter((id) => s.styles.routes.includes(id) || routes.includes(id));
   for (const id of STYLE_IDS) {
@@ -561,6 +778,8 @@ export function gainMastery(save, gains, now = Date.now()) {
   }
   const done = Array.isArray(gains.fusions) ? gains.fusions : [];
   s.styles.fusions = Object.keys(FUSIONS).filter((id) => s.styles.fusions.includes(id) || (done.includes(id) && fusionState(s, id) === 'challenge'));
+  for (const id of s.styles.fusions) s.styles.fusionHits[id] = Math.min(1e6, s.styles.fusionHits[id] + clampInt(gains.fusionHits?.[id], 0, 200, 0));
+  journey(s, now);
   s.updatedAt = now;
   return { ok: true, save: s };
 }
@@ -584,6 +803,7 @@ export function advanceStory(save, step, now = Date.now()) {
   if (to < 0 || (to !== from && to !== from + 1)) return fail('not the next part of the story');
   const s = clone(save);
   s.story.step = step;
+  journey(s, now);
   s.updatedAt = now;
   return { ok: true, save: s };
 }
@@ -598,14 +818,15 @@ export function clearRoad(save, id, now = Date.now()) {
   const s = clone(save);
   const rewards = { coins: 0, xp: 0, levelUps: 0, skillPoints: 0 };
   if (!s.campaign.cleared.includes(id)) {
-    const region = ROAD.findIndex((r) => r.includes(id));
-    const boss = ROAD[region][3] === id;
-    rewards.coins = (boss ? 120 : 40) + 10 * region;
-    rewards.xp = (boss ? 150 : 60) + 10 * region;
+    Object.assign(rewards, roadReward(id));
     s.campaign.cleared.push(id);
+    if (ROAD.some((r) => r[3] === id)) s.shards += COMMANDER_SHARDS;
+    turnCalendar(s, now);
+    s.missions.foes.push(id);
     s.coins += rewards.coins;
     s.stats.coinsEarned += rewards.coins;
     grantXp(s, rewards.xp, rewards);
+    journey(s, now, {}, rewards);
   }
   s.updatedAt = now;
   return { ok: true, save: s, rewards };

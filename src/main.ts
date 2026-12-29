@@ -8,6 +8,7 @@ import { DojoScene } from './scenes/DojoScene';
 import { EncounterScene } from './scenes/EncounterScene';
 import { FightScene } from './scenes/FightScene';
 import { HeroSelectScene } from './scenes/HeroSelectScene';
+import { JourneyScene } from './scenes/JourneyScene';
 import { MenuScene } from './scenes/MenuScene';
 import { ProfileScene } from './scenes/ProfileScene';
 import { ResultScene } from './scenes/ResultScene';
@@ -39,7 +40,7 @@ const game = new Phaser.Game({
   fps: { target: 60 },
   // All sound goes through our own AudioManager; Phaser's audio system isn't used.
   audio: { noAudio: true },
-  scene: [BootScene, AccountScene, MenuScene, CharacterSelectScene, VersusScene, FightScene, ResultScene, DojoScene, ProfileScene, HeroSelectScene, StoryScene, RoadScene, EncounterScene],
+  scene: [BootScene, AccountScene, MenuScene, JourneyScene, CharacterSelectScene, VersusScene, FightScene, ResultScene, DojoScene, ProfileScene, HeroSelectScene, StoryScene, RoadScene, EncounterScene],
 });
 
 // Audio: unlock on the first key/click, M mutes anywhere (saved with the account), quiet when hidden.
