@@ -3,7 +3,7 @@
 import type { TaleId } from '../../shared/progression.js';
 import type { MoveId, MoveData } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
-import type { FighterLook } from '../entities/fighterDefs';
+import type { FighterLook, HeroId } from '../entities/fighterDefs';
 import type { FusionId } from '../../shared/progression.js';
 import type { Extra } from './extras';
 
@@ -105,6 +105,8 @@ export interface Foe {
   extras?: readonly Extra[];
   ui: string;
   kit: Kit;
+  /** Another hero: fights with that hero's abilities. Which slots are open, and whether the ultimate is. */
+  abilities?: { hero: HeroId; open: readonly boolean[]; ultimate?: boolean };
   /** Only for someone who changes martial art. */
   styles?: readonly StyleId[];
   temper: Temper;

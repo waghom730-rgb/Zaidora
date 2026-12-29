@@ -25,6 +25,7 @@ const GHOST_RANGE = 250;
  * act, with no breath or guard between them, they parry the next and strike back. Combos that land never count.
  */
 const RUSH_BREATH = 30;
+const NO_ABILITIES = { ultimate: false, ability1: false, ability2: false, ability3: false, ability4: false };
 /** Attacks without a breath, landed or not, after which a combo is a flurry: they then expect more of the same for a while, and guard it. A throw goes through. */
 const FLURRY = 6;
 const WARY_FOR = 50;
@@ -339,14 +340,14 @@ export class Trial {
   /** What the rules make of the CPU's input. */
   steer(input: FighterInput): FighterInput {
     if (this.gateClosed) {
-      return { ...input, block: true, left: false, right: false, up: false, down: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, throw: false, dash: false };
+      return { ...input, block: true, left: false, right: false, up: false, down: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, throw: false, dash: false, ...NO_ABILITIES };
     }
     const hurt = this.him.state === 'hitstun' || this.him.state === 'down' || this.him.state === 'getup';
     if (this.wasHurt && !hurt) this.wary = this.run >= FLURRY && Math.random() < this.caution ? WARY_FOR : 0;
     else if (this.wary > 0) this.wary--;
     this.wasHurt = hurt;
     const answer = this.answerRush() ?? (this.wary > 0 && this.kai.state === 'attack' && Math.abs(this.kai.x - this.him.x) < WARY_RANGE ? { block: true } : null);
-    if (answer) return { ...input, left: false, right: false, up: false, down: false, punch: false, kick: false, heavyKick: false, special: false, throw: false, dash: false, heavy: false, block: false, ...answer };
+    if (answer) return { ...input, left: false, right: false, up: false, down: false, punch: false, kick: false, heavyKick: false, special: false, throw: false, dash: false, heavy: false, block: false, ...NO_ABILITIES, ...answer };
     return this.shifting ? { ...input, styleNext: true } : input;
   }
 

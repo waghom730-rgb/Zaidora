@@ -4,9 +4,10 @@ import { CombatManager } from '../src/combat/CombatManager';
 import { EnergyManager } from '../src/combat/EnergyManager';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { Fighter } from '../src/entities/Fighter';
-import { HEROES, KAI, STORY_KAI } from '../src/entities/fighterDefs';
+import { HEROES, KAI, STORY_KAI, type HeroId } from '../src/entities/fighterDefs';
 import { gradeFor, secondFoe } from '../src/road/second';
-import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, regionIndex, taleOf } from '../src/road';
+import { KITS } from '../src/combat/abilities';
+import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, regionIndex, taleOf, teachFoe } from '../src/road';
 import { challengeOf, nextInRun, softness, startRun } from '../src/road/challenges';
 import { Trial } from '../src/road/Trial';
 import { EnemyAI } from '../src/systems/EnemyAI';
@@ -43,15 +44,17 @@ export function player(sense: number): Bot {
 
 /** Two fighters and the rules between them, as FightScene sets them up. */
 /** `second`: on the Second Road, where Kai is fully grown. */
-export function meet(id: string, difficulty: Difficulty = 'normal', second = false) {
+export function meet(id: string, difficulty: Difficulty = 'normal', second = false, open: readonly boolean[] = []) {
   const foe = second ? secondFoe(id) : roadFoe(id);
   const region = second ? 10 : regionIndex(id);
   const grade = gradeFor(foe, difficulty, second);
   const tale = taleOf(id);
-  // Mira has her ultimate for her last chapter only; Ren has none.
-  const hero = tale ? { ...HEROES[tale.id], ultimate: id === 'miraKai' ? HEROES.mira.ultimate : undefined } : region >= ULTIMATE_AFTER ? KAI : STORY_KAI;
+  const hero = tale ? { ...HEROES[tale.id], ultimate: id === 'miraKai' || id === 'renOrin' ? HEROES[tale.id].ultimate : undefined } : region >= ULTIMATE_AFTER ? KAI : STORY_KAI;
   const kai = new Fighter(hero, 440, 1);
   const him = new Fighter(foeDef(foe), 840, -1);
+  // `open`: which of the hero's abilities they have by then.
+  kai.learn(KITS[(tale?.id ?? 'kai') as HeroId], open);
+  teachFoe(him, foe);
   kai.opponent = him;
   him.opponent = kai;
   kai.mods = { ...BASE_MODS, maxHp: 100 + 4 * (tale ? 0 : region) };
@@ -85,6 +88,7 @@ export function meet(id: string, difficulty: Difficulty = 'normal', second = fal
       trial.onThrow(t);
     }
     trial.step();
+    energy.step();
     for (const f of [kai, him]) {
       for (const e of f.events) {
         if (e === 'projectile') combat.spawnProjectile(f);
@@ -97,8 +101,8 @@ export function meet(id: string, difficulty: Difficulty = 'normal', second = fal
   return { foe, kai, him, combat, energy, trial, step };
 }
 
-export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal', health = 1, soft = { health: 1, damage: 1 }, second = false): { win: boolean; seconds: number; health: number } {
-  const m = meet(id, difficulty, second);
+export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal', health = 1, soft = { health: 1, damage: 1 }, second = false, open: readonly boolean[] = []): { win: boolean; seconds: number; health: number } {
+  const m = meet(id, difficulty, second, open);
   const { kai, him, trial } = m;
   kai.hp = Math.max(1, Math.round(kai.mods.maxHp * health));
   him.hp = him.mods.maxHp = Math.round(him.mods.maxHp * soft.health);
@@ -114,9 +118,9 @@ export function play(id: string, bot: Bot, level: number, difficulty: Difficulty
   const ahead = !trial.mustBeatClock && kai.hp / kai.mods.maxHp > him.hp / him.mods.maxHp;
   return { win: kai.hp > 0 && (him.hp <= 0 || ahead), seconds: t / 60, health: kai.hp / kai.mods.maxHp };
 }
-export function winRate(id: string, bot: Bot, level: number, games: number, difficulty: Difficulty = 'normal', second = false): number {
+export function winRate(id: string, bot: Bot, level: number, games: number, difficulty: Difficulty = 'normal', second = false, open: readonly boolean[] = []): number {
   let wins = 0;
-  for (let i = 0; i < games; i++) if (play(id, bot, level, difficulty, 1, undefined, second).win) wins++;
+  for (let i = 0; i < games; i++) if (play(id, bot, level, difficulty, 1, undefined, second, open).win) wins++;
   return wins / games;
 }
 

@@ -28,7 +28,8 @@ export type StyleMoveId =
   | 'coiledDragon'
   | 'monsoonWheel'
   | 'infernoDragon'
-  | 'flowBlossom';
+  | 'flowBlossom'
+  | 'trueNorth';
 
 const base = {
   knockdown: false,
@@ -42,8 +43,8 @@ const base = {
 } as const;
 
 /**
- * Kai's ultimate. Mira's is a turning kick instead of a punch, with the same frames, reach, damage and answers,
- * so neither is the better one.
+ * Kai's ultimate. Mira's is a turning kick and Ren's a rushing palm instead of a punch, with the same frames, reach, damage and answers,
+ * so none is the better one.
  */
 const ultimate: MoveData = {
   ...base,
@@ -591,4 +592,5 @@ export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
   // ---------------------------------------------------------------- the ultimate, the same in every style
   infernoDragon: ultimate,
   flowBlossom: { ...ultimate, id: 'flowBlossom', name: 'Flow Blossom' },
+  trueNorth: { ...ultimate, id: 'trueNorth', name: 'True North' },
 };

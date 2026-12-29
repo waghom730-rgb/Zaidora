@@ -35,6 +35,11 @@ export interface FighterInput {
   style3: boolean;
   stylePrev: boolean;
   styleNext: boolean;
+  /** The four abilities (heroes only). */
+  ability1: boolean;
+  ability2: boolean;
+  ability3: boolean;
+  ability4: boolean;
 }
 
 export const EMPTY_INPUT: Readonly<FighterInput> = Object.freeze({
@@ -56,6 +61,10 @@ export const EMPTY_INPUT: Readonly<FighterInput> = Object.freeze({
   style3: false,
   stylePrev: false,
   styleNext: false,
+  ability1: false,
+  ability2: false,
+  ability3: false,
+  ability4: false,
 });
 
 export function boxesOverlap(a: Box, b: Box): boolean {

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { FightScene } from '../scenes/FightScene';
-import { ACTIONS, SLOT_ACTIONS, type Action } from '../systems/bindings';
+import { ABILITY_ACTIONS, ACTIONS, SLOT_ACTIONS, type Action } from '../systems/bindings';
 import { firstPad } from '../systems/gamepad';
 import { pressKey } from '../systems/pressKey';
 import { TOUCH_NAMES, buttonSize, isTouch, setTouch, stickDirections, touchPad, type TouchKey, type TouchScene } from '../systems/touch';
@@ -19,6 +19,10 @@ const LAYOUT: Array<{ action: Action; col: number; row: number; tint: string }> 
   { action: 'style3', col: 1, row: 2, tint: '#ffffff' },
   { action: 'style2', col: 2, row: 2, tint: '#ffffff' },
   { action: 'style1', col: 3, row: 2, tint: '#ffffff' },
+  { action: 'ability1', col: 3, row: 3, tint: '#ffffff' },
+  { action: 'ability2', col: 2, row: 3, tint: '#ffffff' },
+  { action: 'ability3', col: 1, row: 3, tint: '#ffffff' },
+  { action: 'ability4', col: 0, row: 3, tint: '#ffffff' },
 ];
 const SCALE = { small: 0.86, normal: 1, large: 1.14 } as const;
 
@@ -47,6 +51,7 @@ class TouchControls {
   private readonly fingers = new Map<number, Action>();
   private stick: { id: number; x: number; y: number } | null = null;
   private shown = '';
+  private readonly abilityShown = ['', '', '', ''];
   private hadPad = false;
 
   constructor(private readonly game: Phaser.Game) {
@@ -219,7 +224,28 @@ class TouchControls {
       b.style.setProperty('--tint', color);
       b.classList.toggle('current', on);
     });
+    if (fighting) this.showAbilities(fight);
     for (const a of ['special', 'ultimate'] as const) this.buttons.get(a)?.classList.toggle('dim', !!ready && !ready[a]);
+  }
+
+  /** Each ability button: a shade that runs off while it recovers, dim without the energy, faint and with a lock while locked. */
+  private showAbilities(fight: FightScene): void {
+    for (let i = 0; i < 4; i++) {
+      const slot = fight.abilitySlot(i);
+      const b = this.buttons.get(ABILITY_ACTIONS[i]);
+      if (!slot || !b) continue;
+      const wait = Math.ceil(slot.wait * 24) / 24;
+      const now = `${slot.name} ${slot.state} ${wait}`;
+      if (this.abilityShown[i] === now) continue;
+      this.abilityShown[i] = now;
+      const locked = slot.state === 'locked';
+      b.textContent = locked ? '🔒' : slot.name;
+      b.dataset.state = slot.state;
+      b.style.setProperty('--tint', slot.color);
+      b.style.setProperty('--wait', `${wait * 360}deg`);
+      b.classList.toggle('dim', slot.state !== 'ready' && slot.state !== 'executing');
+      b.classList.toggle('current', slot.state === 'executing');
+    }
   }
 
   private show(account: boolean, fighting: boolean, actions: Action[], keys: TouchKey[]): void {

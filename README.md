@@ -42,7 +42,7 @@ combos, parries, counters and damage.
 Ranks add an attack on `S + I`, a route into it and a stronger special on `S + L`; nothing usual is ever locked.
 Masters of two styles can open a **fusion**: Coiled Dragon (Karate and Kalaripayattu) or Monsoon Wheel (Capoeira and
 Kalaripayattu).
-See [docs/STAGE7_MASTERY.md](docs/STAGE7_MASTERY.md) and [docs/STAGE8_FUSION.md](docs/STAGE8_FUSION.md).
+Each hero also has four energy abilities (Z X C V), opened by level and mastery: see [docs/ABILITIES.md](docs/ABILITIES.md). See [docs/STAGE7_MASTERY.md](docs/STAGE7_MASTERY.md) and [docs/STAGE8_FUSION.md](docs/STAGE8_FUSION.md).
 
 **Journey** (main menu) — your level, daily, weekly and long missions, the road and fusion so far, and the titles you have won.
 **Challenges**, its second page, has Devran's three lessons, a hidden shrine, two fusion trials, ten regional tournaments,

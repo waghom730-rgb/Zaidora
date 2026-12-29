@@ -7,6 +7,10 @@ import type { Posture } from './postures';
 import { Rope, type RopeOptions } from './Rope';
 import { ropeSpecs, type RopeSpec } from './ropeSpecs';
 import { add, rot, type V } from './skeleton';
+import { HERO_LIGHT, kitOwner } from '../combat/abilities';
+import type { HeroId } from '../entities/fighterDefs';
+import { ABILITY_LIMB } from './abilityAnims';
+import type { MoveId } from '../combat/moves';
 import { STRIKE_LIMB } from './strikeLimb';
 import { cinematicLimb, contactAt } from './ultimateShow';
 import { reducedEffects } from '../systems/effectsSetting';
@@ -327,7 +331,7 @@ export class FighterRig {
     const f = this.f;
     const m = f.move;
     const inWindow = f.state === 'attack' && m && f.moveFrame >= m.startup - 2 && f.moveFrame <= m.startup + m.active + 1;
-    const limb = f.cinematic ? cinematicLimb(f.cinematic.role === 'striker' ? f.cinematic.shot : 0, f) : inWindow && m ? STRIKE_LIMB[m.id] : null;
+    const limb = f.cinematic ? cinematicLimb(f.cinematic.role === 'striker' ? f.cinematic.shot : 0, f) : inWindow && m ? (m.ability ? (ABILITY_LIMB[m.id] ?? null) : STRIKE_LIMB[m.id as MoveId]) : null;
     if (limb) {
       this.trail.push(this.toWorld(this[limb]));
       if (this.trail.length > (f.style?.id === 'capoeira' ? 11 : 7)) this.trail.shift();
@@ -344,6 +348,11 @@ export class FighterRig {
       return;
     }
     const m = f.move;
+    if (m?.ability) {
+      // Ren leaves himself behind at every step of a slip; the others only as they strike.
+      if (f.slipping || (f.movePhase === 'active' && f.moveFrame % 4 === 0 && ABILITY_LIMB[m.id])) this.spawnGhost(f.slipping ? 420 : 220);
+      return;
+    }
     const dashing = m?.special?.kind === 'dash' && f.movePhase === 'active';
     if (dashing) {
       this.spawnGhost();
@@ -357,7 +366,7 @@ export class FighterRig {
     }
   }
 
-  private spawnGhost(): void {
+  private spawnGhost(duration = 220): void {
     if (this.ghosts.length < 6) this.ghosts.push(this.makeGhost());
     const g = this.ghosts[this.ghostIndex++ % this.ghosts.length];
     g.tween?.stop();
@@ -365,7 +374,7 @@ export class FighterRig {
     g.tween = this.scene.tweens.add({
       targets: g.root,
       alpha: 0,
-      duration: 220,
+      duration,
       onComplete: () => g.root.setVisible(false),
     });
   }
@@ -385,8 +394,16 @@ export class FighterRig {
         .setTexture(src.texture.key)
         .setPosition(src.x, src.y)
         .setRotation(src.rotation)
-        .setTintFill(this.f.style?.color ?? this.f.def.ghostColor);
+        .setTintFill(this.light ?? this.f.style?.color ?? this.f.def.ghostColor);
     });
+  }
+
+  /** The colour of a hero's own abilities, while one is being used. */
+  private get light(): number | undefined {
+    const m = this.f.move;
+    // Mira's and Ren's ultimates are drawn in their own light; Kai's keeps the colour of his style.
+    const hero = m?.ability ? kitOwner(m.id) : this.f.cinematic && this.f.def.ultimate !== 'infernoDragon' ? this.f.def.id : undefined;
+    return hero && hero in HERO_LIGHT ? HERO_LIGHT[hero as HeroId].main : undefined;
   }
 
   private stepOutline(): void {
@@ -446,7 +463,7 @@ export class FighterRig {
     this.trailG.clear();
     if (this.trail.length >= 2) {
       const pts = styleTrail(this.trail, this.f.style?.id, this.scale);
-      const color = this.f.style?.color ?? this.f.def.trailColor;
+      const color = this.light ?? this.f.style?.color ?? this.f.def.trailColor;
       if (this.f.style?.id === 'capoeira') swoosh(this.trailG, pts, 26 * this.scale, color, 0.3);
       swoosh(this.trailG, pts, 13 * this.scale, color, 0.45);
       swoosh(this.trailG, pts, 5 * this.scale, 0xffffff, 0.75);

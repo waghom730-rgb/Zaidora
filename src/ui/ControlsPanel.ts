@@ -24,8 +24,9 @@ const ALL_ROWS = [...ACTIONS, 'buttonSize', 'buffer', 'doubleTap', 'reset'] as c
 type Row = (typeof ALL_ROWS)[number];
 const KEY_ROWS = ALL_ROWS.filter((r) => r !== 'buttonSize');
 const TOUCH_ROWS: readonly Row[] = ['buttonSize', 'buffer', 'doubleTap', 'reset'];
-const ROW_H = 22;
-const TOP = 150;
+const TOP = 146;
+/** Every key fits above the message line, however many there are. */
+const ROW_H = 456 / KEY_ROWS.length;
 const COL: Record<Device, number> = { keys: CX + 60, pad: CX + 250 };
 const isAction = (r: Row): r is (typeof ACTIONS)[number] => (ACTIONS as readonly Row[]).includes(r);
 const HINT = 'W/S choose    A/D keyboard or controller    ENTER change    ESC back';
@@ -63,8 +64,8 @@ export class ControlsPanel {
     if (!big) items.push(text(COL.keys, TOP - 32, 'KEYBOARD', 14, '#ffcf9a'), text(COL.pad, TOP - 32, 'CONTROLLER', 14, '#ffcf9a'));
     this.rows.forEach((_, i) => {
       const y = big ? 190 + i * 84 : TOP + i * ROW_H;
-      this.labels.push(text(CX - 340, y, '', big ? 26 : 18).setOrigin(0, 0.5));
-      this.cells.push({ keys: text(big ? CX + 190 : COL.keys, y, '', big ? 26 : 18), pad: text(COL.pad, y, '', 18) });
+      this.labels.push(text(CX - 340, y, '', big ? 26 : 15).setOrigin(0, 0.5));
+      this.cells.push({ keys: text(big ? CX + 190 : COL.keys, y, '', big ? 26 : 15), pad: text(COL.pad, y, '', 15) });
       items.push(this.labels[i], this.cells[i].keys, this.cells[i].pad);
       if (big) items.push(tapZone(scene, CX, y, 760, 80, (p) => this.tap(i, p.x)));
     });
@@ -82,7 +83,7 @@ export class ControlsPanel {
   open(): void {
     this.row = 0;
     this.device = firstPad() ? 'pad' : 'keys';
-    this.say(isTouch() ? 'Tap a setting to change it' : 'Xbox button names. The left stick also moves and crouches.');
+    this.say(isTouch() ? 'Tap a setting to change it' : 'Xbox names. Left stick: move and crouch. Right stick: abilities.');
     this.layer.setVisible(true);
     this.refresh();
   }

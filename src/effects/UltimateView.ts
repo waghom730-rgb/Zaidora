@@ -5,7 +5,7 @@ import { Fighter } from '../entities/Fighter';
 import type { FighterDef } from '../entities/fighterDefs';
 import { FighterRig } from '../render/FighterRig';
 import { reducedEffects } from '../systems/effectsSetting';
-import { MOVES } from '../combat/moves';
+import { MOVES, type MoveId } from '../combat/moves';
 import { textStyle } from '../ui/textStyles';
 
 interface Theme {
@@ -20,6 +20,7 @@ interface Theme {
 }
 const DRAGON_THEME: Theme = { main: 0xffc94a, pale: 0xffeeb0, deep: 0xff9d1e, ink: 0x120806, bands: [0x120806, 0x3a1c08, 0x6b3a0c], shout: '#ffe9a8' };
 const BLOSSOM_THEME: Theme = { main: 0xff8fc4, pale: 0xffe3f1, deep: 0xc04a9a, ink: 0x180818, bands: [0x140818, 0x3c1440, 0x7a2f68], shout: '#ffdcec' };
+const NORTH_THEME: Theme = { main: 0x3fdccb, pale: 0xdcfff8, deep: 0x127a8e, ink: 0x04141a, bands: [0x04141a, 0x0a3a48, 0x12707c], shout: '#d4fff6' };
 const CLOSE_UP = [12, 45] as const;
 const DRAGON = [95, 120] as const;
 const IMPACT = 120;
@@ -38,14 +39,14 @@ interface P {
 }
 
 /**
- * Draws the shots of an ultimate (bible 6.1): Kai's Inferno Dragon, or Mira's Flow Blossom on the same beats. Everything follows the logic steps, not real time,
+ * Draws the shots of an ultimate (bible 6.1): Kai's Inferno Dragon, or Mira's Flow Blossom or Ren's True North on the same beats. Everything follows the logic steps, not real time,
  * so a pause, a hidden tab or a slow computer can't put it out of step with the fight.
  */
 export class UltimateView {
   /** What the fight camera should look at, and how strongly (0 = the normal view). */
   readonly camera = { k: 0, x: 0, zoom: 1.5 };
   readonly theme: Theme;
-  private readonly blossom: boolean;
+  private readonly id: MoveId;
   private readonly back: Phaser.GameObjects.Graphics;
   private readonly aura: Phaser.GameObjects.Graphics;
   private readonly front: Phaser.GameObjects.Graphics;
@@ -63,8 +64,8 @@ export class UltimateView {
   private crack = { x: 0, left: 0 };
 
   constructor(scene: Phaser.Scene, world: Phaser.GameObjects.Layer, ui: Phaser.GameObjects.Layer, def: FighterDef) {
-    this.blossom = def.ultimate === 'flowBlossom';
-    this.theme = this.blossom ? BLOSSOM_THEME : DRAGON_THEME;
+    this.id = def.ultimate ?? 'infernoDragon';
+    this.theme = this.id === 'flowBlossom' ? BLOSSOM_THEME : this.id === 'trueNorth' ? NORTH_THEME : DRAGON_THEME;
     const g = (layer: Phaser.GameObjects.Layer, depth: number) => {
       const o = scene.add.graphics().setDepth(depth);
       layer.add(o);
@@ -82,7 +83,7 @@ export class UltimateView {
     this.actor.y = 1275;
     this.actor.cinematic = { role: 'striker', shot: 20 };
     this.actorRig = new FighterRig(scene, this.actor, { layer: this.close, scale: 5.6 });
-    this.shout = scene.add.text(GAME_WIDTH / 2, 612, `${MOVES[def.ultimate ?? 'infernoDragon'].name.toUpperCase()}!`, textStyle(92, this.theme.shout)).setOrigin(0.5).setDepth(50);
+    this.shout = scene.add.text(GAME_WIDTH / 2, 612, `${MOVES[this.id].name.toUpperCase()}!`, textStyle(92, this.theme.shout)).setOrigin(0.5).setDepth(50);
     this.close.add(this.shout);
     this.close.setVisible(false);
   }
@@ -135,7 +136,8 @@ export class UltimateView {
     if (full && shot > 3 && shot < CLOSE_UP[0] && c) this.drawStreaks((c.attacker.x + c.defender.x) / 2, GROUND_Y - 130, shot);
     if (shot >= DRAGON[0] && shot < IMPACT + 8 && c) {
       const mid = (c.attacker.x + c.defender.x) / 2;
-      if (this.blossom) this.drawBlossom(mid, shot);
+      if (this.id === 'flowBlossom') this.drawBlossom(mid, shot);
+      else if (this.id === 'trueNorth') this.drawNorth(mid, shot);
       else this.drawDragon(mid, shot);
     }
     // One bright flash on the last hit, gone within 6 frames.
@@ -253,6 +255,53 @@ export class UltimateView {
       const r = (1 - u) * 430 + 70 + after * 260;
       const near = Math.cos(a) > 0;
       this.petal(near ? this.front : this.back, x + Math.sin(a) * r, y - 40 - u * 330 + Math.cos(a) * 40, a * 2.3, 26 + fixed(i + 60) * 16, 8, i % 3 ? pale : main, Math.min(1, u * 5) * grown ** 0.5 * fade);
+    }
+  }
+
+  /** True North: a great compass rose turns behind the pair and slows, its last point swings up, and a needle of light falls. */
+  private drawNorth(x: number, shot: number): void {
+    const { main, pale, deep } = this.theme;
+    const grown = clamp01((shot - DRAGON[0]) / 19);
+    const after = clamp01((shot - IMPACT) / 8);
+    const fade = 1 - after;
+    const settle = 1 - (1 - grown) ** 3;
+    const y = GROUND_Y - 168;
+    const r = 215 * (0.35 + 0.65 * settle) + after * 90;
+    // It comes to rest with one point straight up, just as the needle lands.
+    const turn = -Math.PI / 2 - (1 - settle) * 4.2;
+    const g = this.back;
+    const at = (a: number, d: number): P => ({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d });
+    g.fillStyle(deep, 0.35 * fade).fillCircle(x, y, r * 1.08);
+    g.lineStyle(5, main, 0.95 * fade).strokeCircle(x, y, r);
+    g.lineStyle(2, pale, 0.8 * fade).strokeCircle(x, y, r * 0.86).strokeCircle(x, y, r * 0.4);
+    for (let i = 0; i < 48; i++) {
+      const [p, q] = [at(turn + (i / 48) * Math.PI * 2, r), at(turn + (i / 48) * Math.PI * 2, r * (i % 6 ? 0.95 : 0.89))];
+      g.lineStyle(i % 6 ? 1.5 : 3, pale, 0.8 * fade).lineBetween(p.x, p.y, q.x, q.y);
+    }
+    // Each point is two halves, light and dark, like the rose on an old chart.
+    for (let i = 7; i >= 0; i--) {
+      const a = turn + (i / 8) * Math.PI * 2;
+      const long = i === 0 ? 1.34 : i % 2 ? 0.6 : 0.97;
+      const tip = at(a, r * long);
+      g.fillStyle(i === 0 ? pale : main, 0.95 * fade).fillPoints([{ x, y }, at(a - 0.39, r * 0.2), tip], true);
+      g.fillStyle(i === 0 ? main : deep, 0.95 * fade).fillPoints([{ x, y }, at(a + 0.39, r * 0.2), tip], true);
+    }
+    // Wind drawn in along the circle, in front of them and behind.
+    for (let i = 0; i < 18; i++) {
+      const a = fixed(i) * Math.PI * 2 + this.clock / 11;
+      const near = i % 2 === 0;
+      const d = r * (0.7 + fixed(i + 9) * 0.7);
+      const from = { x: x + Math.cos(a) * d, y: GROUND_Y - 40 - fixed(i + 21) * 260 + Math.sin(a) * 24 };
+      const len = (40 + fixed(i + 33) * 90) * (Math.sin(a) > 0 ? -1 : 1);
+      (near ? this.front : this.back).fillStyle(i % 3 ? main : pale, 0.7 * grown * fade).fillTriangle(from.x, from.y - 2.5, from.x, from.y + 2.5, from.x + len, from.y);
+    }
+    // The needle, from out of sight to the floor in the last few steps.
+    const fall = clamp01((shot - (IMPACT - 7)) / 7);
+    if (fall > 0) {
+      const tip = GROUND_Y * fall ** 2;
+      for (const [w, color, alpha] of [[26, main, 0.5], [13, pale, 0.9], [5, 0xffffff, 1]] as const) {
+        this.front.fillStyle(color, alpha * fade).fillPoints([{ x: x - w, y: tip - 250 }, { x, y: -40 }, { x: x + w, y: tip - 250 }, { x, y: tip }], true);
+      }
     }
   }
 

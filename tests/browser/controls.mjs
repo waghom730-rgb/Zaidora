@@ -99,7 +99,7 @@ export async function run(browser, url) {
   const row = (name) => menu(page, `const p = m.controlsPanel; return p.labels.findIndex((l) => l.text.includes('${name}'));`);
   const goTo = async (name) => {
     const target = await row(name);
-    for (let i = 0; i < 20 && (await menu(page, 'return m.controlsPanel.row;')) !== target; i++) await tap(page, 'ArrowDown', 50);
+    for (let i = 0; i < 30 && (await menu(page, 'return m.controlsPanel.row;')) !== target; i++) await tap(page, 'ArrowDown', 50);
   };
   const said = () => menu(page, 'return m.controlsPanel.message.text;');
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('zaikora.controls') ?? 'null'));

@@ -3,6 +3,7 @@
 //   BROWSER_GPU=1 node tests/browser/run.mjs flow   (macOS: one suite, drawn on the GPU; safe to run several at once)
 //   BASE_URL=http://localhost:5173 npm run test:browser   (use a server that's already running)
 import { launchBrowser, startServer } from './harness.mjs';
+import * as abilities from './abilities.mjs';
 import * as audio from './audio.mjs';
 import * as challenges from './challenges.mjs';
 import * as walk from './walk.mjs';
@@ -25,7 +26,7 @@ import * as training from './training.mjs';
 import * as ultimate from './ultimate.mjs';
 
 const only = process.argv.slice(2);
-const suites = { flow, story, tales, 'tales-all': { run: tales.all }, road, 'road-fights': { run: road.fights }, 'road-end': { run: road.end }, 'road-all': { run: road.all }, 'road-walk': { run: road.walk }, controls, specials, stability, progression, audio, cpu, training, touch, lab, mastery, journey, challenges, walk, second, depth, ultimate, blossom: { run: ultimate.blossom }, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
+const suites = { flow, story, tales, 'tales-all': { run: tales.all }, road, 'road-fights': { run: road.fights }, 'road-end': { run: road.end }, 'road-all': { run: road.all }, 'road-walk': { run: road.walk }, controls, specials, stability, progression, audio, cpu, training, touch, lab, mastery, journey, challenges, walk, second, depth, ultimate, blossom: { run: ultimate.blossom }, abilities, 'abilities-touch': { run: abilities.touch }, 'abilities-cpu': { run: abilities.cpu }, 'audio-moves': { run: audio.moveSounds }, 'audio-themes': { run: audio.specialMusic } };
 
 const server = await startServer();
 const browser = await launchBrowser();

@@ -185,7 +185,7 @@ describe('key layout', () => {
 
   it('is the confirmed one', () => {
     expect(ACTIONS.map((a) => `${a} ${keyName(s.keys[a])}`)).toEqual([
-      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'ultimate R', 'throw F', 'style1 1', 'style2 2', 'style3 3', 'stylePrev Q', 'styleNext E',
+      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'ultimate R', 'throw F', 'style1 1', 'style2 2', 'style3 3', 'stylePrev Q', 'styleNext E', 'ability1 Z', 'ability2 X', 'ability3 C', 'ability4 V',
     ]);
   });
 
@@ -229,7 +229,7 @@ describe('key layout', () => {
     expect([now.keys.dash, now.keys.stylePrev, keyName(now.keys.styleNext)]).toEqual([69, 81, 'G']);
     expect(now.pad.special).toBe(6);
     const own = Object.values(now.pad).filter((b) => b !== NO_BUTTON);
-    expect([own.length, new Set(own).size]).toEqual([ACTIONS.length - 5, ACTIONS.length - 5]);
+    expect([own.length, new Set(own).size]).toEqual([ACTIONS.length - 9, ACTIONS.length - 9]);
   });
 
   it('a layout from before the style slots keeps its keys, even on 3; one that used 9 or 0 gets a free key', () => {
