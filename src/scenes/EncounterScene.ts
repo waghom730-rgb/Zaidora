@@ -136,7 +136,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     const place = this.tale ? `${rankOf(foe)}  ·  ${foe.place}` : `${foe.from}  ·  ${foe.place}`;
     if (this.at === 'before') {
       const again = this.again;
-      const meet = () => this.read(place, again ? greeting(foe) : foe.before, () => this.fight(), true);
+      const meet = () => this.read(place, again ? greeting(foe) : foe.rematch && beaten(profile.save, foe.id) ? [['foe', foe.rematch]] : foe.before, () => this.fight(), true);
       const started = ('parts' in chapter ? chapter.parts : [...chapter.masters, chapter.boss]).some((f) => beaten(profile.save, f.id));
       if (started || again) meet();
       else this.read(chapter.title, chapter.intro, meet);

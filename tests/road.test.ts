@@ -55,6 +55,13 @@ describe('the road: content', () => {
     for (const f of [...FOES.values(), ...SIDE_FOES]) for (const r of f.rules) expect(RULE_TEXT[r.k].about(() => 'X', r).length).toBeGreaterThan(10);
   });
 
+  it('whoever is met again in the first three chapters does not repeat how they met', () => {
+    const met = REGIONS.slice(0, 3).flatMap((r) => [...foesOf(r)]);
+    for (const f of met) expect(f.rematch?.length, f.id).toBeGreaterThan(20);
+    expect(new Set(met.map((f) => f.rematch)).size).toBe(met.length);
+    for (const f of met) expect(f.rematch!.length, f.id).toBeLessThan(120);
+  });
+
   it('keeps every line short enough to read at a glance', () => {
     const said: Line[] = [...REGIONS.flatMap((r) => [...r.intro, ...r.outro, ...foesOf(r).flatMap((f) => [...f.before, ...f.after])]), ...ENDINGS.flatMap((e) => e.lines), ...FAREWELL];
     for (const [, text] of said) expect(text.length, text).toBeLessThan(210);

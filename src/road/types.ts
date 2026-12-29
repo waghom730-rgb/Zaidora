@@ -139,6 +139,8 @@ export interface Foe {
   /** Said before the fight, and shouted at its start. */
   before: readonly Line[];
   after: readonly Line[];
+  /** Said instead of `before` when Kai comes back to someone he has already beaten. */
+  rematch?: string;
   /** One line when Kai loses. */
   lost: string;
   /** What Kai takes away: the principle, in one sentence. */

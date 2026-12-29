@@ -84,7 +84,7 @@ describe('who waits there', () => {
   it('leaves the first road exactly as it was', () => {
     for (const id of ALL) for (const d of ['easy', 'normal', 'hard'] as const) {
       const f = foe(id);
-      expect(gradeFor(f, d, false)).toEqual({ skill: skillFor(f, d), might: strengthFor(f, d), patience: patienceFor(f, d) });
+      expect(gradeFor(f, d, false)).toEqual({ skill: skillFor(f, d), might: strengthFor(f, d), patience: patienceFor(f, d), warning: { easy: 1.35, normal: 1, hard: 0.85 }[d] });
     }
   });
 
