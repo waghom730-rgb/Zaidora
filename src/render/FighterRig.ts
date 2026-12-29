@@ -3,6 +3,7 @@ import type { StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
 import { ART_RES, headKey, partKey, partOrigin, type Expression, type PartId } from './CharacterArt';
 import { PoseDriver } from './PoseDriver';
+import { newArtOn, PILOT, pilotFrame, SPRITE_CELL } from './pilotSprites';
 import type { Posture } from './postures';
 import { Rope, type RopeOptions } from './Rope';
 import { ropeSpecs, type RopeSpec } from './ropeSpecs';
@@ -77,6 +78,8 @@ export class FighterRig {
   private readonly layer?: Phaser.GameObjects.Layer;
   private readonly scale: number;
   private readonly body: Phaser.GameObjects.Container;
+  /** The new drawn art, shown instead of the jointed body where there is a drawing (?newart=1 only). */
+  private readonly drawing: Phaser.GameObjects.Image | null = null;
   private readonly parts = {} as Record<PartName, Phaser.GameObjects.Image>;
   private readonly backG: Phaser.GameObjects.Graphics;
   private readonly frontG: Phaser.GameObjects.Graphics;
@@ -136,6 +139,11 @@ export class FighterRig {
       this.parts[name] = img;
       this.body.add(img);
     }
+    if (newArtOn() && this.art === PILOT.hero && scene.textures.exists(PILOT.sheet)) {
+      const c = SPRITE_CELL;
+      this.drawing = scene.add.image(0, 0, PILOT.sheet).setOrigin(0.5, c.floor / c.h).setScale(c.scale).setVisible(false);
+      this.root.add(this.drawing);
+    }
     this.frontG = this.track(scene.add.graphics());
     this.trailG = this.track(scene.add.graphics()).setBlendMode(Phaser.BlendModes.ADD);
 
@@ -189,6 +197,8 @@ export class FighterRig {
   }
 
   private refreshTint(): void {
+    if (this.flashing || this.silhouette) this.drawing?.setTintFill(this.silhouette ? INK : 0xffffff);
+    else this.drawing?.setTint(this.dimmed ? this.dimTint : 0xffffff);
     for (const name of ORDER) {
       const img = this.parts[name];
       if (this.flashing || this.silhouette) {
@@ -301,6 +311,16 @@ export class FighterRig {
     this.toeF = j.toeF;
 
     this.root.setPosition(f.x + this.shakeX, f.y).setScale(d.scaleX, this.scale * p.squash);
+  }
+
+  /** Swaps in the drawn art where there is some. True while it covers the jointed body. */
+  private showDrawing(): boolean {
+    if (!this.drawing) return false;
+    const name = this.drive.posture ? null : pilotFrame(this.f, this.drive.clip);
+    if (name) this.drawing.setFrame(name, false, false);
+    this.drawing.setVisible(!!name);
+    this.body.setVisible(!name);
+    return !!name;
   }
 
   /** Body-space point -> world. */
@@ -455,7 +475,8 @@ export class FighterRig {
 
     this.backG.clear();
     this.frontG.clear();
-    for (const slot of this.ropes) {
+    const drawn = this.showDrawing();
+    for (const slot of drawn ? [] : this.ropes) {
       const color = this.silhouette ? INK : flash ? 0xffffff : this.dimmed ? multiply(slot.color, this.dimTint) : slot.color;
       const g = slot.front ? this.frontG : this.backG;
       if (slot.tip === undefined) ribbon(g, slot.rope.pts, slot.w0, slot.w1, color);

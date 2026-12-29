@@ -2,7 +2,7 @@
 // state, cross-fades into it, applies foot planting / hip smoothing / turn-arounds, and solves
 // the skeleton. FighterRig draws the result; the tests run the very same code headless.
 import type { Fighter } from '../entities/Fighter';
-import { idleLife, sampleClip, type AnimSet } from './animations';
+import { clipLength, idleLife, sampleClip, type AnimSet } from './animations';
 import { animSetFor } from './styleAnims';
 import { adjustPose, plantModes, selectClip } from './clipSelect';
 import { postureClip, type Posture } from './postures';
@@ -22,6 +22,8 @@ export class PoseDriver {
   legs: { legF: Leg; legB: Leg };
   /** Steps since the current clip started. */
   clipTime = 0;
+  /** Where in the current clip this step is drawn from, and how long that clip is. */
+  readonly clip = { time: 0, length: 1 };
   /** Stands like this instead of the idle stance, on screens where nobody is fighting. */
   posture: Posture | null = null;
 
@@ -98,7 +100,9 @@ export class PoseDriver {
       this.clipTime++;
     }
     this.blendTime++;
-    sampleClip(sel.clip, sel.time ?? this.clipTime, this.target);
+    this.clip.time = sel.time ?? this.clipTime;
+    this.clip.length = clipLength(sel.clip) || 1;
+    sampleClip(sel.clip, this.clip.time, this.target);
     const w = this.blendLen <= 0 ? 1 : Math.min(1, this.blendTime / this.blendLen);
     mixPose(this.pose, this.from, this.target, 1 - (1 - w) * (1 - w));
     // Clip time, not the fighter's state time: menus animate fighters that never update.

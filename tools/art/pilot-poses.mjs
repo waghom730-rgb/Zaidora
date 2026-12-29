@@ -1,16 +1,17 @@
-// The exact in-game pose for every drawing in tools/art/pilot.json: what each new drawing has to line up with.
+// The exact in-game pose for every drawing in src/render/pilotSprites.ts: what each new drawing has to line up with.
 //   node tools/art/pilot-poses.mjs <folder>
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchBrowser, openGame, startServer, Suite } from '../../tests/browser/harness.mjs';
 
 const out = path.resolve(process.argv[2]);
-const pilot = JSON.parse(fs.readFileSync(new URL('./pilot.json', import.meta.url), 'utf8'));
 const { url, close } = await startServer();
 const browser = await launchBrowser();
 const suite = new Suite('art');
 const page = await openGame(browser, url, suite);
-const result = await page.evaluate(async (pilot) => {
+const result = await page.evaluate(async () => {
+  const P = await import('/src/render/pilotSprites.ts');
+  const pilot = { ...P.PILOT, standing: 372, cell: P.SPRITE_CELL, clips: [{ name: 'idle', holds: P.IDLE_HOLDS }, { name: 'walk', byDistance: true, drawings: P.WALK_DRAWINGS }, ...Object.entries(P.ATTACK_HOLDS).map(([name, h]) => ({ name, ...h }))] };
   const { HEROES } = await import('/src/entities/fighterDefs.ts');
   const { Fighter } = await import('/src/entities/Fighter.ts');
   const { FighterRig } = await import('/src/render/FighterRig.ts');
@@ -81,7 +82,7 @@ const result = await page.evaluate(async (pilot) => {
     }
   }
   return { shots, problems };
-}, pilot).catch((e) => ({ problems: [e.message] }));
+}).catch((e) => ({ problems: [e.message] }));
 await browser.close();
 await close();
 if (result.problems.length) { console.error(result.problems.join('\n')); process.exit(1); }
