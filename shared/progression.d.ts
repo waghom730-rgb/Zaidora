@@ -93,6 +93,7 @@ export interface SaveData {
   receipts: string[];
   challenges: Record<string, number>;
   stones: string[];
+  quests: Record<string, number>;
   /** The parts of Mira's and Ren's stories that are won. */
   tales: string[];
   /** `loadout`: the styles in slots 1, 2 and 3. */
@@ -129,7 +130,7 @@ export interface FightRewards extends RoadRewards {
   /** Enough hits landed for the fight to pay at all. */
   effort: boolean;
 }
-export interface Mission { kind: 'daily' | 'weekly' | 'long' | 'band'; id: string; name: string; goal: number; progress: number; done: boolean; reward: Reward }
+export interface Mission { kind: 'daily' | 'weekly' | 'long' | 'band' | 'chapter'; id: string; name: string; goal: number; progress: number; done: boolean; reward: Reward }
 export interface Title { id: string; name: string; emblem: string; color: string; how: string; owned: boolean }
 
 export interface FighterMods {
@@ -226,6 +227,9 @@ export function clearRoad(save: SaveData, id: string, now?: number): Result<{ sa
 export function viewOf(save: SaveData): Journey;
 export function masterSeals(save: SaveData): number;
 export function missions(save: SaveData, now?: number): Mission[];
+export interface Quest { id: string; region: number; name: string; step: number; total: number; done: boolean; text: string; who: string | null; reward: Reward; ready: boolean }
+export function quests(save: SaveData): Quest[];
+export function advanceQuest(save: SaveData, id: string, step: number, now?: number): Result<{ save: SaveData; rewards: RoadRewards & { shards: number } }>;
 export function sashOpen(save: SaveData, id: string): boolean;
 export function titles(save: SaveData): Title[];
 export function wearTitle(save: SaveData, id: string | null, now?: number): Result<{ save: SaveData }>;

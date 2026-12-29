@@ -142,7 +142,7 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
   private roadLines(): string[] {
     const s = profile.save;
     const v = viewOf(s);
-    if (!v.chapter1) return ['The road opens after Chapter 1.', 'Choose STORY in the main menu.'];
+    if (!v.chapter1) return ['The road opens after the prologue.', 'Choose STORY in the main menu.'];
     const next = nextFoe(s);
     const foe = next ? FOES.get(next) : null;
     return [`Master Seals  ${v.seals}/30`, `Commanders defeated  ${v.commanders}/10`, foe ? `Next:  ${foe.name}, ${foe.from}` : 'The road is walked.', 'Road and story fights raise your styles.', 'A rematch pays once a day.'];

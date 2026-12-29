@@ -1,5 +1,6 @@
 // The Road of Thirty Seals: ten regions, thirty masters, ten commanders of the Order. All of it is data;
 // RoadScene shows it, EncounterScene speaks it and FightScene fights it.
+import type { PanelId } from '../story/panels';
 import type { TaleId } from '../../shared/progression.js';
 import type { MoveId, MoveData } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
@@ -75,7 +76,8 @@ export interface Temper {
   retreat?: number;
 }
 
-export type Speaker = 'narrator' | 'kai' | 'mira' | 'ren' | 'devran' | 'stranger' | 'sovereign' | 'foe';
+/** The messenger is only ever a voice, in the pictures between chapters. */
+export type Speaker = 'narrator' | 'kai' | 'mira' | 'ren' | 'devran' | 'stranger' | 'sovereign' | 'messenger' | 'foe';
 export type Line = readonly [Speaker, string];
 
 export interface Phase {
@@ -142,4 +144,6 @@ export interface Region {
   boss: Foe;
   /** After the commander falls. */
   outro: readonly Line[];
+  /** Pictures and voices that end the chapter. */
+  closing?: ReadonlyArray<{ panel: PanelId; lines: readonly Line[] }>;
 }

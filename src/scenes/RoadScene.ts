@@ -77,7 +77,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     for (let i = 0; i < 4; i++) tapZone(this, cardX(i), CARD.y + CARD.h / 2, CARD.w, CARD.h, () => this.tapCard(i));
     this.hint = this.add.text(CX, isTouch() ? 613 : 628, '', textStyle(17, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud);
     this.difficultyText = this.add.text(GAME_WIDTH - 24, 20, '', textStyle(15, '#ffffff', plain)).setOrigin(1, 0).setDepth(DEPTH.hud).setVisible(!isTouch());
-    if (!isTouch()) this.add.text(CX, 690, `A / D  choose      W / S  region      ENTER  go      E  walk there      ${ending ? `R  ${second ? 'first' : 'second'} road      ` : ''}F  difficulty      C  Chapter 1      T  Mira & Ren      ESC  menu`, textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8).setDepth(DEPTH.hud);
+    if (!isTouch()) this.add.text(CX, 690, `A / D  choose      W / S  region      ENTER  go      E  walk there      ${ending ? `R  ${second ? 'first' : 'second'} road      ` : ''}F  difficulty      C  prologue      T  Mira & Ren      ESC  menu`, textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8).setDepth(DEPTH.hud);
     onKeyPress(this, (e) => this.onKey(e));
     this.input.on('pointerdown', () => audio.unlock());
     this.build();
@@ -106,7 +106,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     put(this.add.image(0, 0, arenaKey(place)).setOrigin(0).setScale(1 / ARENA_RES).setDepth(0));
     put(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x07040f, 0.62).setOrigin(0).setDepth(1));
     put(this.add.text(CX, 214, `${region.title}`, textStyle(32, '#ffffff')).setOrigin(0.5).setDepth(DEPTH.hud));
-    put(this.add.text(CX, 246, region.theme.toUpperCase(), textStyle(15, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud));
+    put(this.add.text(CX, 246, `CHAPTER ${this.region + 1}  ·  ${region.theme.toUpperCase()}`, textStyle(15, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud));
 
     this.foes.forEach((f, i) => {
       const x = cardX(i);
@@ -231,7 +231,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     if (this.leaving) return [];
     return [
       { label: 'MENU', code: 'Escape' },
-      { label: 'CHAPTER 1', code: 'KeyC' },
+      { label: 'PROLOGUE', code: 'KeyC' },
       { label: 'MIRA & REN', code: 'KeyT' },
       { label: profile.save.settings.difficulty.toUpperCase(), code: 'KeyF' },
       { label: 'WALK', code: 'KeyE' },

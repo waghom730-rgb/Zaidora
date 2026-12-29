@@ -7,9 +7,11 @@ import { Fighter } from '../entities/Fighter';
 import { paintCharacter } from '../render/CharacterArt';
 import { dressed } from '../render/sashes';
 import { FighterRig } from '../render/FighterRig';
-import { REGIONS, foeDef, foesOf, isBoss, kaiFor, nextFoe, placeOf, regionIndex } from '../road';
+import { REGIONS, foeDef, foesOf, isBoss, kaiFor, nextFoe, personDef, placeOf, regionIndex } from '../road';
 import { forgetRoad } from '../road/memory';
 import { travel } from '../road/travel';
+import type { Person } from '../road/people';
+import { mainGoal, markOver, peopleAt, questsOf, talkWith, type Talk } from '../road/quests';
 import { STONE_TEXTS } from '../road/stones';
 import { openNow, wonNow } from '../road/second';
 import type { Foe } from '../road/types';
@@ -34,6 +36,15 @@ const CX = GAME_WIDTH / 2;
 const MASTER_X = 930;
 /** How close Kai has to be to speak or read. */
 const REACH = 130;
+/** What Kai can stand beside. */
+type Near = 'master' | 'stone' | Person;
+/** Someone who lives here. */
+interface Local {
+  person: Person;
+  fighter: Fighter;
+  rig: FighterRig;
+  mark: Phaser.GameObjects.Text;
+}
 const plain = { italic: false, strokeRatio: 0.2 };
 
 /** A region on foot: its four places side by side, whoever lives there, and one carved stone. */
@@ -47,6 +58,10 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
   private shadows!: Phaser.GameObjects.Graphics;
   private stoneGlow: Phaser.GameObjects.Image | null = null;
   private stoneX: number | null = null;
+  private locals: Local[] = [];
+  /** The conversation going on: who with, and how far. */
+  private talk: (Talk & { person: Person; line: number }) | null = null;
+  private tracker!: Phaser.GameObjects.Text;
   private controls!: InputManager;
   private dialogue!: DialogueBox;
   private talking = false;
@@ -71,6 +86,8 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     this.goal = null;
     this.stoneGlow = null;
     this.stoneX = null;
+    this.locals = [];
+    this.talk = null;
     this.talking = this.leaving = false;
     this.acc = this.noteUntil = 0;
   }
@@ -94,11 +111,14 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     this.kai = new Fighter(dressed(this, kaiFor(save), save), x, this.from === 'right' ? -1 : 1);
     this.kaiRig = new FighterRig(this, this.kai);
     this.kaiRig.setDepth(DEPTH.fighterFront);
+    // Nobody walks a village with their fists up.
+    this.kaiRig.setPosture('easy');
     const master = new Fighter(def, MASTER_X, x > MASTER_X ? 1 : -1);
     this.masterRig = new FighterRig(this, master);
     this.masterRig.setPosture(isBoss(foe) ? 'armsFolded' : 'easy');
     this.masterRig.setDepth(DEPTH.fighter);
     this.masterRig.snap();
+    for (const person of peopleAt(this.region, this.spot)) this.locals.push(this.settle(person));
     this.kaiRig.snap();
 
     const g = this.add.graphics().setDepth(DEPTH.hud);
@@ -117,7 +137,9 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     this.showStone();
 
     this.prompt = this.add.text(0, 0, '', { ...textStyle(17, '#ffd23f', plain), align: 'center' }).setOrigin(0.5, 1).setDepth(DEPTH.hud);
-    this.note = this.add.text(CX, 112, '', textStyle(19, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.note = this.add.text(CX, 172, '', textStyle(19, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.tracker = this.add.text(36, 90, '', textStyle(isTouch() ? 18 : 15, '#ffffff', plain)).setLineSpacing(5).setDepth(DEPTH.hud);
+    this.track();
     this.dialogue = new DialogueBox(this);
     if (!isTouch())
       this.add.text(CX, 700, `${keyFor('left')} / ${keyFor('right')}  walk      ${keyFor('dash')}  run      ENTER  talk, read      ESC  map`, textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.85).setDepth(DEPTH.hud);
@@ -130,6 +152,26 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => this.tap(p));
     this.input.on('pointerdown', () => audio.unlock());
     this.cameras.main.fadeIn(260);
+  }
+
+  private settle(person: Person): Local {
+    const def = personDef(person);
+    paintCharacter(this, def);
+    const fighter = new Fighter(def, person.x, 1);
+    const rig = new FighterRig(this, fighter, { scale: person.scale });
+    rig.setPosture(person.posture);
+    rig.setDepth(DEPTH.fighter - 1);
+    rig.snap();
+    const mark = this.add.text(person.x, GROUND_Y - 238 * (person.scale ?? 1), '', textStyle(40, '#ffd23f')).setOrigin(0.5, 1).setDepth(DEPTH.hud);
+    return { person, fighter, rig, mark };
+  }
+
+  /** The chapter's goal and the side quests under way, and the marks over whoever is waiting for Kai. */
+  private track(): void {
+    const { save } = profile;
+    const under = questsOf(save, this.region).filter((q) => q.step > 0 && !q.done);
+    this.tracker.setText([`CHAPTER ${this.region + 1}   ${mainGoal(wonNow(save), this.region)}`, ...under.map((q) => `${q.name}:  ${q.text}`)].join('\n'));
+    for (const l of this.locals) l.mark.setText(markOver(save, l.person));
   }
 
   /** In the corner: whether this region's stone was read. */
@@ -156,12 +198,20 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
 
   // ------------------------------------------------------------------ each step
 
-  /** What Kai stands beside; the nearer of the two. */
-  private get near(): 'master' | 'stone' | null {
-    const m = Math.abs(this.kai.x - MASTER_X);
-    const s = this.stoneX === null ? Infinity : Math.abs(this.kai.x - this.stoneX);
-    if (Math.min(m, s) > REACH) return null;
-    return m <= s ? 'master' : 'stone';
+  /** What Kai stands beside: the nearest. */
+  private get near(): Near | null {
+    let best: Near | null = null;
+    let least = REACH;
+    const look = (x: number | null, what: Near): void => {
+      const d = x === null ? Infinity : Math.abs(this.kai.x - x);
+      if (d > least || (d === least && best)) return;
+      least = d;
+      best = what;
+    };
+    look(MASTER_X, 'master');
+    look(this.stoneX, 'stone');
+    for (const { person } of this.locals) look(person.x, person);
+    return best;
   }
 
   update(time: number, delta: number): void {
@@ -171,10 +221,11 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
       this.step();
     }
     this.shadows.clear();
-    for (const r of [this.masterRig, this.kaiRig]) {
+    for (const r of [this.masterRig, ...this.locals.map((l) => l.rig), this.kaiRig]) {
       r.drawShadow(this.shadows, GROUND_Y);
       r.draw();
     }
+    for (const l of this.locals) l.mark.setVisible(!this.talking);
     this.dialogue.update(delta);
     if (time > this.noteUntil) this.note.setText('');
     this.showPrompt();
@@ -205,6 +256,11 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     kai.events.length = 0;
     this.kaiRig.tick();
     this.masterRig.tick();
+    for (const l of this.locals) {
+      // They turn to whoever comes near.
+      if (Math.abs(kai.x - l.fighter.x) < 220) l.fighter.facing = kai.x < l.fighter.x ? -1 : 1;
+      l.rig.tick();
+    }
     if (dir && !this.leaving) {
       if (kai.x >= STAGE_RIGHT - 1 && dir > 0) this.cross(1);
       else if (kai.x <= STAGE_LEFT + 1 && dir < 0) this.cross(-1);
@@ -219,6 +275,7 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     }
     const key = isTouch() ? '' : '\nENTER';
     if (near === 'stone') this.prompt.setText(`A carved stone${key}`).setPosition(this.stoneX!, GROUND_Y - 222);
+    else if (near !== 'master') this.prompt.setText(`${near.name}${key}`).setPosition(near.x, GROUND_Y - (markOver(profile.save, near) ? 282 : 236));
     else this.prompt.setText(`${this.foe.name}${key}`).setPosition(MASTER_X, GROUND_Y - 282);
   }
 
@@ -249,12 +306,20 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     if (this.leaving) return;
     if (this.talking) {
       if (!this.dialogue.done) return this.dialogue.finish();
+      if (this.talk) return this.nextLine();
       this.talking = false;
       this.dialogue.hide();
       return;
     }
     if (this.near === 'stone') return this.readStone();
-    if (this.near !== 'master') return;
+    const { near } = this;
+    if (near && near !== 'master') {
+      this.talking = true;
+      this.talk = { ...talkWith(profile.save, near), person: near, line: -1 };
+      if (this.kai.x !== near.x) this.kai.facing = this.kai.x < near.x ? 1 : -1;
+      return this.nextLine();
+    }
+    if (!near) return;
     if (!openNow(profile.save, this.foe.id)) {
       audio.play('denied');
       this.say('Earn the three seals of this region first');
@@ -263,6 +328,29 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     const data: EncounterData = { id: this.foe.id, at: 'before' };
     audio.play('confirm');
     this.go('EncounterScene', data, 350);
+  }
+
+  /** The next line of a conversation. Its end, or skipping to it, finishes the step of the quest. */
+  private nextLine(): void {
+    const talk = this.talk!;
+    const line = talk.words[++talk.line];
+    if (!line) return this.endTalk();
+    if (talk.line) audio.play('select');
+    const [who, text] = line;
+    this.dialogue.say(who === 'me' ? talk.person.name : who === 'kai' ? 'KAI' : '', who === 'me' ? talk.person.color : who === 'kai' ? '#ffd98a' : '#ffd23f', text);
+  }
+
+  private endTalk(): void {
+    const { finishes } = this.talk!;
+    this.talk = null;
+    this.talking = false;
+    this.dialogue.hide();
+    if (!finishes) return;
+    const paid = profile.advanceQuest(finishes.quest, finishes.step);
+    const q = questsOf(profile.save, this.region).find((x) => x.id === finishes.quest)!;
+    audio.play(q.done ? 'powerup' : 'confirm');
+    this.say(q.done ? `${q.name}  ·  done${paid ? `      ${rewardText(paid)}` : ''}` : finishes.step === 1 ? `New quest:  ${q.name}` : q.text);
+    this.track();
   }
 
   private readStone(): void {
@@ -295,7 +383,9 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     const on = (x: number | null): boolean => x !== null && Math.abs(p.x - x) < 90;
     // Beside whoever was tapped, on the side Kai comes from.
     const beside = (x: number): number => x + (this.kai.x < x ? -95 : 95);
-    if (on(MASTER_X)) this.goal = { x: this.near === 'master' ? this.kai.x : beside(MASTER_X), act: true };
+    const local = this.locals.find((l) => on(l.person.x) && Math.abs(p.x - l.person.x) <= Math.abs(p.x - (this.stoneX ?? Infinity)));
+    if (local) this.goal = { x: this.near === local.person ? this.kai.x : beside(local.person.x), act: true };
+    else if (on(MASTER_X)) this.goal = { x: this.near === 'master' ? this.kai.x : beside(MASTER_X), act: true };
     else if (on(this.stoneX)) this.goal = { x: this.near === 'stone' ? this.kai.x : beside(this.stoneX!), act: true };
     // The outer edge means: on to the next place.
     else this.goal = { x: p.x > GAME_WIDTH - 110 ? GAME_WIDTH : p.x < 110 ? 0 : p.x, act: false };
@@ -310,6 +400,10 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     if (e.repeat || this.leaving) return;
     if (e.code === 'Enter') this.act();
     else if (e.code === 'Escape') {
+      if (this.talk) {
+        audio.play('select');
+        return this.endTalk();
+      }
       if (this.talking) {
         this.talking = false;
         this.dialogue.hide();

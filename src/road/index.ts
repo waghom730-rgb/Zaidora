@@ -1,6 +1,7 @@
 import { ROAD, beaten, roadOpen, type Difficulty, type SaveData } from '../../shared/progression.js';
 import { HEROES, KAEN, KAI, MASTER_KARATE, MIRA, REN, STORY_KAI, STRANGER, YORU, type FighterDef } from '../entities/fighterDefs';
 import type { StageId } from '../arena/Arena';
+import type { Person } from './people';
 import { SIDE_FOES } from './sideFoes';
 import { REGIONS_1 } from './regions1';
 import { REGIONS_2 } from './regions2';
@@ -31,6 +32,12 @@ export const isBoss = (f: Foe): boolean => REGIONS[regionIndex(f.id)]?.boss.id =
 /** Three of the masters are at home in arenas the game already had. */
 const HOMES: Record<string, StageId> = { japan: 'dojo', india: 'kalari', brazil: 'roda', devranChange: 'dojo', devranHold: 'dojo', devranAnswer: 'dojo', echo: 'ruins', echoDragon: 'ruins', echoWheel: 'ruins' };
 export const placeOf = (f: Foe): StageId => HOMES[f.id] ?? `road:${f.id}`;
+
+/** Someone who lives along the road. They never fight. */
+export const personDef = (p: Person): FighterDef => ({
+  ...BODIES[p.body], artKey: `person:${p.id}`, name: p.name, uiColor: p.color, styles: undefined, build: p.build, extras: p.extras,
+  look: { ...BODIES[p.body].look, mask: undefined, streak: undefined, ...p.look } as FighterDef['look'],
+});
 
 /** What a foe looks like and fights with. */
 export function foeDef(f: Foe): FighterDef {

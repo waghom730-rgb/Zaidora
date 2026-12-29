@@ -333,10 +333,11 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
 
   // ------------------------------------------------------------------ after the chapter
 
-  private readonly choices = [
-    { label: 'TAKE THE ROAD', run: () => this.go('RoadScene', {}) },
+  private readonly choices = (): Array<{ label: string; run(): void }> => [
+    // The first time, straight onto the road on foot.
+    { label: profile.save.campaign.cleared.length ? 'TAKE THE ROAD' : 'CHAPTER 1:  THE THREE GATES', run: () => (profile.save.campaign.cleared.length ? this.go('RoadScene', {}) : this.go('WalkScene', { at: 'japan', from: 'left' })) },
     { label: 'FIGHT THE STRANGER AGAIN', run: () => this.go('FightScene', { story: true, rematch: true }) },
-    { label: 'PLAY THE CHAPTER AGAIN', run: () => this.go('StoryScene', { at: 'new' }) },
+    { label: 'PLAY THE PROLOGUE AGAIN', run: () => this.go('StoryScene', { at: 'new' }) },
     { label: 'MAIN MENU', run: () => this.go('MenuScene', {}) },
   ];
 
@@ -345,10 +346,10 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     this.stage({ place: 'road', kai: true, beats: [] });
     this.box.fillStyle(0x07040f, 0.55).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     this.card.setText(CHAPTER.title).setFontSize(72).setPosition(CX, 190);
-    this.actTitle.setPosition(CX, 118).setOrigin(0.5).setText('CHAPTER 1 COMPLETE');
+    this.actTitle.setPosition(CX, 118).setOrigin(0.5).setText('PROLOGUE COMPLETE');
     this.add.text(CX, 268, `Next:  ${CHAPTER.next}`, textStyle(22, '#ffcf9a', { italic: false })).setOrigin(0.5).setDepth(DEPTH.hud + 1);
     const gap = isTouch() ? 84 : 54;
-    this.menuTexts = this.choices.map((c, i) => {
+    this.menuTexts = this.choices().map((c, i) => {
       const [x, y] = [CX + 120, (isTouch() ? 356 : 380) + i * gap];
       if (isTouch()) {
         this.box.fillStyle(0x120a22, 0.85).fillRoundedRect(x - 280, y - 36, 560, 72, 14);
@@ -371,7 +372,7 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     this.menuIndex = i;
     this.refreshMenu();
     audio.play('confirm');
-    this.choices[i].run();
+    this.choices()[i].run();
   }
 
   // ------------------------------------------------------------------ input
@@ -394,7 +395,7 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     if (this.menu) {
       const step = e.code === 'KeyW' || e.code === 'ArrowUp' ? -1 : e.code === 'KeyS' || e.code === 'ArrowDown' ? 1 : 0;
       if (step) {
-        this.menuIndex = (this.menuIndex + step + this.choices.length) % this.choices.length;
+        this.menuIndex = (this.menuIndex + step + this.choices().length) % this.choices().length;
         audio.play('select');
         this.refreshMenu();
       } else if (yes) this.choose(this.menuIndex);

@@ -140,7 +140,7 @@ export async function run(browser, url) {
   await wait(page, 500);
   await shot(page, '6-end');
 
-  t.check('The road comes next', await page.evaluate(() => window.game.scene.getScene('StoryScene').choices[0].label === 'TAKE THE ROAD'));
+  t.check('The road comes next', await page.evaluate(() => window.game.scene.getScene('StoryScene').choices()[0].label === 'CHAPTER 1:  THE THREE GATES'));
   await tap(page, 's', 100);
   await tap(page, 'Enter');
   await isScene(page, 'FightScene');

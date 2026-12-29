@@ -3,7 +3,7 @@
 // Everything here is a pure function over plain JSON, so it is easy to test and to trust.
 
 import {
-  ACTIVITIES, BANDS, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, ONCE, PAID_LOSSES, PERFORMANCE, POINT_XP,
+  ACTIVITIES, BANDS, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, ONCE, PAID_LOSSES, PERFORMANCE, POINT_XP, QUESTS,
   REMATCH_SHARE, STONES, STONE_REWARD, TITLES, WEEKLY, dailiesOf, dayNumber, gradeOf, weekNumber,
 } from './activities.js';
 export * from './activities.js';
@@ -204,6 +204,8 @@ export function newSave(now = Date.now()) {
     challenges: {},
     /** Carved stones found on the road. */
     stones: [],
+    /** Steps finished of each side quest that was begun, by id. */
+    quests: {},
     styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], clues: [], fusionHits: Object.fromEntries(Object.keys(FUSIONS).map((id) => [id, 0])), mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
     settings: { difficulty: 'normal', muted: false, sash: null },
     stats: newStats(),
@@ -270,6 +272,10 @@ export function sanitizeSave(raw, now = Date.now()) {
   for (const id of Object.keys(FUSIONS)) s.styles.fusionHits[id] = clampInt(raw.styles?.fusionHits?.[id], 0, 1e6, 0);
 
   if (Array.isArray(raw.stones)) s.stones = STONES.filter((id) => raw.stones.includes(id));
+  for (const q of QUESTS) {
+    const at = clampInt(raw.quests?.[q.id], 0, q.steps.length, 0);
+    if (at) s.quests[q.id] = at;
+  }
   for (const c of CHALLENGES) {
     const best = clampInt(raw.challenges?.[c.id], 0, c.most, 0);
     if (best) s.challenges[c.id] = best;
@@ -493,7 +499,7 @@ export function missions(save, now = Date.now()) {
   return [
     ...dailiesOf(s.missions.day).map((x) => row('daily', x, s.missions.today[x.count], s.missions.paid.includes(x.id))),
     ...WEEKLY.map((x) => row('weekly', x, s.missions.thisWeek[x.count], s.missions.paid.includes(x.id))),
-    ...ONCE.map((x) => row(x.band ? 'band' : 'long', x, x.value(v), s.missions.once.includes(x.id))),
+    ...ONCE.map((x) => row(x.band ? 'band' : x.chapter ? 'chapter' : 'long', x, x.value(v), s.missions.once.includes(x.id))),
   ];
 }
 
@@ -615,6 +621,7 @@ export function finishFight(save, raw, now = Date.now()) {
       rewards.xp += Math.round(first.xp * REMATCH_SHARE);
       m.foes.push(r.id);
     }
+    for (const q of quests(s)) if (q.step > 0 && !q.done && QUESTS.find((x) => x.id === q.id).steps[q.step].fight?.(r)) s.quests[q.id]++;
     pay(s, rewards, rewards);
     journey(s, now, {
       fights: 1, wins: win ? 1 : 0, parries: r.parries, combos: r.combos ? 1 : 0, road: r.activity === 'road' ? 1 : 0,
@@ -937,6 +944,39 @@ export function findStone(save, id, now = Date.now()) {
     s.stones = STONES.filter((k) => k === id || s.stones.includes(k));
     Object.assign(rewards, STONE_REWARD);
     pay(s, STONE_REWARD, rewards);
+    journey(s, now, {}, rewards);
+  }
+  s.updatedAt = now;
+  return { ok: true, save: s, rewards };
+}
+
+/** Every side quest for this player: how far it is, what comes next, and whether that can be done now. */
+export function quests(save) {
+  const v = viewOf(save);
+  return QUESTS.map((q) => {
+    const step = save.quests[q.id] ?? 0;
+    const next = q.steps[step];
+    return {
+      id: q.id, region: q.region, name: q.name, step, total: q.steps.length, done: !next, text: next?.text ?? '', who: next?.talk ?? null, reward: q.reward,
+      ready: !!next?.talk && questOpen(save, q) && (!next.needs || next.needs(v)),
+    };
+  });
+}
+const questOpen = (save, q) => save.story.step === 'done' && roadOpen(save, ROAD[q.region][0]);
+
+/** Finishes step `step` (counted from 1) of a side quest by talking. The last one pays. Doing it again changes nothing. */
+export function advanceQuest(save, id, step, now = Date.now()) {
+  const q = QUESTS.find((x) => x.id === id);
+  if (!q || !isInt(step) || step < 1 || step > q.steps.length) return fail('unknown quest');
+  const s = clone(save);
+  const rewards = { coins: 0, xp: 0, shards: 0, levelUps: 0, skillPoints: 0 };
+  const at = quests(save).find((x) => x.id === id);
+  if (at.step >= step) return { ok: true, save: s, rewards };
+  if (at.step !== step - 1 || !at.ready) return fail('that part of the quest is not ready yet');
+  s.quests[id] = step;
+  if (step === q.steps.length) {
+    Object.assign(rewards, q.reward);
+    pay(s, q.reward, rewards);
     journey(s, now, {}, rewards);
   }
   s.updatedAt = now;

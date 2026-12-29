@@ -93,8 +93,8 @@ async function phone(browser, url, t) {
   await tapKey(page, 'KeyE');
   await scene(page, 'WalkScene');
   await shot(page, 'phone');
-  await tapGame(page, 500, 560);
-  await until(page, 'return Math.abs(s.kai.x - 500) < 12 && !s.goal');
+  await tapGame(page, 600, 560);
+  await until(page, 'return Math.abs(s.kai.x - 600) < 12 && !s.goal');
   t.check('Phone: Kai walks to where the ground is tapped', true);
   await tapGame(page, 1240, 560);
   await place(page, 0, 1);

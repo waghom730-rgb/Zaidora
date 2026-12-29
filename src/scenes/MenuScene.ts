@@ -185,7 +185,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     const L = profile.save.ladder;
     switch (id) {
       case 'story':
-        return profile.save.story.step === 'done' ? 'The Road of Thirty Seals: thirty masters, ten commanders, one question.' : 'Chapter 1, The First Duel: Kai, three martial arts, and a stranger behind a mask.';
+        return profile.save.story.step === 'done' ? 'The Road of Thirty Seals: thirty masters, ten commanders, one question.' : 'The First Duel: Kai, three martial arts, and a stranger behind a mask.';
       case 'ladder':
         return `10 fights, harder each stage. Lose and you restart from your checkpoint (stage ${L.checkpoint + 1}).${L.clears ? `  Cleared ${L.clears}×.` : ''}`;
       case 'versus':

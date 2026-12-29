@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ROAD, chooseEnding, clearRoad, clearSecond, findStone, finishFight, gainMastery, newSave, type FightReport, type MasteryGains } from '../shared/progression.js';
+import { ROAD, advanceQuest, chooseEnding, clearRoad, clearSecond, findStone, finishFight, gainMastery, newSave, type FightReport, type MasteryGains } from '../shared/progression.js';
 
 // The profile service against a fake server and browser storage: what a slow reply may overwrite.
 const data = new Map<string, string>();
@@ -149,11 +149,15 @@ describe('a victory on the road while the server cannot take it', () => {
     for (const id of ROAD.flat()) stored = (clearRoad(stored, id) as { save: typeof stored }).save;
     stored = (chooseEnding(stored, 'share') as { save: typeof stored }).save;
     const usual = server;
-    const rules: Record<string, typeof findStone> = { '/api/road/stone': findStone, '/api/road/second': clearSecond as typeof findStone };
+    const rules: Record<string, typeof findStone> = { '/api/road/stone': findStone, '/api/road/quest': advanceQuest as unknown as typeof findStone, '/api/road/second': clearSecond as typeof findStone };
+    const quest = (body: string): [string, number?] => {
+      const { id, step } = JSON.parse(body) as { id: string; step?: number };
+      return step === undefined ? [id] : [id, step];
+    };
     vi.stubGlobal('fetch', async (path: string, init?: { body?: string }) => {
       const rule = rules[path];
       if (!rule) return usual(path, init);
-      const r = up ? rule(stored, (JSON.parse(init!.body!) as { id: string }).id) : null;
+      const r = up ? (rule as (s: typeof stored, id: string, step?: number) => ReturnType<typeof findStone>)(stored, ...quest(init!.body!)) : null;
       if (!r?.ok) return { ok: false, status: 404, json: async () => ({ error: 'not found' }) };
       stored = r.save;
       return { ok: true, status: 200, json: async () => ({ save: r.save, rewards: r.rewards }) };
@@ -161,13 +165,14 @@ describe('a victory on the road while the server cannot take it', () => {
     await profile.login('a', 'pass1234');
     expect(profile.findStone('stone3')).toMatchObject({ xp: 40 });
     expect(profile.findStone('stone3')).toBeNull();
+    expect([profile.advanceQuest('letter', 1), profile.advanceQuest('letter', 2), profile.advanceQuest('letter', 2)]).toMatchObject([null, { coins: 40 }, null]);
     expect(await profile.clearRoad('japan', true).saved).toContain('Not saved yet');
     await profile.saveSettings({ difficulty: 'easy' });
-    const both = (s: typeof stored): unknown[] => [s.stones, s.campaign.second];
-    expect([both(profile.save), both(stored)]).toEqual([[['stone3'], ['japan']], [[], []]]);
+    const both = (s: typeof stored): unknown[] => [s.stones, s.campaign.second, s.quests];
+    expect([both(profile.save), both(stored)]).toEqual([[['stone3'], ['japan'], { letter: 2 }], [[], [], {}]]);
     up = true;
     expect(await profile.clearRoad('china', true).saved).toBeNull();
-    expect(both(stored)).toEqual([['stone3'], ['japan', 'china']]);
+    expect(both(stored)).toEqual([['stone3'], ['japan', 'china'], { letter: 2 }]);
     expect([both(profile.save), profile.save.coins, profile.save.shards]).toEqual([both(stored), stored.coins, stored.shards]);
   });
 

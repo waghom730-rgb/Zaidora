@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { beaten, type EndingId, type RoadRewards } from '../../shared/progression.js';
+import { STONES, bandOf, beaten, type EndingId, type RoadRewards } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fighterDefs';
@@ -10,7 +10,10 @@ import { ENDINGS, FAREWELL, REGIONS, foe as roadFoe, foeDef, heroFor, isBoss, pl
 import { forgetRoad } from '../road/memory';
 import { travel } from '../road/travel';
 import { greeting, onSecond, wonNow } from '../road/second';
-import type { Foe, Line, Speaker, Tale } from '../road/types';
+import { questsOf } from '../road/quests';
+import type { Foe, Line, Region, Speaker, Tale } from '../road/types';
+import { panelTexture } from '../story/panels';
+import { reducedEffects } from '../systems/effectsSetting';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { keyFor } from '../systems/bindings';
@@ -38,9 +41,12 @@ const SPOTS = { hero: 400, friend: 180, guest: GAME_WIDTH - 390 } as const;
 const LISTENING = 0xb9b3c8;
 const NOTE = textStyle(19, '#ffffff', { italic: false, strokeRatio: 0.2 });
 
-type Role = Exclude<Speaker, 'narrator'>;
+type Role = Exclude<Speaker, 'narrator' | 'messenger'>;
 const POSTURE: Record<Role, Posture | null> = { kai: 'easy', mira: 'easy', ren: 'easy', devran: 'handsBehind', stranger: 'armsFolded', sovereign: 'handsBehind', foe: 'easy' };
 const NAMES: Record<Role, string> = { kai: 'KAI', mira: 'MIRA', ren: 'REN', devran: 'MASTER DEVRAN', stranger: 'STRANGER', sovereign: 'SOVEREIGN', foe: '' };
+
+/** How those sound who are only heard, in the pictures between chapters. */
+const VOICES: Partial<Record<Speaker, readonly [string, string]>> = { kai: ['KAI', '#ffd98a'], sovereign: ['SOVEREIGN', '#ff5a4a'], messenger: ['SHADOW MESSENGER', '#ff9a8a'] };
 
 interface Actor {
   layer: Phaser.GameObjects.Layer;
@@ -79,6 +85,8 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   private choices: Choice[] = [];
   private choice = 0;
   private choiceTexts: Phaser.GameObjects.Text[] = [];
+  /** The picture shown instead of the stage, while a chapter ends. */
+  private picture: Phaser.GameObjects.Image | null = null;
   private won: { rewards: RoadRewards | null; saved: Promise<string | null> } | null = null;
   /** The hero learned their ultimate with this victory. */
   private awakened = false;
@@ -100,6 +108,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     this.panel = [];
     this.choices = [];
     this.won = null;
+    this.picture = null;
     this.awakened = false;
   }
 
@@ -205,6 +214,10 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
 
   private next(): void {
     const [who, text] = this.lines[++this.index];
+    if (this.picture || who === 'messenger') {
+      const [name, color] = VOICES[who] ?? ['', '#ffd23f'];
+      return this.dialogue.say(name, color, text);
+    }
     // The Sovereign is the foe of the last fight, not a second figure beside them.
     const role: Role | null = who === 'narrator' ? null : who === 'sovereign' && this.guest === 'foe' && this.foe.id === 'sovereign' ? 'foe' : who;
     if (role && role !== this.hero) {
@@ -375,7 +388,46 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     }
     const region = REGIONS[regionIndex(this.foe.id)];
     if (!isBoss(this.foe)) return this.toRoad();
-    this.read(region.title, region.outro, () => this.toRoad());
+    this.read(region.title, region.outro, () => (this.again ? this.toRoad() : this.closing(region.closing ?? [])));
+  }
+
+  /** One picture after another, each with its lines; then the chapter is counted up. */
+  private closing(parts: NonNullable<Region['closing']>): void {
+    this.picture?.destroy();
+    this.picture = null;
+    const [part, ...rest] = parts;
+    if (!part) return this.chapterCard();
+    const p = this.add.image(CX, GAME_HEIGHT / 2, panelTexture(this, part.panel)).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.hud - 1).setAlpha(0);
+    this.tweens.add({ targets: p, alpha: 1, duration: 500 });
+    if (!reducedEffects()) this.tweens.add({ targets: p, scale: p.scale * 1.07, duration: 14000 });
+    this.picture = p;
+    this.title.setText('');
+    this.lines = part.lines;
+    this.index = -1;
+    this.then = () => this.closing(rest);
+    this.next();
+  }
+
+  /** The end of a chapter: what was done in it, and the way into the next one. */
+  private chapterCard(): void {
+    const n = regionIndex(this.foe.id);
+    const { save } = profile;
+    this.clearPanel();
+    this.title.setText('');
+    this.card(`CHAPTER ${n + 1} COMPLETE`, '#ffd23f', 130, 460);
+    audio.play('powerup');
+    this.put(this.add.text(CX, 236, REGIONS[n].title, textStyle(28, '#ffffff')).setOrigin(0.5));
+    const side = questsOf(save, n);
+    const done = side.filter((q) => q.done).length;
+    const stone = save.stones.includes(STONES[n]);
+    const lines: Array<[string, boolean]> = [['Three master seals and a commander', true]];
+    if (side.length) lines.push([`Side quests  ${done}/${side.length}`, done === side.length]);
+    lines.push([stone ? 'The carved stone, read' : 'A carved stone still to find', stone], [`Level ${save.level}  ·  ${bandOf(save.level).name}`, true]);
+    lines.forEach(([t, ok], i) => this.put(this.add.text(CX, 284 + i * 32, `${ok ? '✓' : '·'}  ${t}`, textStyle(19, ok ? '#7dffb0' : '#ffcf9a', { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));
+    this.menu([
+      { label: `CHAPTER ${n + 2}:  ${REGIONS[n + 1].title}`, run: () => this.go(travel.walking ? 'WalkScene' : 'RoadScene', { at: REGIONS[n + 1].masters[0].id, ...(travel.walking && { from: 'left' }) }) },
+      { label: 'STAY AND LOOK AROUND', run: () => this.go('WalkScene', { at: this.foe.id }) },
+    ], isTouch() ? 452 : 464);
   }
 
   private chooseEnding(): void {

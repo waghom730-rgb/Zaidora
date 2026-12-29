@@ -85,7 +85,7 @@ export const WEEKLY = [
 ];
 /** Once each, worked out from the save, so what was done before they existed counts too. `v` is what `viewOf` in progression.js gives. */
 export const LONG_TERM = [
-  { id: 'chapter1', name: 'Finish Chapter 1', goal: 1, value: (v) => (v.chapter1 ? 1 : 0), reward: { xp: 100, coins: 100, shards: 1 } },
+  { id: 'chapter1', name: 'Finish the prologue', goal: 1, value: (v) => (v.chapter1 ? 1 : 0), reward: { xp: 100, coins: 100, shards: 1 } },
   { id: 'seals10', name: 'Hold 10 Master Seals', goal: 10, value: (v) => v.seals, reward: { xp: 200, coins: 150, shards: 2 } },
   { id: 'seals20', name: 'Hold 20 Master Seals', goal: 20, value: (v) => v.seals, reward: { xp: 300, coins: 250, shards: 3 } },
   { id: 'seals30', name: 'Hold all 30 Master Seals', goal: 30, value: (v) => v.seals, reward: { xp: 500, coins: 400, shards: 5 } },
@@ -95,8 +95,10 @@ export const LONG_TERM = [
   { id: 'fusion', name: 'Discover a fusion', goal: 1, value: (v) => v.fusions, reward: { xp: 200, coins: 150, shards: 2 } },
 ];
 
-/** Everything that pays once: the long missions, and each band of levels. */
-export const ONCE = [...LONG_TERM, ...BANDS.slice(1).map((b) => ({ id: `band:${b.id}`, name: `Level ${b.from}: ${b.name}`, goal: b.from, value: (v) => v.level, reward: b.reward, band: true }))];
+/** Finishing a chapter: its three masters and its commander. */
+export const CHAPTERS = [{ id: 'chapter:1', name: 'Chapter 1 complete', goal: 1, value: (v) => (v.regions[0] ? 1 : 0), reward: { xp: 150, coins: 100, shards: 2 }, chapter: true }];
+/** Everything that pays once: the long missions, chapters, and each band of levels. */
+export const ONCE = [...LONG_TERM, ...CHAPTERS, ...BANDS.slice(1).map((b) => ({ id: `band:${b.id}`, name: `Level ${b.from}: ${b.name}`, goal: b.from, value: (v) => v.level, reward: b.reward, band: true }))];
 
 /** UTC days since 1970, and weeks that begin on Monday. */
 export const dayNumber = (ms) => Math.floor(ms / 86400000);
@@ -116,7 +118,7 @@ const CUPS = ['Three Gates', 'River of Blades', 'Long Measure', 'Sea of Answers'
  * fights in a row have been won for the first time. Who is fought is in src/road/challenges.ts.
  */
 export const CHALLENGES = [
-  { id: 'lesson1', activity: 'lesson', name: 'Lesson: Change', most: 1, open: (v) => v.chapter1, how: 'Finish Chapter 1', tiers: [{ at: 1, reward: { xp: 60, coins: 40 } }] },
+  { id: 'lesson1', activity: 'lesson', name: 'Lesson: Change', most: 1, open: (v) => v.chapter1, how: 'Finish the prologue', tiers: [{ at: 1, reward: { xp: 60, coins: 40 } }] },
   { id: 'lesson2', activity: 'lesson', name: 'Lesson: Take Hold', most: 1, open: (v) => v.challenges.lesson1 >= 1, how: 'Finish the lesson before', tiers: [{ at: 1, reward: { xp: 60, coins: 40 } }] },
   { id: 'lesson3', activity: 'lesson', name: 'Lesson: Answer', most: 1, open: (v) => v.challenges.lesson2 >= 1, how: 'Finish the lesson before', tiers: [{ at: 1, reward: { xp: 60, coins: 40 } }] },
   { id: 'shrine', activity: 'shrine', name: 'The Hidden Shrine', most: 1, open: (v) => v.challenges.lesson3 >= 1, how: "Finish Devran's three lessons", tiers: [{ at: 1, reward: { xp: 150, coins: 100, shards: 2 } }] },
@@ -146,11 +148,36 @@ export const CHALLENGES = [
 export const STONES = CUPS.map((_, i) => `stone${i + 1}`);
 export const STONE_REWARD = { xp: 40, coins: 25, shards: 1 };
 
+// ------------------------------------------------------------------ side quests
+
+/**
+ * Side quests of the chapters. A step is either a talk (`talk`: who with, see src/road/people.ts; `needs(v)`: what has to
+ * be true first) or a fight that passes a test, anywhere on the road. `text` is what the player reads while it is the next one.
+ */
+export const QUESTS = [
+  {
+    id: 'letter', region: 0, name: 'The Winter Letter', reward: { xp: 60, coins: 40 },
+    steps: [{ talk: 'tomo', text: 'Speak to Tomo at the Sunset Dojo' }, { talk: 'jiwoo', text: 'Take the letter to Ji-woo in the Winter Hall' }],
+  },
+  {
+    id: 'parry', region: 0, name: 'What It Feels Like', reward: { xp: 80, coins: 50 },
+    steps: [
+      { talk: 'bo', text: 'Speak to Bo at the Moon Gate' },
+      { fight: (r) => r.parries + r.counters >= 2, text: 'Parry or counter twice in one fight' },
+      { talk: 'bo', text: 'Tell Bo at the Moon Gate' },
+    ],
+  },
+  {
+    id: 'pass', region: 0, name: 'Eleven Days of Onions', reward: { xp: 100, coins: 80, shards: 1 },
+    steps: [{ talk: 'marta', text: 'Speak to Marta at the Iron Pass' }, { talk: 'marta', needs: (v) => v.regions[0], text: 'Open the Iron Pass, then tell Marta' }],
+  },
+];
+
 // ------------------------------------------------------------------ titles
 
 /** A title and the emblem beside it. Worked out from the save, so they can't be lost or paid for. */
 export const TITLES = [
-  { id: 'challenger', name: 'The Challenger', emblem: '◆', color: '#ffd98a', how: 'Finish Chapter 1', has: (v) => v.chapter1 },
+  { id: 'challenger', name: 'The Challenger', emblem: '◆', color: '#ffd98a', how: 'Finish the prologue', has: (v) => v.chapter1 },
   { id: 'gatebreaker', name: 'Gate Breaker', emblem: '▲', color: '#ffb27a', how: 'Defeat the first commander', has: (v) => v.commanders >= 1 },
   { id: 'oathkeeper', name: 'Oath Keeper', emblem: '✦', color: '#9fd8ff', how: 'Defeat five commanders', has: (v) => v.commanders >= 5 },
   { id: 'sealbearer', name: 'Bearer of Thirty Seals', emblem: '✹', color: '#ffd23f', how: 'Finish the Road of Thirty Seals', has: (v) => v.commanders >= 10 },

@@ -117,6 +117,25 @@ export const REGIONS_1: readonly Region[] = [
       ['narrator', 'The Gatekeeper lifts the bar from the pass and does not put it back.'],
       ['kai', 'They are listening to who the seals answer to. Why would they want to know that?'],
     ],
+    closing: [
+      {
+        panel: 'order',
+        lines: [
+          ['narrator', 'Far away, in front of a sealed gate, three lamps out of thirty begin to burn a different colour.'],
+          ['messenger', 'The pass is open. The Gatekeeper lifted the bar with their own hands.'],
+          ['sovereign', 'And the three seals? He has taken them?'],
+          ['messenger', 'No. They answered him, and he left them where they were.'],
+          ['sovereign', 'Then he is not a thief, and we do not know what he is. Send the Twin Fang.'],
+        ],
+      },
+      {
+        panel: 'road',
+        lines: [
+          ['kai', 'Three masters. I came to beat them, and I spent most of it finding out what I was doing wrong.'],
+          ['kai', 'Twenty-seven to go. And somebody has been following me since the pass, whistling.'],
+        ],
+      },
+    ],
   },
   // ================================================================== 2
   {

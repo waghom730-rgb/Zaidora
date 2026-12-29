@@ -1,7 +1,7 @@
 // The journey: levels, performance pay, missions, shards, titles, and that nothing pays twice or for nothing.
 import { describe, expect, it } from 'vitest';
 import {
-  ACTIVITIES, CLUE_PRICE, COMMANDER_SHARDS, DAILY, FUSION_RANKS, LEVEL_CAP, LONG_TERM, PAID_LOSSES, PERFORMANCE, ROAD, STYLE_IDS, TITLES, WEEKLY,
+  ACTIVITIES, CHAPTERS, CLUE_PRICE, COMMANDER_SHARDS, DAILY, FUSION_RANKS, LEVEL_CAP, LONG_TERM, PAID_LOSSES, PERFORMANCE, ROAD, STYLE_IDS, TITLES, WEEKLY,
   advanceStory, applyMatchReport, buyClue, clearRoad, dailiesOf, finishFight, fusionState, gainMastery, masterSeals, masteryRank, missions, newSave,
   sanitizeSave, titles, validateFight, validateReport, viewOf, wearTitle, xpToNext, type FightReport, type Result, type SaveData,
 } from '../shared/progression.js';
@@ -140,11 +140,11 @@ describe('missions', () => {
     const s = sanitizeSave(json(old), T0);
     expect(s.missions.once).toEqual([]);
     const paid = ok(gainMastery(s, {}, T0)).save;
-    expect(paid.missions.once).toEqual(['seals10']);
-    expect(paid.coins).toBe(s.coins + 150);
+    expect(paid.missions.once).toEqual(['seals10', 'chapter:1']);
+    expect(paid.coins).toBe(s.coins + 150 + 100);
     expect(ok(gainMastery(paid, {}, T0)).save.coins).toBe(paid.coins);
-    expect(finishedSince(s, paid, T0).map((m) => m.id)).toEqual(['seals10']);
-    expect(missionLines(finishedSince(s, paid, T0))).toEqual(['✓  Hold 10 Master Seals   +200 XP  +150 coins  +2 shards']);
+    expect(finishedSince(s, paid, T0).map((m) => m.id)).toEqual(['seals10', 'chapter:1']);
+    expect(missionLines(finishedSince(s, paid, T0))).toEqual(['✓  Hold 10 Master Seals   +200 XP  +150 coins  +2 shards', '✓  Chapter 1 complete   +150 XP  +100 coins  +2 shards']);
   });
 
   it('every one can be finished', () => {
@@ -152,7 +152,7 @@ describe('missions', () => {
     for (const step of ['stranger', 'duel', 'chamber', 'warning', 'done']) s = ok(advanceStory(s, step, T0)).save;
     s = master(road(s, 40));
     s = ok(gainMastery(s, { fusions: ['coiledDragon', 'monsoonWheel'], fusionHits: { coiledDragon: 30, monsoonWheel: 30 } }, T0)).save;
-    expect(s.missions.once.filter((id) => !id.startsWith('band:'))).toEqual(LONG_TERM.map((m) => m.id));
+    expect(s.missions.once.filter((id) => !/^(band|chapter):/.test(id))).toEqual(LONG_TERM.map((m) => m.id));
     expect(viewOf(s)).toMatchObject({ seals: 30, commanders: 10, mastered: 3, fusions: 2, fusionMastered: ['coiledDragon', 'monsoonWheel'] });
     expect(titles(s).filter((t) => !t.owned).map((t) => t.id)).toEqual(['shrine', 'unbroken', 'tenfold', 'cups', 'stones', 'twice', 'eclipse', 'arena', 'traveller', 'legend']);
   });
@@ -161,7 +161,7 @@ describe('missions', () => {
 describe('seals, shards and titles', () => {
   it('a commander pays shards once, and older victories count', () => {
     const s = road(newSave(T0), 8);
-    expect([masterSeals(s), s.shards]).toEqual([6, 2 * COMMANDER_SHARDS]);
+    expect([masterSeals(s), s.shards]).toEqual([6, 2 * COMMANDER_SHARDS + CHAPTERS[0].reward.shards!]);
     expect(ok(clearRoad(s, 'gatekeeper', T0)).save.shards).toBe(s.shards);
     const { shards: _, ...old } = json(s);
     expect(sanitizeSave(old, T0).shards).toBe(2 * COMMANDER_SHARDS);

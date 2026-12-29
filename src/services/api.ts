@@ -93,6 +93,7 @@ export const api = {
   finishFight: (report: FightReport) => request<{ save: SaveData; rewards: FightRewards }>('POST', '/api/fights', { report }),
   finishRun: (report: RunReport) => request<{ save: SaveData; rewards: RunRewards }>('POST', '/api/runs', { report }),
   clearSecond: (id: string) => request<{ save: SaveData; rewards: RoadRewards }>('POST', '/api/road/second', { id }),
+  advanceQuest: (id: string, step: number) => request<SaveResponse>('POST', '/api/road/quest', { id, step }),
   findStone: (id: string) => request<SaveResponse>('POST', '/api/road/stone', { id }),
   wearTitle: (id: string | null) => request<SaveResponse>('PUT', '/api/title', { id }),
   buyClue: (id: string) => request<SaveResponse>('POST', '/api/fusions/clue', { id }),

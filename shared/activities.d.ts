@@ -62,7 +62,13 @@ export const DAILY: CountedMission[];
 export const WEEKLY: CountedMission[];
 export const LONG_TERM: LongMission[];
 /** The long missions and the bands of levels: all that pays once. */
-export const ONCE: Array<LongMission & { band?: true }>;
+export const CHAPTERS: LongMission[];
+export const ONCE: Array<LongMission & { band?: true; chapter?: true }>;
+export interface QuestDef {
+  id: string; region: number; name: string; reward: Reward;
+  steps: Array<{ text: string; talk?: string; needs?(v: Journey): boolean; fight?(r: FightReport): boolean }>;
+}
+export const QUESTS: QuestDef[];
 export function dayNumber(ms: number): number;
 export function weekNumber(ms: number): number;
 export function dailiesOf(day: number): CountedMission[];

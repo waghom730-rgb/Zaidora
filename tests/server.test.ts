@@ -230,6 +230,19 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect(Math.max(...both.map((r) => r.body.save.coins))).toBe(save.coins);
   });
 
+  it('keeps the steps of a side quest, pays its end once, and refuses to skip one', async () => {
+    const at = (step: number, t?: string) => call('POST', '/api/road/quest', { id: 'letter', step }, t);
+    expect((await at(1)).status).toBe(401);
+    expect((await at(2, token)).status).toBe(400);
+    expect((await call('POST', '/api/road/quest', { id: 'nothing', step: 1 }, token)).status).toBe(400);
+    expect((await at(1, token)).body.save.quests).toEqual({ letter: 1 });
+    const before = (await call('GET', '/api/me', undefined, token)).body.save.coins;
+    expect((await Promise.all([at(2, token), at(2, token)])).map((r) => r.status)).toEqual([200, 200]);
+    const { save } = (await call('GET', '/api/me', undefined, token)).body;
+    expect([save.quests, save.coins - before]).toEqual([{ letter: 2 }, 40]);
+    expect((await call('PUT', '/api/settings', { sash: 'master' }, token)).status).toBe(400);
+  });
+
   it('keeps the Second Road shut until there is an ending', async () => {
     expect((await call('POST', '/api/road/second', { id: 'japan' })).status).toBe(401);
     expect((await call('POST', '/api/road/second', { id: 'japan' }, token)).status).toBe(400);

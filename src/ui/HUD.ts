@@ -366,7 +366,7 @@ export class HUD {
     this.timerText.setText('∞');
     this.winMarks.setVisible(false);
     this.cpuText.setText('THE MASKED STRANGER');
-    this.subtitle.setText('CHAPTER 1');
+    this.subtitle.setText('PROLOGUE');
   }
 
   private road = false;
