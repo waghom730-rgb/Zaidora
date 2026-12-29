@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DIFFICULTIES, LADDER, TITLES, bandOf, missions, type Difficulty } from '../../shared/progression.js';
-import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
+import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { FOES } from '../road';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -11,15 +11,14 @@ import { tapZone } from '../ui/tapZone';
 import { controlLines } from '../systems/bindings';
 import { AudioPanel } from '../ui/AudioPanel';
 import { ControlsPanel } from '../ui/ControlsPanel';
+import { SealRing } from '../ui/SealRing';
 import { textStyle } from '../ui/textStyles';
 
 const CX = GAME_WIDTH / 2;
-/** The three heroes, drawn facing right: where each stands, how tall, and who is in front. */
-const HEROES = [
-  { key: 'menu-ren', x: 1176, y: GROUND_Y - 56, height: 385, flip: true },
-  { key: 'menu-mira', x: 1000, y: GROUND_Y - 30, height: 405, flip: true },
-  { key: 'menu-kai', x: 190, y: GROUND_Y - 30, height: 440, flip: false },
-] as const;
+/** Where the painted sun sits on screen: the First Pulse, at the heart of the seal ring. */
+const SUN_Y = 158;
+/** The first six are the ways to play. The rest sit in a quiet row along the bottom. */
+const MAIN = 6;
 
 type ItemId = 'story' | 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'journey' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
 const ITEMS: ItemId[] = ['story', 'ladder', 'versus', 'training', 'lab', 'dojo', 'journey', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
@@ -36,6 +35,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   /** The controls overlay (opened from the CONTROLS item). */
   private controlsPanel!: ControlsPanel;
   private help!: Phaser.GameObjects.Text;
+  private ring!: SealRing;
 
   constructor() {
     super('MenuScene');
@@ -46,7 +46,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   }
 
   preload(): void {
-    for (const key of ['menu-backdrop', ...HEROES.map((h) => h.key)]) if (!this.textures.exists(key)) this.load.image(key, `art/${key}.webp`);
+    if (!this.textures.exists('menu-backdrop')) this.load.image('menu-backdrop', 'art/menu-backdrop.webp');
   }
 
   create(): void {
@@ -56,13 +56,13 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
 
     this.buildBackdrop();
 
-    const logo = this.add.text(CX, 92, 'ZAIKORA', textStyle(110, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
+    const logo = this.add.text(CX, 340, 'ZAIKORA', textStyle(88, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
     const grad = logo.context.createLinearGradient(0, 0, 0, logo.height);
     grad.addColorStop(0.15, '#fff3b0');
     grad.addColorStop(0.55, '#ffb02e');
     grad.addColorStop(0.95, '#ff5a1f');
     logo.setFill(grad);
-    this.add.text(CX, 168, 'ANIME MARTIAL ARTS', textStyle(20, '#ffffff', { strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.add.text(CX, 392, 'ANIME MARTIAL ARTS', textStyle(15, '#ffffff', { strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
 
     // Account badge.
     const s = profile.save;
@@ -77,15 +77,14 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     this.buildItems();
     this.cursor = this.add.text(0, 0, '▶', textStyle(24, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud).setVisible(!isTouch());
     this.tweens.add({ targets: this.cursor, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
-    this.hint = this.add.text(CX, isTouch() ? 610 : 540, '', textStyle(isTouch() ? 19 : 15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.hint = this.add.text(CX, isTouch() ? 628 : 618, '', textStyle(isTouch() ? 18 : 16, '#ffe0b8', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
 
     this.help = this.add
-      .text(CX, 640, controlLines().join('\n'), textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.3 }))
+      .text(CX, 618, controlLines().join('\n'), textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.3 }))
       .setOrigin(0.5)
       .setAlign('center')
       .setLineSpacing(6)
-      .setAlpha(0.85)
-      .setVisible(!isTouch())
+      .setVisible(false)
       .setDepth(DEPTH.hud);
 
     this.buildSoundLayer();
@@ -99,42 +98,35 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     this.cameras.main.fadeIn(400);
   }
 
-  /** The painted dojo and the three heroes, breathing gently. */
+  /** The road at sunset, with the First Pulse and its thirty seals where the sun is. */
   private buildBackdrop(): void {
     this.cameras.main.setBackgroundColor(0x1a1028);
-    if (this.textures.exists('menu-backdrop')) this.add.image(CX, GAME_HEIGHT / 2, 'menu-backdrop').setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.bg);
-    // Darker behind the menu, clear at the sides where the heroes stand.
-    const shade = this.add.graphics().setDepth(DEPTH.dim);
-    const [side, mid] = [0.12, 0.62];
-    shade.fillGradientStyle(0x07040f, 0x07040f, 0x07040f, 0x07040f, side, mid, side, mid).fillRect(0, 0, CX - 150, GAME_HEIGHT);
-    shade.fillStyle(0x07040f, mid).fillRect(CX - 150, 0, 300, GAME_HEIGHT);
-    shade.fillGradientStyle(0x07040f, 0x07040f, 0x07040f, 0x07040f, mid, side, mid, side).fillRect(CX + 150, 0, CX - 150, GAME_HEIGHT);
-    HEROES.forEach((h, i) => {
-      if (!this.textures.exists(h.key)) return;
-      this.add.ellipse(h.x, h.y - 4, h.height * 0.62, 30, 0x000000, 0.38).setDepth(DEPTH.shadow);
-      const hero = this.add.image(h.x, h.y, h.key).setOrigin(0.5, 1).setFlipX(h.flip).setDepth(DEPTH.fighter + i * 0.1);
-      const scale = h.height / hero.height;
-      hero.setScale(scale);
-      this.tweens.add({ targets: hero, scaleY: scale * 1.008, duration: 1500 + i * 130, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    });
+    // The picture is a little larger than the screen, so its sun can sit behind the seals.
+    if (this.textures.exists('menu-backdrop')) this.add.image(631, 322, 'menu-backdrop').setDisplaySize(GAME_WIDTH * 1.105, GAME_HEIGHT * 1.105).setDepth(DEPTH.bg);
+    const shade = this.add.graphics().setDepth(DEPTH.dim), ink = 0x0b0616;
+    shade.fillGradientStyle(ink, ink, ink, ink, 0, 0, 0.8, 0.8).fillRect(0, 340, GAME_WIDTH, 200);
+    shade.fillStyle(ink, 0.8).fillRect(0, 540, GAME_WIDTH, GAME_HEIGHT - 540);
+    this.ring = new SealRing(this, CX, SUN_Y, 138, DEPTH.shadow);
   }
 
-  /** One column for the keyboard. By touch, two columns of buttons big enough for a thumb. */
+  /** The ways to play on the road (by touch, big buttons in two columns), everything else along the bottom. */
   private buildItems(): void {
     const big = isTouch();
-    const half = Math.ceil(ITEMS.length / 2);
     const plates = this.add.graphics().setDepth(DEPTH.hud - 1);
+    const small = ITEMS.length - MAIN, step = (GAME_WIDTH - 40) / small;
     this.items = ITEMS.map((_, i) => {
-      const x = big ? CX + (i < half ? -205 : 205) : CX;
-      const y = big ? 220 + (i % half) * 68 : 220 + i * 27;
-      const [w, h] = big ? [396, 62] : [440, 26];
+      const main = i < MAIN;
+      const x = !main ? 20 + step * (i - MAIN + 0.5) : big ? CX + (i % 2 ? 205 : -205) : CX;
+      const y = !main ? 678 : big ? 446 + Math.floor(i / 2) * 64 : 430 + i * 30;
+      const [w, h] = !main ? [step - 8, big ? 58 : 34] : big ? [396, 58] : [480, 30];
       if (big) {
-        plates.fillStyle(0x120a22, 0.85).fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
-        plates.lineStyle(2, 0xc8b6ff, 0.45).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 14);
+        plates.fillStyle(0x120a22, main ? 0.85 : 0.6).fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
+        plates.lineStyle(2, main ? 0xffd9a0 : 0xc8b6ff, main ? 0.55 : 0.3).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 14);
       }
       tapZone(this, x, y, w, h, () => this.tapItem(i));
-      return this.add.text(x, y, '', textStyle(big ? 20 : 24)).setOrigin(0.5).setDepth(DEPTH.hud);
+      return this.add.text(x, y, '', textStyle(!main ? (big ? 16 : 15) : big ? 21 : 25, '#ffffff', main ? {} : { italic: false, strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
     });
+    if (!big) plates.lineStyle(1, 0xffd9a0, 0.3).lineBetween(60, 650, GAME_WIDTH - 60, 650);
   }
 
   private tapItem(i: number): void {
@@ -184,18 +176,18 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         return 'DOJO';
       case 'journey': {
         const today = missions(profile.save).filter((m) => m.kind === 'daily');
-        return `JOURNEY  ·  TODAY ${today.filter((m) => m.done).length}/${today.length}`;
+        return `JOURNEY  ${today.filter((m) => m.done).length}/${today.length}`;
       }
       case 'profile':
         return 'PROFILE';
       case 'difficulty':
-        return `DIFFICULTY   <  ${this.difficulty.toUpperCase()}  >`;
+        return `CPU  <  ${this.difficulty.toUpperCase()}  >`;
       case 'sound':
-        return `SETTINGS  ·  SOUND ${audio.muted ? 'OFF' : `${Math.round(audio.volumes.master * 100)}%`}`;
+        return `SETTINGS  ♪ ${audio.muted ? 'OFF' : `${Math.round(audio.volumes.master * 100)}%`}`;
       case 'controls':
         return 'CONTROLS';
       case 'logout':
-        return profile.online ? 'LOG OUT' : 'SIGN IN / SWITCH';
+        return profile.online ? 'LOG OUT' : 'SIGN IN';
     }
   }
 
@@ -232,12 +224,17 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   private refreshMenu(): void {
     this.items.forEach((t, i) => {
       t.setText(this.label(ITEMS[i]));
-      t.setColor(i === this.selected ? '#ffd23f' : '#ffffff');
+      t.setColor(i === this.selected ? '#ffd23f' : i < MAIN ? '#ffffff' : '#d8cce6');
       t.setScale(i === this.selected ? 1.06 : 1);
     });
     const sel = this.items[this.selected];
-    this.cursor.setPosition(sel.x - sel.displayWidth / 2 - 24, sel.y);
+    this.cursor.setPosition(sel.x - sel.displayWidth / 2 - (this.selected < MAIN ? 24 : 10), sel.y).setScale(this.selected < MAIN ? 1 : 0.7);
     this.hint.setText(this.hintFor(ITEMS[this.selected]));
+    // The keys are listed only when asked for.
+    const keys = ITEMS[this.selected] === 'controls' && !isTouch();
+    this.help.setVisible(keys);
+    this.hint.setVisible(!keys);
+    this.ring.refresh();
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -268,11 +265,11 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         break;
       case 'KeyA':
       case 'ArrowLeft':
-        if (id === 'difficulty') this.cycleDifficulty(-1);
+        this.sideways(id, -1);
         break;
       case 'KeyD':
       case 'ArrowRight':
-        if (id === 'difficulty') this.cycleDifficulty(1);
+        this.sideways(id, 1);
         break;
       case 'Enter':
       case 'Space':
@@ -283,6 +280,15 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         return;
     }
     this.refreshMenu();
+  }
+
+  /** Left and right walk along the bottom row, except on the difficulty, which they change. */
+  private sideways(id: ItemId, step: number): void {
+    if (id === 'difficulty') return this.cycleDifficulty(step);
+    if (this.selected < MAIN) return;
+    const row = ITEMS.length - MAIN;
+    this.selected = MAIN + ((this.selected - MAIN + step + row) % row);
+    audio.play('select');
   }
 
   private activate(id: ItemId): void {

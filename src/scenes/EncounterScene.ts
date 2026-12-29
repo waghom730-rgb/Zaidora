@@ -12,7 +12,7 @@ import { travel } from '../road/travel';
 import { greeting, onSecond, wonNow } from '../road/second';
 import { questsOf } from '../road/quests';
 import type { Foe, Line, Region, Speaker, Tale } from '../road/types';
-import { panelTexture } from '../story/panels';
+import { loadPanels, panelTexture } from '../story/panels';
 import { reducedEffects } from '../systems/effectsSetting';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -110,6 +110,11 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     this.won = null;
     this.picture = null;
     this.awakened = false;
+  }
+
+  preload(): void {
+    const region = REGIONS[regionIndex(this.foe.id)];
+    if (region?.boss.id === this.foe.id) loadPanels(this, region.closing?.map((c) => c.panel) ?? []);
   }
 
   create(): void {

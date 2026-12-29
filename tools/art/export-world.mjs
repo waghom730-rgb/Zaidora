@@ -1,4 +1,4 @@
-// Exports every background (1280 x 720) and every character's standing pose, as the game paints them now: the guides the
+// Exports every background and story slide (1280 x 720) and every character's standing pose, as the game paints them now: the guides the
 // new art is drawn over, so floors, landmarks, costumes and builds stay the same.   node tools/art/export-world.mjs <folder>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +32,14 @@ const res = await page.evaluate(async () => {
     places.push([id.replace(':', '_'), c.toDataURL('image/png'), { id, name: def.name, place: def.place }]);
     if (id.startsWith('road:')) s.textures.remove(A.arenaKey(id));
   }
+  const panels = [];
+  const { panelTexture } = await import('/src/story/panels.ts');
+  for (const id of ['seals', 'crack', 'order', 'chamber', 'road', 'north', 'river', 'lighthouse', 'camp']) {
+    const c = document.createElement('canvas');
+    c.width = 1280; c.height = 720;
+    c.getContext('2d').drawImage(s.textures.get(panelTexture(s, id)).getSourceImage(), 0, 0, 1280, 720);
+    panels.push([id, c.toDataURL('image/png'), {}]);
+  }
   const cast = [['kaen', D.KAEN], ['yoru', D.YORU], ['masterKarate', D.MASTER_KARATE], ['devran', D.INSTRUCTOR], ['stranger', D.STRANGER]];
   for (const f of [...R.FOES.values(), ...R.TALE_FOES.values(), ...SIDE_FOES]) cast.push([`foe_${f.id}`, R.foeDef(f), f]);
   for (const p of PEOPLE) cast.push([`person_${p.id}`, R.personDef(p), p]);
@@ -51,12 +59,12 @@ const res = await page.evaluate(async () => {
     rt.destroy();
     rig.destroy();
   }
-  return { places, people };
+  return { places, people, panels };
 }).catch((e) => ({ error: e.stack }));
 await browser.close();
 await close();
 if (res.error) { console.error(res.error); process.exit(1); }
-for (const kind of ['places', 'people']) {
+for (const kind of ['places', 'people', 'panels']) {
   fs.mkdirSync(path.join(out, kind), { recursive: true });
   for (const [name, src] of res[kind]) fs.writeFileSync(path.join(out, kind, `${name}.png`), Buffer.from(src.split(',')[1], 'base64'));
   fs.writeFileSync(path.join(out, `${kind}.json`), JSON.stringify(Object.fromEntries(res[kind].map(([n, , d]) => [n, d])), null, 1));

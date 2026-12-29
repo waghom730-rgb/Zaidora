@@ -1,0 +1,5 @@
+#!/bin/bash
+# The main screen's painted background: nobody in it, only the road and the First Pulse.   tools/art/menu-scene.sh <seed> <out.png>
+T=${ZAIKORA_ART_TOOLS:-$HOME/zaikora-art-tools}
+HF_HUB_OFFLINE=1 "$T/env/bin/mflux-generate-flux2" --model "$T/klein4b-4bit" --base-model flux2-klein-4b --seed "$1" --steps 4 --width 1280 --height 720 --low-ram --output "$2" \
+  --prompt "Hand-painted 2D anime film background, wide symmetrical view. An ancient stone road with worn steps runs from the bottom centre straight towards distant mountains above a sea of clouds. In the exact centre of the sky a huge soft golden-red glow, like a heartbeat of light, sends calm rings of light through the twilight clouds. Tall weathered standing stones with plain circular carvings line both sides of the road, getting smaller into the distance, faint gold light in their carvings. Deep purple, indigo and ember orange dusk. Calm dark centre, grand and mysterious mood, rich detail at the sides. No people, no animals, no text, no letters, no logo."

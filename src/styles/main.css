@@ -194,6 +194,14 @@ canvas {
   max-width: 96vw;
 }
 
+/* On the main screen, whose bottom row is full, FULL SCREEN waits in the free corner. */
+.touch-bar.corner {
+  left: calc(env(safe-area-inset-left) + 8px);
+  top: calc(env(safe-area-inset-top) + 8px);
+  bottom: auto;
+  transform: none;
+}
+
 .fighting .touch-bar {
   gap: 5px;
   flex-wrap: wrap;
