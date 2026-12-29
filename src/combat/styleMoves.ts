@@ -26,7 +26,8 @@ export type StyleMoveId =
   | 'klRise'
   | 'klStrike'
   | 'coiledDragon'
-  | 'infernoDragon';
+  | 'infernoDragon'
+  | 'flowBlossom';
 
 const base = {
   knockdown: false,
@@ -38,6 +39,33 @@ const base = {
   heavyCancel: false,
   specialCancel: false,
 } as const;
+
+/**
+ * Kai's ultimate. Mira's is a turning kick instead of a punch, with the same frames, reach, damage and answers,
+ * so neither is the better one.
+ */
+const ultimate: MoveData = {
+  ...base,
+  id: 'infernoDragon',
+  name: 'Inferno Dragon',
+  startup: 10,
+  active: 4,
+  recovery: 40,
+  damage: 32,
+  hitstun: 0,
+  blockstun: 14,
+  guardDamage: 60,
+  knockback: 10,
+  blockPush: 8,
+  hitstop: 14,
+  lunge: 6,
+  hitbox: { x: 50, y: -170, w: 100, h: 110 },
+  knockdown: true,
+  heavy: true,
+  energyGain: 0,
+  special: { kind: 'strike', energyCost: 100 },
+  ultimate: true,
+};
 
 export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
   // ---------------------------------------------------------------- Karate: straight lines
@@ -539,26 +567,6 @@ export const STYLE_MOVES: Record<StyleMoveId, MoveData> = {
     special: { kind: 'dash', energyCost: 65, dashSpeed: 14 },
   },
   // ---------------------------------------------------------------- the ultimate, the same in every style
-  infernoDragon: {
-    ...base,
-    id: 'infernoDragon',
-    name: 'Inferno Dragon',
-    startup: 10,
-    active: 4,
-    recovery: 40,
-    damage: 32,
-    hitstun: 0,
-    blockstun: 14,
-    guardDamage: 60,
-    knockback: 10,
-    blockPush: 8,
-    hitstop: 14,
-    lunge: 6,
-    hitbox: { x: 50, y: -170, w: 100, h: 110 },
-    knockdown: true,
-    heavy: true,
-    energyGain: 0,
-    special: { kind: 'strike', energyCost: 100 },
-    ultimate: true,
-  },
+  infernoDragon: ultimate,
+  flowBlossom: { ...ultimate, id: 'flowBlossom', name: 'Flow Blossom' },
 };

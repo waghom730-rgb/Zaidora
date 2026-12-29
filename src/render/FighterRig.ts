@@ -3,6 +3,7 @@ import type { StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
 import { ART_RES, headKey, partKey, partOrigin, type Expression, type PartId } from './CharacterArt';
 import { PoseDriver } from './PoseDriver';
+import type { Posture } from './postures';
 import { Rope, type RopeOptions } from './Rope';
 import { ropeSpecs, type RopeSpec } from './ropeSpecs';
 import { add, rot, type V } from './skeleton';
@@ -15,7 +16,7 @@ const BACK_TINT = 0xa49cb8;
 /** Multiplier applied to everything when a character is shown "unselected". */
 const DIM_TINT = 0x5a5470;
 const INK = 0x150e1a;
-const OUT = 2;
+const OUT = 1.6;
 
 type PartName = 'upperB' | 'foreB' | 'shinB' | 'thighB' | 'shinF' | 'thighF' | 'torso' | 'head' | 'upperF' | 'foreF';
 /** Back-to-front draw order. */
@@ -89,6 +90,7 @@ export class FighterRig {
   private expression: Expression = 'normal';
   private flashing = false;
   private dimmed = false;
+  private dimTint = DIM_TINT;
   private silhouette = false;
   /** White "impact frame" flash: brief, so the hurt face and recoil read during hitstop. */
   private flashUntil = 0;
@@ -156,11 +158,22 @@ export class FighterRig {
     this.trailG.setDepth(d + 0.4);
   }
 
-  /** Darken the character (e.g. the unselected fighter on the select screen). */
-  setDimmed(dimmed: boolean): void {
-    if (dimmed === this.dimmed) return;
+  /** How the character stands while nothing is happening: at rest, or in the fighting stance (null). */
+  setPosture(posture: Posture | null): void {
+    this.drive.posture = posture;
+  }
+
+  /** Darken the character (e.g. the unselected fighter on the select screen). A lighter `tint` keeps its colours true. */
+  setDimmed(dimmed: boolean, tint = DIM_TINT): void {
+    if (dimmed === this.dimmed && tint === this.dimTint) return;
     this.dimmed = dimmed;
+    this.dimTint = tint;
     this.refreshTint();
+  }
+
+  /** Fades the whole character, hair and cloth included. */
+  setAlpha(alpha: number): void {
+    for (const o of [this.root, this.backG, this.frontG, this.trailG]) o.setAlpha(alpha);
   }
 
   /** A plain black shape, for the ultimate's two-tone first frames. */
@@ -178,7 +191,7 @@ export class FighterRig {
         continue;
       }
       const base = name.endsWith('B') ? BACK_TINT : 0xffffff;
-      img.setTint(this.dimmed ? multiply(base, DIM_TINT) : base);
+      img.setTint(this.dimmed ? multiply(base, this.dimTint) : base);
     }
   }
 
@@ -235,10 +248,11 @@ export class FighterRig {
         return 'normal';
       }
       case 'intro':
-        if (f.def.id === 'kaen') return this.clipTime >= 34 && this.clipTime < 72 ? 'shout' : 'normal';
+        if (f.def.id === 'masterKarate') return 'normal';
+        if (f.def.id !== 'yoru') return this.clipTime >= 34 && this.clipTime < 72 ? 'shout' : 'normal';
         return this.clipTime >= 52 ? 'shout' : 'normal';
       case 'victory':
-        return f.def.id === 'kaen' && this.clipTime >= 14 ? 'shout' : 'normal';
+        return f.def.id !== 'yoru' && f.def.id !== 'masterKarate' && this.clipTime >= 14 ? 'shout' : 'normal';
       default:
         return 'normal';
     }
@@ -313,7 +327,7 @@ export class FighterRig {
     const f = this.f;
     const m = f.move;
     const inWindow = f.state === 'attack' && m && f.moveFrame >= m.startup - 2 && f.moveFrame <= m.startup + m.active + 1;
-    const limb = f.cinematic ? cinematicLimb(f.cinematic.role === 'striker' ? f.cinematic.shot : 0) : inWindow && m ? STRIKE_LIMB[m.id] : null;
+    const limb = f.cinematic ? cinematicLimb(f.cinematic.role === 'striker' ? f.cinematic.shot : 0, f) : inWindow && m ? STRIKE_LIMB[m.id] : null;
     if (limb) {
       this.trail.push(this.toWorld(this[limb]));
       if (this.trail.length > (f.style?.id === 'capoeira' ? 11 : 7)) this.trail.shift();
@@ -423,8 +437,10 @@ export class FighterRig {
     this.backG.clear();
     this.frontG.clear();
     for (const slot of this.ropes) {
-      const color = this.silhouette ? INK : flash ? 0xffffff : this.dimmed ? multiply(slot.color, DIM_TINT) : slot.color;
-      ribbon(slot.front ? this.frontG : this.backG, slot.rope.pts, slot.w0, slot.w1, color);
+      const color = this.silhouette ? INK : flash ? 0xffffff : this.dimmed ? multiply(slot.color, this.dimTint) : slot.color;
+      const g = slot.front ? this.frontG : this.backG;
+      if (slot.tip === undefined) ribbon(g, slot.rope.pts, slot.w0, slot.w1, color);
+      else hairTail(g, slot.rope.pts, slot.w0, color, this.silhouette || flash ? color : this.dimmed ? multiply(slot.tip, this.dimTint) : slot.tip);
     }
 
     this.trailG.clear();
@@ -498,6 +514,40 @@ function ribbon(g: Phaser.GameObjects.Graphics, pts: ReadonlyArray<V>, w0: numbe
   // Soft highlight down the middle.
   g.lineStyle(Math.max(1, w0 * 0.25), 0xffffff, 0.25);
   g.strokePoints(pts.slice(0, Math.ceil(n * 0.7)), false);
+}
+
+/** The locks of a tail of hair: how long each is, where it lies across the tail, and how thick it is. */
+const LOCKS = [
+  { long: 0.74, across: 0.42, thick: 0.5 },
+  { long: 0.86, across: -0.4, thick: 0.55 },
+  { long: 1, across: 0.05, thick: 0.72 },
+] as const;
+
+/** A long tail of hair: three locks swaying together, each drawn out to a point in another colour. */
+function hairTail(g: Phaser.GameObjects.Graphics, rope: ReadonlyArray<V>, width: number, color: number, tip: number): void {
+  if (rope.length < 2) return;
+  const pts = new Phaser.Curves.Spline(rope.map((p) => new Phaser.Math.Vector2(p.x, p.y))).getPoints(20);
+  const n = pts.length;
+  /** A point on a lock: `u` along it, `side` from -1 to 1 across it. */
+  const at = (k: (typeof LOCKS)[number], u: number, side: number): V => {
+    const i = Math.min(n - 1, Math.round(u * k.long * (n - 1)));
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(n - 1, i + 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const fan = k.across * width * (0.35 + 0.65 * Math.sin(u * Math.PI * 0.7)) + Math.sin(u * Math.PI * 1.7) * width * 0.2;
+    const w = fan + side * (width / 2) * k.thick * (0.85 + 0.35 * Math.sin(u * Math.PI)) * Math.sqrt(1 - u ** 2);
+    return { x: pts[i].x - ((b.y - a.y) / len) * w, y: pts[i].y + ((b.x - a.x) / len) * w };
+  };
+  const steps = (from: number): number[] => Array.from({ length: 9 }, (_, i) => from + ((1 - from) * i) / 8);
+  const outline = (k: (typeof LOCKS)[number], from: number): V[] => [...steps(from).map((u) => at(k, u, 1)), ...steps(from).reverse().map((u) => at(k, u, -1))];
+  g.lineStyle(OUT * 2, INK, 1);
+  for (const k of LOCKS) g.strokePoints(outline(k, 0), true, true);
+  for (const k of LOCKS) {
+    g.fillStyle(color, 1).fillPoints(outline(k, 0), true, true);
+    // The colour runs up into the dark hair in a point.
+    g.fillStyle(tip, 1).fillPoints([at(k, 0.5, 0.2), ...outline(k, 0.72)], true, true);
+    g.lineStyle(Math.max(1, width * 0.06), 0xffffff, 0.15).strokePoints(steps(0).slice(0, 7).map((u) => at(k, u, 0.35)), false);
+  }
 }
 
 /** Motion smear behind a striking limb: thin at the oldest point, widest at the newest. */

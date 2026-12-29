@@ -119,12 +119,37 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect((await call('POST', '/api/outfits/equip', { fighter: 'kaen', id: 'kaenMidnight' }, token)).status).toBe(400);
   });
 
+  it('keeps the story: one step at a time, only when signed in, and back after a new login', async () => {
+    expect((await call('POST', '/api/story/advance', { step: 'duel' }, token)).status).toBe(400);
+    expect((await call('POST', '/api/story/advance', { step: 'stranger' })).status).toBe(401);
+    expect((await call('POST', '/api/story/advance', { step: 'stranger' }, token)).body.save.story).toEqual({ step: 'stranger' });
+    expect((await call('POST', '/api/story/advance', { step: 'duel' }, token)).status).toBe(200);
+    const again = await call('POST', '/api/login', { username: 'Tester_1', password: 'hunter22' });
+    expect(again.body.save.story).toEqual({ step: 'duel' });
+  });
+
   it('saves the style slots, and refuses a bad order', async () => {
     const mine = ['kalaripayattu', 'karate', 'capoeira'];
     expect((await call('PUT', '/api/styles', { loadout: mine }, token)).body.save.styles.loadout).toEqual(mine);
     expect((await call('PUT', '/api/styles', { loadout: ['karate', 'karate', 'karate'] }, token)).status).toBe(400);
     expect((await call('PUT', '/api/styles', { loadout: mine })).status).toBe(401);
     expect((await call('GET', '/api/me', undefined, token)).body.save.styles.loadout).toEqual(mine);
+    expect((await call('GET', '/api/me', undefined, token)).body.save.story).toEqual({ step: 'duel' });
+  });
+
+  it('keeps the road: in order, paid once, only when signed in, and back after a new login', async () => {
+    expect((await call('POST', '/api/road/clear', { id: 'japan' })).status).toBe(401);
+    expect((await call('POST', '/api/road/clear', { id: 'gatekeeper' }, token)).status).toBe(400);
+    expect((await call('POST', '/api/road/clear', { id: { $gt: '' } }, token)).status).toBe(400);
+    const first = await call('POST', '/api/road/clear', { id: 'japan' }, token);
+    expect(first.body.rewards).toMatchObject({ coins: 40, xp: 60 });
+    const again = await call('POST', '/api/road/clear', { id: 'japan' }, token);
+    expect(again.body.rewards).toMatchObject({ coins: 0, xp: 0 });
+    expect(again.body.save.coins).toBe(first.body.save.coins);
+    expect((await call('POST', '/api/road/ending', { ending: 'share' }, token)).status).toBe(400);
+    expect((await call('POST', '/api/road/ending', { ending: 'share' })).status).toBe(401);
+    const login = await call('POST', '/api/login', { username: 'Tester_1', password: 'hunter22' });
+    expect(login.body.save.campaign).toEqual({ cleared: ['japan'], ending: null });
   });
 
   it('saves mastery, adds to it, and needs a login', async () => {
@@ -145,6 +170,25 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect(await send({ routes, styles: { karate: all, kalaripayattu: all } })).toEqual([]);
     expect(await send({ fusions: ['coiledDragon', 'nonsense'] })).toEqual(['coiledDragon']);
     expect((await call('GET', '/api/me', undefined, token)).body.save.styles.fusions).toEqual(['coiledDragon']);
+  });
+
+  it('the road, the story and mastery share one save: sent together, none is lost', async () => {
+    const before = (await call('GET', '/api/me', undefined, token)).body.save;
+    const gains = { styles: { capoeira: { combos: 3, damage: 40 } } };
+    const sent = await Promise.all([
+      call('POST', '/api/road/clear', { id: 'china' }, token),
+      call('POST', '/api/styles/mastery', { gains }, token),
+      call('POST', '/api/story/advance', { step: 'chamber' }, token),
+      call('POST', '/api/road/clear', { id: 'korea' }, token),
+      call('POST', '/api/styles/mastery', { gains }, token),
+    ]);
+    expect(sent.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    const { save } = (await call('POST', '/api/login', { username: 'Tester_1', password: 'hunter22' })).body;
+    expect(save.campaign.cleared).toEqual(['japan', 'china', 'korea']);
+    expect(save.story).toEqual({ step: 'chamber' });
+    const was = before.styles.mastery.capoeira;
+    expect(save.styles.mastery.capoeira).toEqual({ ...was, combos: was.combos + 6, damage: was.damage + 80 });
+    expect([save.styles.fusions, save.styles.routes, save.styles.loadout]).toEqual([before.styles.fusions, before.styles.routes, before.styles.loadout]);
   });
 
   it('two simultaneous saves both land (no lost updates)', async () => {

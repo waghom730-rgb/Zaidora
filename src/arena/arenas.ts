@@ -1,8 +1,8 @@
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { type Ctx2D, cloud, foliage, gradient, halo, mist, mountains, palm, rays, skyline, vignette } from './brush';
 
-export type ArenaId = 'dojo' | 'kalari' | 'roda';
+export type ArenaId = 'dojo' | 'kalari' | 'roda' | 'ruins';
 
-type Ctx2D = CanvasRenderingContext2D;
 type Pt = readonly [number, number];
 
 export interface ArenaDef {
@@ -19,8 +19,10 @@ export const ARENAS: Record<ArenaId, ArenaDef> = {
   dojo: { id: 'dojo', name: 'Sunset Dojo', place: 'Mountain dojo, Japan', glows: [[330, 474, 0xffa040, 2.6], [1190, 474, 0xffa040, 2.6]], air: 'petals' },
   kalari: { id: 'kalari', name: 'Dawn Kalari', place: 'Training ground, Kerala, India', glows: [[322, 446, 0xffb040, 2], [948, 446, 0xffb040, 2]], air: 'motes' },
   roda: { id: 'roda', name: 'Harbour Roda', place: 'Open-air circle, Bahia, Brazil', glows: [[352, 352, 0xffd070, 1.8], [932, 352, 0xffd070, 1.8]], air: 'breeze' },
+  ruins: { id: 'ruins', name: 'Forgotten Ground', place: 'Abandoned training ground, on the old road', glows: [[236, 468, 0xffa050, 1.9], [1048, 468, 0xffa050, 1.9]], air: 'motes' },
 };
-export const ARENA_IDS = Object.keys(ARENAS) as ArenaId[];
+/** The arenas a player can pick. The ruins belong to the story. */
+export const ARENA_IDS: readonly ArenaId[] = ['dojo', 'kalari', 'roda'];
 
 /** Where each Arcade Ladder stage is fought. */
 export const LADDER_ARENAS: readonly ArenaId[] = ['dojo', 'kalari', 'dojo', 'kalari', 'dojo', 'roda', 'dojo', 'kalari', 'roda', 'dojo'];
@@ -29,61 +31,12 @@ const W = GAME_WIDTH;
 const H = GAME_HEIGHT;
 const FLOOR = 548;
 
-function gradient(c: Ctx2D, y0: number, y1: number, stops: ReadonlyArray<readonly [number, string]>): CanvasGradient {
-  const g = c.createLinearGradient(0, y0, 0, y1);
-  for (const [at, color] of stops) g.addColorStop(at, color);
-  return g;
-}
-
 function poly(c: Ctx2D, pts: readonly Pt[], color: string | CanvasGradient): void {
   c.fillStyle = color;
   c.beginPath();
   pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
   c.closePath();
   c.fill();
-}
-
-function halo(c: Ctx2D, x: number, y: number, r: number, rgb: string, alpha: number): void {
-  const g = c.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, `rgba(${rgb}, ${alpha})`);
-  g.addColorStop(1, `rgba(${rgb}, 0)`);
-  c.fillStyle = g;
-  c.fillRect(x - r, y - r, r * 2, r * 2);
-}
-
-function palm(c: Ctx2D, x: number, base: number, h: number, lean: number, trunk: string, leaf: string, rand: () => number): void {
-  const tx = x + lean;
-  const ty = base - h;
-  c.strokeStyle = trunk;
-  c.lineCap = 'round';
-  c.lineWidth = Math.max(5, h / 28);
-  c.beginPath();
-  c.moveTo(x, base);
-  c.quadraticCurveTo(x + lean * 0.15, base - h * 0.6, tx, ty);
-  c.stroke();
-  c.fillStyle = leaf;
-  const n = 10;
-  for (let i = 0; i < n; i++) {
-    const a = -Math.PI * 1.12 + (i / (n - 1)) * Math.PI * 1.24 + (rand() - 0.5) * 0.12;
-    const len = h * (0.36 + rand() * 0.1);
-    const ex = tx + Math.cos(a) * len;
-    const ey = ty + Math.sin(a) * len * 0.6 + len * 0.3;
-    const mx = tx + Math.cos(a) * len * 0.55;
-    const my = ty + Math.sin(a) * len * 0.75 - len * 0.08;
-    c.beginPath();
-    c.moveTo(tx, ty);
-    c.quadraticCurveTo(mx, my - len * 0.09, ex, ey);
-    c.quadraticCurveTo(mx, my + len * 0.1, tx, ty);
-    c.fill();
-  }
-}
-
-function vignette(c: Ctx2D, color: string): void {
-  const vg = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
-  vg.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  vg.addColorStop(1, color);
-  c.fillStyle = vg;
-  c.fillRect(0, 0, W, H);
 }
 
 /** Lines running to a vanishing point plus a few cross lines: gives a flat floor its depth. */
@@ -150,26 +103,35 @@ export function paintKalari(c: Ctx2D, rand: () => number): void {
   c.arc(640, 402, 46, 0, Math.PI * 2);
   c.fill();
 
-  // Hills behind morning mist.
-  const hills: Array<[readonly Pt[], string]> = [
-    [[[0, H], [0, 372], [150, 330], [300, 372], [450, 338], [600, 392], [760, 352], [900, 384], [1060, 322], [1200, 366], [1280, 340], [1280, H]], '#5f8f82'],
-    [[[0, H], [0, 424], [190, 392], [360, 428], [560, 408], [760, 432], [960, 396], [1130, 424], [1280, 400], [1280, H]], '#3a6c5c'],
-  ];
-  for (const [pts, color] of hills) {
-    poly(c, pts, color);
-    c.fillStyle = gradient(c, 400, 480, [[0, 'rgba(255, 232, 180, 0)'], [1, 'rgba(255, 232, 180, 0.4)']]);
-    c.fillRect(0, 400, W, 80);
+  rays(c, 640, 402, 700, '255, 240, 190', 0.1, rand);
+  for (const [x, y, w, h, side] of [[330, 150, 300, 30, 1], [930, 128, 340, 34, -1], [620, 226, 260, 20, 1]] as const) {
+    cloud(c, x, y, w, h, '#7fa8a0', '#a9c0a4', '#f4e6b4', side, rand);
   }
-  palm(c, 70, 520, 330, 46, '#2b3324', '#1d4a34', rand);
-  palm(c, 178, 520, 240, -26, '#2b3324', '#245a3e', rand);
-  palm(c, 1130, 520, 270, 30, '#2b3324', '#245a3e', rand);
-  palm(c, 1226, 520, 350, -50, '#2b3324', '#1d4a34', rand);
+
+  // The Ghats behind morning mist.
+  const far = skyline([[0, 350], [150, 300], [310, 356], [470, 312], [640, 392], [800, 330], [930, 372], [1080, 290], [1280, 330]], 11, rand);
+  mountains(c, far, 480, gradient(c, 290, 470, [[0, '#5d9490'], [1, '#c9c890']]), 'rgba(255, 238, 180, 0.34)', 640, rand);
+  mist(c, 420, 50, '255, 236, 184', 0.6);
+  const near = skyline([[0, 412], [190, 384], [380, 424], [580, 412], [780, 430], [980, 390], [1280, 404]], 8, rand);
+  mountains(c, near, 520, gradient(c, 384, 500, [[0, '#2f6b58'], [1, '#6f9a68']]), 'rgba(220, 220, 130, 0.2)', 640, rand);
+  // Forest on the near slope, then a grove behind the wall.
+  for (let x = -20; x < W + 20; x += 34) {
+    if (x > 560 && x < 740) continue;
+    foliage(c, x + rand() * 14, near[Math.max(0, Math.min(W, x))] + 26 + rand() * 14, 34, 20, ['#2a5f4a', '#347052', '#4a8458', '#6c9a5e'], 7, rand);
+  }
+  mist(c, 474, 30, '255, 232, 176', 0.45);
+  palm(c, 24, 520, 262, -22, ['#3a3426', '#7a6a42'], ['#1c4a38', '#2f6e44'], rand);
+  palm(c, 82, 520, 350, 52, ['#2f2a20', '#84703f'], ['#174433', '#3a7d46'], rand);
+  palm(c, 212, 520, 236, -20, ['#3a3426', '#7a6a42'], ['#1c4a38', '#3f8449'], rand);
+  palm(c, 1118, 520, 262, 26, ['#3a3426', '#7a6a42'], ['#1c4a38', '#3f8449'], rand);
+  palm(c, 1222, 520, 356, -54, ['#2f2a20', '#84703f'], ['#174433', '#3a7d46'], rand);
 
   // Thatched hall behind the wall, left of centre.
   c.fillStyle = '#4a2a18';
   for (const x of [396, 470, 544, 618]) c.fillRect(x, 408, 9, 90);
-  c.fillStyle = 'rgba(30, 16, 10, 0.6)';
+  c.fillStyle = gradient(c, 420, 500, [[0, 'rgba(24, 12, 10, 0.88)'], [1, 'rgba(92, 46, 24, 0.75)']]);
   c.fillRect(400, 420, 224, 80);
+  halo(c, 512, 470, 80, '255, 180, 90', 0.4);
   poly(c, [[350, 424], [438, 330], [584, 330], [672, 424]], gradient(c, 330, 424, [[0, '#b98a4a'], [1, '#6b4522']]));
   c.strokeStyle = 'rgba(60, 34, 14, 0.4)';
   c.lineWidth = 1.5;
@@ -180,6 +142,20 @@ export function paintKalari(c: Ctx2D, rand: () => number): void {
     c.lineTo(350 + 322 * u, 424 + rand() * 7);
   }
   c.stroke();
+
+  // Shaggy lower edge, ridge cap, and a second layer of thatch catching the sun.
+  c.strokeStyle = '#5a3a1c';
+  c.lineWidth = 2;
+  c.beginPath();
+  for (let x = 350; x < 672; x += 4) {
+    c.moveTo(x, 421);
+    c.lineTo(x + (rand() - 0.5) * 4, 427 + rand() * 9);
+  }
+  c.stroke();
+  poly(c, [[396, 376], [626, 376], [634, 384], [388, 384]], 'rgba(60, 34, 14, 0.35)');
+  poly(c, [[540, 330], [584, 330], [672, 424], [610, 424]], 'rgba(255, 222, 140, 0.28)');
+  c.fillStyle = '#5c3a1a';
+  c.fillRect(430, 324, 162, 9);
 
   // Laterite wall: rough, pitted red blocks.
   c.fillStyle = gradient(c, 474, FLOOR, [[0, '#a4583a'], [1, '#6e3324']]);
@@ -199,8 +175,12 @@ export function paintKalari(c: Ctx2D, rand: () => number): void {
   }
   c.fillStyle = 'rgba(50, 18, 12, 0.35)';
   for (let i = 0; i < 260; i++) c.fillRect(rand() * W, 478 + rand() * 66, 2 + rand() * 3, 2);
-  c.fillStyle = 'rgba(255, 220, 150, 0.45)';
-  c.fillRect(0, 474, W, 3);
+  for (let i = 0; i < 70; i++) {
+    c.fillStyle = rand() < 0.5 ? 'rgba(214, 122, 78, 0.35)' : 'rgba(74, 28, 20, 0.3)';
+    c.fillRect(Math.floor(rand() * 20) * 64 + 3, 477 + Math.floor(rand() * 3) * 25, 58, 20);
+  }
+  // Moss and creepers over the top of the wall.
+  for (let i = 0; i < 26; i++) foliage(c, rand() * W, 476 + rand() * 5, 16 + rand() * 26, 6 + rand() * 7, ['#24482c', '#44703a', '#8ba04c'], 4, rand);
 
   // Poothara: seven shrinking steps in the corner, with flowers on each.
   for (let i = 0; i < 7; i++) {
@@ -248,6 +228,28 @@ export function paintKalari(c: Ctx2D, rand: () => number): void {
   brassLamp(c, 322, FLOOR + 2);
   brassLamp(c, 948, FLOOR + 2);
 
+  // Broad-leaved plants in the corners.
+  for (const [x, n] of [[34, 7], [1262, 7]] as const) {
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI * (0.12 + (0.76 * i) / (n - 1));
+      const len = 66 + rand() * 34;
+      const ex = x + Math.cos(a) * len;
+      const ey = FLOOR + Math.sin(a) * len;
+      c.fillStyle = i % 2 ? '#2f6a3c' : '#4d8a44';
+      c.beginPath();
+      c.moveTo(x, FLOOR + 2);
+      c.quadraticCurveTo((x + ex) / 2 - 15, (FLOOR + ey) / 2 - 12, ex, ey);
+      c.quadraticCurveTo((x + ex) / 2 + 15, (FLOOR + ey) / 2 + 6, x, FLOOR + 2);
+      c.fill();
+      c.strokeStyle = 'rgba(210, 226, 130, 0.5)';
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(x, FLOOR);
+      c.lineTo(ex, ey);
+      c.stroke();
+    }
+  }
+
   // Packed, oiled red earth.
   c.fillStyle = gradient(c, FLOOR, H, [[0, '#a85e3c'], [0.5, '#8a4529'], [1, '#4c2216']]);
   c.fillRect(0, FLOOR, W, H - FLOOR);
@@ -276,6 +278,23 @@ function house(c: Ctx2D, x: number, w: number, top: number, color: string, shutt
   c.fillRect(x, top, 5, FLOOR - top);
   c.fillRect(x + w - 5, top, 5, FLOOR - top);
   poly(c, [[x - 8, top - 6], [x + 8, top - 24], [x + w - 8, top - 24], [x + w + 8, top - 6]], '#b4542f');
+  // Sun from the bay: the far side of each house falls into shade. Then weathering and roof tiles.
+  const g = c.createLinearGradient(x, 0, x + w, 0);
+  const left = x < W / 2;
+  g.addColorStop(0, left ? 'rgba(60, 20, 60, 0.42)' : 'rgba(255, 226, 170, 0.3)');
+  g.addColorStop(1, left ? 'rgba(255, 226, 170, 0.3)' : 'rgba(60, 20, 60, 0.42)');
+  c.fillStyle = g;
+  c.fillRect(x, top, w, FLOOR - top);
+  c.fillStyle = 'rgba(70, 34, 40, 0.16)';
+  for (let i = 0; i < 9; i++) c.fillRect(x + ((i * 47) % (w - 12)) + 4, top + 12 + ((i * 83) % 150), 3 + (i % 3) * 2, 16 + (i % 4) * 9);
+  c.strokeStyle = 'rgba(80, 26, 16, 0.6)';
+  c.lineWidth = 1.5;
+  for (let tx = x - 2; tx < x + w; tx += 8) {
+    c.beginPath();
+    c.moveTo(tx, top - 7);
+    c.lineTo(tx + (x + w / 2 - tx) * 0.14, top - 23);
+    c.stroke();
+  }
   const cols = Math.max(2, Math.round(w / 46));
   const gap = w / cols;
   for (let y = top + 22; y < FLOOR - 70; y += 66) {
@@ -289,6 +308,27 @@ function house(c: Ctx2D, x: number, w: number, top: number, color: string, shutt
       c.fillStyle = shutter;
       c.fillRect(wx, y, 10, 36);
       c.fillRect(wx + 12, y, 10, 36);
+      c.fillStyle = 'rgba(20, 16, 40, 0.28)';
+      for (let k = 0; k < 6; k++) c.fillRect(wx, y + 3 + k * 6, 22, 2);
+      // Iron balcony with a flower box on the lower floors.
+      if (y > top + 60) {
+        c.strokeStyle = '#2c2430';
+        c.lineWidth = 1.4;
+        c.beginPath();
+        for (let k = 0; k <= 7; k++) {
+          c.moveTo(wx - 5 + k * 4.6, y + 26);
+          c.lineTo(wx - 5 + k * 4.6, y + 41);
+        }
+        c.moveTo(wx - 6, y + 26);
+        c.lineTo(wx + 28, y + 26);
+        c.stroke();
+        for (let k = 0; k < 7; k++) {
+          c.fillStyle = ['#3f8a4a', '#ff6a8a', '#3f8a4a', '#ffd24a'][(k + i) % 4];
+          c.beginPath();
+          c.arc(wx - 2 + k * 4.4, y + 25 - (k % 2) * 3, 3.4, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
     }
   }
   c.fillStyle = '#fff4dc';
@@ -329,13 +369,9 @@ export function paintRoda(c: Ctx2D, rand: () => number): void {
   c.beginPath();
   c.arc(700, 372, 40, 0, Math.PI * 2);
   c.fill();
-  for (const [x, y, rx] of [[420, 214, 120], [560, 250, 90], [820, 196, 140], [930, 262, 80]] as const) {
-    c.fillStyle = 'rgba(255, 244, 226, 0.5)';
-    for (let i = 0; i < 6; i++) {
-      c.beginPath();
-      c.ellipse(x + (i - 2.5) * rx * 0.28, y - Math.sin((i / 5) * Math.PI) * 14, rx * 0.26, 13, 0, 0, Math.PI * 2);
-      c.fill();
-    }
+  rays(c, 700, 372, 620, '255, 240, 200', 0.14, rand);
+  for (const [x, y, w, h, side] of [[430, 210, 300, 46, 1], [950, 196, 340, 54, -1], [690, 128, 260, 28, 1], [600, 300, 200, 22, 1], [840, 296, 180, 20, -1]] as const) {
+    cloud(c, x, y, w, h, 'rgba(120, 160, 190, 0.75)', 'rgba(250, 226, 200, 0.95)', '#fffaf0', side, rand);
   }
 
   // The bay, with a far shore and sun glitter.
@@ -349,6 +385,16 @@ export function paintRoda(c: Ctx2D, rand: () => number): void {
     c.fillRect(700 + (rand() - 0.5) * (70 + 260 * s), y, 8 + 22 * s * rand(), 1.6);
   }
 
+  // Headland, and two fishing boats at anchor.
+  const shore = skyline([[0, 424], [260, 404], [470, 428], [700, 437], [960, 430], [1280, 402]], 4, rand);
+  mountains(c, shore, 440, gradient(c, 400, 440, [[0, '#4f8a86'], [1, '#8fb0a0']]), 'rgba(255, 236, 190, 0.35)', 700, rand);
+  for (const [x, y, k] of [[822, 474, 1], [624, 462, 0.7]] as const) {
+    poly(c, [[x - 26 * k, y], [x + 28 * k, y], [x + 18 * k, y + 9 * k], [x - 18 * k, y + 9 * k]], '#b8402e');
+    poly(c, [[x - 2 * k, y - 2], [x - 2 * k, y - 46 * k], [x + 22 * k, y - 4]], '#fff4dc');
+    c.fillStyle = 'rgba(20, 50, 70, 0.35)';
+    c.fillRect(x - 24 * k, y + 10 * k, 50 * k, 3);
+  }
+
   // Church with two towers.
   c.fillStyle = '#f0dfbe';
   c.fillRect(466, 384, 104, 170);
@@ -360,6 +406,19 @@ export function paintRoda(c: Ctx2D, rand: () => number): void {
     c.fillRect(x + 11, 356, 10, 20);
   }
   poly(c, [[484, 386], [518, 356], [552, 386]], '#f7e9cc');
+  // Evening shade on the side away from the sun, stone courses, a door and a cross.
+  c.fillStyle = 'rgba(120, 84, 110, 0.32)';
+  for (const [x, y, w] of [[452, 342, 12], [552, 342, 10], [484, 386, 14]]) c.fillRect(x, y, w, FLOOR - y);
+  c.fillStyle = 'rgba(150, 110, 90, 0.5)';
+  for (const y of [388, 440, 492]) c.fillRect(450, y, 136, 3);
+  c.fillStyle = '#6a4430';
+  c.beginPath();
+  c.arc(518, 474, 15, Math.PI, 0);
+  c.fill();
+  c.fillRect(503, 474, 30, 40);
+  c.fillStyle = '#5d4a3a';
+  c.fillRect(516.5, 336, 3, 21);
+  c.fillRect(511, 342, 14, 3);
   c.fillStyle = '#5d4a3a';
   c.beginPath();
   c.arc(518, 410, 11, 0, Math.PI * 2);
@@ -371,8 +430,8 @@ export function paintRoda(c: Ctx2D, rand: () => number): void {
   house(c, 948, 108, 336, '#e88a9a', '#3a5f94');
   house(c, 1058, 122, 300, '#5b8fd0', '#f0e0b8');
   house(c, 1182, 116, 254, '#f0a04a', '#2f6f7c');
-  palm(c, 392, FLOOR, 230, -34, '#5b4630', '#2f6b3c', rand);
-  palm(c, 890, FLOOR, 246, 36, '#5b4630', '#2f6b3c', rand);
+  palm(c, 392, FLOOR, 236, -34, ['#5b4630', '#a5814e'], ['#1f5a3c', '#4a9a4c'], rand);
+  palm(c, 890, FLOOR, 250, 36, ['#5b4630', '#a5814e'], ['#1f5a3c', '#4a9a4c'], rand);
 
   // Bunting between the houses.
   const flags = ['#e8483a', '#ffd23f', '#2f9e6a', '#3a7fd0', '#ffffff'];

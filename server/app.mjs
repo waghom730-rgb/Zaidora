@@ -246,6 +246,12 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
       return { save: (await mutateSave(player, (s) => P.equipOutfit(s, fighter, id))).save };
     },
 
+    'POST /api/story/advance': async (req) => {
+      const { step } = await readJson(req);
+      const { player } = await authenticate(req);
+      return { save: (await mutateSave(player, (s) => P.advanceStory(s, step))).save };
+    },
+
     'PUT /api/styles': async (req) => {
       const { loadout } = await readJson(req);
       const { player } = await authenticate(req);
@@ -256,6 +262,19 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
       const { gains } = await readJson(req);
       const { player } = await authenticate(req);
       return { save: (await mutateSave(player, (s) => P.gainMastery(s, gains))).save };
+    },
+
+    'POST /api/road/clear': async (req) => {
+      const { id } = await readJson(req);
+      const { player } = await authenticate(req);
+      const { save, rewards } = await mutateSave(player, (s) => P.clearRoad(s, id));
+      return { save, rewards };
+    },
+
+    'POST /api/road/ending': async (req) => {
+      const { ending } = await readJson(req);
+      const { player } = await authenticate(req);
+      return { save: (await mutateSave(player, (s) => P.chooseEnding(s, ending))).save };
     },
 
     'PUT /api/settings': async (req) => {

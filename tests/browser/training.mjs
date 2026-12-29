@@ -1,5 +1,5 @@
 // Training mode, arena choice and achievements, with real key presses.
-import { Suite, activeScenes, fightState, openGame, place, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, activeScenes, fightState, openGame, pickMenu, place, tap, wait, waitForFight } from './harness.mjs';
 
 const training = (page) =>
   page.evaluate(() => {
@@ -13,8 +13,7 @@ export async function run(browser, url) {
   const page = await openGame(browser, url, t);
 
   // Menu → TRAINING → pick the second arena → straight into practice.
-  await tap(page, 's', 120);
-  await tap(page, 's', 120);
+  await pickMenu(page, 'TRAINING');
   await tap(page, 'Enter', 800);
   await tap(page, 's', 300);
   const picked = await page.evaluate(() => window.game.scene.getScene('CharacterSelectScene').arenaId);

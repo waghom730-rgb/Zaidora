@@ -20,7 +20,7 @@ Hold the phone sideways. For full screen, use the FULL SCREEN button on Android.
 | GUARD | Hold to block, tap as a hit lands to parry |
 | SP, ULT | Special and ultimate. Dim until there is enough energy |
 | DASH, THROW | As on the keyboard |
-| KARATE, CAPOEIRA, KALARI | That style, in the Style Lab. The one in use is filled |
+| KARATE, CAPOEIRA, KALARI | That style, in the Style Lab and the story duel. The one in use is filled |
 
 Menus work by tapping. Button size is under CONTROLS. ULT and the style buttons only appear for fighters who have them.
 

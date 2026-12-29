@@ -3,6 +3,7 @@ import { DIFFICULTIES, LADDER, type Difficulty } from '../../shared/progression.
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { KAEN, YORU, withOutfit } from '../entities/fighterDefs';
+import { FOES } from '../road';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
@@ -17,8 +18,8 @@ import { Showcase } from './showcase';
 
 const CX = GAME_WIDTH / 2;
 
-type ItemId = 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
-const ITEMS: ItemId[] = ['ladder', 'versus', 'training', 'lab', 'dojo', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
+type ItemId = 'story' | 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
+const ITEMS: ItemId[] = ['story', 'ladder', 'versus', 'training', 'lab', 'dojo', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
 
 export class MenuScene extends Phaser.Scene implements TouchScene {
   private selected = 0;
@@ -72,7 +73,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     this.buildItems();
     this.cursor = this.add.text(0, 0, '▶', textStyle(24, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud).setVisible(!isTouch());
     this.tweens.add({ targets: this.cursor, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
-    this.hint = this.add.text(CX, isTouch() ? 604 : 536, '', textStyle(isTouch() ? 19 : 15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.hint = this.add.text(CX, isTouch() ? 610 : 540, '', textStyle(isTouch() ? 19 : 15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
 
     this.help = this.add
       .text(CX, 640, controlLines().join('\n'), textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.3 }))
@@ -101,8 +102,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     const plates = this.add.graphics().setDepth(DEPTH.hud - 1);
     this.items = ITEMS.map((_, i) => {
       const x = big ? CX + (i < half ? -205 : 205) : CX;
-      const y = big ? 238 + (i % half) * 76 : 222 + i * 31;
-      const [w, h] = big ? [396, 66] : [440, 30];
+      const y = big ? 220 + (i % half) * 68 : 220 + i * 29;
+      const [w, h] = big ? [396, 62] : [440, 28];
       if (big) {
         plates.fillStyle(0x120a22, 0.85).fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
         plates.lineStyle(2, 0xc8b6ff, 0.45).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 14);
@@ -148,6 +149,9 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   private label(id: ItemId): string {
     const L = profile.save.ladder;
     switch (id) {
+      case 'story':
+        if (profile.save.story.step === 'done') return `STORY  ·  THE ROAD  ${profile.save.campaign.cleared.length}/${FOES.size}`;
+        return profile.save.story.step === 'new' ? 'STORY' : 'STORY  ·  CONTINUE';
       case 'ladder':
         return `ARCADE LADDER  ·  STAGE ${L.stage + 1}/${LADDER.length}`;
       case 'versus':
@@ -174,6 +178,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   private hintFor(id: ItemId): string {
     const L = profile.save.ladder;
     switch (id) {
+      case 'story':
+        return profile.save.story.step === 'done' ? 'The Road of Thirty Seals: thirty masters, ten commanders, one question.' : 'Chapter 1, The First Duel: Kai, three martial arts, and a stranger behind a mask.';
       case 'ladder':
         return `10 fights, harder each stage. Lose and you restart from your checkpoint (stage ${L.checkpoint + 1}).${L.clears ? `  Cleared ${L.clears}×.` : ''}`;
       case 'versus':
@@ -181,13 +187,13 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
       case 'training':
         return 'Practise every move and combo on a dummy, with live frame data. No timer, no knockouts.';
       case 'lab':
-        return 'Try the new style switching: Karate, Capoeira and Kalaripayattu in one combo. Early test, practice only.';
+        return 'Train as Kai, Mira or Ren and switch styles mid-combo: Karate, Capoeira and Kalaripayattu. Practice only.';
       case 'dojo':
         return 'Spend coins on upgrades and items, skill points on skills, and change outfits.';
       case 'profile':
         return 'Your level, records, fighting habits and achievements.';
       case 'difficulty':
-        return 'CPU strength for Versus matches (the ladder sets its own).';
+        return 'CPU strength for Versus matches and the road (the ladder sets its own).';
       case 'sound':
         return `Volume, and softer screen effects: no flashes or shake.${isTouch() ? '' : ' M turns sound on or off anywhere.'}`;
       case 'controls':
@@ -255,6 +261,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
 
   private activate(id: ItemId): void {
     switch (id) {
+      case 'story':
+        return this.go(profile.save.story.step === 'done' ? 'RoadScene' : 'StoryScene', {});
       case 'ladder':
         return this.go('CharacterSelectScene', { mode: 'ladder' });
       case 'versus':
@@ -262,7 +270,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
       case 'training':
         return this.go('CharacterSelectScene', { mode: 'versus', training: true });
       case 'lab':
-        return this.go('FightScene', { training: true, lab: true });
+        return this.go('HeroSelectScene', {});
       case 'dojo':
         return this.go('DojoScene', { back: 'MenuScene' });
       case 'profile':

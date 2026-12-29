@@ -1,3 +1,4 @@
+import { ROAD } from '../../shared/progression.js';
 import { MusicPlayer, SPECIAL_THEMES, panner, renderTheme, themeSeconds, type SpecialTheme, type TrackName } from './audio/music';
 import { SFX, SFX_NAMES, type Sfx } from './audio/sfx';
 
@@ -85,6 +86,8 @@ export class VoiceGate {
 
 // ------------------------------------------------------------------ scenes → music
 
+const isCommander = (id?: string): boolean => !!id && ROAD.some((r) => r[3] === id);
+
 /**
  * The music each scene wants. `null` means silence; `undefined` leaves whatever is playing.
  * The VS screen is silent so its slam lands; the fight brings its own build-in.
@@ -96,12 +99,16 @@ export function sceneMusic(scene: string, data?: unknown): TrackName | null | un
     case 'DojoScene':
     case 'ProfileScene':
       return 'menu';
+    case 'StoryScene':
+    case 'RoadScene':
+    case 'EncounterScene':
+    case 'HeroSelectScene':
     case 'CharacterSelectScene':
       return 'select';
     case 'VersusScene':
       return null;
     case 'FightScene':
-      return 'battle';
+      return isCommander((data as { road?: string } | undefined)?.road) ? 'commander' : 'battle';
     case 'ResultScene': {
       const outcome = (data as { outcome?: string } | undefined)?.outcome;
       return outcome === 'win' ? 'victory' : outcome === 'lose' ? 'defeat' : 'menu';

@@ -152,6 +152,10 @@ export class Fighter {
    * specials are unavailable.
    */
   spendEnergy: (cost: number) => boolean = () => false;
+  /** A rule of this fight that changes the damage taken from a move, or from a throw (null). */
+  damageRule: ((damage: number, move: MoveData | null, from: Fighter) => number) | null = null;
+  /** A rule of this fight that lets this move hurt without staggering. */
+  armourRule: ((move: MoveData) => boolean) | null = null;
 
   private moveHitDone = false;
   private stun = 0;
@@ -693,7 +697,9 @@ export class Fighter {
 
   /** Starts this character's special if grounded and the energy can be paid. */
   private trySpecial(low = false): boolean {
-    const usual = MOVES[this.moves.special];
+    const own = MOVES[this.moves.special];
+    // A road master's own numbers belong to their usual special only.
+    const usual = this.def.signature ? { ...own, ...this.def.signature } : own;
     if (!this.grounded || !usual.special) return false;
     const extra = low ? this.technique('advanced') : this.fusionMove();
     const m = extra && this.spendEnergy(MOVES[extra].special?.energyCost ?? Infinity) ? MOVES[extra] : usual;
@@ -927,7 +933,8 @@ export class Fighter {
   /** Slammed to the floor. Returns the damage done. */
   receiveThrow(by: Fighter): number {
     const before = this.hp;
-    this.hp = Math.max(0, this.hp - Math.max(1, Math.round(THROW.damage * by.mods.damageMult)));
+    const damage = Math.max(1, Math.round(THROW.damage * by.mods.damageMult));
+    this.hp = Math.max(0, this.hp - (this.damageRule?.(damage, null, by) ?? damage));
     this.hitSerial++;
     this.hitFlash = 5;
     this.lastHitHeavy = true;
@@ -1037,12 +1044,15 @@ export class Fighter {
     // The ultimate is the one move outside the combo's damage limit.
     const counted = move.ultimate ? base : Math.min(base, COMBO_DAMAGE_CAP - from.comboDamage);
     if (!move.ultimate) from.comboDamage += counted;
-    const damage = counted > 0 ? Math.max(1, Math.round(scaled * mult * (counted / base))) : 0;
+    const dealt = counted > 0 ? Math.max(1, Math.round(scaled * mult * (counted / base))) : 0;
+    const damage = this.damageRule?.(dealt, move, from) ?? dealt;
     this.hp = Math.max(0, this.hp - damage);
     this.hitFlash = 5;
+    const ko = this.hp <= 0;
+    // Shrugged off: it hurts, and whatever they were doing goes on.
+    if (!ko && this.grounded && !counter && this.state !== 'hitstun' && this.armourRule?.(move)) return { kind: 'hit', counter };
     this.dropPlans();
     this.lastHitHeavy = move.heavy;
-    const ko = this.hp <= 0;
 
     const airborne = this.state === 'launched';
     const last = ko || hitNumber >= COMBO_KNOCKDOWN_HIT;

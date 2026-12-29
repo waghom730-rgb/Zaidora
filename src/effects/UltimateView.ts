@@ -5,10 +5,21 @@ import { Fighter } from '../entities/Fighter';
 import type { FighterDef } from '../entities/fighterDefs';
 import { FighterRig } from '../render/FighterRig';
 import { reducedEffects } from '../systems/effectsSetting';
+import { MOVES } from '../combat/moves';
 import { textStyle } from '../ui/textStyles';
 
-const GOLD = 0xffc94a;
-const PALE = 0xffeeb0;
+interface Theme {
+  main: number;
+  pale: number;
+  /** The glow round the light, and the darkest line. */
+  deep: number;
+  ink: number;
+  /** The close-up's bands, dark to light. */
+  bands: readonly [number, number, number];
+  shout: string;
+}
+const DRAGON_THEME: Theme = { main: 0xffc94a, pale: 0xffeeb0, deep: 0xff9d1e, ink: 0x120806, bands: [0x120806, 0x3a1c08, 0x6b3a0c], shout: '#ffe9a8' };
+const BLOSSOM_THEME: Theme = { main: 0xff8fc4, pale: 0xffe3f1, deep: 0xc04a9a, ink: 0x180818, bands: [0x140818, 0x3c1440, 0x7a2f68], shout: '#ffdcec' };
 const CLOSE_UP = [12, 45] as const;
 const DRAGON = [95, 120] as const;
 const IMPACT = 120;
@@ -27,12 +38,14 @@ interface P {
 }
 
 /**
- * Draws the Inferno Dragon's shots (bible 6.1). Everything follows the logic steps, not real time,
+ * Draws the shots of an ultimate (bible 6.1): Kai's Inferno Dragon, or Mira's Flow Blossom on the same beats. Everything follows the logic steps, not real time,
  * so a pause, a hidden tab or a slow computer can't put it out of step with the fight.
  */
 export class UltimateView {
   /** What the fight camera should look at, and how strongly (0 = the normal view). */
   readonly camera = { k: 0, x: 0, zoom: 1.5 };
+  readonly theme: Theme;
+  private readonly blossom: boolean;
   private readonly back: Phaser.GameObjects.Graphics;
   private readonly aura: Phaser.GameObjects.Graphics;
   private readonly front: Phaser.GameObjects.Graphics;
@@ -50,6 +63,8 @@ export class UltimateView {
   private crack = { x: 0, left: 0 };
 
   constructor(scene: Phaser.Scene, world: Phaser.GameObjects.Layer, ui: Phaser.GameObjects.Layer, def: FighterDef) {
+    this.blossom = def.ultimate === 'flowBlossom';
+    this.theme = this.blossom ? BLOSSOM_THEME : DRAGON_THEME;
     const g = (layer: Phaser.GameObjects.Layer, depth: number) => {
       const o = scene.add.graphics().setDepth(depth);
       layer.add(o);
@@ -67,7 +82,7 @@ export class UltimateView {
     this.actor.y = 1275;
     this.actor.cinematic = { role: 'striker', shot: 20 };
     this.actorRig = new FighterRig(scene, this.actor, { layer: this.close, scale: 5.6 });
-    this.shout = scene.add.text(GAME_WIDTH / 2, 612, 'INFERNO DRAGON!', textStyle(92, '#ffe9a8')).setOrigin(0.5).setDepth(50);
+    this.shout = scene.add.text(GAME_WIDTH / 2, 612, `${MOVES[def.ultimate ?? 'infernoDragon'].name.toUpperCase()}!`, textStyle(92, this.theme.shout)).setOrigin(0.5).setDepth(50);
     this.close.add(this.shout);
     this.close.setVisible(false);
   }
@@ -114,11 +129,15 @@ export class UltimateView {
     for (const g of [back, aura, front, screen]) g.clear();
     const shot = c?.kind === 'strikes' ? c.shot : -1;
     const full = !reducedEffects();
-    if (this.dim > 0) back.fillStyle(this.silhouettes ? GOLD : 0x05030a, this.silhouettes ? 1 : this.dim).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    if (this.dim > 0) back.fillStyle(this.silhouettes ? this.theme.main : 0x05030a, this.silhouettes ? 1 : this.dim).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     if (this.glow > 0 && !this.silhouettes) this.drawAura(this.glow);
     if (this.crack.left > 0) this.drawCrack();
     if (full && shot > 3 && shot < CLOSE_UP[0] && c) this.drawStreaks((c.attacker.x + c.defender.x) / 2, GROUND_Y - 130, shot);
-    if (shot >= DRAGON[0] && shot < IMPACT + 8 && c) this.drawDragon((c.attacker.x + c.defender.x) / 2, shot);
+    if (shot >= DRAGON[0] && shot < IMPACT + 8 && c) {
+      const mid = (c.attacker.x + c.defender.x) / 2;
+      if (this.blossom) this.drawBlossom(mid, shot);
+      else this.drawDragon(mid, shot);
+    }
     // One bright flash on the last hit, gone within 6 frames.
     if (full && shot >= IMPACT && shot < IMPACT + 6) screen.fillStyle(0xfff6d8, 0.85 * (1 - (shot - IMPACT) / 6)).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     this.close.setVisible(this.closing);
@@ -143,10 +162,10 @@ export class UltimateView {
         { x: bx + w * wide * 0.8 + sway * 4, y: y - h * tall * 0.4 },
         { x: bx + w * wide, y },
       ];
-      this.aura.fillStyle(GOLD, 0.26 * k).fillPoints(flame(1.5, 1), true);
-      this.aura.fillStyle(PALE, 0.34 * k).fillPoints(flame(0.8, 0.72), true);
+      this.aura.fillStyle(this.theme.main, 0.26 * k).fillPoints(flame(1.5, 1), true);
+      this.aura.fillStyle(this.theme.pale, 0.34 * k).fillPoints(flame(0.8, 0.72), true);
     }
-    this.aura.fillStyle(GOLD, 0.3 * k).fillEllipse(x, y + 2, 190, 26);
+    this.aura.fillStyle(this.theme.main, 0.3 * k).fillEllipse(x, y + 2, 190, 26);
   }
 
   private drawStreaks(x: number, y: number, shot: number): void {
@@ -165,21 +184,76 @@ export class UltimateView {
     const g = this.closeG.clear();
     const t = shot - CLOSE_UP[0];
     const u = t / (CLOSE_UP[1] - CLOSE_UP[0]);
-    g.fillStyle(0x120806, 1).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    g.fillStyle(0x3a1c08, 1).fillRect(0, 120, GAME_WIDTH, 480);
-    g.fillStyle(0x6b3a0c, 1).fillRect(0, 220, GAME_WIDTH, 280);
+    g.fillStyle(this.theme.bands[0], 1).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    g.fillStyle(this.theme.bands[1], 1).fillRect(0, 120, GAME_WIDTH, 480);
+    g.fillStyle(this.theme.bands[2], 1).fillRect(0, 220, GAME_WIDTH, 280);
     if (full) {
       for (let i = 0; i < 34; i++) {
         const len = 260 + fixed(i) * 520;
         const x = GAME_WIDTH + len - ((fixed(i + 50) * 2200 + t * (46 + fixed(i + 9) * 40)) % (GAME_WIDTH + len * 2));
         const y = 30 + (i / 34) * 660;
-        g.fillStyle(i % 3 ? GOLD : 0xfff6d8, 0.3 + fixed(i + 3) * 0.45).fillTriangle(x, y, x + len, y - 2 - fixed(i + 5) * 5, x + len, y + 3);
+        g.fillStyle(i % 3 ? this.theme.main : 0xfff6d8, 0.3 + fixed(i + 3) * 0.45).fillTriangle(x, y, x + len, y - 2 - fixed(i + 5) * 5, x + len, y + 3);
       }
     }
     // A slow push in from the left, and the call.
     this.actor.x = 300 + (1 - (1 - clamp01(t / 7)) ** 3) * 70 + u * 26;
     this.actorRig.draw();
     this.shout.setAlpha(clamp01((t - 5) / 4)).setScale(1 + 0.25 * (1 - clamp01((t - 5) / 6)));
+  }
+
+  /** One petal from its foot at (x, y), leaning `a` from straight up. */
+  private petal(g: Phaser.GameObjects.Graphics, x: number, y: number, a: number, len: number, wide: number, color: number, alpha: number): void {
+    const [sin, cos] = [Math.sin(a), Math.cos(a)];
+    const side: P[] = [];
+    const other: P[] = [];
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 10;
+      // Broadest past the middle, with a small point.
+      const w = wide * Math.sin(Math.PI * u ** 1.35) * (1 - 0.18 * u);
+      const r = len * u;
+      side.push({ x: x + sin * r + cos * w, y: y - cos * r + sin * w });
+      other.unshift({ x: x + sin * r - cos * w, y: y - cos * r - sin * w });
+    }
+    g.fillStyle(color, alpha).fillPoints([...side, ...other], true);
+  }
+
+  /** The blossom: petals drawn in from every side, then one great flower opening around the pair. */
+  private drawBlossom(x: number, shot: number): void {
+    const { main, pale, deep } = this.theme;
+    const grown = clamp01((shot - DRAGON[0]) / 19);
+    const after = clamp01((shot - IMPACT) / 8);
+    const fade = 1 - after;
+    const y = GROUND_Y + 6;
+    // Shut like a bud, then past fully open on the last hit.
+    const open = 1 - (1 - clamp01((grown - 0.15) / 0.85)) ** 3 + after * 0.25;
+    const size = 0.55 + 0.45 * open;
+    const ring = (g: Phaser.GameObjects.Graphics, n: number, spread: number, len: number, wide: number, color: number, alpha: number, base = 0): void => {
+      for (let i = 0; i < n; i++) {
+        const at = n > 1 ? (i / (n - 1)) * 2 - 1 : 0;
+        const a = at * (spread * open + 0.1);
+        const l = len * size * (1 - Math.abs(at) * 0.18);
+        this.petal(g, x + at * base * open, y, a, l * 1.06, wide * size * 1.18, deep, alpha * 0.5 * fade);
+        this.petal(g, x + at * base * open, y, a, l, wide * size, color, alpha * fade);
+        this.petal(g, x + at * base * open, y, a, l * 0.72, wide * size * 0.42, 0xffffff, alpha * 0.55 * fade);
+      }
+    };
+    ring(this.back, 9, 1.45, 360, 44, main, 0.75);
+    ring(this.back, 7, 1.05, 310, 40, pale, 0.8);
+    ring(this.aura, 5, 0.6, 270, 34, main, 0.5);
+    // Low petals in front, so that the two stand inside the flower.
+    for (const s of [-1, 1]) {
+      for (const [a, len, color] of [[1.5, 230, main], [1.22, 190, pale], [0.98, 130, main]] as const) {
+        this.petal(this.front, x + s * 34 * open, y + 8, s * a * (0.4 + 0.6 * open), len * size, 27 * size, color, 0.92 * fade);
+      }
+    }
+    // Loose petals circling in.
+    for (let i = 0; i < 26; i++) {
+      const u = (fixed(i) + this.clock / 90) % 1;
+      const a = fixed(i + 30) * Math.PI * 2 + this.clock / 16;
+      const r = (1 - u) * 430 + 70 + after * 260;
+      const near = Math.cos(a) > 0;
+      this.petal(near ? this.front : this.back, x + Math.sin(a) * r, y - 40 - u * 330 + Math.cos(a) * 40, a * 2.3, 26 + fixed(i + 60) * 16, 8, i % 3 ? pale : main, Math.min(1, u * 5) * grown ** 0.5 * fade);
+    }
   }
 
   /** The dragon: one long body winding up around the pair, with its head at the leading end. */
@@ -205,7 +279,7 @@ export class UltimateView {
     });
     // Far coils behind the fighters, near ones in front; a glow, the flame, then a white core.
     for (const [g, near] of [[this.aura, false], [this.front, true]] as const) {
-      for (const [grow, color, alpha] of [[1.75, 0xff9d1e, 0.2], [1, GOLD, 0.95], [0.72, PALE, 1], [0.38, 0xffffff, 1]] as const) {
+      for (const [grow, color, alpha] of [[1.75, this.theme.deep, 0.2], [1, this.theme.main, 0.95], [0.72, this.theme.pale, 1], [0.38, 0xffffff, 1]] as const) {
         g.fillStyle(color, alpha * fade * (near ? 1 : 0.6));
         for (let i = 0; i < n; i++) {
           const [p, q] = [body[i], body[i + 1]];
@@ -224,7 +298,7 @@ export class UltimateView {
         const [dx, dy] = [(q.x - p.x) / len, (q.y - p.y) / len];
         const side = dx >= 0 ? 1 : -1;
         const tall = p.w * (1.7 + 0.5 * Math.sin(this.clock / 3 + i));
-        g.fillStyle(PALE, 0.95 * fade * (near ? 1 : 0.6)).fillTriangle(
+        g.fillStyle(this.theme.pale, 0.95 * fade * (near ? 1 : 0.6)).fillTriangle(
           p.x + dx * p.w * 0.7, p.y + dy * p.w * 0.7,
           p.x - dx * p.w * 0.6, p.y - dy * p.w * 0.6,
           p.x + dy * side * tall - dx * p.w, p.y - dx * side * tall - dy * p.w,
@@ -242,12 +316,12 @@ export class UltimateView {
     const g = this.front;
     const open = 7 + 3 * Math.sin(this.clock / 4);
     // Horns and mane streaming back, jaw, skull and snout, then the eye.
-    g.fillStyle(GOLD, fade);
+    g.fillStyle(this.theme.main, fade);
     g.fillPoints(pts([[-4, -14], [-58, -44], [-20, -8]]), true);
     g.fillPoints(pts([[-6, -4], [-66, -14], [-18, 10]]), true);
     g.fillPoints(pts([[-10, 6], [-50, 24], [-4, 16]]), true);
     g.fillPoints(pts([[-14, 6], [14, 10 + open], [44, 14 + open * 1.6], [16, 18 + open * 1.5], [-12, 20]]), true);
-    g.fillStyle(PALE, fade).fillPoints(pts([[-20, -14], [2, -22], [22, -14], [50, -9], [58, 0], [46, 6], [14, 8], [-16, 14]]), true);
+    g.fillStyle(this.theme.pale, fade).fillPoints(pts([[-20, -14], [2, -22], [22, -14], [50, -9], [58, 0], [46, 6], [14, 8], [-16, 14]]), true);
     g.fillStyle(0xffffff, fade).fillPoints(pts([[-12, -9], [4, -15], [22, -9], [44, -5], [18, 1], [-8, 5]]), true);
     g.fillPoints(pts([[28, 5], [32, 15], [36, 5]]), true);
     g.fillPoints(pts([[42, 5], [45, 13], [49, 3]]), true);
@@ -269,12 +343,12 @@ export class UltimateView {
         const r = (len * s) / 4;
         line.push({ x: x + Math.cos(a) * r + (fixed(i * 9 + s) - 0.5) * 18, y: Math.min(GAME_HEIGHT, y + Math.sin(a) * r * 0.3 + (fixed(i * 5 + s) - 0.5) * 7) });
       }
-      this.back.lineStyle(6, 0x120806, alpha).strokePoints(line);
-      this.back.lineStyle(2, GOLD, alpha * clamp01(1 - age / 45)).strokePoints(line);
+      this.back.lineStyle(6, this.theme.ink, alpha).strokePoints(line);
+      this.back.lineStyle(2, this.theme.main, alpha * clamp01(1 - age / 45)).strokePoints(line);
     }
     if (age < 26) {
       const u = age / 26;
-      this.front.lineStyle(10 * (1 - u) + 2, PALE, 1 - u).strokeEllipse(x, y, 60 + 760 * u, 20 + 130 * u);
+      this.front.lineStyle(10 * (1 - u) + 2, this.theme.pale, 1 - u).strokeEllipse(x, y, 60 + 760 * u, 20 + 130 * u);
     }
   }
 }

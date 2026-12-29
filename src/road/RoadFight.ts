@@ -1,0 +1,185 @@
+// What the rules of a fight on the road look and sound like: the banner, the glowing ground, wind, stances and phases.
+import Phaser from 'phaser';
+import type { Effects } from '../effects/Effects';
+import { flash, shake } from '../effects/screen';
+import { STYLES } from '../combat/styles';
+import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
+import type { Fighter } from '../entities/Fighter';
+import type { FighterRig } from '../render/FighterRig';
+import { audio } from '../systems/AudioManager';
+import { keyFor } from '../systems/bindings';
+import type { HUD } from '../ui/HUD';
+import { RULE_TEXT, alertFor, byUrgency } from './rules';
+import { PULSE_WARNING, type Trial, type TrialEvent } from './Trial';
+
+interface Stage {
+  p1: Fighter;
+  p2: Fighter;
+  r2: FighterRig;
+  fx: Effects;
+  hud: HUD;
+  add<T extends Phaser.GameObjects.GameObject>(o: T): T;
+  pan(x: number): number;
+  /** Takes flying fireballs away, as a commander changes phase. */
+  clear(): void;
+}
+
+/** How long the full explanation of a rule stays up, in steps of the fight. */
+const EXPLAIN_FOR = 480;
+
+export class RoadFight {
+  private readonly under: Phaser.GameObjects.Graphics;
+  private readonly over: Phaser.GameObjects.Graphics;
+  private explained = 0;
+  private clock = 0;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    readonly trial: Trial,
+    private readonly s: Stage,
+  ) {
+    this.under = s.add(scene.add.graphics().setDepth(DEPTH.shadow - 0.1));
+    this.over = s.add(scene.add.graphics().setDepth(DEPTH.fighterFront + 1));
+  }
+
+  /** Between two phases nobody can act. */
+  get paused(): boolean {
+    return this.trial.pause > 0;
+  }
+
+  /** Who is ahead when the clock runs out, by share of health. */
+  byTime(): Fighter {
+    const { p1, p2 } = this.s;
+    return !this.trial.mustBeatClock && p1.hp / p1.mods.maxHp > p2.hp / p2.mods.maxHp ? p1 : p2;
+  }
+
+  /** Before the count: say what this fight is about. */
+  open(): void {
+    this.explained = 0;
+    this.banner();
+  }
+
+  step(): void {
+    const { p1, p2, hud } = this.s;
+    this.clock++;
+    this.explained++;
+    this.trial.step();
+    for (const e of this.trial.events) this.show(e);
+    this.trial.events.length = 0;
+    hud.setHealth(0, p1.hp / p1.mods.maxHp);
+    hud.setHealth(1, p2.hp / p2.mods.maxHp);
+    this.banner();
+  }
+
+  private banner(): void {
+    const rules = byUrgency(this.trial.active);
+    const alert = alertFor(this.trial, keyFor);
+    if (alert) return this.s.hud.setRule(alert, '', true);
+    if (!rules.length) return;
+    const name = rules.map((r) => RULE_TEXT[r.k].name).join('   ·   ');
+    this.s.hud.setRule(name, this.explained < EXPLAIN_FOR ? rules.map((r) => RULE_TEXT[r.k].about(keyFor)).join('\n') : '', false);
+  }
+
+  private show(e: TrialEvent): void {
+    const { p1, p2, hud, fx } = this.s;
+    const cam = this.scene.cameras.main;
+    const pan = this.s.pan(p2.x);
+    switch (e.k) {
+      case 'phase':
+        this.s.clear();
+        this.explained = 0;
+        flash(cam, 320, 255, 240, 220);
+        shake(cam, 320, 0.008);
+        audio.play('guardBreak', { pan });
+        audio.play('powerup', { pan });
+        fx.aura(p2.x, GROUND_Y, p2.def.fx, 26);
+        fx.aura(p1.x, GROUND_Y, p1.def.fx, 10);
+        hud.portraitShout(1);
+        hud.announce(e.phase.title, { size: 66, color: p2.def.uiColor, hold: 950 });
+        break;
+      case 'glow':
+        audio.play('ready');
+        break;
+      case 'quake':
+        audio.play(e.hit === 'hit' ? 'throwSlam' : 'thud');
+        shake(cam, 220, e.hit === 'hit' ? 0.012 : 0.006);
+        for (let i = 0; i < 5; i++) fx.dust(p1.x + (i - 2) * 130, GROUND_Y, 6);
+        if (e.hit === 'hit') audio.play('hurtKaen', { pan: this.s.pan(p1.x) });
+        break;
+      case 'gate':
+        audio.play(e.closed ? 'block' : 'guardBreak', { pan });
+        break;
+      case 'opened':
+        audio.play('guardBreak', { pan });
+        hud.callout(0, 'OPEN!', '#ffd23f');
+        break;
+      case 'closed':
+        audio.play('block', { pan });
+        break;
+      case 'ward':
+        if (!e.style) break;
+        audio.play('parry', { pan });
+        fx.switchFlash(p2.x, GROUND_Y, STYLES[e.style].color);
+        break;
+      case 'seen':
+        audio.play('denied');
+        hud.callout(1, 'SEEN IT', p2.def.uiColor);
+        break;
+      case 'rage':
+        audio.play('powerup', { pan });
+        fx.aura(p2.x, GROUND_Y, p2.def.fx, 24);
+        hud.callout(1, 'SECOND WIND', '#ff8a5a');
+        break;
+      case 'wind':
+        audio.play('dash', { pan: e.dir * 0.5 });
+        break;
+      case 'rushed':
+        hud.announce('DON\'T RUSH', { color: '#ff9a8a', size: 48, hold: 500 });
+        break;
+    }
+  }
+
+  draw(): void {
+    const { trial: t, under, over } = this;
+    const { p2, r2 } = this.s;
+    under.clear();
+    over.clear();
+    r2.setAlpha(t.visible);
+
+    if (t.glow > 0) {
+      // Brighter as the blow comes nearer, and white at the end.
+      const k = 1 - t.glow / PULSE_WARNING;
+      const beat = 0.5 + 0.5 * Math.sin(k * k * 26);
+      under.fillStyle(k > 0.75 ? 0xffe0a0 : 0xff7a3a, 0.18 + 0.4 * k * beat);
+      under.fillRect(0, GROUND_Y - 6, GAME_WIDTH, GAME_HEIGHT - GROUND_Y + 6);
+      under.lineStyle(3 + 5 * k, 0xffd23f, 0.4 + 0.6 * k);
+      under.lineBetween(0, GROUND_Y - 6, GAME_WIDTH, GROUND_Y - 6);
+    }
+
+    const wind = t.active.find((r) => r.k === 'wind');
+    if (wind) {
+      over.lineStyle(2, 0xffffff, 0.32);
+      for (let i = 0; i < 16; i++) {
+        const speed = 9 + (i % 5) * 2;
+        const x = (i * 197 + this.clock * speed) % (GAME_WIDTH + 200);
+        const y = 180 + ((i * 83) % 380);
+        const at = t.windDir > 0 ? x - 100 : GAME_WIDTH + 100 - x;
+        over.lineBetween(at, y, at - t.windDir * (60 + (i % 4) * 22), y + 2);
+      }
+    }
+
+    // A ring round whoever can't be hurt in the usual way.
+    const ring = t.gateClosed ? 0xffd23f : t.warded ? STYLES[t.warded].color : t.fortified ? 0x9fd8ff : null;
+    if (ring !== null && p2.hp > 0) {
+      const breath = 1 + 0.03 * Math.sin(this.clock / 9);
+      over.lineStyle(t.gateClosed ? 6 : 4, ring, 0.75);
+      over.strokeEllipse(p2.x, p2.y - 88, 150 * breath, 212 * breath);
+      over.fillStyle(ring, 0.1);
+      over.fillEllipse(p2.x, p2.y - 88, 150 * breath, 212 * breath);
+    }
+    if (t.open > 0 && p2.hp > 0) {
+      over.lineStyle(3, 0xffd23f, 0.4 + 0.4 * Math.sin(this.clock / 4));
+      over.strokeEllipse(p2.x, GROUND_Y, 150, 26);
+    }
+  }
+}

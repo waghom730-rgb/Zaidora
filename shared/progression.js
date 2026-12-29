@@ -38,6 +38,8 @@ export const FUSIONS = {
 const MASTERY_LIMITS = { combos: 500, parries: 500, counters: 500, damage: 20000, streak: 5000 };
 const newMastery = () => Object.fromEntries(Object.keys(MASTERY_LIMITS).map((k) => [k, 0]));
 export const MODES = ['ladder', 'versus'];
+/** The first chapter's save points, in order: each names the act that plays next. */
+export const STORY_STEPS = ['new', 'stranger', 'duel', 'chamber', 'warning', 'done'];
 export const OUTCOMES = ['win', 'lose', 'draw'];
 export const MOVE_IDS = [
   'jab', 'cross', 'frontKick', 'roundhouse', 'lowKick', 'airPunch', 'airKick',
@@ -86,6 +88,30 @@ export const ITEMS = {
 };
 /** Outfit earned by clearing the ladder with each fighter. */
 export const CLEAR_OUTFIT = { kaen: 'kaenMidnight', yoru: 'yoruCrimson' };
+
+/** The Road of Thirty Seals: ten regions, each with three masters and then a commander. */
+export const ROAD = [
+  ['japan', 'china', 'korea', 'gatekeeper'],
+  ['thailand', 'philippines', 'indonesia', 'twinfang'],
+  ['india', 'france', 'russia', 'judge'],
+  ['israel', 'greece', 'turkey', 'oathbreaker'],
+  ['mongolia', 'senegal', 'myanmar', 'drummer'],
+  ['cambodia', 'vietnam', 'malaysia', 'regent'],
+  ['switzerland', 'iceland', 'mexico', 'colossus'],
+  ['usa', 'uk', 'georgia', 'chainmaster'],
+  ['uzbekistan', 'iran', 'portugal', 'marshal'],
+  ['ethiopia', 'nigeria', 'brazil', 'sovereign'],
+];
+export const ENDING_IDS = ['preserve', 'share', 'release'];
+const LAST_FOE = 'sovereign';
+
+/** A region opens when the commander before it is beaten; its own commander waits for all three masters. */
+export function roadOpen(save, id) {
+  const done = (k) => save.campaign.cleared.includes(k);
+  const i = ROAD.findIndex((r) => r.includes(id));
+  if (i < 0 || (i > 0 && !done(ROAD[i - 1][3]))) return false;
+  return id !== ROAD[i][3] || ROAD[i].slice(0, 3).every(done);
+}
 
 const MAX_STACK = 99;
 
@@ -137,6 +163,8 @@ export function newSave(now = Date.now()) {
     inventory: { energyTonic: 1, luckyCharm: 0 },
     outfits: { owned: [], equipped: Object.fromEntries(FIGHTER_IDS.map((f) => [f, 'default'])) },
     queued: [],
+    story: { step: 'new' },
+    campaign: { cleared: [], ending: null },
     styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
     settings: { difficulty: 'normal', muted: false },
     stats: newStats(),
@@ -180,6 +208,14 @@ export function sanitizeSave(raw, now = Date.now()) {
   }
   s.queued = Array.isArray(raw.queued) ? [...new Set(raw.queued.filter((id) => ITEMS[id]?.kind === 'consumable'))] : [];
 
+  // An unknown step starts the story over rather than breaking it.
+  if (STORY_STEPS.includes(raw.story?.step)) s.story = { step: raw.story.step };
+  // Rebuilt in the road's own order, stopping where a region was never opened.
+  const beaten = Array.isArray(raw.campaign?.cleared) ? raw.campaign.cleared : [];
+  for (const region of ROAD) {
+    for (const id of region) if (beaten.includes(id) && roadOpen(s, id)) s.campaign.cleared.push(id);
+  }
+  if (ENDING_IDS.includes(raw.campaign?.ending) && s.campaign.cleared.includes(LAST_FOE)) s.campaign.ending = raw.campaign.ending;
   if (isLoadout(raw.styles?.loadout)) s.styles.loadout = [...raw.styles.loadout];
   if (Array.isArray(raw.styles?.routes)) s.styles.routes = Object.keys(ROUTE_STYLES).filter((id) => raw.styles.routes.includes(id));
   if (Array.isArray(raw.styles?.fusions)) s.styles.fusions = Object.keys(FUSIONS).filter((id) => raw.styles.fusions.includes(id));
@@ -537,6 +573,50 @@ export function queueConsumable(save, id, now = Date.now()) {
   const s = clone(save);
   s.inventory[id]--;
   s.queued.push(id);
+  s.updatedAt = now;
+  return { ok: true, save: s };
+}
+
+/** Moves the story to its next save point. Repeating the current one is fine; skipping ahead or going back is not. */
+export function advanceStory(save, step, now = Date.now()) {
+  const from = STORY_STEPS.indexOf(save.story.step);
+  const to = STORY_STEPS.indexOf(step);
+  if (to < 0 || (to !== from && to !== from + 1)) return fail('not the next part of the story');
+  const s = clone(save);
+  s.story.step = step;
+  s.updatedAt = now;
+  return { ok: true, save: s };
+}
+
+/**
+ * Records a victory on the road. The first one pays coins and XP; fighting someone again is fine and pays nothing.
+ * Returns { save, rewards }.
+ */
+export function clearRoad(save, id, now = Date.now()) {
+  if (!ROAD.some((r) => r.includes(id))) return fail('unknown fighter');
+  if (!roadOpen(save, id)) return fail('this part of the road is still closed');
+  const s = clone(save);
+  const rewards = { coins: 0, xp: 0, levelUps: 0, skillPoints: 0 };
+  if (!s.campaign.cleared.includes(id)) {
+    const region = ROAD.findIndex((r) => r.includes(id));
+    const boss = ROAD[region][3] === id;
+    rewards.coins = (boss ? 120 : 40) + 10 * region;
+    rewards.xp = (boss ? 150 : 60) + 10 * region;
+    s.campaign.cleared.push(id);
+    s.coins += rewards.coins;
+    s.stats.coinsEarned += rewards.coins;
+    grantXp(s, rewards.xp, rewards);
+  }
+  s.updatedAt = now;
+  return { ok: true, save: s, rewards };
+}
+
+/** What becomes of the thirty seals. It can be chosen again. */
+export function chooseEnding(save, ending, now = Date.now()) {
+  if (!ENDING_IDS.includes(ending)) return fail('unknown ending');
+  if (!save.campaign.cleared.includes(LAST_FOE)) return fail('the road is not finished');
+  const s = clone(save);
+  s.campaign.ending = ending;
   s.updatedAt = now;
   return { ok: true, save: s };
 }

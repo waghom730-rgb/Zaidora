@@ -168,6 +168,13 @@ const KEYS: Record<Exclude<StyleMoveId, 'kaBreaker' | 'caLongTurn' | 'klStrike'>
     strike: { lean: 18, bodyX: 24, squash: 1, armF: [-56, 100], armB: [102, -4], legF: [64, -62], legB: [-52, 4] },
     follow: { lean: 18, bodyX: 24, squash: 1, armF: [-56, 100], armB: [102, -4], legF: [64, -62], legB: [-52, 4] },
   },
+  // Mira's: arms closed like a bud, then a full turn that opens into one long kick.
+  flowBlossom: {
+    windup: { lean: 6, bodyX: -8, squash: 0.95, head: -8, armF: [70, 96], armB: [50, 100], legF: [40, -70], legB: [-16, -36] },
+    coil: { lean: 12, bodyX: -10, squash: 0.93, head: -14, armF: [84, 104], armB: [64, 108], legF: [70, -110], legB: [-12, -40] },
+    strike: { lean: -20, bodyX: 10, squash: 1, head: 8, armF: [128, 10], armB: [-104, 8], legF: [98, -2], legB: [-18, -6] },
+    follow: { lean: -22, bodyX: 10, squash: 1, head: 8, armF: [136, 8], armB: [-112, 6], legF: [102, 0], legB: [-18, -6] },
+  },
 };
 
 /** The advanced specials are the same techniques done further, so they share their poses. */

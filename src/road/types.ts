@@ -1,0 +1,128 @@
+// The Road of Thirty Seals: ten regions, thirty masters, ten commanders of the Order. All of it is data;
+// RoadScene shows it, EncounterScene speaks it and FightScene fights it.
+import type { MoveId, MoveData } from '../combat/moves';
+import type { StyleId } from '../combat/styles';
+import type { FighterLook } from '../entities/fighterDefs';
+import type { Extra } from './extras';
+
+/** What makes one fight different from the next. Every rule has an answer, which the player is told. */
+export type Rule =
+  /** Three hits in a row in one martial art: that art does half damage until another one lands. */
+  | { k: 'ward' }
+  /** The same attack three times running does nothing until it is changed. */
+  | { k: 'seen' }
+  /** Light attacks don't stagger. */
+  | { k: 'armour' }
+  /** The ground lights up, then strikes everyone standing on it. */
+  | { k: 'pulse'; every: number; damage: number }
+  /** Below this share of health, hits harder and presses more. */
+  | { k: 'rage'; at: number; damage: number }
+  /** Left alone, gets health back. */
+  | { k: 'mend' }
+  /** Takes a stance that blows can't open: it has to be thrown. */
+  | { k: 'gate'; every: number; hold: number }
+  /** Throws often, and they hurt. */
+  | { k: 'grip'; damage: number }
+  /** Runs out of time: a loss. */
+  | { k: 'hourglass'; seconds: number }
+  /** Punishes attacks that are interrupted. */
+  | { k: 'punish'; damage: number }
+  /** Changes martial art every so often. */
+  | { k: 'shift'; every: number }
+  /** Gathers energy fast. */
+  | { k: 'charged'; rate: number }
+  /** Each hit taken costs energy. */
+  | { k: 'drain'; amount: number }
+  /** A wind that pushes one way, then the other. */
+  | { k: 'wind'; force: number; every: number }
+  /** The martial art the player has leaned on most does almost nothing. */
+  | { k: 'seal' }
+  /** Hardly hurt until the guard is broken, a throw lands or a blow is parried. */
+  | { k: 'fortress'; open: number }
+  /** Fades from sight at a distance. */
+  | { k: 'ghost' };
+export type RuleId = Rule['k'];
+
+/** Which body a character borrows. Kai's is his alone. */
+export type Body = 'kaen' | 'yoru' | 'mira' | 'ren' | 'masterKarate' | 'stranger';
+
+/** What each button does, and how they stand. */
+export interface Kit {
+  punch: MoveId;
+  kick: MoveId;
+  heavyKick: MoveId;
+  heavy: MoveId;
+  special: MoveId;
+  stance?: StyleId;
+}
+
+/** How they like to fight: multiplies the CPU's own chances. */
+export interface Temper {
+  aggression?: number;
+  dash?: number;
+  evade?: number;
+  punish?: number;
+  bait?: number;
+  jumpiness?: number;
+  throws?: number;
+  blockChance?: number;
+  parry?: number;
+  special?: number;
+  retreat?: number;
+}
+
+export type Speaker = 'narrator' | 'kai' | 'mira' | 'ren' | 'devran' | 'stranger' | 'sovereign' | 'foe';
+export type Line = readonly [Speaker, string];
+
+export interface Phase {
+  /** Starts when health falls to this share. The first phase starts at 1. */
+  at: number;
+  title: string;
+  rules: readonly Rule[];
+}
+
+export interface Foe {
+  /** Also the save id and the arena's id. */
+  id: string;
+  name: string;
+  /** The country, or for a commander the title. */
+  from: string;
+  /** The martial art. */
+  art: string;
+  /** Where it is fought. */
+  place: string;
+  /** The name of the special attack. */
+  power: string;
+  signature?: Partial<Pick<MoveData, 'damage' | 'guardDamage' | 'knockback' | 'hitstun' | 'lunge' | 'knockdown'>>;
+  body: Body;
+  /** Shoulder and limb thickness; the body's own when missing. */
+  build?: number;
+  look: Partial<FighterLook>;
+  extras?: readonly Extra[];
+  ui: string;
+  kit: Kit;
+  /** Only for someone who changes martial art. */
+  styles?: readonly StyleId[];
+  temper: Temper;
+  hp: number;
+  rules: readonly Rule[];
+  phases?: readonly Phase[];
+  /** Said before the fight, and shouted at its start. */
+  before: readonly Line[];
+  after: readonly Line[];
+  /** One line when Kai loses. */
+  lost: string;
+  /** What Kai takes away: the principle, in one sentence. */
+  lesson: string;
+}
+
+export interface Region {
+  id: string;
+  title: string;
+  theme: string;
+  intro: readonly Line[];
+  masters: readonly [Foe, Foe, Foe];
+  boss: Foe;
+  /** After the commander falls. */
+  outro: readonly Line[];
+}

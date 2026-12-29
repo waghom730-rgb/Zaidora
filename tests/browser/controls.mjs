@@ -191,10 +191,8 @@ export async function run(browser, url) {
   await btn(1, 200);
   t.check('B goes back', !(await menu(page, 'return m.controlsPanel.visible;')));
 
-  await btn(13);
-  await btn(13);
-  await btn(13);
-  t.check('The D-pad moves through the menu', (await menu(page, 'return m.selected;')) === 1, String(await menu(page, 'return m.selected;')));
+  for (let i = 0; i < 4; i++) await btn(13); // round the end of the list to VERSUS CPU
+  t.check('The D-pad moves through the menu', (await menu(page, 'return m.selected;')) === 2, String(await menu(page, 'return m.selected;')));
   await btn(0, 900);
   await btn(0, 100);
   await page.waitForFunction(() => window.game.scene.isActive('VersusScene'), null, { timeout: 30000 });

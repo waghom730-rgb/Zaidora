@@ -40,6 +40,8 @@ export interface Stats {
   coinsEarned: number; coinsSpent: number;
 }
 
+export type StoryStep = 'new' | 'stranger' | 'duel' | 'chamber' | 'warning' | 'done';
+export const STORY_STEPS: StoryStep[];
 export type StyleId = 'karate' | 'capoeira' | 'kalaripayattu';
 export const STYLE_IDS: StyleId[];
 export type MasteryCount = 'combos' | 'parries' | 'counters' | 'damage' | 'streak';
@@ -68,6 +70,10 @@ export interface SaveData {
   inventory: Record<ConsumableId, number>;
   outfits: { owned: OutfitId[]; equipped: Record<FighterId, OutfitId | 'default'> };
   queued: ConsumableId[];
+  /** The act of Chapter 1 that plays next. */
+  story: { step: StoryStep };
+  /** The Road of Thirty Seals: who has been beaten, and what became of the seals. */
+  campaign: { cleared: string[]; ending: EndingId | null };
   /** `loadout`: the styles in slots 1, 2 and 3. */
   styles: {
     loadout: StyleId[];
@@ -80,6 +86,14 @@ export interface SaveData {
   stats: Stats;
   createdAt: number;
   updatedAt: number;
+}
+
+export type EndingId = 'preserve' | 'share' | 'release';
+export interface RoadRewards {
+  coins: number;
+  xp: number;
+  levelUps: number;
+  skillPoints: number;
 }
 
 export interface FighterMods {
@@ -162,6 +176,12 @@ export function fusionState(save: SaveData, id: FusionId): FusionState;
 export function sumMastery(list: MasteryGains[]): MasteryGains;
 export function gainMastery(save: SaveData, gains: MasteryGains, now?: number): Result<{ save: SaveData }>;
 export function queueConsumable(save: SaveData, id: string, now?: number): Result<{ save: SaveData }>;
+export function advanceStory(save: SaveData, step: string, now?: number): Result<{ save: SaveData }>;
+export const ROAD: ReadonlyArray<readonly string[]>;
+export const ENDING_IDS: readonly EndingId[];
+export function roadOpen(save: SaveData, id: string): boolean;
+export function clearRoad(save: SaveData, id: string, now?: number): Result<{ save: SaveData; rewards: RoadRewards }>;
+export function chooseEnding(save: SaveData, ending: string, now?: number): Result<{ save: SaveData }>;
 export function updateSettings(save: SaveData, settings: Partial<SaveData['settings']>, now?: number): Result<{ save: SaveData }>;
 export function recordSessionStart(save: SaveData, now?: number): SaveData;
 export function recordSessionEnd(save: SaveData, durationSec: number, now?: number): SaveData;

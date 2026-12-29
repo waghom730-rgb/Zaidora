@@ -24,6 +24,10 @@ const GUARD_W = 210;
 const GUARD_H = 5;
 const GUARD_Y = 124;
 const CX = GAME_WIDTH / 2;
+/** Top of the story duel's goal. */
+const GOAL_Y = 214;
+/** Top of the rule banner of a fight on the road. */
+const RULE_Y = 212;
 
 /** Per-channel scale of a 0xRRGGBB colour (k < 1 darkens). */
 const shade = (c: number, k: number): number => {
@@ -64,8 +68,8 @@ export class Portrait {
     back.fillTriangle(x0, y0 + P, x0 + P, y0 + P, side === 'left' ? x0 + P : x0, y0 + P * 0.35);
 
     // Head art is drawn at ART_RES; show it a little larger than life and crop it to the frame.
-    const zoom = 1.18;
-    const face = scene.add.image(x0 + P / 2, y0 + P / 2 + 10, headKey(this.art, 'normal'));
+    const zoom = 1.3;
+    const face = scene.add.image(x0 + P / 2, y0 + P / 2 - 3, headKey(this.art, 'normal'));
     face.setScale(zoom / ART_RES).setFlipX(side === 'right');
     this.face = face;
     this.crop();
@@ -155,6 +159,9 @@ export class HUD {
   private readonly guard: [number, number] = [1, 1];
   private guardPulse = 0;
   private practice = false;
+  private duel = false;
+  private readonly goalText: Phaser.GameObjects.Text;
+  private readonly goalBox: Phaser.GameObjects.Graphics;
   private readonly cpuText: Phaser.GameObjects.Text;
   readonly portraits: [Portrait, Portrait];
   private readonly healthShown: [number, number] = [1, 1];
@@ -191,7 +198,7 @@ export class HUD {
       new EnergyBar(scene, layer, COL_X + 4, 137, ENERGY_W, 10, 'left', readyLabel(p1.specialName), p1.trailColor),
       new EnergyBar(scene, layer, GAME_WIDTH - COL_X - 4 - ENERGY_W, 137, ENERGY_W, 10, 'right', `${p2.specialName.toUpperCase()} READY`, p2.trailColor),
     ];
-    this.chips = p1.styles ? new StyleChips(scene, layer, COL_X + 4, 172) : null;
+    this.chips = p1.styles && p1.styles.length > 1 ? new StyleChips(scene, layer, COL_X + 4, 172) : null;
     this.bars = [
       new HealthBar(scene, COL_X, BAR_Y, BAR_W, BAR_H, 'left', layer),
       new HealthBar(scene, GAME_WIDTH - COL_X - BAR_W - 14, BAR_Y, BAR_W, BAR_H, 'right', layer),
@@ -237,6 +244,8 @@ export class HUD {
       .setDepth(d);
 
     this.winMarks = graphics().setDepth(d);
+    this.goalBox = graphics().setDepth(d);
+    this.goalText = text(CX, GOAL_Y, '', textStyle(16, '#ffffff', { italic: false, strokeRatio: 0.2 })).setOrigin(0.5, 0).setAlign('center').setLineSpacing(4).setDepth(d).setVisible(false);
     this.setWins(0, 0);
 
     this.comboTexts = [
@@ -256,7 +265,7 @@ export class HUD {
     text(
       CX,
       706,
-      controlLines(!!p1.styles).join('\n'),
+      controlLines(!!this.chips, p1.ultimate !== undefined).join('\n'),
       textStyle(12, '#ffffff', { italic: false, strokeRatio: 0.3 }),
     )
       .setAlign('center')
@@ -328,7 +337,7 @@ export class HUD {
   }
 
   setTime(seconds: number): void {
-    if (this.practice) return;
+    if (this.practice || this.duel) return;
     this.timerText.setText(String(Math.max(0, seconds)).padStart(2, '0'));
     this.timerText.setColor(seconds <= 10 ? '#ff5a4a' : '#ffffff');
     if (seconds <= 10 && seconds > 0) {
@@ -350,8 +359,69 @@ export class HUD {
     this.cpuText.setText('PRACTICE DUMMY');
   }
 
+  /** The story's duel: one long round without a clock, and a goal under it. */
+  setDuel(): void {
+    this.duel = true;
+    this.timerText.setText('∞');
+    this.winMarks.setVisible(false);
+    this.cpuText.setText('THE MASKED STRANGER');
+    this.subtitle.setText('CHAPTER 1');
+  }
+
+  private road = false;
+
+  /** A fight on the road: one round, against a master or commander. */
+  setRoad(title: string, subtitle: string): void {
+    this.road = true;
+    this.winMarks.setVisible(false);
+    this.roundText.setText(title);
+    this.subtitle.setText(subtitle);
+  }
+
+  private ruleShown = '';
+
+  /** The rule of the fight, under the clock: its name, what to do about it, and in colour when it matters right now. */
+  setRule(name: string, about: string, urgent: boolean): void {
+    const now = `${name}|${about}|${urgent}`;
+    if (now === this.ruleShown) return;
+    this.ruleShown = now;
+    const g = this.goalBox.clear();
+    this.goalText.setText(about ? `${name}\n${about}` : name).setFontSize(urgent ? 22 : isTouch() ? 18 : 15).setColor(urgent ? '#ffd23f' : '#ffffff').setY(RULE_Y).setVisible(true);
+    const w = this.goalText.width + 28;
+    const h = this.goalText.height + 8;
+    g.fillStyle(0x0c0716, about || urgent ? 0.78 : 0.5).fillRoundedRect(CX - w / 2, RULE_Y - 4, w, h, 9);
+    g.lineStyle(2, urgent ? 0xffd23f : 0xc8b6ff, urgent ? 0.95 : 0.35).strokeRoundedRect(CX - w / 2, RULE_Y - 4, w, h, 9);
+  }
+
+  private goalShown = '';
+
+  /** What the exchange asks for, with one mark per time it has to be done. */
+  setGoal(count: string, goal: string, done: number, need: number): void {
+    const now = `${count} ${goal} ${done}`;
+    if (now === this.goalShown) return;
+    this.goalShown = now;
+    this.goalText.setText(`EXCHANGE ${count}\n${goal}`).setVisible(true);
+    const w = Math.max(this.goalText.width + 44, 260);
+    const h = this.goalText.height + 34;
+    const g = this.goalBox.clear();
+    g.fillStyle(0x0c0716, 0.78).fillRoundedRect(CX - w / 2, GOAL_Y - 10, w, h, 10);
+    g.lineStyle(2, 0xffd23f, 0.6).strokeRoundedRect(CX - w / 2, GOAL_Y - 10, w, h, 10);
+    for (let i = 0; i < need; i++) {
+      const x = CX + (i - (need - 1) / 2) * 24;
+      g.fillStyle(i < done ? 0x7dffb0 : 0x3a3148, 1).fillCircle(x, GOAL_Y + h - 24, 7);
+      g.lineStyle(2, 0xffffff, 0.5).strokeCircle(x, GOAL_Y + h - 24, 7);
+    }
+  }
+
+  clearGoal(): void {
+    this.goalShown = '';
+    this.goalText.setVisible(false);
+    this.goalBox.clear();
+  }
+
   setRound(round: number): void {
-    this.roundText.setText(this.practice ? 'TRAINING' : `ROUND ${round}`);
+    if (this.road) return;
+    this.roundText.setText(this.duel ? 'THE FIRST DUEL' : this.practice ? 'TRAINING' : `ROUND ${round}`);
   }
 
   setWins(p1: number, p2: number): void {

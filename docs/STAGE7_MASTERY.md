@@ -1,6 +1,6 @@
 # Style mastery
 
-**Branch:** `feature/style-mastery`, from `feature/style-loadout` at `52d99cf`. **Date:** 2026-12-28.
+**Branch:** `feature/style-mastery`, from `feature/style-loadout` at `52d99cf`. **Date:** 2026-12-28. Combined with Chapter 1, the road and Flow Blossom on `feature/style-integration`, 2026-12-29.
 
 All three styles, every usual move, switching and the 13 combos stay open from the start. Mastery only adds.
 

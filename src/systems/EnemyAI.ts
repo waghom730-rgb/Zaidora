@@ -5,7 +5,7 @@ import { MOVES, type AttackButton, type MoveData } from '../combat/moves';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import { CROUCH_H, type Fighter } from '../entities/Fighter';
-import type { FighterId } from '../entities/fighterDefs';
+import type { CharacterId, FighterDef } from '../entities/fighterDefs';
 import { PlayerReads, openingKind, snapshot, type Snapshot } from './PlayerReads';
 
 interface Profile {
@@ -124,14 +124,32 @@ const PROFILES: Record<Difficulty, Profile> = {
  * slips out of range and punishes mistakes. Multiplies the difficulty profile, so Easy stays easy.
  * The two attack rates are what keeps Hard Kaen vs Hard Yoru near 50-50: re-count after changing them.
  */
-const STYLES: Record<FighterId, Partial<Record<'aggression' | 'dash' | 'evade' | 'punish' | 'bait' | 'jumpiness', number>> & { retreat: number }> = {
+const STYLES: Record<CharacterId, Partial<Record<'aggression' | 'dash' | 'evade' | 'punish' | 'bait' | 'jumpiness', number>> & { retreat: number }> = {
   kaen: { dash: 1.3, evade: 0.6, bait: 0.5, retreat: 0.5 },
   yoru: { aggression: 1.05, evade: 1.5, punish: 1.15, bait: 1.7, retreat: 1.3 },
+  kai: { dash: 1.2, bait: 0.6, retreat: 0.6 },
+  mira: { punish: 1.2, bait: 1.4, retreat: 1.1 },
+  ren: { dash: 1.2, evade: 1.4, retreat: 1.2 },
+  // Holds his ground, almost never jumps, and answers every careless attack.
+  masterKarate: { aggression: 0.75, dash: 0.5, punish: 1.25, jumpiness: 0.1, retreat: 0.4 },
+  // Lets the attack come, then answers it.
+  stranger: { evade: 1.3, punish: 1.15, bait: 1.4, jumpiness: 0.5, retreat: 0.8 },
 };
 
-function profileFor(difficulty: Difficulty, id: FighterId): Profile {
-  const p = { ...PROFILES[difficulty] };
-  const { retreat: _, ...scale } = STYLES[id];
+/** Between the three difficulties: 0 is easy, 1 normal, 2 hard, and anything in between or a little beyond a mix. */
+function profileAt(skill: number): Profile {
+  const u = Math.max(0, Math.min(2, skill));
+  const [a, b] = u < 1 ? [PROFILES.easy, PROFILES.normal] : [PROFILES.normal, PROFILES.hard];
+  const k = u < 1 ? u : u - 1;
+  const p = { ...a };
+  for (const key of Object.keys(p) as Array<keyof Profile>) p[key] = a[key] + (b[key] - a[key]) * k;
+  for (const key of ['reaction', 'jitter', 'thinkMin', 'thinkMax'] as const) p[key] = Math.round(p[key]);
+  return p;
+}
+
+function profileFor(level: Difficulty | number, def: FighterDef): Profile {
+  const p = typeof level === 'number' ? profileAt(level) : { ...PROFILES[level] };
+  const { retreat: _, ...scale } = def.temper ?? STYLES[def.id];
   for (const [k, m] of Object.entries(scale) as Array<[keyof typeof scale, number]>) p[k] = Math.min(1, p[k] * m);
   return p;
 }
@@ -245,10 +263,10 @@ export class EnemyAI {
   constructor(
     private readonly me: Fighter,
     private readonly op: Fighter,
-    difficulty: Difficulty,
+    level: Difficulty | number,
     private readonly ctx?: AIContext,
   ) {
-    this.p = profileFor(difficulty, me.def.id);
+    this.p = profileFor(level, me.def);
     this.reset();
   }
 
@@ -789,7 +807,7 @@ export class EnemyAI {
       else this.plan = 'retreat';
     } else {
       if (r < 0.35 + p.aggression * 0.3) this.plan = 'approach';
-      else if (r < 1 - 0.2 * STYLES[this.me.def.id].retreat) this.plan = 'hold';
+      else if (r < 1 - 0.2 * ((this.me.def.temper ?? STYLES[this.me.def.id]).retreat ?? 1)) this.plan = 'hold';
       else this.plan = 'retreat';
     }
   }

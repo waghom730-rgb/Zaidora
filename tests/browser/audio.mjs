@@ -1,7 +1,7 @@
 // Audio in the real game: autoplay unlock, scene music, combat sounds, duplicate protection,
 // pause, cleanup when a scene ends, settings and their persistence, hidden tabs, asset fallback,
 // repeated matches, and offline-rendered levels.
-import { Suite, installHooks, openGame, place, setCpuFn, startFight, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, installHooks, openGame, pickMenu, place, setCpuFn, startFight, tap, wait, waitForFight } from './harness.mjs';
 
 const dbg = (page) => page.evaluate(() => window.zaikora.audio.debug());
 const sceneActive = (page, key) => page.waitForFunction((k) => window.game.scene.isActive(k), key, { timeout: 30000 });
@@ -98,7 +98,8 @@ export async function run(browser, url) {
   t.check('rendered effects are normalised, not silent and not clipping', files.normalised);
 
   // ------------------------------------------------------------ menu → select → VS → fight, with real keys
-  await tap(page, 'Enter'); // ARCADE LADDER
+  await pickMenu(page, 'ARCADE LADDER');
+  await tap(page, 'Enter');
   await sceneActive(page, 'CharacterSelectScene');
   await wait(page, 1200);
   d = await dbg(page);
@@ -202,7 +203,7 @@ export async function run(browser, url) {
   t.check('…and showing it again resumes', back);
 
   // ------------------------------------------------------------ sound menu and persistence
-  for (let i = 0; i < 7; i++) await tap(page, 'ArrowDown', 60); // SOUND
+  await pickMenu(page, 'SETTINGS');
   await tap(page, 'Enter', 250);
   const open = await page.evaluate(() => window.game.scene.getScene('MenuScene').soundLayer.visible);
   await tap(page, 'ArrowLeft', 120); // master 90 → 80
@@ -230,7 +231,7 @@ export async function run(browser, url) {
   await tap(page, 'm', 500);
   d = await dbg(page);
   t.check('M turns sound back on from the menu', d.settings.muted === false && d.state === 'running' && d.track === 'menu', `${d.state}, ${d.track}`);
-  const label = await page.evaluate(() => window.game.scene.getScene('MenuScene').items[7].text);
+  const label = await page.evaluate(() => window.game.scene.getScene('MenuScene').items.find((i) => i.text.includes('SETTINGS')).text);
   t.check('the SOUND menu item shows the level', label.includes('80%'), label);
 
   // M twice in quick succession: a suspend still in flight mustn't leave the game silent.

@@ -1,6 +1,6 @@
 # Fusion foundation
 
-**Branch:** `feature/style-fusion`, from `feature/style-mastery` at `c4dfd81`. **Date:** 2026-12-28.
+**Branch:** `feature/style-fusion`, from `feature/style-mastery` at `c4dfd81`. **Date:** 2026-12-28. Combined with Chapter 1, the road and Flow Blossom on `feature/style-integration`, 2026-12-29.
 
 A fusion joins two mastered styles into one new special. There is one so far. **Coiled Dragon is a working name and needs
 the owner's approval.**

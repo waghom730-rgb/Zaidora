@@ -108,6 +108,16 @@ export async function tap(page, key, gapMs = 0) {
   if (gapMs) await page.waitForTimeout(gapMs);
 }
 
+/** Moves down the main menu with real key presses to the entry whose label contains `label`. */
+export async function pickMenu(page, label) {
+  const at = () => page.evaluate(() => { const m = window.game.scene.getScene('MenuScene'); return m.items[m.selected].text; });
+  for (let i = 0; i < 20; i++) {
+    if ((await at()).includes(label)) return;
+    await tap(page, 'ArrowDown', 60);
+  }
+  throw new Error(`No menu entry "${label}"`);
+}
+
 export const activeScenes = (page) => page.evaluate(() => window.game.scene.getScenes(true).map((s) => s.scene.key));
 
 export function waitForFight(page, round) {

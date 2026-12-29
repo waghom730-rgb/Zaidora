@@ -1,0 +1,88 @@
+import { ROAD, roadOpen, type Difficulty, type SaveData } from '../../shared/progression.js';
+import { KAEN, KAI, MASTER_KARATE, MIRA, REN, STORY_KAI, STRANGER, YORU, type FighterDef } from '../entities/fighterDefs';
+import type { StageId } from '../arena/Arena';
+import { REGIONS_1 } from './regions1';
+import { REGIONS_2 } from './regions2';
+export { ENDINGS, FAREWELL } from './regions2';
+import type { Body, Foe, Region } from './types';
+
+const BODIES: Record<Body, FighterDef> = { kaen: KAEN, yoru: YORU, mira: MIRA, ren: REN, masterKarate: MASTER_KARATE, stranger: STRANGER };
+
+export const REGIONS: readonly Region[] = [...REGIONS_1, ...REGIONS_2];
+export const foesOf = (r: Region): readonly Foe[] => [...r.masters, r.boss];
+export const FOES: ReadonlyMap<string, Foe> = new Map(REGIONS.flatMap((r) => foesOf(r).map((f) => [f.id, f])));
+
+export function foe(id: string): Foe {
+  const f = FOES.get(id);
+  if (!f) throw new Error(`Unknown fighter on the road: ${id}`);
+  return f;
+}
+export const regionIndex = (id: string): number => ROAD.findIndex((r) => r.includes(id));
+export const isBoss = (f: Foe): boolean => REGIONS[regionIndex(f.id)].boss === f;
+
+/** Three of the masters are at home in arenas the game already had. */
+const HOMES: Record<string, StageId> = { japan: 'dojo', india: 'kalari', brazil: 'roda' };
+export const placeOf = (f: Foe): StageId => HOMES[f.id] ?? `road:${f.id}`;
+
+/** What a foe looks like and fights with. */
+export function foeDef(f: Foe): FighterDef {
+  return {
+    id: f.body,
+    artKey: `road:${f.id}`,
+    name: f.name,
+    style: f.art,
+    blurb: [f.lesson],
+    vsLine: f.before[f.before.length - 1][1],
+    uiColor: f.ui,
+    fx: f.body === 'yoru' ? 'shadow' : 'fire',
+    moveset: { punch: f.kit.punch, kick: f.kit.kick, lowKick: 'lowKick', heavyKick: f.kit.heavyKick },
+    heavy: f.kit.heavy,
+    special: f.kit.special,
+    specialName: f.power,
+    trailColor: parseInt(f.ui.slice(1), 16),
+    ghostColor: parseInt((f.look.accent ?? f.ui).slice(1), 16),
+    look: { ...BODIES[f.body].look, mask: undefined, streak: undefined, ...f.look } as FighterDef['look'],
+    styles: f.styles,
+    stance: f.styles ? undefined : f.kit.stance,
+    build: f.build,
+    signature: f.signature,
+    temper: f.temper,
+    extras: f.extras,
+  };
+}
+
+/** Commanders beaten so far. Kai's first full breath of the First Pulse comes after the second one. */
+export const commandersBeaten = (save: SaveData): number => ROAD.filter((r) => save.campaign.cleared.includes(r[3])).length;
+export const ULTIMATE_AFTER = 2;
+export const kaiFor = (save: SaveData): FighterDef => (commandersBeaten(save) >= ULTIMATE_AFTER ? KAI : STORY_KAI);
+/** Each commander beaten makes him a little hardier: the later fights are longer. */
+export const kaiHealth = (save: SaveData): number => 100 + 4 * commandersBeaten(save);
+
+/**
+ * How well each of them fights (0 easy, 1 normal, 2 hard; see EnemyAI) and how hard they hit against the listed
+ * damage. Measured, not guessed: chosen by simulation so that an average player's chances fall gently along the
+ * road (tests/road.test.ts checks the slope).
+ */
+const LEVELS: Record<string, readonly [skill: number, might: number]> = {
+  japan: [0.43, 0.72], china: [0.00, 0.56], korea: [0.01, 0.72], gatekeeper: [0.57, 0.72],
+  thailand: [0.00, 0.50], philippines: [0.08, 0.73], indonesia: [0.67, 0.73], twinfang: [0.29, 0.73],
+  india: [0.71, 0.75], france: [0.34, 0.75], russia: [0.29, 0.75], judge: [0.20, 0.75],
+  israel: [0.00, 0.75], greece: [0.00, 0.68], turkey: [0.29, 0.77], oathbreaker: [0.22, 0.77],
+  mongolia: [0.00, 0.58], senegal: [0.00, 0.58], myanmar: [0.00, 0.68], drummer: [0.00, 0.51],
+  cambodia: [0.20, 0.79], vietnam: [0.55, 0.79], malaysia: [0.50, 0.79], regent: [0.27, 0.79],
+  switzerland: [0.00, 0.63], iceland: [0.32, 0.81], mexico: [0.00, 0.70], colossus: [0.00, 0.68],
+  usa: [0.00, 0.74], uk: [0.57, 0.82], georgia: [0.00, 0.53], chainmaster: [0.04, 0.82],
+  uzbekistan: [0.55, 0.84], iran: [0.15, 0.84], portugal: [0.74, 0.84], marshal: [0.00, 0.55],
+  ethiopia: [0.27, 0.85], nigeria: [0.00, 0.84], brazil: [0.81, 0.85], sovereign: [0.04, 0.85],
+};
+export function skillFor(f: Foe, difficulty: Difficulty): number {
+  return Math.max(0, Math.min(2, (LEVELS[f.id]?.[0] ?? 0.5) + { easy: -0.4, normal: 0, hard: 0.5 }[difficulty]));
+}
+/** On Easy they also hit more softly, for those already near the bottom of the scale. */
+export const strengthFor = (f: Foe, difficulty: Difficulty): number => (LEVELS[f.id]?.[1] ?? 0.7) * { easy: 0.8, normal: 1, hard: 1.1 }[difficulty];
+/** How many attacks in a rush they let through before answering (more on Easy), and how often a combo makes them careful (see Trial). */
+export const patienceFor = (f: Foe, difficulty: Difficulty): number => ([6, 4, 3][regionIndex(f.id)] ?? 2) + (difficulty === 'easy' ? 3 : 0);
+export const cautionFor = (f: Foe): number => Math.min(1, 0.7 + 0.04 * regionIndex(f.id));
+
+/** Where the player is on the road: the first fight that is open and not yet won. */
+export const nextFoe = (save: SaveData): string | null => ROAD.flat().find((id) => !save.campaign.cleared.includes(id) && roadOpen(save, id)) ?? null;

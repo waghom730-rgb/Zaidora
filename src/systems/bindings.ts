@@ -192,11 +192,11 @@ export const keyFor = (a: Action): string => (isTouch() ? TOUCH_NAMES[a] : (keyN
 export const keysFor = (...actions: Action[]): string => actions.map(keyFor).join('  ');
 
 /** The controls as two lines of help text. */
-export function controlLines(styles = false): [string, string] {
+export function controlLines(styles = false, ultimate = styles): [string, string] {
   const k = keyFor;
   if (isTouch()) return ['Left thumb: move, jump, crouch. Flick twice to dash', `Right thumb: ${k('punch')} punch   ${k('kick')} kick   ${k('heavy')} heavy punch   ${k('heavyKick')} heavy kick   ${k('special')} special`];
   return [
-    `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('down')} crouch    ${k('punch')} punch    ${k('kick')} kick    ${k('heavy')} heavy    ${k('heavyKick')} heavy kick    ${k('special')} special    ${k('throw')} throw${styles ? `    ${SLOT_ACTIONS.map(k).join(' ')} style    ${k('ultimate')} ultimate` : ''}`,
+    `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('down')} crouch    ${k('punch')} punch    ${k('kick')} kick    ${k('heavy')} heavy    ${k('heavyKick')} heavy kick    ${k('special')} special    ${k('throw')} throw${styles ? `    ${SLOT_ACTIONS.map(k).join(' ')} style` : ''}${ultimate ? `    ${k('ultimate')} ultimate` : ''}`,
     `${k('block')} guard (tap as a hit lands = parry; too long breaks it)    ${k('dash')} dash / evade    ESC pause    M mute`,
   ];
 }

@@ -21,8 +21,8 @@ export class Sim {
   readonly throws: ThrowEvent[] = [];
   time = 0;
 
-  constructor(aId: FighterId | 'lab' = 'kaen', bId: FighterId = 'yoru', ax = 500, bx = 590) {
-    this.a = new Fighter(aId === 'lab' ? LAB_FIGHTER : FIGHTERS[aId], ax, 1);
+  constructor(aId: FighterId | 'lab' = 'kaen', bId: FighterId = 'yoru', ax = 500, bx = 590, hero = LAB_FIGHTER) {
+    this.a = new Fighter(aId === 'lab' ? hero : FIGHTERS[aId], ax, 1);
     this.b = new Fighter(FIGHTERS[bId], bx, -1);
     this.a.opponent = this.b;
     this.b.opponent = this.a;

@@ -5,6 +5,7 @@ import type { Fighter } from '../entities/Fighter';
 import { idleLife, sampleClip, type AnimSet } from './animations';
 import { animSetFor } from './styleAnims';
 import { adjustPose, plantModes, selectClip } from './clipSelect';
+import { postureClip, type Posture } from './postures';
 import { NEUTRAL, clonePose, copyPose, mixPose, type Pose } from './poses';
 import { FootPlanter, HipSmoother, hipHeight, joints, turnScale, wrapTurn, type Joints, type Leg, type V } from './skeleton';
 
@@ -21,6 +22,8 @@ export class PoseDriver {
   legs: { legF: Leg; legB: Leg };
   /** Steps since the current clip started. */
   clipTime = 0;
+  /** Stands like this instead of the idle stance, on screens where nobody is fighting. */
+  posture: Posture | null = null;
 
   private readonly from: Pose = clonePose(NEUTRAL);
   private readonly target: Pose = clonePose(NEUTRAL);
@@ -81,7 +84,8 @@ export class PoseDriver {
       this.turnFx = Math.max(0, this.turnFx - 1 / this.anims.turnFrames);
     }
 
-    const sel = selectClip(f, this.anims, { walk: this.walkDist, run: this.runDist });
+    const rest = this.posture && f.state === 'idle' ? postureClip(this.posture) : null;
+    const sel = rest ? { key: `rest:${this.posture}`, clip: rest.clip, blend: 24, time: undefined } : selectClip(f, this.anims, { walk: this.walkDist, run: this.runDist });
     if (sel.key !== this.clipKey) {
       copyPose(this.from, this.pose);
       this.from.rootRot = wrap180(this.from.rootRot);
@@ -98,7 +102,8 @@ export class PoseDriver {
     const w = this.blendLen <= 0 ? 1 : Math.min(1, this.blendTime / this.blendLen);
     mixPose(this.pose, this.from, this.target, 1 - (1 - w) * (1 - w));
     // Clip time, not the fighter's state time: menus animate fighters that never update.
-    if (this.clipKey === 'idle') idleLife(this.pose, this.anims, this.clipTime);
+    if (rest) idleLife(this.pose, { ...this.anims, stance: rest.stance }, this.clipTime);
+    else if (this.clipKey === 'idle') idleLife(this.pose, this.anims, this.clipTime);
     adjustPose(f, this.pose);
   }
 

@@ -132,6 +132,34 @@ export async function run(browser, url) {
   await lab(page);
   t.check('After a reload the ranks are still there', (await fight(page, 'return Object.values(s.p1.ranks).join();')) === '4,4,4');
   t.check('and the fusion', (await fight(page, 'return s.p1.fusions.join();')) === 'coiledDragon');
+
+  // ---------------------------------------------------------------- the same mastery for Mira, and on the road
+  const enter = async (data) => {
+    await page.evaluate((d) => window.game.scene.getScenes(true)[0].scene.start('FightScene', d), data);
+    await wait(page, 500);
+    await waitForFight(page);
+    await fight(page, "const none = Object.fromEntries(Object.keys(s.p1.held).map((k) => [k, false])); s.ai = { getInput: () => ({ ...none }), reset() {}, readOf: () => 0 };");
+    await wait(page, 300);
+  };
+  await enter({ training: true, lab: true, hero: 'mira' });
+  if ((await fight(page, 'return s.p1.style.id;')) !== 'karate') await tap(page, '1', 1000);
+  log = await combo(page, [['s', 'i']]);
+  t.check('Mira uses the same mastery', (await fight(page, 'return s.p1.def.name;')) === 'MIRA' && log.join() === 'kaSide', log.join());
+  await shot(page, 'mira');
+
+  await page.evaluate(() => { const { profile } = window.zaikora; profile.save.story.step = 'done'; profile.persistGuest(); });
+  await enter({ road: 'japan' });
+  t.check('On the road Kai has his ranks and fusion, and the master has none', (await fight(page, 'return [Object.values(s.p1.ranks).join(), s.p1.fusions.join(), Object.keys(s.p2.ranks).length, s.p2.fusions.length, s.mastery].join("|");')) === '4,4,4|coiledDragon|0|0|');
+  if ((await fight(page, 'return s.p1.style.id;')) !== 'karate') await tap(page, '1', 1000);
+  await fight(page, 's.energy.add(s.p1, 100);');
+  log = await combo(page, [['k'], ['3'], ['l']], 2);
+  await shot(page, 'road');
+  t.check('Coiled Dragon works in a road fight', log.join() === 'kaLunge,coiledDragon', log.join());
+  await fight(page, "s.p2.hp = 0; s.p2.setState('ko');");
+  await page.waitForFunction(() => window.game.scene.isActive('EncounterScene'), null, { timeout: 30000 });
+  await wait(page, 400);
+  const both = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('zaikora.guestSave')); return [g.campaign.cleared.join(), g.story.step, g.styles.fusions.join(), g.styles.mastery.karate.combos >= 8].join('|'); });
+  t.check('The victory is saved beside the mastery', both === 'japan|done|coiledDragon|true', both);
   await page.close();
   return t;
 }
