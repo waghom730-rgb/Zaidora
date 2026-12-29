@@ -1,0 +1,223 @@
+# Character art audit and plan
+
+2026-12-29, branch `feature/art-pipeline`. This is the report asked for before any artwork is produced or replaced. No
+game code, artwork, hitbox, character ID or save data has been changed.
+
+Every picture and clip length below was exported from the running game with
+`BROWSER_GPU=1 node tools/art/export.mjs <kai|mira|ren> <folder>`.
+Overviews: [Kai](art/kai-today.jpg), [Mira](art/mira-today.jpg), [Ren](art/ren-today.jpg).
+
+## 1. Existing art architecture
+
+- There are no character image files. Code draws each body part as vector shapes when the game starts.
+- Each fighter is a jointed cut-out: a torso, a head, and upper and lower pieces for each arm and leg. Hair and cloth
+  are simulated and drawn live.
+- The far arm and leg reuse the near ones, tinted darker.
+- Combat runs at 60 steps a second and never reads the artwork. Hitboxes and timing are in `moves.ts` and
+  `styleMoves.ts`. New art can therefore be added without changing combat, provided that stays true.
+
+## 2. Asset locations
+
+| What | Where |
+|---|---|
+| Body parts | `src/render/bodyArt.ts` |
+| Heads and faces | `src/render/headArt.ts` |
+| Texture creation | `src/render/CharacterArt.ts`, called from `src/scenes/BootScene.ts` |
+| Drawing helpers, sashes, extra hats and beards | `src/render/artKit.ts`, `src/render/sashes.ts`, `src/road/extras.ts` |
+| Hair and cloth | `src/render/ropeSpecs.ts`, `src/render/Rope.ts` |
+| Colours | `src/entities/fighterDefs.ts` |
+| Image files | Only the app icons, `public/icon-*.png` |
+
+## 3. Animation implementation
+
+| Step | File |
+|---|---|
+| Choose a clip from the fighter's state | `src/render/clipSelect.ts` |
+| Shared keyframe clips | `src/render/animations.ts` |
+| Style stances and attacks | `src/render/styleAnims.ts`, `src/render/styleAttacks.ts` |
+| Abilities and ultimates | `src/render/abilityAnims.ts`, `src/render/ultimateShow.ts` |
+| Blend poses | `src/render/PoseDriver.ts` |
+| Place limbs and plant feet | `src/render/skeleton.ts` |
+| Draw | `src/render/FighterRig.ts` |
+
+The rig is created in `FightScene`, `WalkScene`, `showcase` and `UltimateView`.
+
+## 4. Visual inconsistencies
+
+Most serious first.
+
+1. **Hands are barely visible.** A fist is drawn, but wraps cover all except the finger tips, so arms end like tubes.
+   There is no open hand, although Kalaripayattu needs one and Capoeira puts hands on the floor.
+2. **The body never turns.** One side view is used for every pose. Spinning kicks do not show the back or a hip turn.
+3. **Limbs are rigid tubes.** Thighs and shins do not change shape, foreshorten or show weight.
+4. **Heroes move alike.** Kai, Mira and Ren share all 30 non-attack clips with Kaen. Only the chosen martial art varies
+   them. Victory, hits, knockdown and crouch have the same pose on all three.
+5. **Faces barely act.** There are three expressions, and they are small at fight size.
+6. **Mira's ponytail bunches into a block** in some exported poses, such as block impact, parry and straight leg kick.
+   The exporter jumps straight into each pose, so check this in a live fight before fixing it.
+7. **One-sided details swap sides** when a fighter turns round, because the picture is mirrored.
+8. **Other characters are recolours.** Road opponents and masters use seven bodies: Kai, Kaen, Yoru, Mira, Ren,
+   the Karate master and the stranger.
+
+Worth keeping: outline weight, palettes, costume shapes and head design are consistent, and planted feet hold.
+
+## 5. Missing animations
+
+- Front, three-quarter and back views, and a real turn.
+- Expressions: angry, determined, happy, surprised.
+- A taunt, and a fall separate from the jump.
+- A low kick for each style. All three use the same one.
+- A hero's own introduction, victory, defeat, walk and run.
+- Dialogue poses beyond the current three: easy, hands behind the back, arms folded.
+
+## 6. Recommended sprite dimensions
+
+These follow section 7.2 of the [production bible](COMBAT_VISUAL_PRODUCTION_BIBLE.md).
+
+| Item | Size |
+|---|---|
+| Standing height | 372 px, twice the size used in fights |
+| Working canvas | 620 × 560 px, floor line at y = 470 |
+| Pivot | On the floor, midway between the feet, the same in every drawing |
+| Packed sheet | At most 2048 × 2048, transparent PNG, trimmed |
+| Master drawing | At least 1488 px standing (4×), then reduced. Never enlarge a small picture |
+| Effects | Separate files, never painted on the fighter |
+
+A few exported poses with long hair touch the canvas edge. Hair should be a separate layer or have a wider canvas.
+
+## 7. Recommended frame rates
+
+The game stays at 60 steps a second. Each drawing is **held** for a whole number of steps.
+
+| Animation | Drawings per second |
+|---|---|
+| Idle | 6–8 |
+| Walk | 15 |
+| Run | 20 |
+| Attacks | Set by holds that add up to the move's exact timing |
+| Hits, knockdown | 12–20, with the first drawing on the impact step |
+
+Pilot timing, in steps:
+
+| Move | Startup | Active | Recovery | Drawings |
+|---|---|---|---|---|
+| Lead punch, 5 / 3 / 10 | 2, 3 | 3 | 2, 3, 2, 3 | 7 |
+| Roundhouse, 12 / 4 / 23 | 4, 4, 4 | 4 | 6, 8, 9 | 7 |
+
+## 8. Required new assets
+
+For each hero, in this order:
+
+1. **Model sheet:** front, side, back and three-quarter views; face close-up; neutral, angry, determined, hurt, happy
+   and surprised faces; hands (fist, open palm, floor hand, relaxed); footwear; costume pieces; palette; stance;
+   black silhouette.
+2. **Pilot, Kai only:** Karate idle 6, walk 8, lead punch 7, roundhouse 7. Total 28 drawings.
+3. **Full set:** about 273 drawings always loaded, plus about 40 for an ultimate. The bible estimates 125 MB of graphics
+   memory for one fighter. The pilot must measure this.
+
+Three heroes come to roughly 940 finished drawings. That is the real size of the job, and no tool found so far removes it.
+
+## 9. Files that need changes
+
+| File | Change |
+|---|---|
+| `src/render/FighterRig.ts` | Move behind a small shared "fighter view" interface |
+| New sprite view in `src/render/` | Draws packed sheets, using the state and time the rig already receives |
+| New `src/render/spriteManifest.ts` | Drawing names, holds and pivots |
+| `src/scenes/BootScene.ts` | Load sheets, and fall back to the current rig if one is missing |
+| `FightScene`, `WalkScene`, `showcase`, `UltimateView` | Ask for a view instead of creating the rig directly |
+| `public/` | The packed sheets |
+| `tests/` | Holds equal move timing, every drawing exists, pivots agree |
+
+These must not change for artwork: `moves.ts`, `styleMoves.ts`, `Fighter.ts`, `ultimate.ts`, `shared/`, `server/`,
+story chapters, character IDs and saves.
+
+## 10. Safe implementation sequence
+
+1. Generate Kai sheet options. **The user approves one.**
+2. Correct it by hand: hands, costume pieces and matching views.
+3. Add the fighter view interface with the current art behind it. All tests must pass with no visible change.
+4. Rough the 28 pilot drawings and check their timing in the game.
+5. Clean and colour them, then add them behind a setting that is off by default.
+6. Compare old and new side by side. Measure memory and speed on a laptop and a phone. **The user decides.**
+7. Finish Kai, then Mira, then Ren. Specials, healing and ultimates follow, then masters and other characters.
+8. Remove old art only after its replacement is approved.
+
+If 940 drawings proves too much, the fallback is to redraw the parts of the current rig from the approved sheet, with
+several hand shapes and a turned torso. That improves every existing clip at once, but will not equal frame-by-frame
+drawing. Step 6 is the time to choose.
+
+## Asset manifest and animation checklist
+
+"Rig" means it works today with the current art. "Drawn" counts finished sprite drawings. Lengths are steps at 60 per
+second. Where the style changes the length, the order is Karate / Capoeira / Kalaripayattu.
+
+| Animation | Steps | Loops | Rig | Drawn, Kai | Drawn, Mira | Drawn, Ren |
+|---|---|---|---|---|---|---|
+| Idle | 160 / 64 / 132 | yes | yes | 0 | 0 | 0 |
+| Walk | 32, by distance | yes | yes | 0 | 0 | 0 |
+| Run | 32, by distance | yes | yes | 0 | 0 | 0 |
+| Turn | – | no | squash and flip only | 0 | 0 | 0 |
+| Jump take-off | 4 | no | yes | 0 | 0 | 0 |
+| Air: neutral / forward / back | 32 / 33 / 33 | no | yes | 0 | 0 | 0 |
+| Fall | – | – | **missing** | 0 | 0 | 0 |
+| Land | 8 | no | yes | 0 | 0 | 0 |
+| Dash / backstep / skid | 16 / 24 / 12 | no | yes | 0 | 0 | 0 |
+| Crouch | 90 | yes | yes | 0 | 0 | 0 |
+| Guard / block impact | held / 7 | no | yes | 0 | 0 | 0 |
+| Parry / being parried | 10 / 30 | no / yes | yes | 0 | 0 | 0 |
+| Throw / hold / thrown | 31 / 34 / 18 | no | yes | 0 | 0 | 0 |
+| Hit: high / body / heavy | 20 / 20 / 30 | no | yes | 0 | 0 | 0 |
+| Launched / knockdown / down / get up | 36 / 14 / 5 / 18 | no | yes | 0 | 0 | 0 |
+| Style switch | 10 | no | yes | 0 | 0 | 0 |
+| Introduction | 86 | no | shared | 0 | 0 | 0 |
+| Victory / defeat | 64 / 60 | yes | shared | 0 | 0 | 0 |
+| Taunt | – | – | **missing** | 0 | 0 | 0 |
+| Four specials, including healing | see `abilities.ts` | no | yes | 0 | 0 | 0 |
+| Ultimate and fusion moves | see their own docs | no | yes | 0 | 0 | 0 |
+
+Attack timing, as startup / active / recovery. Artwork must fit these numbers, never the reverse.
+
+| Karate | | Capoeira | | Kalaripayattu | |
+|---|---|---|---|---|---|
+| Lead punch | 5/3/10 | Galopante | 5/3/11 | Reaching palm | 6/3/11 |
+| Front kick | 8/4/15 | Meia lua de frente | 7/5/13 | Straight leg kick | 9/4/15 |
+| Roundhouse | 12/4/23 | Meia lua de compasso | 15/5/20 | Leaping kick | 16/5/21 |
+| Lunge punch | 14/4/23 | Armada | 12/5/20 | Low lunge strike | 13/5/22 |
+| Dragon Fist | 14/4/28 | Whirlwind | 11/12/20 | Serpent Flow | 12/10/22 |
+| Low kick | 6/3/12 | Low kick | 6/3/12 | Low kick | 6/3/12 |
+
+## Open-source tool for the model sheet
+
+**Choice: FLUX.2 [klein] 4B, run on this Mac with `mflux`.** It has not been installed or tried yet.
+
+| | |
+|---|---|
+| Licence | Model Apache 2.0, `mflux` MIT. The larger 9B model is non-commercial, so it must not be used |
+| Why | It accepts reference pictures, so it can start from the real Kai |
+| Download | 4.6 GB for the 4-bit version, plus `mflux` and its libraries |
+| Good for | Model sheet options, expressions, costume and hand studies |
+| Not good for | Finished animation. Generated drawings change face and costume between frames |
+
+Record the tool, prompt, seed and reference picture for every picture kept. Generated sheets are concept art until
+corrected by hand and approved.
+
+### Kai brief
+
+Keep: spiky black hair with red streaks, brown eyes, a cheek scar, black sleeveless jacket with gold edging and a tall
+collar, red front panel, red sash with a gold disc and beads, charcoal trousers with gold flame lines, black and red
+shin wraps, dark shoes, black forearm guards, white hand wraps.
+
+Ask for: hand-drawn 2D anime fighting game model sheet, clean ink outline, two-tone cel shading, flat light, plain
+background, full body, matching height and costume in every view, clear hands with five fingers.
+
+Reject: 3D or plastic shading, airbrush glow, effects on the body, different costume details between views, extra or
+joined fingers, feet cut off.
+
+### Acceptance check
+
+- The three views line up at eyes, shoulders, belt, knees and floor.
+- Every costume piece appears in each view where it should.
+- Hands and feet are correct.
+- Kai is recognisable from the black silhouette alone.
+- It does not closely resemble an existing game or anime character.
