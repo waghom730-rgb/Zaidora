@@ -194,7 +194,7 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
   it('takes a fight report once, pays shards and titles, and needs a login', async () => {
     const report = { receipt: 'server-test-1', activity: 'road', id: 'japan', outcome: 'win', difficulty: 'normal', hits: 20, combos: 2, parries: 2, counters: 0, switches: 1, styles: ['karate', 'capoeira'], taken: 0.2 };
     expect((await call('POST', '/api/fights', { report })).status).toBe(401);
-    expect((await call('POST', '/api/fights', { report: { ...report, activity: 'fusionTrial' } }, token)).status).toBe(400);
+    expect((await call('POST', '/api/fights', { report: { ...report, activity: 'arcade' } }, token)).status).toBe(400);
     const both = await Promise.all([call('POST', '/api/fights', { report }, token), call('POST', '/api/fights', { report }, token)]);
     expect(both.map((r) => r.status)).toEqual([200, 200]);
     const { save } = (await call('GET', '/api/me', undefined, token)).body;

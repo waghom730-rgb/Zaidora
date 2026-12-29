@@ -77,7 +77,7 @@ export class RoadFight {
     if (alert) return this.s.hud.setRule(alert, '', true);
     if (!rules.length) return;
     const name = rules.map((r) => RULE_TEXT[r.k].name).join('   ·   ');
-    this.s.hud.setRule(name, this.explained < EXPLAIN_FOR ? rules.map((r) => RULE_TEXT[r.k].about(keyFor)).join('\n') : '', false);
+    this.s.hud.setRule(name, this.explained < EXPLAIN_FOR ? rules.map((r) => RULE_TEXT[r.k].about(keyFor, r)).join('\n') : '', false);
   }
 
   private show(e: TrialEvent): void {

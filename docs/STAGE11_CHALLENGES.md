@@ -12,9 +12,14 @@ roadmap's tournament, survival and boss rush.
 |---|---|---|---|
 | Devran's lessons: Change, Take Hold, Answer | 1 each | After Chapter 1, one after the other | – |
 | The Hidden Shrine: The Echo, two phases, all three arts | 1 | After the third lesson | – |
+| Fusion trials: Coiled Dragon, Monsoon Wheel (`feature/fusion-trials`) | 1 each | The fusion is discovered | – |
 | Ten regional cups: the region's three masters | 3 | Its commander is beaten | 70% comes back |
 | Survival: masters already beaten, a commander every fifth fight | Up to 30 | First commander | 30% comes back |
 | Boss Rush: every commander already beaten, in order | 3 to 10 | Three commanders | 50% comes back |
+
+In a fusion trial The Echo takes a quarter of the damage until that one fusion lands, and is then open for seven seconds. Energy
+for it comes by itself, and running out of time is a loss. A stand-in that uses the fusion wins about 90%, one that doesn't
+about 20%. The fusions are fictional game techniques. The two trials need no new save field and no new server route.
 
 Energy starts from zero in each fight. The fights use the road's opponents, rules and difficulty setting, and count for
 mastery, grades and missions as road fights do. Skipping all of this never blocks the story.

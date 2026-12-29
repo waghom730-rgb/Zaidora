@@ -3,6 +3,7 @@
 import type { MoveId, MoveData } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
 import type { FighterLook } from '../entities/fighterDefs';
+import type { FusionId } from '../../shared/progression.js';
 import type { Extra } from './extras';
 
 /** What makes one fight different from the next. Every rule has an answer, which the player is told. */
@@ -39,6 +40,8 @@ export type Rule =
   | { k: 'seal' }
   /** Hardly hurt until the guard is broken, a throw lands or a blow is parried. */
   | { k: 'fortress'; open: number }
+  /** Hardly hurt until one particular fusion lands. Energy for it comes by itself. */
+  | { k: 'bound'; by: FusionId; open: number; energy: number }
   /** Fades from sight at a distance. */
   | { k: 'ghost' };
 export type RuleId = Rule['k'];

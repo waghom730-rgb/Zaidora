@@ -411,6 +411,7 @@ export function viewOf(save) {
     regions: ROAD.map((r) => cleared.includes(r[3])),
     challenges: Object.fromEntries(CHALLENGES.map((c) => [c.id, save.challenges[c.id] ?? 0])),
     fusions: save.styles.fusions.length,
+    fusionsKnown: save.styles.fusions,
     fusionMastered: save.styles.fusions.filter((id) => save.styles.fusionHits[id] >= most),
     ladder: save.ladder.clears,
     level: save.level,

@@ -1,4 +1,5 @@
 // The rules of one fight on the road, and a commander's phases. Pure: FightScene steps it and shows what it reports.
+import { RECIPES } from '../combat/fusion';
 import { MOVES, type MoveData } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
 import type { HitEvent, ThrowEvent } from '../combat/CombatManager';
@@ -114,10 +115,10 @@ export class Trial {
   }
   /** Running out of time is always a loss when that is the rule. */
   get mustBeatClock(): boolean {
-    return this.foe.rules.some((r) => r.k === 'hourglass');
+    return this.foe.rules.some((r) => r.k === 'hourglass' || r.k === 'bound');
   }
   get fortified(): boolean {
-    return this.rules.has('fortress') && this.open <= 0;
+    return (this.rules.has('fortress') || this.rules.has('bound')) && this.open <= 0;
   }
   /** The next attack in this rush will be parried. */
   get rushing(): boolean {
@@ -173,13 +174,15 @@ export class Trial {
         k = 1.5;
         this.openGate();
       }
-      if (this.rules.has('fortress')) this.breakOpen();
+      this.breakOpen();
     } else {
       if (this.gateClosed) return 0;
       if (style) this.landed.set(style, (this.landed.get(style) ?? 0) + 1);
       if (this.rules.has('ward')) k *= this.ward(style);
       if (this.rules.has('seen')) k *= this.repeated(move);
       if (this.sealed && style === this.sealed) k *= 0.2;
+      const bound = this.rule('bound');
+      if (bound && move.id === RECIPES[bound.by].move) this.breakOpen(bound.open);
       if (this.fortified) k *= 0.25;
     }
     let dealt = k === 0 ? 0 : Math.max(1, Math.round(damage * k));
@@ -225,11 +228,10 @@ export class Trial {
     return 0;
   }
 
-  private breakOpen(): void {
-    const f = this.rule('fortress');
-    if (!f) return;
+  private breakOpen(open = this.rule('fortress')?.open): void {
+    if (!open) return;
     if (this.open <= 0) this.events.push({ k: 'opened' });
-    this.open = f.open;
+    this.open = open;
   }
 
   private openGate(): void {
@@ -286,6 +288,9 @@ export class Trial {
 
     const charged = this.rule('charged');
     if (charged) this.addEnergy(him, (charged.rate - 1) * 0.1);
+
+    const bound = this.rule('bound');
+    if (bound) this.addEnergy(kai, bound.energy);
 
     const shift = this.rule('shift');
     if (shift && this.clock % shift.every === 0) this.shifting = true;

@@ -4,6 +4,7 @@ import { ENDING_IDS, ROAD, chooseEnding, clearRoad, newSave, roadOpen, sanitizeS
 import { MOVES } from '../src/combat/moves';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { ENDINGS, FAREWELL, FOES, REGIONS, ULTIMATE_AFTER, foesOf, isBoss, kaiFor, kaiHealth, nextFoe, placeOf } from '../src/road';
+import { SIDE_FOES } from '../src/road/sideFoes';
 import { PLACES } from '../src/road/places';
 import { RULE_TEXT, alertFor } from '../src/road/rules';
 import { PHASE_BREAK, PULSE_WARNING } from '../src/road/Trial';
@@ -49,9 +50,9 @@ describe('the road: content', () => {
   });
 
   it('uses every rule somewhere, and explains each', () => {
-    const used = new Set<RuleId>([...FOES.values()].flatMap((f) => [...f.rules, ...(f.phases ?? []).flatMap((p) => p.rules)].map((r) => r.k)));
+    const used = new Set<RuleId>([...FOES.values(), ...SIDE_FOES].flatMap((f) => [...f.rules, ...(f.phases ?? []).flatMap((p) => p.rules)].map((r) => r.k)));
     expect([...used].sort()).toEqual((Object.keys(RULE_TEXT) as RuleId[]).sort());
-    for (const r of Object.values(RULE_TEXT)) expect(r.about(() => 'X').length).toBeGreaterThan(10);
+    for (const f of [...FOES.values(), ...SIDE_FOES]) for (const r of f.rules) expect(RULE_TEXT[r.k].about(() => 'X', r).length).toBeGreaterThan(10);
   });
 
   it('keeps every line short enough to read at a glance', () => {

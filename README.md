@@ -45,8 +45,8 @@ Kalaripayattu).
 See [docs/STAGE7_MASTERY.md](docs/STAGE7_MASTERY.md) and [docs/STAGE8_FUSION.md](docs/STAGE8_FUSION.md).
 
 **Journey** (main menu) — your level, daily, weekly and long missions, the road and fusion so far, and the titles you have won.
-**Challenges**, its second page, has Devran's three lessons, a hidden shrine, ten regional tournaments, survival and a boss
-rush. See [docs/STAGE11_CHALLENGES.md](docs/STAGE11_CHALLENGES.md). **Walk** on the road's map (E) puts Kai in the region itself: from
+**Challenges**, its second page, has Devran's three lessons, a hidden shrine, two fusion trials, ten regional tournaments,
+survival and a boss rush. See [docs/STAGE11_CHALLENGES.md](docs/STAGE11_CHALLENGES.md). **Walk** on the road's map (E) puts Kai in the region itself: from
 place to place, up to each master, with a carved stone to find in each. See [docs/STAGE12_EXPLORATION.md](docs/STAGE12_EXPLORATION.md). After an ending, **R** on the map opens the Second Road:
 the same forty, harder and with one rule more each. See [docs/STAGE13_SECOND_ROAD.md](docs/STAGE13_SECOND_ROAD.md). Road and story fights are graded and pay by how well they were fought. See [docs/STAGE9_PROGRESSION.md](docs/STAGE9_PROGRESSION.md).
 

@@ -175,7 +175,7 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
   // ------------------------------------------------------------------ challenges
 
   private buildChallenges(g: Phaser.GameObjects.Graphics): void {
-    const h = 64;
+    const h = 56;
     challenges(profile.save).forEach((c, i) => {
       const x = COL[i % 3];
       const y = 176 + Math.floor(i / 3) * (h + 8);
@@ -184,10 +184,10 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
       const done = !next;
       g.fillStyle(done ? 0x1d3a2c : 0x140e24, 0.94).fillRoundedRect(x, y, W, h, 10);
       g.lineStyle(on ? 4 : 1.5, on ? 0xffd23f : done ? 0x7dffb0 : c.open ? 0xffd98a : 0x5a5070, 0.9).strokeRoundedRect(x, y, W, h, 10);
-      this.write(x + 14, y + 8, c.name, 17, c.open ? (done ? '#7dffb0' : '#ffffff') : '#9a90b0');
+      this.write(x + 14, y + 7, c.name, 17, c.open ? (done ? '#7dffb0' : '#ffffff') : '#9a90b0');
       this.write(x + W - 14, y + 10, !c.open ? 'LOCKED' : done ? 'DONE' : c.most > 1 ? `BEST ${c.best}` : 'OPEN', 13, done ? '#7dffb0' : c.open ? '#ffd23f' : '#9a90b0', true);
       const goal = next && (c.most > 1 ? `Win ${next.at} in a row:  ` : '') + rewardText(next.reward);
-      this.write(x + 14, y + 36, c.open ? (goal ?? (c.most > 3 ? `Best run: ${c.best}` : 'Can be fought again')) : c.how, 13, c.open ? '#ffcf9a' : '#9a90b0');
+      this.write(x + 14, y + 31, c.open ? (goal ?? (c.most > 3 ? `Best run: ${c.best}` : 'Can be fought again')) : c.how, 13, c.open ? '#ffcf9a' : '#9a90b0');
       this.put(tapZone(this, x + W / 2, y + h / 2, W, h, () => {
         this.picked = i;
         this.begin();

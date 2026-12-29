@@ -19,7 +19,7 @@ export const ACTIVITIES = {
   survival: { name: 'Survival', open: true, mastery: true, reports: true, xp: 10 },
   bossRush: { name: 'Boss rush', open: true, mastery: true, reports: true, xp: 20 },
   shrine: { name: 'Hidden shrine', open: true, mastery: true, reports: true, xp: 15 },
-  fusionTrial: { name: 'Fusion trial', open: false, mastery: true, reports: true, xp: 15 },
+  fusionTrial: { name: 'Fusion trial', open: true, mastery: true, reports: true, xp: 15 },
 };
 
 /** How well a fight was fought. Each one kept is a point; points make the grade and pay XP. */
@@ -102,6 +102,8 @@ export const CHALLENGES = [
   { id: 'lesson2', activity: 'lesson', name: 'Lesson: Take Hold', most: 1, open: (v) => v.challenges.lesson1 >= 1, how: 'Finish the lesson before', tiers: [{ at: 1, reward: { xp: 60, coins: 40 } }] },
   { id: 'lesson3', activity: 'lesson', name: 'Lesson: Answer', most: 1, open: (v) => v.challenges.lesson2 >= 1, how: 'Finish the lesson before', tiers: [{ at: 1, reward: { xp: 60, coins: 40 } }] },
   { id: 'shrine', activity: 'shrine', name: 'The Hidden Shrine', most: 1, open: (v) => v.challenges.lesson3 >= 1, how: "Finish Devran's three lessons", tiers: [{ at: 1, reward: { xp: 150, coins: 100, shards: 2 } }] },
+  { id: 'dragonTrial', activity: 'fusionTrial', name: 'Trial: Coiled Dragon', most: 1, open: (v) => v.fusionsKnown.includes('coiledDragon'), how: 'Discover Coiled Dragon', tiers: [{ at: 1, reward: { xp: 150, coins: 100, shards: 2 } }] },
+  { id: 'wheelTrial', activity: 'fusionTrial', name: 'Trial: Monsoon Wheel', most: 1, open: (v) => v.fusionsKnown.includes('monsoonWheel'), how: 'Discover Monsoon Wheel', tiers: [{ at: 1, reward: { xp: 150, coins: 100, shards: 2 } }] },
   {
     id: 'survival', activity: 'survival', name: 'Survival', most: 30, heal: 0.3, soft: { health: 0.7, damage: 0.55, more: 0.04 }, open: (v) => v.commanders >= 1, how: 'Defeat the first commander',
     tiers: [{ at: 3, reward: { xp: 80, coins: 50 } }, { at: 6, reward: { xp: 150, coins: 100, shards: 1 } }, { at: 10, reward: { xp: 250, coins: 200, shards: 2 } }, { at: 15, reward: { xp: 400, coins: 300, shards: 3 } }],

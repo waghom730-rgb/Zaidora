@@ -5,6 +5,11 @@ import type { Foe } from './types';
 
 const devran = { name: 'DEVRAN', from: 'THE VILLAGE', art: 'A LESSON', place: 'The Sunset Dojo', body: 'masterKarate', look: INSTRUCTOR.look, ui: '#a9c4ea' } as const;
 
+const echo = {
+  name: 'THE ECHO', from: 'THE HIDDEN SHRINE', art: 'JOINED PATHS', place: 'Under the Old Shrine', power: 'What Was Left Here', body: 'stranger', ui: '#bfe8ff',
+  look: { gi: '#9fc4d4', giShade: '#5c8296', pants: '#86aabb', pantsShade: '#4c6f80', trim: '#e8fbff', belt: '#d8f4ff', beltShade: '#8fb4c4', accent: '#b8e4f2', accentShade: '#6a98aa', mask: '#eafcff', iris: '#ffffff', hands: '#c4e4ee', handsShade: '#7ea4b4' },
+} as const;
+
 export const SIDE_FOES: readonly Foe[] = [
   {
     ...devran, id: 'devranChange', power: 'Dragon Fist', kit: KITS.straight, temper: { aggression: 0.7, jumpiness: 0.1 }, hp: 90,
@@ -33,9 +38,23 @@ export const SIDE_FOES: readonly Foe[] = [
     lesson: 'The second word is often the stronger one.',
   },
   {
-    id: 'echo', name: 'THE ECHO', from: 'THE HIDDEN SHRINE', art: 'ALL THREE ARTS', place: 'Under the Old Shrine', power: 'What Was Left Here',
-    body: 'stranger', look: { gi: '#9fc4d4', giShade: '#5c8296', pants: '#86aabb', pantsShade: '#4c6f80', trim: '#e8fbff', belt: '#d8f4ff', beltShade: '#8fb4c4', accent: '#b8e4f2', accentShade: '#6a98aa', mask: '#eafcff', iris: '#ffffff', hands: '#c4e4ee', handsShade: '#7ea4b4' },
-    ui: '#bfe8ff', kit: KITS.serpent, styles: ['kalaripayattu', 'karate', 'capoeira'], temper: { aggression: 1, evade: 1.3, retreat: 1.1 }, hp: 130,
+    ...echo, id: 'echoDragon', kit: KITS.straight, hp: 110, temper: { aggression: 0.8, evade: 0.8 },
+    rules: [{ k: 'bound', by: 'coiledDragon', open: 420, energy: 0.16 }],
+    before: [['foe', 'You joined two arts once, and thought it was an accident. Do it again. Nothing else will reach me here.']],
+    after: [['foe', 'The coil, and then the fist. Now it is yours, and not your luck.']],
+    lost: 'One art slides off me. Land a blow, change art in the middle of it, and strike before the change is over.',
+    lesson: 'What you did once by chance, do again on purpose.',
+  },
+  {
+    ...echo, id: 'echoWheel', kit: KITS.serpent, hp: 125, temper: { aggression: 0.8, evade: 0.8 },
+    rules: [{ k: 'bound', by: 'monsoonWheel', open: 420, energy: 0.16 }],
+    before: [['foe', 'The rain does not choose between falling and turning. Show me both in one breath, or go home dry.']],
+    after: [['foe', 'Yes. That is how the season comes: all at once.']],
+    lost: 'Land a blow, turn from one art into the other, and leap before the turn is over.',
+    lesson: 'Two movements become one when neither waits for the other.',
+  },
+  {
+    ...echo, id: 'echo', art: 'ALL THREE ARTS', kit: KITS.serpent, styles: ['kalaripayattu', 'karate', 'capoeira'], temper: { aggression: 1, evade: 1.3, retreat: 1.1 }, hp: 130,
     rules: [],
     phases: [
       { at: 1, title: 'THE ECHO', rules: [{ k: 'shift', every: 420 }] },

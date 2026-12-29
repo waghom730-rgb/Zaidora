@@ -55,7 +55,7 @@ async function desk(browser, url, t) {
 
   // Survival: the wounds come along, a quarter heals.
   await tap(page, 's', 80);
-  await tap(page, 'd', 80);
+  await tap(page, 's', 80);
   await tap(page, 'Enter');
   await scene(page, 'ChallengeScene');
   t.check('Survival begins at full health', /SURVIVAL.*FIGHT 1.*HEALTH 100%/.test(await words(page)), await words(page));
@@ -107,6 +107,47 @@ async function desk(browser, url, t) {
   await page.close();
 }
 
+/** A fusion trial: shut, then opened by the fusion, and answered with the real keys. */
+async function trials(browser, url, t) {
+  const page = await openGame(browser, url, t);
+  await inScene(page, 'MenuScene', "profile.save.story.step = 'done'; profile.save.styles.fusions = ['coiledDragon']; profile.persistGuest(); s.scene.start('JourneyScene', { page: 1 });");
+  await scene(page, 'JourneyScene');
+  const list = await board(page);
+  t.check('The trial of a known fusion is open, the other says what it needs', /Trial: Coiled Dragon \| OPEN/.test(list) && list.includes('Discover Monsoon Wheel'), list.slice(0, 420));
+  await shot(page, 'trials-board');
+  await tap(page, 'd', 80);
+  await tap(page, 's', 80);
+  await tap(page, 'Enter');
+  await scene(page, 'ChallengeScene');
+  t.check('It is The Echo again, with its one rule', /TRIAL: COILED DRAGON.*THE ECHO.*JOINED PATHS/.test(await words(page)), await words(page));
+  await tap(page, 'Enter');
+  await scene(page, 'FightScene');
+  await page.waitForFunction(() => window.game.scene.getScene('FightScene').phase === 'fight', null, { timeout: 30000 });
+  await inScene(page, 'FightScene', 's.ai.getInput = () => ({});');
+  await wait(page, 300);
+  await shot(page, 'trial-rule');
+  t.check('Closed at first', await inScene(page, 'FightScene', 'return s.road.trial.fortified && s.p1.fusions.length === 1'));
+  await inScene(page, 'FightScene', "s.p1.x = 560; s.p2.x = 640; s.energy.add(s.p1, 100); s.p1.equip(['karate', 'capoeira', 'kalaripayattu'], true);");
+  // Heavy, back one slot to Kalaripayattu, special: on the steps a quick player would press them.
+  await inScene(page, 'FightScene', `
+    const poll = s.controls.poll.bind(s.controls);
+    let n = 0, at = -1;
+    s.controls.poll = () => {
+      const i = { ...poll() };
+      n++;
+      if (n === 5) i.heavy = true;
+      if (at < 0 && s.p1.moveLanded) { at = n; i.stylePrev = true; }
+      if (at > 0 && (n === at + 4 || n === at + 8)) i.special = true;
+      return i;
+    };`);
+  await page.waitForFunction(() => window.game.scene.getScene('FightScene').road?.trial.open > 0, null, { timeout: 8000 }).catch(() => {});
+  t.check('Coiled Dragon opens the way', await inScene(page, 'FightScene', 'return s.road.trial.open > 0'), await inScene(page, 'FightScene', 'return s.p1.state + " " + s.p1.move?.id + " " + s.p1.style.id'));
+  await shot(page, 'trial-open');
+  await end(page, true);
+  t.check('Won: the reward', (await words(page)).includes('+150 XP  +100 coins  +2 shards'), await words(page));
+  await page.context().close();
+}
+
 async function phone(browser, url, t) {
   const page = await openPhone(browser, url, t);
   await inScene(page, 'MenuScene', "profile.save.story.step = 'done'; s.scene.start('JourneyScene');");
@@ -127,6 +168,7 @@ async function phone(browser, url, t) {
 export async function run(browser, url) {
   const t = new Suite('challenges');
   await desk(browser, url, t);
+  await trials(browser, url, t);
   await phone(browser, url, t);
   return t;
 }
