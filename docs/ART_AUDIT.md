@@ -190,7 +190,7 @@ Attack timing, as startup / active / recovery. Artwork must fit these numbers, n
 ## Open-source tool for the model sheet
 
 **Choice: FLUX.2 [klein] 4B, run on this Mac with `mflux`.** Installed and tried on 2026-12-29. Result:
-[Kai's draft model sheet](art/kai-model-sheet-draft.jpg), **waiting for the user's approval**.
+[Kai's model sheet](art/kai-model-sheet.jpg), approved by the user on 2026-12-29 and then corrected.
 
 | | |
 |---|---|
@@ -225,7 +225,7 @@ joined fingers, feet cut off.
 
 ### Draft 1: how it was made and what is left
 
-Scripts: `tools/art/sheet.sh` (prompts), `tools/art/retouch-kai.mjs` (hand corrections), `tools/art/kai-board.mjs`
+Scripts: `tools/art/sheet.sh` (prompts), `tools/art/retouch-kai.mjs` (hand corrections), `tools/art/board.mjs`
 (layout). Originals and rejected pictures are in `~/zaikora-art-tools/kai-originals`, outside the project. The prompts for
 faces and the stance were improved between rounds. Each PNG holds its own prompt and seed, except the retouched
 turnaround, which combines seeds 11 and 51.
