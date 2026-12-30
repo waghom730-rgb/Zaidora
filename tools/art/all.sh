@@ -15,7 +15,7 @@ places road_gatekeeper road_twinfang road_judge road_oathbreaker road_drummer ro
 places road_miraTuner road_renScout road_renCollector road_renArchive
 # 4 special places and the last boss
 places road_miraBell road_miraEcho road_renFerry road_sovereign
-# Kai is the benchmark for every other fighter, so his moves come before the portraits
-tools/art/queue.sh
+# ON HOLD: Kai's moves (tools/art/queue.sh). His hair changed on 30 December 2026 (0b09c0e on feature/kai-look), so they wait
+# for his new model sheet, and the references in queue.sh and queue-karate.sh must point to it first.
 tools/art/world.sh $(python3 -c 'import json; print(*["person:" + n for n in json.load(open("tools/art/words.json"))["people"]])')
 tools/art/queue-corrections.sh
