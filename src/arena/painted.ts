@@ -6,9 +6,11 @@ export const PAINTED_PLACES: readonly string[] = [
   'dojo',
   'kalari',
   'road:cambodia',
+  'road:chainmaster',
   'road:china',
   'road:ethiopia',
   'road:france',
+  'road:gatekeeper',
   'road:georgia',
   'road:greece',
   'road:iceland',
@@ -23,6 +25,7 @@ export const PAINTED_PLACES: readonly string[] = [
   'road:mongolia',
   'road:myanmar',
   'road:nigeria',
+  'road:oathbreaker',
   'road:philippines',
   'road:portugal',
   'road:renOrin',
@@ -31,6 +34,7 @@ export const PAINTED_PLACES: readonly string[] = [
   'road:switzerland',
   'road:thailand',
   'road:turkey',
+  'road:twinfang',
   'road:uk',
   'road:usa',
   'road:uzbekistan',
@@ -40,8 +44,4 @@ export const PAINTED_PLACES: readonly string[] = [
 ];
 /** Drawn and checked, waiting for approval: only shown with ?newart=1. */
 export const WAITING_PLACES: readonly string[] = [
-  'road:chainmaster',
-  'road:gatekeeper',
-  'road:oathbreaker',
-  'road:twinfang',
 ];
