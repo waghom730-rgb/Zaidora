@@ -31,6 +31,10 @@ const LEADING_QUESTION: Pattern = { name: 'A LEADING QUESTION', answer: 'DO NOT 
 /** Two blows that teach you to guard, and a throw for having learned it. */
 const LAST_WORD: Pattern = { name: 'THE LAST WORD', answer: 'GUARD TWO, THEN JUMP THE THROW', tell: 44, range: [90, 420], acts: ['heavy', 'kick', 10, 'throw'], rest: 54, every: 340 };
 
+// The masters' own habits and announced attacks, one master at a time. Made of blows they already had; the names are the game's own.
+/** Hideo Arakawa: one blow with everything in it. Whoever lets it pass has all the time in the world. */
+const ONE_TRUE_BLOW: Pattern = { name: 'ONE TRUE BLOW', answer: 'LET IT MISS, THEN ANSWER', tell: 52, range: [90, 260], acts: ['heavy'], rest: 56, every: 420, first: 300 };
+
 // Ravi Varma's weapon duel. The names of these attacks, Agni Vyuha among them, are the game's own; they are not
 // taken from any lineage. Practitioners should look at the movements before anyone calls them authentic.
 /** A step out, then the whole blade round at the height of the ribs: a crouch does not go under it. */
@@ -69,6 +73,9 @@ export const REGIONS_1: readonly Region[] = [
         body: 'masterKarate', look: {}, ui: '#f1ead8', kit: KITS.straight,
         temper: { aggression: 0.7, dash: 0.5, punish: 1.3, jumpiness: 0.1, retreat: 0.4 }, hp: 100,
         rules: [{ k: 'punish', damage: 1.4 }],
+        // He stands and lets it come: few blows, half of them heavy, and nearly all of them alone.
+        habits: { reach: 132, advance: 0.35, pause: 1.6, combos: [['heavy'], ['heavy'], ['kick'], ['punch', 'punch'], ['heavyKick']] },
+        patterns: [ONE_TRUE_BLOW],
         before: [
           ['foe', 'You bowed to the floor before you bowed to me. Good. The floor has taught more people than I have.'],
           ['kai', 'I came about the seal.'],

@@ -28,7 +28,7 @@ Steps of 1/60 s. Both sides have the same moves, reach and damage; only the colo
 | Attack | Button | Startup | Active | Recovery | Damage |
 |---|---|---|---|---|---|
 | Crescent Cut (then Returning Cut) | punch | 8 (9) | 3 | 14 (16) | 6 (7) |
-| Rising Fang | kick | 11 | 4 | 19 | 9 |
+| Rising Edge | kick | 11 | 4 | 19 | 9 |
 | Falling Edge | heavy | 20 | 4 | 26 | 15 |
 | Turning Blade | heavy kick | 17 | 5 | 27 | 12, knocks down |
 | Shield Breaker | throw | 9 | 3 | 19 | 4, wears a guard down fastest |
@@ -65,7 +65,6 @@ In the duel only the CPU's skill changes with the difficulty, so that both sword
 ## Still open
 
 - A person has to play it; a controller and real phones have not been tried.
-- "Rising Fang" is also the name of a Dragon Tempest blow. One of the two should change.
 - The drawings are made by a program, not by an artist.
 
 Code: `src/combat/weapons.ts` (moves and rules), `src/combat/habits.ts`, `src/render/blade.ts`, `src/road/WeaponLesson.ts`, `RAVI_DUEL` in `src/road/regions1.ts`.

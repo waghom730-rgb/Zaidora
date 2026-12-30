@@ -815,6 +815,15 @@ export class EnemyAI {
   }
 
   private choosePlan(dist: number, cornered: boolean, opCornered: boolean): void {
+    this.pickPlan(dist, cornered, opCornered);
+    // Someone who does not chase. With their back to the wall, or losing on time, they come forward like anyone else.
+    const advance = this.me.habits?.advance;
+    if (advance === undefined || cornered || this.plan === 'hold' || this.plan === 'retreat') return;
+    if ((this.ctx?.timeLeft?.() ?? 60) <= 15 && this.lead() < 0) return;
+    if (!roll(advance)) this.plan = 'hold';
+  }
+
+  private pickPlan(dist: number, cornered: boolean, opCornered: boolean): void {
     const { p } = this;
     this.planTimer = randInt(p.thinkMin, p.thinkMax);
 

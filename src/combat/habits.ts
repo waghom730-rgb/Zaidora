@@ -10,8 +10,10 @@ export interface Habits {
   reach?: number;
   /** Their own attacks, first button to last. One listed twice is chosen twice as often. */
   combos?: ReadonlyArray<readonly [Opening, ...AttackButton[]]>;
-  /** Chance of timing the guard against a slow attack they have seen coming, instead of just holding it. */
+  /** Chance of timing the guard against a slow attack they have seen coming, instead of just holding it. Only a sword's cuts are slow enough. */
   deflect?: number;
   /** How long they wait between two attacks (1 = as usual). */
   pause?: number;
+  /** Chance of really going when they think of walking, dashing or jumping in. Otherwise they stand and wait. */
+  advance?: number;
 }
