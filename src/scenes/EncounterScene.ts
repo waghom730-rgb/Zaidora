@@ -6,7 +6,7 @@ import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fight
 import { paintCharacter } from '../render/CharacterArt';
 import { dressed } from '../render/sashes';
 import type { Posture } from '../render/postures';
-import { ENDINGS, FAREWELL, REGIONS, foe as roadFoe, foeDef, heroFor, isBoss, placeOf, rankOf, regionIndex, taleOf } from '../road';
+import { ENDINGS, FAREWELL, REGIONS, foe as roadFoe, foeDef, heroFor, isBoss, metAs, placeOf, rankOf, regionIndex, taleOf } from '../road';
 import { forgetRoad } from '../road/memory';
 import { travel } from '../road/travel';
 import { greeting, onSecond, wonNow } from '../road/second';
@@ -115,7 +115,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   create(): void {
     const { foe } = this;
     forgetRoad(this, foe);
-    paintCharacter(this, foeDef(foe));
+    paintCharacter(this, metAs(foe));
     new Arena(this, this.add.layer().setDepth(1), placeOf(foe));
     this.dialogue = new DialogueBox(this);
     this.title = this.add.text(36, 28, '', textStyle(22, '#ffd23f')).setDepth(DEPTH.hud);
@@ -184,7 +184,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
       case 'sovereign':
         return foeDef(roadFoe('sovereign'));
       case 'foe':
-        return foeDef(this.foe);
+        return metAs(this.foe);
     }
   }
 
@@ -256,7 +256,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   // ------------------------------------------------------------------ after the words
 
   private fight(): void {
-    const data: FightData = { road: this.foe.id, difficulty: profile.save.settings.difficulty, second: this.again };
+    const data: FightData = { road: this.foe.id, difficulty: profile.save.settings.difficulty, second: this.again, lesson: this.at === 'before' && !!this.foe.duel && !beaten(profile.save, this.foe.id) };
     this.go('FightScene', data);
   }
 

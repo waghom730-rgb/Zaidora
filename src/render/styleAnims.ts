@@ -5,6 +5,7 @@ import type { Fighter } from '../entities/Fighter';
 import { K, dashClip, getAnimSet, sharedClips, wave, type AnimSet, type Style } from './animations';
 import { gaitClip, standAt, stanceShift } from './gait';
 import { NEUTRAL, withPose, type Pose } from './poses';
+import { getWeaponAnimSet } from './weaponAnims';
 
 /** Legs for a guard whose feet stand where the stance left them. */
 function guardLegs(lean: number, feet: [number, number], hip: number): Partial<Pose> {
@@ -193,6 +194,7 @@ export function getStyleAnimSet(id: StyleId): AnimSet {
 
 /** The clips a fighter uses now: their martial art's, or their own. */
 export const animSetFor = (f: Fighter): AnimSet => {
+  if (f.weapon) return getWeaponAnimSet();
   const id = f.style?.id ?? f.def.stance;
   return id ? getStyleAnimSet(id) : getAnimSet(f.def.id);
 };

@@ -2,6 +2,8 @@
 // RoadScene shows it, EncounterScene speaks it and FightScene fights it.
 import type { PanelId } from '../story/panels';
 import type { TaleId } from '../../shared/progression.js';
+import type { Habits } from '../combat/habits';
+import type { Armed } from '../combat/weapons';
 import type { MoveId, MoveData } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
 import type { FighterLook, HeroId } from '../entities/fighterDefs';
@@ -80,9 +82,12 @@ export interface Temper {
 export type Speaker = 'narrator' | 'kai' | 'mira' | 'ren' | 'devran' | 'stranger' | 'sovereign' | 'messenger' | 'foe';
 export type Line = readonly [Speaker, string];
 
-/** One thing in a commander's own attack: a button, a step in or out, a low kick, or a pause of so many steps. */
-export type Act = 'punch' | 'kick' | 'heavy' | 'heavyKick' | 'throw' | 'low' | 'jump' | 'dash' | 'back' | number;
-/** An attack only this commander has. It is announced, then done, and leaves them open when none of it lands (see SetPiece). */
+/**
+ * One thing in an announced attack: a button, a step in or out, a low kick, or a pause of so many steps.
+ * With a sword also: the slow diagonal cut ('agni'), and the shield held out to catch what comes ('guard').
+ */
+export type Act = 'agni' | 'guard' | 'punch' | 'kick' | 'heavy' | 'heavyKick' | 'throw' | 'low' | 'jump' | 'dash' | 'back' | number;
+/** An attack only this opponent has. It is announced, then done, and leaves them open when none of it lands (see SetPiece). */
 export interface Pattern {
   name: string;
   /** What to do about it, in two or three words. */
@@ -96,6 +101,10 @@ export interface Pattern {
   rest: number;
   /** Steps before it, at least. */
   every: number;
+  /** Steps before it the first time in a phase, when it should come sooner than that. */
+  first?: number;
+  /** The warning is given from behind a raised shield: only breaking that stops it. */
+  shielded?: boolean;
 }
 
 export interface Phase {
@@ -106,6 +115,8 @@ export interface Phase {
   /** Said as it begins. */
   says?: string;
   patterns?: readonly Pattern[];
+  /** How they fight in it. */
+  habits?: Habits;
 }
 
 export interface Foe {
@@ -126,6 +137,8 @@ export interface Foe {
   build?: number;
   look: Partial<FighterLook>;
   extras?: readonly Extra[];
+  /** Worn at the meeting only, and taken off to fight. */
+  hat?: Extra;
   ui: string;
   kit: Kit;
   /** Another hero: fights with that hero's abilities. Which slots are open, and whether the ultimate is. */
@@ -133,6 +146,8 @@ export interface Foe {
   /** Only for someone who changes martial art. */
   styles?: readonly StyleId[];
   temper: Temper;
+  /** A weapon duel: what they hold, and the equal set the challenger is lent. Both hit exactly as hard as each other. */
+  duel?: { theirs: Armed; ours: Armed };
   hp: number;
   rules: readonly Rule[];
   phases?: readonly Phase[];

@@ -54,6 +54,8 @@ export type TrialEvent =
 export class Trial {
   readonly events: TrialEvent[] = [];
   index = 0;
+  /** The lesson before a duel: nothing hurts. */
+  teaching = false;
   /** Steps left of the break between two phases. */
   pause = 0;
   /** The martial art the ward has closed to. */
@@ -156,6 +158,17 @@ export class Trial {
     this.him.mods.counterDamageMult = this.rule('punish')?.damage ?? 1;
     this.him.mods.energyGainMult = this.rule('charged')?.rate ?? 1;
     this.piece.use(phase?.patterns);
+    this.him.habits = phase?.habits ?? null;
+  }
+
+  /** Back to the beginning, after the lesson before a duel. */
+  restart(): void {
+    this.teaching = false;
+    this.landed.clear();
+    this.rush = this.breath = this.run = this.wary = this.pause = 0;
+    this.turned = false;
+    this.events.length = 0;
+    this.begin(0);
   }
 
   /** The art Kai has landed the most hits with, or the one he is using. */
@@ -175,7 +188,7 @@ export class Trial {
   // ---------------------------------------------------------------- damage
 
   private taken(damage: number, move: MoveData | null, from: Fighter): number {
-    if (this.pause > 0) return 0;
+    if (this.pause > 0 || this.teaching) return 0;
     this.quiet = 0;
     const style = from.style?.id ?? null;
     let k = 1;
@@ -205,7 +218,7 @@ export class Trial {
   }
 
   private given(damage: number, move: MoveData | null): number {
-    if (this.pause > 0) return 0;
+    if (this.pause > 0 || this.teaching) return 0;
     if (!move) return Math.round(damage * (this.rule('grip')?.damage ?? 1));
     const drain = this.rule('drain');
     if (drain) this.addEnergy(this.kai, -drain.amount);

@@ -58,9 +58,9 @@ describe('the commanders of chapters 1 to 3', () => {
     }
   });
 
-  it('nobody else on the road has any', () => {
+  it('of the masters, only a weapon duel has any', () => {
     const others = REGIONS.flatMap((r) => [...r.masters, r.boss]).filter((f) => !BOSSES.includes(f.id));
-    expect(others.some((f) => f.phases?.some((p) => p.patterns))).toBe(false);
+    expect(others.some((f) => !f.duel && f.phases?.some((p) => p.patterns))).toBe(false);
   });
 });
 

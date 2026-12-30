@@ -18,6 +18,8 @@ export interface Pose {
   squash: number;
   lift: number;
   turn: number;
+  /** A sword's angle on from the forearm (0 = straight on from it). Nothing to see without one. */
+  grip: number;
   armF: [number, number];
   armB: [number, number];
   legF: [number, number];
@@ -33,13 +35,14 @@ export const NEUTRAL: Pose = {
   squash: 1,
   lift: 0,
   turn: 0,
+  grip: 0,
   armF: [40, 105],
   armB: [20, 128],
   legF: [35, -38],
   legB: [-25, 0],
 };
 
-const SCALARS = ['bodyX', 'lean', 'head', 'lying', 'rootRot', 'squash', 'lift', 'turn'] as const;
+const SCALARS = ['bodyX', 'lean', 'head', 'lying', 'rootRot', 'squash', 'lift', 'turn', 'grip'] as const;
 const LIMBS = ['armF', 'armB', 'legF', 'legB'] as const;
 
 export function clonePose(p: Pose): Pose {
@@ -52,6 +55,7 @@ export function clonePose(p: Pose): Pose {
     squash: p.squash,
     lift: p.lift,
     turn: p.turn,
+    grip: p.grip,
     armF: [p.armF[0], p.armF[1]],
     armB: [p.armB[0], p.armB[1]],
     legF: [p.legF[0], p.legF[1]],

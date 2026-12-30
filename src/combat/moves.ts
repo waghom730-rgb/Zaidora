@@ -1,6 +1,7 @@
 import type { AbilityMoveId } from './abilities';
 import { STYLE_MOVES, type StyleMoveId } from './styleMoves';
 import type { Box } from './types';
+import type { WeaponMoveId } from './weapons';
 
 export type AttackButton = 'punch' | 'kick' | 'heavy' | 'heavyKick' | 'special';
 export type MoveId =
@@ -67,7 +68,7 @@ export interface AbilityRules {
  *   recovery -> frames after, where the attacker is vulnerable
  */
 export interface MoveData {
-  readonly id: MoveId | AbilityMoveId;
+  readonly id: MoveId | AbilityMoveId | WeaponMoveId;
   readonly name: string;
   readonly startup: number;
   readonly active: number;
@@ -93,7 +94,7 @@ export interface MoveData {
   /** Hitbox relative to the fighter's feet, authored facing right (+x forward, -y up). */
   readonly hitbox: Box;
   /** Which move this one cancels into when it connects and the button is pressed. */
-  readonly chain: Partial<Record<AttackButton, MoveId>>;
+  readonly chain: Partial<Record<AttackButton, MoveId | WeaponMoveId>>;
   /** Energy the attacker earns when this connects (a share of it when blocked). */
   readonly energyGain: number;
   /** Whether this move can cancel into the character's heavy attack when it connects. */
@@ -105,7 +106,9 @@ export interface MoveData {
   readonly special?: SpecialData;
   /** Freezes the fight as it starts and plays a cinematic if it hits. */
   readonly ultimate?: true;
-  /** One of the heroes' abilities. */
+  /** Done with a weapon: the drawn blade (or shield) is what hits, not the box above. */
+  readonly blade?: 'sword' | 'shield';
+  /** One of the heroes' abilities, or a move of several hits. */
   readonly ability?: AbilityRules;
 }
 

@@ -41,7 +41,7 @@ const along = (f: Foe, [first, last]: readonly [number, number]): number => firs
 /** Everything about a fight that depends on who, how hard and which time round. */
 export const gradeFor = (f: Foe, d: Difficulty, second: boolean): { skill: number; might: number; patience: number; warning: number } => ({
   skill: Math.min(2, skillFor(f, d) + (second && d !== 'easy' ? along(f, GAIN.skill) : 0)),
-  might: strengthFor(f, d) * (second ? along(f, GAIN.might) * (d === 'easy' ? 0.9 : 1) : 1),
+  might: strengthFor(f, d) * (second && !f.duel ? along(f, GAIN.might) * (d === 'easy' ? 0.9 : 1) : 1),
   // How long a commander's own attacks are announced.
   warning: { easy: 1.35, normal: 1, hard: 0.85 }[d],
   patience: second ? 2 + (d === 'easy' ? 4 : 0) : patienceFor(f, d),

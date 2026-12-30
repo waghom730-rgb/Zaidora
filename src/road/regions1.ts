@@ -1,6 +1,7 @@
 // Regions 1 to 5. Names, places, looks and every line here are proposals for the owner to change.
 import { KITS } from './kits';
-import type { Pattern, Region } from './types';
+import { KAI_SET, RAVI_SET } from '../combat/weapons';
+import type { Foe, Pattern, Region } from './types';
 
 const SKIN = {
   fair: { skin: '#f0c8a8', skinShade: '#c08c6c' },
@@ -29,6 +30,26 @@ const THREE_EXHIBITS: Pattern = { name: 'EXHIBITS ONE, TWO, THREE', answer: 'WAI
 const LEADING_QUESTION: Pattern = { name: 'A LEADING QUESTION', answer: 'DO NOT SWING: GUARD', tell: 40, range: [80, 360], acts: ['dash', 'back', 6, 'dash', 'heavy'], rest: 52, every: 340 };
 /** Two blows that teach you to guard, and a throw for having learned it. */
 const LAST_WORD: Pattern = { name: 'THE LAST WORD', answer: 'GUARD TWO, THEN JUMP THE THROW', tell: 44, range: [90, 420], acts: ['heavy', 'kick', 10, 'throw'], rest: 54, every: 340 };
+
+// Ravi Varma's weapon duel. The names of these attacks, Agni Vyuha among them, are the game's own; they are not
+// taken from any lineage. Practitioners should look at the movements before anyone calls them authentic.
+/** A step out, then the whole blade round at the height of the ribs: a crouch does not go under it. */
+const TURNING_STEP: Pattern = { name: 'THE TURNING STEP', answer: 'STAY OUT, OR RAISE THE SHIELD', tell: 44, range: [90, 420], acts: ['back', 'dash', 'heavyKick'], rest: 50, every: 300, first: 100, shielded: true };
+/** Low, then a leap with the blade coming down. */
+const LION_LEAPS: Pattern = { name: 'THE LION LEAPS', answer: 'FROM ABOVE: SHIELD, OR STEP UNDER', tell: 42, range: [150, 400], acts: ['jump'], rest: 46, every: 300, first: 100 };
+/** The final test: a level cut, a rising one, a step out behind the shield to catch the answer, in again, and one great diagonal. */
+const AGNI_VYUHA: Pattern = { name: 'AGNI VYUHA', answer: 'SHIELD UP. PARRY OR STEP BACK FROM THE LAST CUT', tell: 66, range: [90, 440], acts: ['punch', 'kick', 'back', 'guard', 'dash', 'agni'], rest: 80, every: 240, first: 30, shielded: true };
+
+const RAVI_DUEL: Pick<Foe, 'duel' | 'phases'> = {
+  duel: { theirs: { id: 'valumParichayum', look: RAVI_SET }, ours: { id: 'valumParichayum', look: KAI_SET } },
+  phases: [
+    // He keeps the point of the sword between them, cuts once or twice, and waits to see what comes back.
+    { at: 1, title: 'THE SPACE BETWEEN', rules: [], habits: { reach: 150, pause: 1.35, deflect: 0.25, combos: [['punch'], ['punch', 'punch'], ['kick'], ['punch', 'kick'], ['heavy']] } },
+    // The shield begins to answer, and the cuts come from every side.
+    { at: 0.66, title: 'SHIELD AND BLADE', says: 'Good. You have stopped looking at the sword. Now look at the shield.', rules: [], patterns: [TURNING_STEP, LION_LEAPS], habits: { reach: 140, pause: 1.1, deflect: 0.6, combos: [['punch', 'punch', 'kick'], ['kick'], ['throw', 'punch'], ['throw', 'heavy'], ['heavy'], ['punch', 'kick']] } },
+    { at: 0.33, title: 'AGNI VYUHA', says: 'One lesson is left. You will see it coming. That is the lesson.', rules: [], patterns: [AGNI_VYUHA], habits: { reach: 145, pause: 1.2, deflect: 0.6, combos: [['punch', 'punch', 'kick'], ['throw', 'punch'], ['kick'], ['heavyKick'], ['punch', 'punch']] } },
+  ],
+};
 
 export const REGIONS_1: readonly Region[] = [
   // ================================================================== 1
@@ -300,23 +321,28 @@ export const REGIONS_1: readonly Region[] = [
     ],
     masters: [
       {
-        id: 'india', name: 'GURUKKAL VASUDEVAN', from: 'INDIA', art: 'KALARIPAYATTU', place: 'The Dawn Kalari', power: 'Serpent Flow',
-        body: 'masterKarate', look: { ...SKIN.brown, gi: '#e8842a', giShade: '#a4501a', pants: '#f0e2c4', pantsShade: '#b49c74', trim: '#ffd98a', belt: '#a4301c', beltShade: '#641810', accent: '#e8842a', accentShade: '#a4501a', hair: ['#6a686e', '#b4b2b8', '#f0eef0'], iris: '#5a3a20' },
-        extras: [{ k: 'beard', color: '#e4e0dc', long: true }],
-        ui: '#ffc27a', kit: KITS.serpent, temper: { aggression: 0.85, punish: 1.25, bait: 1.5, retreat: 0.9 }, hp: 105,
+        id: 'india', name: 'RAVI VARMA', from: 'INDIA', art: 'KALARIPAYATTU', place: 'The Dawn Kalari', power: 'Serpent Combination',
+        body: 'masterKarate', look: { ...SKIN.brown, outfit: 'kalari', hairdo: 'tied', gi: '#b9591f', giShade: '#6e2f14', pants: '#b9591f', pantsShade: '#6e2f14', trim: '#33292a', belt: '#2f2a2e', beltShade: '#151216', accent: '#b9591f', accentShade: '#6e2f14', hair: ['#17151b', '#34323a', '#77757f'], iris: '#5a3a20', hands: '#6a4228', handsShade: '#3c2414' },
+        extras: [{ k: 'beard', color: '#b8b4b6', long: true }, { k: 'moustache', color: '#d0ccce' }],
+        ui: '#ffc27a', kit: KITS.serpent, temper: { aggression: 0.85, punish: 1.25, bait: 1.5, retreat: 0.9, blockChance: 1.4 }, hp: 105,
         rules: [{ k: 'mend' }],
+        ...RAVI_DUEL,
         before: [
           ['foe', 'You step in with the right foot, touch the earth, touch your brow. Somebody taught you well.'],
           ['kai', 'My teacher, Devran. He said the ground is the first master.'],
-          ['foe', 'Then he was also taught well. In this kalari we learn to heal a body before we learn to strike one. I shall be doing both today.'],
+          ['foe', 'Then he was also taught well. In this kalari we learn to heal a body before we learn to strike one. The sword comes last of all.'],
+          ['narrator', 'He takes a second sword and a second shield from the wall, weighs them against his own, and holds them out to Kai.'],
+          ['kai', 'I have never held one of these.'],
+          ['foe', 'It is the twin of mine: no longer, and no sharper. First learn the space between us. It belongs to neither. Whoever forgets that is cut.'],
         ],
         after: [
           ['foe', 'You did not let me rest. That was not cruelty. It was attention.'],
+          ['foe', 'The sword goes back on the wall. What it taught you about distance goes with you, into your open hand.'],
           ['foe', 'Kalaripayattu answered you once, under the shrine. It answers again, and more gladly. Mira, go with this one. They will need someone who listens.'],
           ['mira', 'I had already packed, Gurukkal.'],
         ],
         rematch: 'You are walking well. Let us see what needs mending today, and which of us needs it.',
-        lost: 'Left alone, I recover. Stay near me. Do not give me a quiet moment.',
+        lost: 'Left alone, I recover. Stay near me, turn the slow cut aside with your shield, and answer it at once.',
         lesson: 'Learn to mend what you are able to break.',
       },
       {
@@ -464,10 +490,10 @@ export const REGIONS_1: readonly Region[] = [
         lesson: 'What lasts is not the winner but the starting line.',
       },
       {
-        id: 'turkey', name: 'KEMAL PEHLIVAN', from: 'TURKEY', art: 'YAĞLI GÜREŞ', place: 'The Festival Meadow', power: 'Iron Fortress',
+        id: 'turkey', name: 'CEMAL ÇELİK', from: 'TURKEY', art: 'YAĞLI GÜREŞ', place: 'The Festival Meadow', power: 'Iron Fortress',
         signature: { damage: 14, knockback: 11 },
-        body: 'masterKarate', build: 1.28, look: { ...SKIN.tan, gi: '#cc966a', giShade: '#94623e', pants: '#3a2a1e', pantsShade: '#1f1610', trim: '#8a6240', belt: '#3a2a1e', beltShade: '#1f1610', accent: '#cc966a', accentShade: '#94623e', hair: BLACK, hands: '#cc966a', handsShade: '#94623e' },
-        extras: [{ k: 'moustache', color: '#1c1614' }],
+        body: 'masterKarate', build: 1.28, look: { ...SKIN.tan, outfit: 'kispet', hairdo: 'cropped', gi: '#cc966a', giShade: '#94623e', pants: '#2b2628', pantsShade: '#121013', trim: '#c89a40', belt: '#4a3a2c', beltShade: '#261c14', accent: '#cc966a', accentShade: '#94623e', hair: BLACK, hands: '#cc966a', handsShade: '#94623e' },
+        extras: [{ k: 'beard', color: '#1c1614' }, { k: 'moustache', color: '#2a2220' }],
         ui: '#e8c89a', kit: KITS.wrestler, temper: { aggression: 0.8, dash: 0.6, throws: 2, blockChance: 1.4, retreat: 0.2, jumpiness: 0.1 }, hp: 95,
         rules: [{ k: 'fortress', open: 420 }],
         before: [
@@ -528,10 +554,11 @@ export const REGIONS_1: readonly Region[] = [
     ],
     masters: [
       {
-        id: 'mongolia', name: 'BATBAYAR', from: 'MONGOLIA', art: 'BÖKH', place: 'The Open Steppe', power: 'Earthquake',
+        id: 'mongolia', name: 'BAATAR', from: 'MONGOLIA', art: 'BÖKH', place: 'The Open Steppe', power: 'Earthquake',
         signature: { damage: 14, knockback: 12 },
-        body: 'kaen', build: 1.32, look: { ...SKIN.tan, gi: '#2f5fae', giShade: '#1a386e', pants: '#a83038', pantsShade: '#661a20', trim: '#e8c860', belt: '#e8c860', beltShade: '#a08430', hair: BLACK, iris: '#4a3220', accent: '#e8c860', accentShade: '#a08430', hands: '#a87850', handsShade: '#6c482c' },
-        extras: [{ k: 'cap', color: '#a83038', band: '#2c2420' }],
+        body: 'kaen', build: 1.32, look: { ...SKIN.tan, outfit: 'bokh', hairdo: 'cropped', gi: '#2f5fae', giShade: '#1a386e', pants: '#2a52a0', pantsShade: '#173268', trim: '#e8c860', belt: '#e8c860', beltShade: '#a08430', hair: BLACK, iris: '#4a3220', accent: '#a83038', accentShade: '#661a20', hands: '#5a3a26', handsShade: '#301c10' },
+        extras: [{ k: 'moustache', color: '#1a1512' }],
+        hat: { k: 'cap', color: '#a83038', band: '#2c2420' },
         ui: '#a8c8f8', kit: KITS.wrestler, temper: { aggression: 0.85, dash: 0.6, throws: 2.2, retreat: 0.1, jumpiness: 0.1 }, hp: 120,
         rules: [{ k: 'armour' }, { k: 'grip', damage: 1.25 }],
         before: [

@@ -65,9 +65,16 @@ export function foeDef(f: Foe): FighterDef {
     signature: f.signature,
     temper: f.temper,
     extras: f.extras,
+    weapon: f.duel?.theirs,
     ultimate: f.abilities?.ultimate ? HEROES[f.abilities.hero].ultimate : undefined,
   };
 }
+
+/** The same, as they receive a guest: with the hat that is taken off to fight. */
+export const metAs = (f: Foe): FighterDef => (f.hat ? { ...foeDef(f), artKey: `road:${f.id}:met`, extras: [...(f.extras ?? []), f.hat] } : foeDef(f));
+
+/** The challenger for one fight: the hero, with the lent weapon (and only that) if it is a weapon duel. Nothing of it is kept. */
+export const challenger = (hero: FighterDef, f: Foe): FighterDef => (f.duel ? { ...hero, weapon: f.duel.ours, ultimate: undefined } : hero);
 
 /** Gives a foe who is another hero that hero's abilities. */
 export function teachFoe(him: Fighter, f: Foe): void {
@@ -108,7 +115,7 @@ export function rankOf(f: Foe): string {
 const LEVELS: Record<string, readonly [skill: number, might: number]> = {
   japan: [0.43, 0.72], china: [0.00, 0.56], korea: [0.01, 0.72], gatekeeper: [0.57, 0.72],
   thailand: [0.00, 0.50], philippines: [0.08, 0.73], indonesia: [0.67, 0.73], twinfang: [0.29, 0.73],
-  india: [0.71, 0.75], france: [0.34, 0.75], russia: [0.29, 0.75], judge: [0.20, 0.75],
+  india: [0.87, 0.75], france: [0.34, 0.75], russia: [0.29, 0.75], judge: [0.20, 0.75],
   israel: [0.00, 0.75], greece: [0.00, 0.68], turkey: [0.29, 0.77], oathbreaker: [0.22, 0.77],
   mongolia: [0.00, 0.58], senegal: [0.00, 0.58], myanmar: [0.00, 0.68], drummer: [0.00, 0.51],
   cambodia: [0.20, 0.79], vietnam: [0.55, 0.79], malaysia: [0.50, 0.79], regent: [0.27, 0.79],
@@ -121,10 +128,14 @@ const LEVELS: Record<string, readonly [skill: number, might: number]> = {
   ethiopia: [0.27, 0.85], nigeria: [0.00, 0.84], brazil: [0.81, 0.85], sovereign: [0.04, 0.85],
 };
 export function skillFor(f: Foe, difficulty: Difficulty): number {
-  return Math.max(0, Math.min(2, (LEVELS[f.id]?.[0] ?? 0.5) + { easy: -0.4, normal: 0, hard: 0.5 }[difficulty]));
+  // With equal swords only skill can make the difference, so it makes more of it.
+  const by = f.duel ? { easy: -0.6, normal: 0, hard: 0.8 } : { easy: -0.4, normal: 0, hard: 0.5 };
+  return Math.max(0, Math.min(2, (LEVELS[f.id]?.[0] ?? 0.5) + by[difficulty]));
 }
-/** On Easy they also hit more softly, for those already near the bottom of the scale. */
-export const strengthFor = (f: Foe, difficulty: Difficulty): number => (LEVELS[f.id]?.[1] ?? 0.7) * { easy: 0.8, normal: 1, hard: 1.1 }[difficulty];
+/**
+ * On Easy they also hit more softly, for those already near the bottom of the scale. In a weapon duel both swords weigh the same, whatever the difficulty: only the skill behind them changes.
+ */
+export const strengthFor = (f: Foe, difficulty: Difficulty): number => f.duel ? 1 : (LEVELS[f.id]?.[1] ?? 0.7) * { easy: 0.8, normal: 1, hard: 1.1 }[difficulty];
 const patience = (f: Foe): number => (taleOf(f.id) ? ([6, 5, 4][taleOf(f.id)!.parts.indexOf(f)] ?? 3) : ([6, 4, 3][regionIndex(f.id)] ?? 2));
 /** How many attacks in a rush they let through before answering (more on Easy), and how often a combo makes them careful (see Trial). */
 export const patienceFor = (f: Foe, difficulty: Difficulty): number => patience(f) + (difficulty === 'easy' ? 3 : 0);

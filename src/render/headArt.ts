@@ -99,7 +99,7 @@ function features(c: C, def: FighterDef, e: Expression): void {
   eye(c, def, 8.2, 0.2, -25.6, e);
   eye(c, def, 11.6, 15.9, -25.8, e);
   if (L.mask) return;
-  if (def.id === 'masterKarate') {
+  if (def.id === 'masterKarate' && !def.look.hairdo) {
     // Trimmed grey beard along the jaw, and the lines of a long life outdoors.
     solid(c, curve(-1, -12.6, 5, -10.6, 7, -12, 10, -10.6, 13.6, -12, 13.6, -8, 9.4, -5.8, 4, -6.6, -1, -12.6), '#8f8789');
     crease(c, 5.4, -15.4, 9.6, -16.8, 13.2, -15.4, 0.7, '#7d7578');
@@ -172,7 +172,34 @@ const jagged =
 /** Skull cover from the hairline over the crown to the nape, leaving the ear and face clear. */
 const cap: PathFn = curve(15.2, -37, 16.4, -47, 6, -50.6, -8, -53, -14.6, -42, -19.4, -31, -13, -18, -11, -15, -8.6, -14.6, -8.4, -20, -8.6, -24, -7.4, -30.6, -3.4, -33.6, 5, -39, 15.2, -37);
 
+/** Cropped short, or long and drawn back into a knot (its tail is a rope: ropeSpecs). */
+function ownHair(c: C, def: FighterDef, front: boolean): void {
+  const [dark, , light] = def.look.hair;
+  if (def.look.hairdo === 'cropped') {
+    if (!front) return hair(c, def, jagged(9, -44, 0, -54, -7, -54.6, -13, -52, -18, -47, -19.6, -40, -19.4, -32, -17, -25, -14, -17, -9, -15, -3, -26), -54, -14);
+    hair(c, def, cap, -52, -14, () => strands(c, light, 0.6, [6, -46, -4, -47, -11, -36], [10, -42, -2, -43, -9, -30]));
+    return hair(c, def, jagged(-7, -36, -9, -47, -5, -54, 1, -53, 4, -57.6, 8, -53.6, 13, -54, 14, -49, 18, -45, 17.4, -39, 14, -41.6, 10, -38.6, 7, -42, 2, -37.6, -2, -39.6, -5, -33), -57, -34, () =>
+      strands(c, dark, 0.8, [3, -43, 4, -49, 7, -53], [-4, -39, -3, -47, 0, -51], [11, -42, 13, -47, 13, -51]),
+    );
+  }
+  if (!front) {
+    hair(c, def, curve(9, -44, -2, -56, -14, -51, -22, -44, -20, -30, -19, -18, -13, -8, -8, -4, -6, -14, -3, -26, 9, -44), -54, -6, () => {
+      strands(c, light, 0.8, [-8, -46, -17, -38, -14, -14], [-5, -42, -13, -34, -11, -12]);
+      strands(c, dark, 1, [-10, -40, -18, -28, -13, -10]);
+    });
+    // The knot on the crown.
+    hair(c, def, curve(-9, -50, -17, -52, -18, -60, -13, -66, -6, -62, -2, -56, -9, -50), -65, -49, () => strands(c, light, 0.7, [-14, -53, -13, -60, -8, -62]));
+    return line(c, [-14.6, -51.6, -5, -53.6], def.look.belt, 2.6);
+  }
+  // Swept straight back off the forehead, grey running through it.
+  hair(c, def, curve(15.6, -38, 17, -48, 6, -52.6, -8, -56, -15.6, -43, -19.4, -31, -13, -18, -11, -15, -8.6, -14.6, -8.4, -20, -8.6, -24, -7.4, -30.6, -3.4, -34.6, 5, -41.6, 15.6, -38), -54, -14, () => {
+    strands(c, dark, 1.2, [15, -39, 5, -47, -8, -49], [3, -40, -7, -44, -15, -33], [9, -44, -2, -51, -12, -50]);
+    strands(c, lighter(light, 0.4), 0.9, [13, -41, 2, -49, -11, -48], [-2, -37, -10, -39, -14, -27], [-6, -32, -11, -29, -11, -18]);
+  });
+}
+
 function backHair(c: C, def: FighterDef): void {
+  if (def.look.hairdo) return ownHair(c, def, false);
   const [dark, , light] = def.look.hair;
   switch (def.id) {
     case 'kaen':
@@ -221,6 +248,7 @@ function backHair(c: C, def: FighterDef): void {
 }
 
 function frontHair(c: C, def: FighterDef): void {
+  if (def.look.hairdo) return ownHair(c, def, true);
   const [dark, , light] = def.look.hair;
   const sheen = lighter(light, 0.45);
   const paintCap = () =>
@@ -368,6 +396,7 @@ export function paintHead(c: C, def: FighterDef, e: Expression): void {
   // Ear, over the sideburn.
   form(c, curve(-4.6, -27, -8, -30.6, -10.4, -27, -11.6, -22, -8, -18.4, -5.6, -17.6, -5, -21, -4, -24, -4.6, -27), L.skin, L.skinShade, 1.6, () => crease(c, -8.6, -26.4, -5.6, -24, -7.6, -20.6, 0.7, mix(L.skinShade, '#4a1c16', 0.3)));
 
+  if (def.look.hairdo) return;
   if (def.id === 'kaen') {
     const bandPath = curve(17.6, -40, 2, -37.4, -15.6, -44, -17, -41, -15.8, -38, 2, -31.4, 17.6, -34.6, 18.4, -37, 17.6, -40);
     form(c, bandPath, L.accent, L.accentShade, 5, () => crease(c, -15, -40, 2, -35, 17, -38, 0.5, L.accentShade));

@@ -38,9 +38,9 @@ describe('the road: content', () => {
     expect(Object.keys(PLACES).every((id) => FOES.has(id) || TALE_FOES.has(id))).toBe(true);
   });
 
-  it('commanders have phases that go down from full health; masters have none', () => {
+  it('commanders have phases that go down from full health; masters have none, but for a weapon duel', () => {
     for (const f of FOES.values()) {
-      expect(!!f.phases, f.id).toBe(isBoss(f));
+      expect(!!f.phases, f.id).toBe(isBoss(f) || !!f.duel);
       const at = f.phases?.map((p) => p.at) ?? [];
       if (at.length) expect(at[0]).toBe(1);
       expect([...at].sort((a, b) => b - a)).toEqual(at);

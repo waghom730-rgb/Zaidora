@@ -60,6 +60,12 @@ export type Sfx =
   | 'abStill'
   | 'healTick'
   | 'shrug'
+  | 'bladeSwing'
+  | 'bladeHeavy'
+  | 'bladeHit'
+  | 'shieldBlock'
+  | 'steelClash'
+  | 'swordDrop'
   | 'clash'
   | 'waveImpact'
   | 'moonImpact'
@@ -623,6 +629,36 @@ export const SFX: Record<Sfx, SfxSpec> = {
     bell(c, o, t, 330, [1, 2.4, 4.1], 0.25, 0.5);
     tone(c, o, t, { f0: 140, f1: 70, dur: 0.15, vol: 0.7 });
   }, { max: 1 }),
+  // A weapon duel: air on steel, a cut that lands, a blade on a shield, blade on blade, and a sword on the ground.
+  bladeSwing: spec('game', 0.16, 0.62, (c, o, t, v) => {
+    noise(c, o, t, { filter: 'bandpass', f0: 1900 * vary(v), f1: 5200, q: 1.6, dur: 0.12, vol: 0.55, attack: 0.02, offset: v * 0.3 });
+    tone(c, o, t + 0.02, { f0: 3100 * vary(v), f1: 3900, dur: 0.1, vol: 0.05 });
+  }, { variants: 3, max: 3 }),
+  bladeHeavy: spec('game', 0.28, 0.7, (c, o, t) => {
+    noise(c, o, t, { filter: 'bandpass', f0: 700, f1: 3400, q: 1.2, dur: 0.24, vol: 0.8, attack: 0.05 });
+    tone(c, o, t + 0.04, { f0: 1500, f1: 2300, dur: 0.18, vol: 0.06 });
+  }, { max: 2 }),
+  bladeHit: spec('game', 0.24, 0.8, (c, o, t, v) => {
+    noise(c, o, t, { filter: 'highpass', f0: 3000 * vary(v), dur: 0.05, vol: 0.55, offset: v * 0.3 });
+    noise(c, o, t + 0.01, { filter: 'lowpass', f0: 1400, f1: 200, dur: 0.16, vol: 0.8 });
+    tone(c, o, t, { f0: 170 * vary(v), f1: 60, dur: 0.16, vol: 0.6 });
+  }, { variants: 3, max: 2 }),
+  shieldBlock: spec('game', 0.32, 0.76, (c, o, t, v) => {
+    tone(c, o, t, { type: 'triangle', f0: 240 * vary(v), f1: 120, dur: 0.16, vol: 0.8 });
+    noise(c, o, t, { filter: 'bandpass', f0: 900 * vary(v), q: 2, dur: 0.08, vol: 0.6 });
+    bell(c, o, t, 760 * vary(v), [1, 2.32, 3.1], 0.22, 0.2);
+  }, { variants: 3, max: 2 }),
+  steelClash: spec('game', 0.75, 0.86, (c, o, t) => {
+    noise(c, o, t, { filter: 'highpass', f0: 4200, dur: 0.05, vol: 0.6 });
+    bell(c, o, t, 1480, [1, 1.41, 2.21, 3.37, 4.6], 0.62, 0.42);
+    noise(c, o, t + 0.03, { filter: 'bandpass', f0: 5200, f1: 2600, q: 4, dur: 0.22, vol: 0.3 });
+  }, { max: 1, gapMs: 120 }),
+  swordDrop: spec('game', 0.7, 0.72, (c, o, t) => {
+    for (const [at, f, v] of [[0, 1900, 0.4], [0.17, 1700, 0.28], [0.29, 1820, 0.16]] as const) {
+      bell(c, o, t + at, f, [1, 1.53, 2.7], 0.3, v);
+      noise(c, o, t + at, { filter: 'highpass', f0: 3000, dur: 0.03, vol: v * 0.8 });
+    }
+  }, { max: 1 }),
   clash: spec('game', 0.6, 0.8, (c, o, t) => {
     noise(c, o, t, { filter: 'highpass', f0: 1600, dur: 0.2, vol: 0.6 });
     tone(c, o, t, { f0: 260, f1: 60, dur: 0.35, vol: 0.8 });
@@ -892,6 +928,7 @@ const KICKS = new Set<string>([
 const TEMPEST_SWING: Partial<Record<string, Sfx>> = { dtArc: 'tpWind', dtFang: 'tpRise', dtBreaker: 'tpLow' };
 /** The swing heard as an attack reaches its active frames. */
 export function swingSfx(move: MoveData): Sfx {
+  if (move.blade) return move.heavy || move.blade === 'shield' ? 'bladeHeavy' : 'bladeSwing';
   const tempest = TEMPEST_SWING[move.id];
   if (tempest) return tempest;
   if (move.special?.kind === 'dash') return 'dash';
@@ -902,6 +939,7 @@ export function swingSfx(move: MoveData): Sfx {
 const SHOT_IMPACT: Partial<Record<string, Sfx>> = { crimsonWave: 'waveImpact', crescentPulse: 'moonImpact', windDisc: 'windImpact' };
 /** The impact for a hit that wasn't blocked. */
 export function impactSfx(move: MoveData, heavy: boolean, projectile: boolean): Sfx {
+  if (move.blade) return move.blade === 'shield' ? 'shieldBlock' : 'bladeHit';
   if (projectile) return SHOT_IMPACT[move.id] ?? 'fireballImpact';
   if (KICKS.has(move.id)) return heavy ? 'kickHeavy' : 'kickLight';
   return heavy ? 'punchHeavy' : 'punchLight';

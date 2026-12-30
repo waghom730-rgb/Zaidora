@@ -92,6 +92,22 @@ export class Effects {
     return o;
   }
 
+  /** A cut that lands: one long bright line across the point, and sparks. */
+  cut(x: number, y: number, heavy: boolean, color: number): void {
+    this.slash(x, y, heavy ? 190 : 130, color);
+    this.starBurst(x, y, heavy ? 44 : 28, 0xffffff, color, heavy ? 230 : 160);
+    this.gold.explode(few(heavy ? 16 : 8), x, y);
+  }
+
+  /** Two blades meeting: a white cross and a shower of sparks. */
+  steel(x: number, y: number): void {
+    this.slash(x, y, 170, 0xffffff);
+    this.slash(x, y, 130, 0xffe0a0);
+    this.ring(x, y, 0xffffff, 3.4, 240);
+    this.starBurst(x, y, 40, 0xffffff, 0xffd98a, 190);
+    this.gold.explode(few(30), x, y);
+  }
+
   hit(x: number, y: number, heavy: boolean, style: FxStyle): void {
     const p = PALETTE[style];
     this.starBurst(x, y, heavy ? 76 : 48, p.core, p.edge, heavy ? 260 : 170);

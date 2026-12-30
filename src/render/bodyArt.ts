@@ -9,10 +9,10 @@ const BULK: Record<CharacterId, number> = { kaen: 1, yoru: 0.95, kai: 1.14, mira
 
 // ------------------------------------------------------------------ arms
 
-const upperArm = (m: number): PathFn => limb([0, 8.8 * m, 8.8 * m], [13, 7.8 * m, 7.6 * m], [20, 7.7 * m, 7.2 * m], [34, 5.4 * m, 5.8 * m]);
-const foreArm = (m: number): PathFn => limb([0, 5.7 * m, 5.7 * m], [9, 7.2 * m, 6.4 * m], [19, 5.6 * m, 5.2 * m], [29, 4.4 * m, 4.4 * m]);
+export const upperArm = (m: number): PathFn => limb([0, 8.8 * m, 8.8 * m], [13, 7.8 * m, 7.6 * m], [20, 7.7 * m, 7.2 * m], [34, 5.4 * m, 5.8 * m]);
+export const foreArm = (m: number): PathFn => limb([0, 5.7 * m, 5.7 * m], [9, 7.2 * m, 6.4 * m], [19, 5.6 * m, 5.2 * m], [29, 4.4 * m, 4.4 * m]);
 
-function bareUpperArm(c: C, def: FighterDef, m: number): void {
+export function bareUpperArm(c: C, def: FighterDef, m: number): void {
   const { skin, skinShade } = def.look;
   const cut = mix(skinShade, '#5a2418', 0.25);
   form(c, upperArm(m), skin, skinShade, 3.6, () => {
@@ -23,7 +23,7 @@ function bareUpperArm(c: C, def: FighterDef, m: number): void {
 }
 
 /** Closed fist, knuckles down, thumb across the front. */
-function fist(c: C, base: string, shade: string, m: number): void {
+export function fist(c: C, base: string, shade: string, m: number): void {
   c.save();
   c.translate(0, 27);
   c.scale(0.9 + (m - 0.9) * 0.6, 0.94);
@@ -36,7 +36,7 @@ function fist(c: C, base: string, shade: string, m: number): void {
 }
 
 /** Cloth bands wound round the forearm and over the palm. */
-function wraps(c: C, base: string, shade: string, y0: number, y1: number, w: number): void {
+export function wraps(c: C, base: string, shade: string, y0: number, y1: number, w: number): void {
   const path: PathFn = (k) => {
     k.moveTo(-w - 0.6, y0);
     k.quadraticCurveTo(0, y0 + 2.4, w + 0.8, y0 - 0.8);
@@ -286,7 +286,7 @@ export function paintThigh(c: C, def: FighterDef): void {
 }
 
 /** Heel, arch and toes. Bare, or a soft split-toe boot. */
-function foot(c: C, base: string, shade: string, boot = false): void {
+export function foot(c: C, base: string, shade: string, boot = false): void {
   form(
     c,
     curve(-4.4, 38.5, -5, 43, -7, 46, -8.4, 51.6, -4.4, 52.4, 4, 51.2, 7.4, 52.6, 13, 53, 16.6, 52.6, 19.6, 51.6, 18, 48.8, 14, 46.8, 9, 45, 5.2, 43, 4.6, 38.5),
@@ -306,7 +306,7 @@ function foot(c: C, base: string, shade: string, boot = false): void {
   }
 }
 
-const bareShin = (m = 1): PathFn => limb([0, 6.8 * m, 7 * m], [12, 6.6 * m, 9 * m], [28, 5 * m, 5.8 * m], [43, 4.3 * m, 4.2 * m]);
+export const bareShin = (m = 1): PathFn => limb([0, 6.8 * m, 7 * m], [12, 6.6 * m, 9 * m], [28, 5 * m, 5.8 * m], [43, 4.3 * m, 4.2 * m]);
 
 /** Trouser leg from the knee to `y1`, `flare` wide at the hem. */
 function trouser(c: C, def: FighterDef, y1: number, flare: number): void {
@@ -430,7 +430,7 @@ export function paintShin(c: C, def: FighterDef): void {
 // ------------------------------------------------------------------ torso
 
 /** Chest-to-waist outline. `w` = shoulder breadth, `waist` = waist width, `bust` rounds the front. */
-const trunk = (w: number, waist: number, bust = 0): PathFn => (k) => {
+export const trunk = (w: number, waist: number, bust = 0): PathFn => (k) => {
   k.moveTo(-14.6 * waist, 4);
   k.bezierCurveTo(-11.4 * waist, -8, -12.4 * waist, -18, -15.6 * w, -30);
   k.bezierCurveTo(-18.4 * w, -42, -18 * w, -52, -13 * w, -56.6);

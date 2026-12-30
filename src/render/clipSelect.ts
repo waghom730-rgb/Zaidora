@@ -2,6 +2,8 @@
 // (pure, so tests can check every state).
 import type { MoveId } from '../combat/moves';
 import type { Fighter } from '../entities/Fighter';
+import { isWeaponMove } from '../combat/weapons';
+import { weaponClip } from './weaponAnims';
 import { abilityClip } from './abilityAnims';
 import { cinematicClip } from './ultimateShow';
 import { clipLength, type AnimSet, type Clip } from './animations';
@@ -69,6 +71,8 @@ export function selectClip(f: Fighter, A: AnimSet, travel: Travel): ClipChoice {
       return { key: 'thrown', clip: A.thrown, blend: 3 };
     case 'throwBreak':
       return { key: 'throwBreak', clip: A.blockstun, blend: 1 };
+    case 'clash':
+      return { key: 'clash', clip: A.clash ?? A.parried, blend: 1 };
     case 'block':
       return { key: 'block', clip: A.block, blend: 3 };
     case 'blockstun':
@@ -95,7 +99,7 @@ export function selectClip(f: Fighter, A: AnimSet, travel: Travel): ClipChoice {
     case 'attack': {
       const m = f.move;
       if (!m) return { key: 'idle', clip: A.idle, blend: 4 };
-      return { key: `atk${f.moveSerial}`, clip: m.ability ? abilityClip(A, m) : A.attacks[m.id as MoveId], time: f.moveFrame, blend: 2 };
+      return { key: `atk${f.moveSerial}`, clip: isWeaponMove(m.id) ? weaponClip(m.id) : m.ability ? abilityClip(A, m) : A.attacks[m.id as MoveId], time: f.moveFrame, blend: 2 };
     }
   }
 }
@@ -152,6 +156,8 @@ export function plantModes(f: Fighter, pose: Pose, grounded: boolean): [PlantMod
       return GAIT;
     case 'attack': {
       const m = f.move;
+      // Sword work is all footwork: the feet step into each cut, and only a turn frees them.
+      if (m?.blade) return m.air || (m.id === 'vpTurning' && f.movePhase !== 'recovery') ? FREE : STEP;
       // The heroes' abilities travel, spin or leave the floor; the ones that stand still settle into place.
       if (m?.ability) return m.special?.kind === 'projectile' || m.ability.heal || m.ability.ward ? STEP : FREE;
       if (!m || m.air || m.special?.kind === 'dash' || (m.lunge >= GLIDE && f.movePhase !== 'recovery')) return FREE;

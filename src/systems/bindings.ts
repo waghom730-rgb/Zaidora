@@ -201,8 +201,15 @@ export const keyFor = (a: Action): string => (isTouch() ? TOUCH_NAMES[a] : (keyN
 export const keysFor = (...actions: Action[]): string => actions.map(keyFor).join('  ');
 
 /** The controls as two lines of help text. */
-export function controlLines(styles = false, ultimate = styles, abilities = false): [string, string] {
+export function controlLines(styles = false, ultimate = styles, abilities = false, armed = false): [string, string] {
   const k = keyFor;
+  if (armed) {
+    if (isTouch()) return ['Left thumb: move, jump, crouch. Flick twice to dash', `Right thumb: ${k('punch')} quick cut   ${k('kick')} rising cut   ${k('heavy')} falling cut   ${k('heavyKick')} turning cut   ${k('throw')} shield bash`];
+    return [
+      `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('punch')} quick cut    ${k('kick')} rising cut    ${k('heavy')} falling cut    ${k('heavyKick')} turning cut    ${k('down')} + ${k('heavy')} great cut    ${k('special')} three cuts    ${k('throw')} shield bash`,
+      `${k('block')} shield (tap as a cut lands = parry; then a bash disarms)    ${k('dash')} dash / evade    ESC pause    M mute`,
+    ];
+  }
   if (isTouch()) return ['Left thumb: move, jump, crouch. Flick twice to dash', `Right thumb: ${k('punch')} punch   ${k('kick')} kick   ${k('heavy')} heavy punch   ${k('heavyKick')} heavy kick   ${k('special')} special`];
   return [
     `${k('left')} / ${k('right')} move    ${k('up')} jump    ${k('down')} crouch    ${k('punch')} punch    ${k('kick')} kick    ${k('heavy')} heavy    ${k('heavyKick')} heavy kick    ${k('special')} special    ${k('throw')} throw${styles ? `    ${SLOT_ACTIONS.map(k).join(' ')} style` : ''}${ultimate ? `    ${k('ultimate')} ultimate` : ''}${abilities ? `    ${ABILITY_ACTIONS.map(k).join(' ')} abilities` : ''}`,

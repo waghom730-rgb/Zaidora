@@ -2,6 +2,8 @@ import { PHYS, STAGE_LEFT, STAGE_RIGHT, type Difficulty } from '../config';
 import { THROW } from '../combat/throwRules';
 import type { StyleId } from '../combat/styles';
 import { MOVES, type AttackButton, type MoveData } from '../combat/moves';
+import type { Opening } from '../combat/habits';
+import { DUEL, moveData } from '../combat/weapons';
 import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import { CROUCH_H, type Fighter } from '../entities/Fighter';
@@ -260,6 +262,10 @@ export class EnemyAI {
   private styleSeen: StyleId | null = null;
   /** Steps until it may guess again what they will do. */
   private guessIn = 0;
+  /** moveSerial of the attack it has decided to turn aside with a timed guard. */
+  private deflectFor = -1;
+  /** Added to every distance in a sword duel. */
+  private readonly far: number;
   /** Only for a hero with abilities; everyone else fights exactly as before. */
   private readonly brain: AbilityBrain | null;
 
@@ -270,6 +276,7 @@ export class EnemyAI {
     private readonly ctx?: AIContext,
   ) {
     this.p = profileFor(level, me.def);
+    this.far = me.weapon ? DUEL.reach : 0;
     this.brain = ctx && me.hasAbilities ? new AbilityBrain(me, op, this.p, () => ctx.energy(me)) : null;
     this.reset();
   }
@@ -280,6 +287,7 @@ export class EnemyAI {
     this.brain?.reset();
     this.reads.newRound();
     this.punishFor = -1;
+    this.deflectFor = -1;
     this.outcomeFor = -1;
     this.antiAirPlan = null;
     this.wakeupGuessed = false;
@@ -314,7 +322,8 @@ export class EnemyAI {
   }
 
   getInput(): FighterInput {
-    const { me, op, p } = this;
+    const { me, op, p, far } = this;
+    const { habits } = me;
     const input: FighterInput = { ...EMPTY_INPUT };
     const dist = Math.abs(op.x - me.x);
     const toward: 'left' | 'right' = op.x > me.x ? 'right' : 'left';
@@ -324,7 +333,7 @@ export class EnemyAI {
     // Perception with reaction delay.
     const incoming = this.incomingProjectile();
     const opDashing = op.move?.special?.kind === 'dash' && op.movePhase !== 'recovery' && dist < 460;
-    const threat = (op.state === 'attack' && op.movePhase !== 'recovery' && dist < 200) || !!incoming || opDashing;
+    const threat = (op.state === 'attack' && op.movePhase !== 'recovery' && dist < 200 + far) || !!incoming || opDashing;
     this.seen.push(threat);
     if (this.seen.length > 60) this.seen.shift();
     const seenThreat = this.seen[this.seen.length - 1 - this.delay] ?? false;
@@ -362,7 +371,12 @@ export class EnemyAI {
     if (me.state === 'parry') {
       if (this.counterFor === me.hitSerial) return input;
       this.counterFor = me.hitSerial; // decide once per parry
-      if (opHittable && dist < 170 && roll(0.4 + p.aggression * 0.6)) {
+      if (opHittable && dist < 170 + far && roll(0.4 + p.aggression * 0.6)) {
+        // Armed, the shield can answer too, and strikes the sword out of the hand.
+        if (me.weapon && dist < 120 && roll(0.3)) {
+          input.throw = true;
+          return input;
+        }
         input.heavy = true;
         this.queue = this.canSpecial() && roll(p.special * 0.6) ? ['special'] : [];
       }
@@ -397,9 +411,9 @@ export class EnemyAI {
         this.replyFor = me.hitSerial;
         this.replying = roll(p.reply + p.learn * this.reads.habit('neutral', 'jab') * 0.3 + (counter ? counter.answer.reply * counter.by : 0));
       }
-      if (this.replying && !incoming && dist < 146) {
+      if (this.replying && !incoming && dist < 146 + far) {
         this.blockTimer = 0;
-        if (dist < 124 && !ducking) {
+        if (dist < 124 + far && !ducking) {
           input.punch = true;
           this.queue = roll(p.comboChance) ? ['punch', 'kick'] : ['punch'];
         } else {
@@ -412,7 +426,7 @@ export class EnemyAI {
 
     // Jump-in: kick on the way down.
     if (me.state === 'air') {
-      if (me.vy > -3 && dist < 160 && opHittable) input.kick = true;
+      if (me.vy > -3 && dist < 160 + far && opHittable) input.kick = true;
       return input;
     }
 
@@ -480,6 +494,16 @@ export class EnemyAI {
       }
     }
 
+    // Waiting to turn a slow attack aside: the guard goes up just as it arrives.
+    if (this.deflectFor === op.moveSerial && op.state === 'attack' && op.move && op.movePhase === 'startup') {
+      if (op.move.startup - op.moveFrame <= 3) {
+        this.deflectFor = -1;
+        this.blockTimer = 10;
+        input.block = true;
+      }
+      return input;
+    }
+
     // Defense.
     if (this.blockTimer > 0) {
       this.blockTimer--;
@@ -501,6 +525,10 @@ export class EnemyAI {
       // Or plan to parry it.
       if (incoming && roll(p.parry + zoning * 0.2)) {
         this.parryTarget = incoming;
+        return input;
+      }
+      if (!incoming && habits?.deflect && view.move && view.serial === op.moveSerial && op.move && op.move.startup - op.moveFrame > 3 && roll(habits.deflect)) {
+        this.deflectFor = op.moveSerial;
         return input;
       }
       // Evade a melee attack with a backstep (not when cornered — there's nowhere to go).
@@ -526,7 +554,7 @@ export class EnemyAI {
       op.state === 'parried' ||
       (op.state === 'throw' && !op.invulnerable && op.stateTime > THROW.startup + p.reaction) ||
       (op.state === 'backdash' && !op.invulnerable && op.stateTime > p.reaction);
-    if (opOpen && dist < 160 && this.cooldown === 0 && roll(p.aggression * 0.5)) {
+    if (opOpen && dist < 160 + far && this.cooldown === 0 && roll(p.aggression * 0.5)) {
       input.heavy = true;
       this.queue = this.canSpecial() && roll(p.special * 0.5) ? ['special'] : [];
       this.cooldown = 30;
@@ -535,7 +563,7 @@ export class EnemyAI {
 
     // Their guard broke: walk in and take the big hit.
     if (view.state === 'guardBroken' && op.state === 'guardBroken') {
-      if (dist > 125) input[toward] = true;
+      if (dist > 125 + far) input[toward] = true;
       else if (roll(0.1 + p.aggression * 0.5)) {
         input.heavy = true;
         this.queue = this.canSpecial() && roll(p.special) ? ['special'] : [];
@@ -550,7 +578,7 @@ export class EnemyAI {
       const expected = p.learn * this.reads.habit('neutral', 'jump') * 0.4;
       this.antiAirPlan = roll(p.antiAir + expected + (opCornered ? 0.15 * p.awareness : 0));
     }
-    if (this.antiAirPlan && op.collides && dist < 165 && op.vy > -4 && this.cooldown === 0) {
+    if (this.antiAirPlan && op.collides && dist < 165 + far && op.vy > -4 && this.cooldown === 0) {
       this.antiAirPlan = false;
       input.punch = true;
       this.cooldown = 30;
@@ -559,7 +587,7 @@ export class EnemyAI {
 
     // They won't stop guarding: walk up and throw them.
     if (this.throwPlan && !seenThreat && (view.state === 'block' || view.state === 'blockstun')) {
-      if (dist > THROW.range - 6) input[toward] = true;
+      if (dist > THROW.range - 6 + far) input[toward] = true;
       else if (view.state === 'block' && this.cooldown === 0) {
         this.throwPlan = false;
         input.throw = true;
@@ -576,7 +604,7 @@ export class EnemyAI {
 
     // Energy specials.
     if (this.canSpecial() && opHittable && this.cooldown === 0) {
-      const kind = MOVES[me.moves.special].special?.kind;
+      const kind = moveData(me.moves.special).special?.kind;
       const zoning = kind === 'projectile' && dist > 260 && dist < 950 && roll(p.special * 0.035);
       const rush = kind === 'dash' && dist > 150 && dist < 270 && roll(p.special * 0.04);
       const dashPunish =
@@ -591,7 +619,7 @@ export class EnemyAI {
     // Punish a slow attack that missed or was blocked: decided once per attack, when it is seen.
     if (view.phase === 'recovery' && view.serial !== this.punishFor && view.serial === op.moveSerial) {
       const time = view.framesLeft - p.reaction;
-      if (time >= 4 && dist < 150) {
+      if (time >= 4 && dist < 150 + far) {
         this.punishFor = view.serial;
         if (roll(p.punish + (counter ? counter.answer.punish * counter.by : 0))) {
           this.punish(input, dist, time, ducking);
@@ -604,7 +632,7 @@ export class EnemyAI {
     if (--this.planTimer <= 0) this.choosePlan(dist, cornered, opCornered);
     switch (this.plan) {
       case 'approach':
-        if (dist > 105) input[toward] = true;
+        if (dist > (habits?.reach ?? 105 + far)) input[toward] = true;
         break;
       case 'retreat':
         input[away] = true;
@@ -612,7 +640,7 @@ export class EnemyAI {
         break;
       case 'bait':
         // Step just inside their range, then straight back out and watch for a miss.
-        if (dist > 150) input[toward] = true;
+        if (dist > 150 + far) input[toward] = true;
         else {
           this.plan = 'retreat';
           this.planTimer = 18;
@@ -636,7 +664,7 @@ export class EnemyAI {
     }
 
     // Attack when in range.
-    if (opHittable && dist < 138 && this.cooldown === 0 && roll(p.aggression * 0.07 * this.urgency(opCornered))) {
+    if (opHittable && dist < Math.max(138 + far, (habits?.reach ?? 0) + 12) && this.cooldown === 0 && roll(p.aggression * 0.07 * this.urgency(opCornered))) {
       input.left = false;
       input.right = false;
       input.up = false;
@@ -772,11 +800,11 @@ export class EnemyAI {
   private punish(input: FighterInput, dist: number, time: number, ducking: boolean): void {
     const { p, me } = this;
     // Yoru's slash goes over a low target, Kaen's haymaker doesn't.
-    const heavyReaches = !ducking || reachesLow(MOVES[me.moves.heavy]);
-    if (heavyReaches && time >= MOVES[me.moves.heavy].startup + 2 && dist < 140) {
+    const heavyReaches = !ducking || reachesLow(moveData(me.moves.heavy));
+    if (heavyReaches && time >= moveData(me.moves.heavy).startup + 2 && dist < 140 + this.far) {
       input.heavy = true;
       this.queue = this.canSpecial() && roll(p.special * 0.7) ? ['special'] : [];
-    } else if (!ducking && (dist < 125 || time < MOVES.frontKick.startup + 1)) {
+    } else if (!ducking && (dist < 125 + this.far || time < MOVES.frontKick.startup + 1)) {
       input.punch = true;
       this.queue = roll(p.comboChance) ? ['punch', this.canSpecial() && roll(p.special * 0.6) ? 'special' : 'kick'] : ['punch'];
     } else {
@@ -827,8 +855,11 @@ export class EnemyAI {
   }
 
   private startCombo(input: FighterInput, dist: number, ducking: boolean): void {
-    const options: AttackButton[][] =
-      dist > 128 || ducking
+    const { habits } = this.me;
+    const options: ReadonlyArray<readonly [Opening, ...AttackButton[]]> =
+      habits?.combos && !ducking
+        ? habits.combos
+        : dist > 128 + this.far || ducking
         ? [['kick', 'kick'], ['kick', 'heavy']]
         : [
             ['punch', 'punch', 'kick'],
@@ -842,25 +873,26 @@ export class EnemyAI {
     // Once their guard is worn down, go for the break instead.
     const wornDown = this.op.guard < PHYS.guardMax * 0.55;
     const poke = !wornDown && roll(this.p.learn * 1.3 * this.reads.habit('defence', 'block'));
-    const pick: AttackButton[] = poke ? [ducking ? 'kick' : 'punch'] : options[Math.floor(Math.random() * options.length)];
-    input[pick[0]] = true;
+    const pick: readonly [Opening, ...AttackButton[]] = poke ? [ducking ? 'kick' : 'punch'] : options[Math.floor(Math.random() * options.length)];
+    if (pick[0] === 'agni') input.down = input.heavy = true;
+    else input[pick[0]] = true;
 
     this.queue = [];
-    for (const b of pick.slice(1)) {
+    for (const b of pick.slice(1) as AttackButton[]) {
       if (!roll(this.p.comboChance)) break;
       this.queue.push(b);
     }
     // With energy to spare, finish a confirmed combo with the special instead
     // (almost always when the meter is full — sitting on a full bar wastes it).
     const full = !!this.ctx && this.ctx.energy(this.me) >= 100;
-    if (!poke && this.canSpecial() && roll(this.p.special * (full ? 0.9 : 0.55))) {
+    if (!poke && pick[0] !== 'throw' && pick[0] !== 'agni' && this.canSpecial() && roll(this.p.special * (full ? 0.9 : 0.55))) {
       this.queue = pick[0] === 'punch' ? ['punch', 'special'] : ['special'];
     }
-    this.cooldown = Math.round(40 - this.p.aggression * 20);
+    this.cooldown = Math.round((40 - this.p.aggression * 20) * (habits?.pause ?? 1));
   }
 
   private canSpecial(): boolean {
-    const cost = MOVES[this.me.moves.special].special?.energyCost ?? Infinity;
+    const cost = moveData(this.me.moves.special).special?.energyCost ?? Infinity;
     return !!this.ctx && this.ctx.energy(this.me) >= cost && (this.brain?.spares ?? true);
   }
 

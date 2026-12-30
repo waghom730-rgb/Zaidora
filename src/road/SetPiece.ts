@@ -1,7 +1,8 @@
-// A commander's own attacks: a short sequence nobody else does, always announced before it comes. Pure, like Trial.
+// An opponent's own attacks: a short sequence nobody else does, always announced before it comes. Pure, like Trial.
 // It is made of ordinary inputs, so every blow in it keeps its frame data, and can be guarded, jumped or parried as usual.
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import type { Fighter } from '../entities/Fighter';
+import { DUEL } from '../combat/weapons';
 import type { Act, Pattern } from './types';
 
 export type PieceEvent =
@@ -15,8 +16,12 @@ export type PieceEvent =
 const CLOSE_FOR = 45;
 const NEAR: Partial<Record<Act, number>> = { throw: 78 };
 const STRIKE_FROM = 128;
+/** Steps the shield is held out to catch something. */
+const CATCH_FOR = 26;
 /** After being knocked about they take this long, at least, before the next one. */
 const AFTER_HURT = 90;
+/** Less for an attack the whole phase is about: it has to be seen. */
+const AFTER_HURT_FIRST = 24;
 
 type Stage = 'none' | 'tell' | 'acts' | 'rest';
 
@@ -47,7 +52,7 @@ export class SetPiece {
     this.list = list;
     this.turn = 0;
     this.stop();
-    this.wait = list[0]?.every ?? 0;
+    this.wait = list[0]?.first ?? list[0]?.every ?? 0;
   }
 
   get busy(): boolean {
@@ -66,8 +71,13 @@ export class SetPiece {
     this.at = this.spent = this.left = 0;
   }
 
+  /** A sword reaches further. */
+  private get far(): number {
+    return this.me.weapon ? DUEL.reach : 0;
+  }
+
   private get hurt(): boolean {
-    return ['hitstun', 'launched', 'knockdown', 'down', 'getup', 'thrown', 'throwBreak', 'parried', 'guardBroken', 'ko'].includes(this.me.state);
+    return ['hitstun', 'launched', 'knockdown', 'down', 'getup', 'thrown', 'throwBreak', 'clash', 'parried', 'guardBroken', 'ko'].includes(this.me.state);
   }
 
   /** What to press this step, or null to fight as usual. `free`: nothing else is going on that this would be unfair on top of. */
@@ -77,7 +87,7 @@ export class SetPiece {
     if (this.hurt) {
       if (this.stage === 'tell') this.events.push({ k: 'broken' });
       if (this.stage !== 'none') this.next();
-      this.wait = Math.max(this.wait, AFTER_HURT);
+      this.wait = Math.max(this.wait, this.list[this.turn].first === undefined ? AFTER_HURT : AFTER_HURT_FIRST);
       return null;
     }
     const gap = Math.abs(op.x - me.x);
@@ -90,11 +100,10 @@ export class SetPiece {
         this.stage = 'tell';
         this.left = this.length = Math.round(p.tell * this.warning);
         this.events.push({ k: 'tell', pattern: p });
-        return { ...EMPTY_INPUT, down: true };
+        return this.ready();
       }
       case 'tell':
-        // Coiled, and not guarding: a quick player can stop it here.
-        if (--this.left > 0) return { ...EMPTY_INPUT, down: true };
+        if (--this.left > 0) return this.ready();
         this.stage = 'acts';
         return { ...EMPTY_INPUT };
       case 'acts':
@@ -103,6 +112,11 @@ export class SetPiece {
         if (--this.left <= 0) this.next();
         return { ...EMPTY_INPUT };
     }
+  }
+
+  /** Coiled, and not guarding: a quick player can stop it here. A shield is another matter. */
+  private ready(): FighterInput {
+    return { ...EMPTY_INPUT, down: true, block: !!this.now?.shielded };
   }
 
   private next(): void {
@@ -116,7 +130,7 @@ export class SetPiece {
     const p = this.now!;
     const input: FighterInput = { ...EMPTY_INPUT };
     // On the way down from a jump: the kick.
-    if (me.state === 'air' && me.vy > -3 && gap < 160) input.kick = true;
+    if (me.state === 'air' && me.vy > -3 && gap < 160 + this.far) input.kick = true;
     if (!me.isActionable()) return input;
     if (this.pressed) {
       this.pressed = false;
@@ -139,6 +153,11 @@ export class SetPiece {
       if (this.spent >= what) this.pressed = true;
       return input;
     }
+    if (what === 'guard') {
+      input.block = true;
+      if (this.spent >= CATCH_FOR) this.pressed = true;
+      return input;
+    }
     if (what === 'back') {
       input.dash = true;
       input[toward === 'right' ? 'left' : 'right'] = true;
@@ -148,10 +167,11 @@ export class SetPiece {
     } else if (what === 'jump') {
       input.up = true;
       input[toward] = true;
-    } else if (gap > (NEAR[what] ?? STRIKE_FROM) && this.spent < CLOSE_FOR) {
+    } else if (gap > (NEAR[what] ?? STRIKE_FROM) + this.far && this.spent < CLOSE_FOR) {
       input[toward] = true;
       return input;
     } else if (what === 'low') input.down = input.kick = true;
+    else if (what === 'agni') input.down = input.heavy = true;
     else input[what] = true;
     this.pressed = true;
     return input;

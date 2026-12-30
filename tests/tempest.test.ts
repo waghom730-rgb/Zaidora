@@ -312,7 +312,7 @@ describe('Tempest of the Seals', () => {
   });
 
   it('is won by doing it, and hardly without (played by stand-ins)', () => {
-    const [does, without] = [winRate('echoTempest', stormer(0.6), 1, 40), winRate('echoTempest', player(0.6), 1, 40)];
+    const [does, without] = [winRate('echoTempest', stormer(0.6), 1, 240), winRate('echoTempest', player(0.6), 1, 80)];
     if (process.env.SHOW) console.error('TEMPEST trial', does, without);
     expect(does).toBeGreaterThan(0.5);
     expect(without).toBeLessThan(does - 0.2);

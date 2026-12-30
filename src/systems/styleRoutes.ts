@@ -45,7 +45,7 @@ export function routeMoves(r: StyleRoute): MoveId[] {
     const own = STYLES[style].moves;
     let last: MoveId | null = null;
     return buttons.map((b) => {
-      const next: MoveId | undefined = last && b !== 'heavy' && b !== 'special' ? MOVES[last].chain[b] : own[b];
+      const next: MoveId | undefined = last && b !== 'heavy' && b !== 'special' ? (MOVES[last].chain[b] as MoveId | undefined) : own[b];
       if (!next) throw new Error(`${last} has no ${b} follow-up`);
       last = next;
       return next;
