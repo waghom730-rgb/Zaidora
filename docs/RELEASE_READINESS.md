@@ -34,6 +34,13 @@ accidental delay. No time limit was raised, and no check was removed or weakened
 
 ## Test results
 
+**With the weapon duel (`195f530`):** browser checks, every suite: **683 passed, 0 failed**, one full run. Unit tests with a local test database:
+804 passed, 1 skipped. Type check and build: no errors. The full run before it had 10 failures. Two were real and are mended (a line too long for a phone,
+and a master's drawings left in memory). The other eight were checks that press a button for 35 to 50 ms, on a computer that was freezing for up to
+a third of a second; they passed without any change to them.
+
+**The morning's review, before the duel:**
+
 | | |
 |---|---|
 | Browser checks, every suite, five groups side by side | **653 passed, 0 failed, three full runs in a row** (before: 652 and 1) |
