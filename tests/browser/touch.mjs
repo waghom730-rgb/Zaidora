@@ -124,7 +124,7 @@ async function chapter(browser, url, t) {
   await shot(page, 'duel');
   t.check('Duel: the style buttons are there, the ultimate is not', (await page.isVisible('[data-action="style2"]')) && !(await page.isVisible('[data-action="ultimate"]')));
   const goal = await fight(page, 'return s.hud.goalText.text;');
-  t.check('Duel: the goal names the buttons', /P punch/.test(goal), goal);
+  t.check('Duel: the goal shows the sign that is on the button', goal.includes(`${await page.textContent('[data-action="punch"]')} punch`) && /[\ue900-\ue9ff] punch/.test(goal), goal);
 
   // He stands still; every blow, guard, throw and switch below is a finger on a button.
   await fight(page, `
