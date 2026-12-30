@@ -6,6 +6,7 @@ import { paintCharacter, paintFlameTexture } from '../render/CharacterArt';
 import { newArtOn, PILOT } from '../render/pilotSprites';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
+import { iconsReady } from '../systems/touchIcons';
 
 /** Loads the energy effects' drawings and the first arena, paints all other art in code, restores the last login, then opens the menu. */
 export class BootScene extends Phaser.Scene {
@@ -24,7 +25,7 @@ export class BootScene extends Phaser.Scene {
     createFxTextures(this);
     paintFlameTexture(this);
     for (const def of allLooks()) paintCharacter(this, def);
-    void profile.restore().then((r) => {
+    void Promise.all([profile.restore(), iconsReady()]).then(([r]) => {
       if (r.ok) {
         audio.setMuted(profile.save.settings.muted);
         this.scene.start('MenuScene');

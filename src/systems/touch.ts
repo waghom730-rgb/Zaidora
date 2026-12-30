@@ -1,6 +1,7 @@
 // Playing by touch, without Phaser or the DOM: whether the player is on a touch screen, what the
 // on-screen stick and buttons are asking for, and the settings for them. TouchControls draws them.
 import type { Action } from './bindings';
+import { ICON } from './touchIcons';
 
 // ------------------------------------------------------------------ mode
 
@@ -12,11 +13,11 @@ export function setTouch(on: boolean): void {
   touch = on;
 }
 
-/** What the on-screen buttons say. Help texts, trials and combo lists use the same names. */
+/** What the on-screen buttons show: signs from our own font. Help texts, trials and combo lists show the same ones. */
 export const TOUCH_NAMES: Record<Action, string> = {
   left: '◀', right: '▶', up: '▲', down: '▼',
-  punch: 'P', kick: 'K', heavy: 'HP', heavyKick: 'HK',
-  block: 'GUARD', dash: 'DASH', special: 'SP', ultimate: 'ULT', throw: 'THROW', style1: '1', style2: '2', style3: '3', stylePrev: '«', styleNext: '»', ability1: 'A1', ability2: 'A2', ability3: 'A3', ability4: 'A4',
+  punch: ICON.punch, kick: ICON.kick, heavy: ICON.heavy, heavyKick: ICON.heavyKick,
+  block: ICON.block, dash: ICON.dash, special: ICON.special, ultimate: ICON.ultimate, throw: ICON.throw, style1: '1', style2: '2', style3: '3', stylePrev: '«', styleNext: '»', ability1: 'A1', ability2: 'A2', ability3: 'A3', ability4: 'A4',
 };
 
 // ------------------------------------------------------------------ stick

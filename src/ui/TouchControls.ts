@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import type { FightScene } from '../scenes/FightScene';
-import { ABILITY_ACTIONS, ACTIONS, SLOT_ACTIONS, type Action } from '../systems/bindings';
+import { ABILITY_ACTIONS, ACTIONS, ACTION_LABEL, SLOT_ACTIONS, type Action } from '../systems/bindings';
 import { firstPad } from '../systems/gamepad';
 import { pressKey } from '../systems/pressKey';
+import { ICON, abilityIcon } from '../systems/touchIcons';
 import { TOUCH_NAMES, buttonSize, isTouch, setTouch, stickDirections, touchPad, type TouchKey, type TouchScene } from '../systems/touch';
 
 /** Fight buttons by column (from the right edge) and row (from the bottom). The thumb rests on P and K. */
@@ -59,6 +60,7 @@ class TouchControls {
     for (const { action, col, row, tint } of LAYOUT) {
       const b = div('touch-button', this.pad, TOUCH_NAMES[action]);
       b.dataset.action = action;
+      b.setAttribute('aria-label', ACTION_LABEL[action].toLowerCase());
       b.style.setProperty('--col', String(col));
       b.style.setProperty('--row', String(row));
       b.style.setProperty('--tint', tint);
@@ -239,7 +241,9 @@ class TouchControls {
       if (this.abilityShown[i] === now) continue;
       this.abilityShown[i] = now;
       const locked = slot.state === 'locked';
-      b.textContent = locked ? '🔒' : slot.name;
+      const icon = abilityIcon(slot.name);
+      b.textContent = locked ? ICON.lock : (icon ?? slot.name);
+      b.dataset.caption = !locked && icon ? slot.name : ''; // the name, small, under the sign
       b.dataset.state = slot.state;
       b.style.setProperty('--tint', slot.color);
       b.style.setProperty('--wait', `${wait * 360}deg`);
