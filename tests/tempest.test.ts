@@ -1,5 +1,5 @@
 // Dragon Tempest: how it opens, how it begins and ends, that its blows are big and answerable, and its trial.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TEMPEST_RANKS } from '../shared/activities.js';
 import { challenges, finishRun, gainMastery, newSave, sanitizeSave, sumMastery, tempestOpen, tempestRank, titles, type MasteryGains, type SaveData } from '../shared/progression.js';
 import { COMBO_DAMAGE_CAP, COMBO_KNOCKDOWN_HIT, STYLES, type StyleId } from '../src/combat/styles';
@@ -310,6 +310,26 @@ describe('Tempest of the Seals', () => {
     expect(RULE_TEXT[rule.k].about((a) => a.toUpperCase(), rule)).toBe('Only Dragon Tempest opens the way. Energy full: land  HEAVY,  switch Karate / Kalaripayattu, then at once  ULTIMATE');
     expect(isTempestMove('kaLunge')).toBe(false);
   });
+
+  // The same fights every time, so a failure can be played again. The seed and both rates are in the message.
+  it.each([1, 2, 3, 4])('is won by doing it, and hardly without: the same fights every time, seed %i', (seed) => {
+    let s = seed * 2654435761;
+    const dice = vi.spyOn(Math, 'random').mockImplementation(() => {
+      s = (s + 0x6d2b79f5) | 0;
+      let x = Math.imul(s ^ (s >>> 15), 1 | s);
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    });
+    try {
+      const [does, without] = [winRate('echoTempest', stormer(0.6), 1, 200), winRate('echoTempest', player(0.6), 1, 200)];
+      const told = `seed ${seed}: won ${does} doing it, ${without} without`;
+      if (process.env.SHOW) console.error(told);
+      expect(does, told).toBeGreaterThan(0.5);
+      expect(without, told).toBeLessThan(does - 0.2);
+    } finally {
+      dice.mockRestore();
+    }
+  }, 60_000);
 
   it('is won by doing it, and hardly without (played by stand-ins)', () => {
     const [does, without] = [winRate('echoTempest', stormer(0.6), 1, 400), winRate('echoTempest', player(0.6), 1, 400)];

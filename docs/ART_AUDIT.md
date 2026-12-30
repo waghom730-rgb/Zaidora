@@ -260,3 +260,15 @@ To correct:
   are missing. The blossom hairpin is missing from the stance. Hurt has both eyes shut.
 - Ren: there is a pouch on each side. The side view faces left. The stance
   has crossed arms and three scarf tails, and the front hand is unclear.
+
+## Owner's rules for the art (30 December 2026)
+
+- Backgrounds are approved one by one. A checked picture waits in `WAITING_PLACES` and only shows with `?newart=1`; everyone else keeps the code-painted one until it is approved (`tools/art/places.sh wait|approve`).
+- Review order: dojo and training places, the masters' arenas, villains and commanders, special places and the last boss.
+- Kai's Karate moves are the benchmark. No other fighter gets fight drawings before the owner approves them.
+- The single character pictures are for menus, portraits and story scenes. They are not fight animations.
+- Clothing follows practitioner sources. Corrected so far: Mongolia (bare legs), Georgia (sleeveless jacket, bare feet), Cambodia (red and blue silk cords, krama at the waist), Uzbekistan (dark green jacket). Still unconfirmed: Ethiopia's Donga fighter, and the covered chest of Nigeria's Dambe boxer.
+- Still to be drawn for Kai: guard, jump, crouch, hit reactions, dash.
+- Still to be measured: speed on a weak laptop with all backgrounds in; full browser tests after the backgrounds are in.
+
+Kaen and Yoru: two new costume options each in `docs/art/kaen-yoru-new-designs.jpg`. Concept art, not approved yet.

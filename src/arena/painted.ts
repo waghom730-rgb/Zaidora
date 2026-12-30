@@ -1,5 +1,13 @@
 // The backgrounds that have a hand-painted picture in public/art/places. The rest are painted in code.
-// This list is written by tools/art/places.sh, once a picture has been checked.
+// Both lists are written by tools/art/places.sh.
+
+/** Approved by the game's owner: shown to everyone. */
 export const PAINTED_PLACES: readonly string[] = [
+];
+/** Drawn and checked, waiting for approval: only shown with ?newart=1. */
+export const WAITING_PLACES: readonly string[] = [
   'dojo',
+  'kalari',
+  'roda',
+  'ruins',
 ];

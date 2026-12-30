@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { PAINTED_PLACES } from './painted';
+import { PAINTED_PLACES, WAITING_PLACES } from './painted';
+import { newArtOn } from '../render/pilotSprites';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { paintDojo } from './dojo';
 import { paintRuins } from './ruins';
@@ -24,7 +25,7 @@ function seeded(seed: number): () => number {
 }
 
 const artKey = (id: StageId): string => `place-${id}`;
-const isPainted = (id: StageId): boolean => PAINTED_PLACES.includes(id);
+const isPainted = (id: StageId): boolean => PAINTED_PLACES.includes(id) || (WAITING_PLACES.includes(id) && newArtOn());
 
 /** Call from a scene's preload with the arenas it will show, so their painted pictures are there from the first moment. */
 export function loadArenas(scene: Phaser.Scene, ...ids: StageId[]): void {
