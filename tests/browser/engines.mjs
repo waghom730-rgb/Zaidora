@@ -1,6 +1,7 @@
 // One fight, four JavaScript engines' worth of arithmetic: Node, Chrome, Firefox and Safari's engine must agree on every bit of
 // it. Needs `npx playwright-core install firefox webkit` once; an engine that isn't installed fails the suite rather than being
 // left out quietly.
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -83,6 +84,10 @@ export async function run(_browser, url) {
     }
   }
   // It still writes for a moment after closing. What can't be removed is only an empty temporary folder.
-  for (const h of homes) await rm(h, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }).catch(() => {});
+  // (macOS protects a Downloads folder from being deleted; chmod -N lifts that.)
+  for (const h of homes) {
+    spawnSync('chmod', ['-RN', h]);
+    await rm(h, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }).catch(() => {});
+  }
   return s;
 }

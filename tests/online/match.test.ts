@@ -80,7 +80,8 @@ describe('the same buttons give the same fight', () => {
     expect(replayProblem({ ...r, finalFrame: r.finalFrame - 1 })).toBe('inputs are missing');
     expect(replayProblem({ ...r, simulationVersion: '0' })).toMatch('another version');
     const cut = unpack(r.playerAInputs);
-    for (let i = 300; i < 360; i++) cut[i] = press({ left: true });
+    // Just after FIGHT, when a step to the left can only be a step to the left.
+    for (let i = 262; i < 275; i++) cut[i] = press({ left: true });
     expect(replayProblem(record('m1', ['a', 'b'], match, [cut, inputs[1]], r.result))).not.toBeNull();
   });
 
@@ -363,7 +364,7 @@ describe('teams', () => {
     m.b.hp = 1;
     m.b.setState('idle');
     jab(m, 0);
-    while (m.phase === 'knockout') m.step(0, 0);
+    while (!m.live) m.step(0, 0);
     run(m, TAG.cooldown + 60);
     expect(m.swapProblem(1)).toBe('nobody');
     m.b.hp = 1;

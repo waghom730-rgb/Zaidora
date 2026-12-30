@@ -42,7 +42,7 @@ export class Bot {
     const [me, foe] = [m.fighter(side), m.fighter(other(side))];
     if (!this.ai || this.pair?.[0] !== me || this.pair[1] !== foe) {
       this.pair = [me, foe];
-      this.ai = new EnemyAI(me, foe, this.level, { energy: (f) => m.energy.get(f), projectiles: () => m.combat.projectiles, timeLeft: () => m.seconds });
+      this.ai = withChance(this.random, () => new EnemyAI(me, foe, this.level, { energy: (f) => m.energy.get(f), projectiles: () => m.combat.projectiles, timeLeft: () => m.seconds }));
     }
     return withChance(this.random, () => encode(this.ai!.getInput(), this.swaps && this.wantsSwap()));
   }
