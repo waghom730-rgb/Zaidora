@@ -26,3 +26,4 @@ for i in 01 02 03 05 06 07; do pose kaRound_$i "Fierce focused face, fists clenc
 pose kaRound_04 "High kick with the front leg stretched out to the right, mouth open in a shout. The near arm hangs down along the body as in image 1."
 # "Walking" in the words changes the pose, so they only describe the face and fists.
 for i in 01 02 03 04 05 06 07 08; do pose walk_$i "Focused face, mouth closed, fists clenched." 301 kai-approved/side.png; done
+tools/art/queue-karate.sh
