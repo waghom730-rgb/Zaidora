@@ -273,7 +273,7 @@ To correct:
 
 Kaen and Yoru: two new costume options each in `docs/art/kaen-yoru-new-designs.jpg`. The owner chose B for both on 30 December 2026. The jointed fighters wear them now (`look.rival`); hand-drawn moves wait until Kai's are approved.
 
-## Kai's Karate moves with the short hair, first batch (30 December 2026, waiting for approval)
+## Kai's Karate moves with the short hair, first batch (30 December 2026, approved by the owner as the standard for his other Karate moves)
 
 Guard, walk, lead punch and roundhouse redrawn from the approved short-hair sheet: `docs/art/kai-short-moves.gif` (put together from the
 drawings at the game's own timing) and `kai-short-moves.jpg`. In the game only with `?newart=1`.
@@ -284,11 +284,11 @@ drawings at the game's own timing) and `kai-short-moves.jpg`. In the game only w
 - Known: at full stretch the jacket is closed at the neck and lacks the round emblem; the hair is 9 to 14 px (5 to 7 on screen) taller than the jointed figure's.
 - Not drawn yet: seven more Karate moves, guard, jump, crouch, hit and dash. There the jointed figure still shows.
 
-## The last 13 arenas (30 December 2026, waiting for approval)
+## The last 13 arenas (30 December 2026, approved by the owner the same day)
 
 Five commanders, the enemies of Mira's and Ren's stories, their special places and the last boss: `docs/art/backgrounds-last-1.jpg` and
 `-2.jpg`, each photographed in a fight against its own opponent. In the game only with `?newart=1`. No page errors.
 - Iron Judge's court: second drawing (the first had trees and sky indoors). Burning school (Ren, Scout Nine): second drawing (the first had
   teardrop flames; the guide's flames are now blurred, original in world/before-blur). Archive: floor shaded. Drummer and Colossus: poles
   added to banners that hung in the air (`tools/art/retouch-places.py`).
-- With these, all 51 backgrounds are drawn: 38 approved and live, 13 waiting. A run of the whole browser regression with them is still to do.
+- With these, all 51 backgrounds are drawn and approved. A run of the whole browser regression with them is still to do.
