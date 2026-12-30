@@ -283,3 +283,12 @@ drawings at the game's own timing) and `kai-short-moves.jpg`. In the game only w
   (20 on screen). Hitboxes and timing are untouched.
 - Known: at full stretch the jacket is closed at the neck and lacks the round emblem; the hair is 9 to 14 px (5 to 7 on screen) taller than the jointed figure's.
 - Not drawn yet: seven more Karate moves, guard, jump, crouch, hit and dash. There the jointed figure still shows.
+
+## The last 13 arenas (30 December 2026, waiting for approval)
+
+Five commanders, the enemies of Mira's and Ren's stories, their special places and the last boss: `docs/art/backgrounds-last-1.jpg` and
+`-2.jpg`, each photographed in a fight against its own opponent. In the game only with `?newart=1`. No page errors.
+- Iron Judge's court: second drawing (the first had trees and sky indoors). Burning school (Ren, Scout Nine): second drawing (the first had
+  teardrop flames; the guide's flames are now blurred, original in world/before-blur). Archive: floor shaded. Drummer and Colossus: poles
+  added to banners that hung in the air (`tools/art/retouch-places.py`).
+- With these, all 51 backgrounds are drawn: 38 approved and live, 13 waiting. A run of the whole browser regression with them is still to do.

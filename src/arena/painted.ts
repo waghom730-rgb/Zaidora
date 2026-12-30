@@ -44,4 +44,17 @@ export const PAINTED_PLACES: readonly string[] = [
 ];
 /** Drawn and checked, waiting for approval: only shown with ?newart=1. */
 export const WAITING_PLACES: readonly string[] = [
+  'road:colossus',
+  'road:drummer',
+  'road:judge',
+  'road:marshal',
+  'road:miraBell',
+  'road:miraEcho',
+  'road:miraTuner',
+  'road:regent',
+  'road:renArchive',
+  'road:renCollector',
+  'road:renFerry',
+  'road:renScout',
+  'road:sovereign',
 ];
