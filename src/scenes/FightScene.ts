@@ -4,6 +4,7 @@ import { LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import type { StageId } from '../arena/Arena';
 import { CombatManager, type HitEvent, type ThrowEvent } from '../combat/CombatManager';
 import { ENERGY_RULES, EnergyManager } from '../combat/EnergyManager';
+import { COUNT_AT, FIGHT_AT, INTRO_FRAMES, LIVE_AT, MAX_SEPARATION, ROUND_END_FRAMES, START_X, ZOOM, hitFreeze, throwFreeze } from '../combat/flow';
 import { MOVES } from '../combat/moves';
 import { moveData } from '../combat/weapons';
 import { RECIPES } from '../combat/fusion';
@@ -144,20 +145,6 @@ const newTelemetry = (): Telemetry => ({
 });
 
 type Phase = 'intro' | 'lesson' | 'fight' | 'roundEnd' | 'matchOver';
-
-const START_X: [number, number] = [440, GAME_WIDTH - 440];
-/** Fight camera zoom; the HUD is drawn by a separate, unzoomed camera. */
-const ZOOM = 1.2;
-const MAX_SEPARATION = GAME_WIDTH / ZOOM - 150;
-/** Length of the round-1 character intros before "ROUND 1" is called. */
-const INTRO_FRAMES = 96;
-/**
- * Round start, in frames after the intros: ROUND N, then 3-2-1 on a steady half-second beat,
- * then FIGHT! — control is handed over a few frames later, as the banner lands.
- */
-const COUNT_AT = [56, 86, 116] as const;
-const FIGHT_AT = 146;
-const LIVE_AT = FIGHT_AT + 10;
 
 const specialCost = (f: Fighter): number => moveData(f.moves.special).special?.energyCost ?? Infinity;
 
@@ -750,9 +737,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
 
   private showHit(h: HitEvent, attackerIndex: 0 | 1, defenderIndex: 0 | 1): void {
     const steel = h.move.blade === 'sword';
+    this.hitstop = Math.max(this.hitstop, hitFreeze(h));
     if (h.parried) {
-      // A longer freeze than any hit: the moment the attack is turned aside should register.
-      this.hitstop = Math.max(this.hitstop, 14);
       this.lastDefender = h.projectile ? h.defender : h.attacker;
       this.fx.parry(h.x, h.y);
       audio.play('parry', { pan: this.panAt(h.x) });
@@ -768,7 +754,6 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     }
 
     if (h.guardBreak) {
-      this.hitstop = Math.max(this.hitstop, 16);
       this.fx.guardBreak(h.x, h.y);
       audio.play('guardBreak', { pan: this.panAt(h.x) });
       shake(this.cameras.main, 180, 0.008);
@@ -777,7 +762,6 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     }
 
     if (h.blocked) {
-      this.hitstop = Math.max(this.hitstop, h.move.hitstop - 2);
       if (h.projectile) this.fx.shotBlocked(h.x, h.y, h.dir, h.move.heavy);
       else this.fx.block(h.x, h.y);
       audio.play(h.projectile ? 'shotBlock' : h.move.blade ? 'shieldBlock' : 'block', { pan: this.panAt(h.x) });
@@ -792,7 +776,6 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     }
 
     const heavy = h.move.heavy || h.ko || h.counter;
-    this.hitstop = Math.max(this.hitstop, h.move.hitstop + (h.ko ? 16 : 0) + (h.counter ? PHYS.counterHitstop : 0));
     const owner = h.move.ability && kitOwner(h.move.id);
     if (h.projectile) this.fx.shotHit(h.move.id, h.x, h.y, h.dir, h.ko || h.counter);
     else if (owner) this.fx.abilityHit(h.x, h.y, h.dir, heavy ? 'medium' : h.move.ability?.multi ? 'small' : 'light', owner); // one of many stays small: the fighter must be seen
@@ -861,7 +844,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
         break;
       case 'slam':
         this.lastDefender = t.defender;
-        this.hitstop = Math.max(this.hitstop, 10 + (t.ko ? 16 : 0));
+        this.hitstop = Math.max(this.hitstop, throwFreeze(t));
         audio.play('throwSlam', { pan });
         audio.play(hurtSfx(t.defender.def.id), { pan });
         this.fx.dust(t.defender.x, GROUND_Y, 14);
@@ -1174,7 +1157,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
           else if (w.hp === w.mods.maxHp) this.hud.announce('PERFECT', { color: '#ffd23f', hold: 900 });
           else this.hud.announce(w === this.p1 ? 'YOU WIN' : 'YOU LOSE', { color: w === this.p1 ? '#ffd23f' : '#c8b6ff', hold: 900 });
         }
-        if (t >= 230) this.nextRound();
+        if (t >= ROUND_END_FRAMES) this.nextRound();
         break;
       }
       case 'matchOver':
