@@ -14,9 +14,11 @@ export const PAINTED_PLACES: readonly string[] = [
 /** Drawn and checked, waiting for approval: only shown with ?newart=1. */
 export const WAITING_PLACES: readonly string[] = [
   'road:cambodia',
+  'road:chainmaster',
   'road:china',
   'road:ethiopia',
   'road:france',
+  'road:gatekeeper',
   'road:georgia',
   'road:greece',
   'road:iceland',
@@ -30,6 +32,7 @@ export const WAITING_PLACES: readonly string[] = [
   'road:mongolia',
   'road:myanmar',
   'road:nigeria',
+  'road:oathbreaker',
   'road:philippines',
   'road:portugal',
   'road:russia',
@@ -37,6 +40,7 @@ export const WAITING_PLACES: readonly string[] = [
   'road:switzerland',
   'road:thailand',
   'road:turkey',
+  'road:twinfang',
   'road:uk',
   'road:uzbekistan',
   'road:vietnam',
