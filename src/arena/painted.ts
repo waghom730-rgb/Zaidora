@@ -16,8 +16,10 @@ export const WAITING_PLACES: readonly string[] = [
   'road:cambodia',
   'road:china',
   'road:indonesia',
+  'road:israel',
   'road:korea',
   'road:miraDevika',
   'road:philippines',
   'road:thailand',
+  'road:turkey',
 ];
