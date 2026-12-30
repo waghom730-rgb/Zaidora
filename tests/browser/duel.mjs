@@ -116,7 +116,8 @@ async function phone(browser, url, t) {
   await wait(page, 300);
   const labels = () => page.evaluate(() => [...document.querySelectorAll('button, [class*=touch] *')].filter((e) => e.offsetParent && !e.children.length).map((e) => e.textContent.trim()).filter(Boolean).join('|'));
   t.check('Phone: the lesson can be skipped with a button', (await labels()).includes('SKIP THE LESSON'), await labels());
-  t.check('Phone: the throw button is called what it does with a shield', (await labels()).split('|').includes('BASH') && !(await labels()).includes('THROW'), await labels());
+  // The signs for the shield bash and the throw (src/systems/touchIcons.ts).
+  t.check('Phone: the throw button is called what it does with a shield', (await labels()).split('|').includes('\ue909') && !(await labels()).includes('\ue906'), await labels());
   await shot(page, 'phone-lesson');
   t.check('Phone: no buttons for what rests', await fight(page, "return ['style1', 'ability1', 'ultimate'].every((a) => !s.hasAction(a)) && s.hasAction('throw')"));
   await page.context().close();

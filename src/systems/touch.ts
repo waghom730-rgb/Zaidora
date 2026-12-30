@@ -2,6 +2,7 @@
 // on-screen stick and buttons are asking for, and the settings for them. TouchControls draws them.
 import type { AbilityState } from '../combat/abilities';
 import type { Action } from './bindings';
+import { ICON } from './touchIcons';
 
 // ------------------------------------------------------------------ mode
 
@@ -13,15 +14,15 @@ export function setTouch(on: boolean): void {
   touch = on;
 }
 
-/** What the on-screen buttons say. Help texts, trials and combo lists use the same names. */
+/** What the on-screen buttons show: signs from our own font. Help texts, trials and combo lists show the same ones. */
 export const TOUCH_NAMES: Record<Action, string> = {
   left: '◀', right: '▶', up: '▲', down: '▼',
-  punch: 'P', kick: 'K', heavy: 'HP', heavyKick: 'HK',
-  block: 'GUARD', dash: 'DASH', special: 'SP', ultimate: 'ULT', throw: 'THROW', style1: '1', style2: '2', style3: '3', stylePrev: '«', styleNext: '»', ability1: 'A1', ability2: 'A2', ability3: 'A3', ability4: 'A4', swap: 'SWAP',
+  punch: ICON.punch, kick: ICON.kick, heavy: ICON.heavy, heavyKick: ICON.heavyKick,
+  block: ICON.block, dash: ICON.dash, special: ICON.special, ultimate: ICON.ultimate, throw: ICON.throw, style1: '1', style2: '2', style3: '3', stylePrev: '«', styleNext: '»', ability1: 'A1', ability2: 'A2', ability3: 'A3', ability4: 'A4', swap: ICON.swap,
 };
 
 /** The throw button in a weapon duel, where it is the shield bash. */
-export const BASH = 'BASH';
+export const BASH = ICON.bash;
 
 // ------------------------------------------------------------------ stick
 

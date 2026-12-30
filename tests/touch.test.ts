@@ -1,6 +1,8 @@
 // Touch play without a browser: the stick's directions, the pad's presses, and button names in help texts.
 import { afterEach, describe, expect, it } from 'vitest';
 import { ACTIONS, controlLines, keysFor } from '../src/systems/bindings';
+import { ABILITIES } from '../src/combat/abilities';
+import { ICON, abilityIcon } from '../src/systems/touchIcons';
 import { TOUCH_NAMES, TouchPad, setTouch, stickDirections } from '../src/systems/touch';
 
 afterEach(() => setTouch(false));
@@ -72,10 +74,15 @@ describe('names', () => {
     expect(new Set(ACTIONS.map((a) => TOUCH_NAMES[a])).size).toBe(ACTIONS.length);
   });
 
+  it('the fight buttons and all abilities show a sign, not letters', () => {
+    for (const a of ['punch', 'kick', 'heavy', 'heavyKick', 'block', 'dash', 'throw', 'special', 'ultimate'] as const) expect(TOUCH_NAMES[a], a).toMatch(/^[\ue900-\ue9ff]$/);
+    for (const a of ABILITIES.values()) expect(abilityIcon(a.short), a.name).not.toBeNull();
+  });
+
   it('help texts use them only by touch', () => {
     expect(keysFor('punch', 'kick', 'heavy')).toBe('J  U  K');
     setTouch(true);
-    expect(keysFor('punch', 'kick', 'heavy')).toBe('P  K  HP');
+    expect(keysFor('punch', 'kick', 'heavy')).toBe(`${ICON.punch}  ${ICON.kick}  ${ICON.heavy}`);
     expect(controlLines().join()).not.toMatch(/ESC|\bJ\b/);
   });
 });
