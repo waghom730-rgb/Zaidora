@@ -1,8 +1,8 @@
-"""Small repairs: Russia's bare pole, Greece's floating beam, the disc on the Gatekeeper's wall, the lit lamp of the empty lighthouse. Starts from world/before-retouch each time.
+"""Small repairs: Russia's bare pole, Greece's floating beam, the disc on the Gatekeeper's wall, the lit lamp of the empty lighthouse, and poles for banners that hung in the air (Drummer, Colossus). Starts from world/before-retouch each time.
 ~/zaikora-art-tools/env/bin/python tools/art/retouch-places.py"""
 import os
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 world = os.path.expanduser(os.environ.get('ZAIKORA_ART_TOOLS', '~/zaikora-art-tools')) + '/world'
 load = lambda n: np.asarray(Image.open(f'{world}/before-retouch/{n}.png').convert('RGB')).astype(float)
 save = lambda n, a: Image.fromarray(a.clip(0, 255).astype('uint8')).save(f'{world}/new/places/{n}.png')
@@ -39,3 +39,15 @@ lamp = a[60:134, 915:1022]
 glow = np.clip((lamp[..., 0] + lamp[..., 1] - 190) / 120, 0, 1)[..., None]
 lamp[:] = lamp * (1 - glow) + (lamp.mean(2, keepdims=True) * np.array([0.20, 0.18, 0.25])) * glow
 save('road_oathbreaker', a)
+
+def pole(name, x, bar, tip, ground, wood, light):
+    """A banner pole behind the cloth: its top above the crossbar, and the part between the cloth's tip and the ground."""
+    S, w = 4, 5.5
+    im = Image.open(f'{world}/new/places/{name}.png').convert('RGB'); big = im.resize((im.width * S, im.height * S), Image.LANCZOS); d = ImageDraw.Draw(big)
+    for y0, y1 in ((bar - 20, bar), (tip - 7, ground)):
+        d.rectangle([(x - w - 2) * S, y0 * S, (x + w + 2) * S, y1 * S], fill=(12, 10, 14)); d.rectangle([(x - w) * S, (y0 + 2) * S, (x + w) * S, (y1 - 1) * S], fill=wood)
+        d.rectangle([(x + 1) * S, (y0 + 2) * S, (x + w) * S, (y1 - 1) * S], fill=light)
+    big.resize(im.size, Image.LANCZOS).save(f'{world}/new/places/{name}.png')
+for name, poles, wood, light in (('road_drummer', [(77, 145, 432, 552), (1201, 145, 433, 552)], (44, 30, 26), (74, 48, 34)), ('road_colossus', [(109, 122, 410, 548), (1170, 122, 410, 548)], (22, 34, 66), (44, 66, 112))):
+    save(name, load(name))
+    for x, bar, tip, ground in poles: pole(name, x, bar, tip, ground, wood, light)
