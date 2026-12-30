@@ -14,7 +14,8 @@ export async function run(browser, url) {
         keyListeners: kb.keys.filter(Boolean).reduce((n, k) => n + k.listenerCount('down'), 0),
         objects: s.children.list.length,
         projectiles: s.combat.projectiles.length,
-        textures: Object.keys(window.game.textures.list).length,
+        // Painted places are loaded once, when first shown, and kept.
+        textures: Object.keys(window.game.textures.list).filter((k) => !k.startsWith('place-')).length,
         energy: [s.energy.get(s.p1), s.energy.get(s.p2)],
         heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : -1,
       };
