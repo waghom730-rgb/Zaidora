@@ -105,7 +105,12 @@ export function sceneMusic(scene: string, data?: unknown): TrackName | null | un
     case 'EncounterScene':
     case 'HeroSelectScene':
     case 'CharacterSelectScene':
+    case 'OnlineScene':
+    case 'OnlineResultScene':
       return 'select';
+    case 'OnlineFightScene':
+      return 'battle';
+    case 'OnlineVersusScene':
     case 'VersusScene':
       return null;
     case 'FightScene':

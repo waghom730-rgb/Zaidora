@@ -5,13 +5,14 @@ import { ABILITIES, HERO_LIGHT, kitOwner, type AbilityId } from '../combat/abili
 import type { HitEvent, ThrowEvent } from '../combat/CombatManager';
 import { RECIPES } from '../combat/fusion';
 import type { Projectile } from '../combat/Projectile';
+import type { Cinematic } from '../combat/ultimate';
 import { STYLES, type StyleId } from '../combat/styles';
 import { GROUND_Y, STEP_MS } from '../config';
 import type { Fighter, FighterEvent } from '../entities/Fighter';
 import { audio } from '../systems/AudioManager';
-import { abilitySfx, hurtSfx, impactSfx, swingSfx, switchSfx, throwSfx } from '../systems/audio/sfx';
-import type { AbilityBar } from '../ui/AbilityBar';
-import { unlockText } from '../ui/AbilityBar';
+import { abilitySfx, hurtSfx, impactSfx, swingSfx, switchSfx, throwSfx, ultimateSfx } from '../systems/audio/sfx';
+import { contactAt, strikesOf } from '../render/ultimateShow';
+import { unlockText, type AbilityBar } from '../ui/AbilityBar';
 import type { HUD } from '../ui/HUD';
 import type { Effects } from './Effects';
 import { flash, shake } from './screen';
@@ -126,6 +127,28 @@ export class FightShow {
     this.p.fx.ultimateHit(h.x, h.y, GROUND_Y, h.dir, h.move.id === 'flowBlossom' ? 'mira' : h.move.id === 'trueNorth' ? 'ren' : 'kai', this.p.ultimateOf(h.attacker)?.theme.pale);
     shake(this.cam, 320, 0.014);
     this.damage(h);
+  }
+
+  /** One step of an ultimate that has struck or is about to. `was`: the step of it before. */
+  strike(c: Cinematic, was: number): void {
+    const starting = c.kind !== 'strikes';
+    const pan = this.p.pan(c.defender.x);
+    const reached = (shot: number): boolean => !starting && was < shot && c.shot >= shot;
+    if (reached(1)) {
+      audio.play('punchHeavy', { pan });
+      audio.duckMusic(0.2, 2.3);
+    }
+    const list = strikesOf(c.attacker);
+    const strike = starting ? -1 : contactAt(c.shot, list);
+    const theme = this.p.ultimateOf(c.attacker)?.theme;
+    if (strike >= 0) {
+      audio.play('ultFlurry', { pan, variant: strike });
+      this.p.fx.ultimateStrike(c.defender.x - c.attacker.facing * 14, c.defender.y - (strike % 2 ? 112 : 142), theme?.main, theme?.pale);
+      if (strike === list.length - 1) shake(this.cam, 120, 0.005);
+    }
+    const storm = c.attacker.move?.id === 'dragonTempest';
+    if (storm ? reached(90) : c.full && reached(95)) audio.play(ultimateSfx(c.attacker.move?.id), { pan });
+    if (storm && !starting && strike >= 0 && strike < 3) audio.play('tpWind', { pan });
   }
 
   thrown(t: ThrowEvent): void {

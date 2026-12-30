@@ -35,10 +35,9 @@ export class HealthBar {
     this.target = r;
   }
 
-  reset(): void {
-    this.target = 1;
-    this.shown = 1;
-    this.trail = 1;
+  /** Straight to this much, without a trail: a new round, or another fighter. */
+  reset(ratio = 1): void {
+    this.target = this.shown = this.trail = ratio;
     this.trailDelay = 0;
   }
 

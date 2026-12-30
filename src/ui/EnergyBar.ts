@@ -36,7 +36,7 @@ export class EnergyBar {
     private readonly h: number,
     private readonly side: 'left' | 'right',
     private readyText: string,
-    private readonly color: number,
+    private color: number,
   ) {
     this.g = scene.add.graphics().setDepth(DEPTH.hud);
     this.label = scene.add
@@ -56,8 +56,17 @@ export class EnergyBar {
     this.readyText = text;
   }
 
-  setFullText(text: string): void {
+  setFullText(text: string | null): void {
     this.fullText = text;
+  }
+
+  /** Another fighter's energy from here on. */
+  setOwner(readyText: string, color: number, value: number): void {
+    this.readyText = readyText;
+    this.color = color;
+    this.fullText = null;
+    this.value = this.shown = value;
+    this.denied = 0;
   }
 
   deny(): void {

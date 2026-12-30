@@ -26,6 +26,8 @@ const GUARD_W = 210;
 const GUARD_H = 5;
 const GUARD_Y = 124;
 const CX = GAME_WIDTH / 2;
+/** The style slots of a player on the right side end where the bars above them do. */
+const CHIPS_RIGHT = GAME_WIDTH - COL_X - 440;
 /** Top of the story duel's goal. */
 const GOAL_Y = 214;
 /** Top of the rule banner of a fight on the road. */
@@ -89,6 +91,10 @@ export class Portrait {
     }
   }
 
+  destroy(): void {
+    for (const o of this.parts) o.destroy();
+  }
+
   /** Clip the head texture to the frame window (texture pixels; symmetric, so flipping is safe). */
   private crop(): void {
     const f = this.face;
@@ -149,7 +155,17 @@ export class Portrait {
   }
 }
 
+/** The same help, where Esc can't stop the fight. */
+const onlineLines = (styles: boolean): string => `${controlLines(styles).join('\n').replace('ESC pause', 'ESC leave')}    ${keyFor('swap')} swap (teams)`;
 const readyLabel = (special: string): string => `${special.toUpperCase()} READY  ·  ${keyFor('special')}`;
+
+/** An online fight: who is who, and which side is the player's own. */
+export interface OnlineHud {
+  names: [string, string];
+  mine: 0 | 1;
+  /** Someone in the player's own team has styles. */
+  chips: boolean;
+}
 
 /** Everything drawn over the fight: health, timer, round wins, combo counters, announcer. */
 export class HUD {
@@ -165,6 +181,8 @@ export class HUD {
   private readonly goalText: Phaser.GameObjects.Text;
   private readonly goalBox: Phaser.GameObjects.Graphics;
   private readonly cpuText: Phaser.GameObjects.Text;
+  private readonly nameTexts: [Phaser.GameObjects.Text, Phaser.GameObjects.Text];
+  private readonly tagTexts: [Phaser.GameObjects.Text, Phaser.GameObjects.Text];
   readonly portraits: [Portrait, Portrait];
   private readonly healthShown: [number, number] = [1, 1];
   private readonly timerText: Phaser.GameObjects.Text;
@@ -180,10 +198,11 @@ export class HUD {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    layer: Phaser.GameObjects.Layer,
+    private readonly layer: Phaser.GameObjects.Layer,
     p1: FighterDef,
     p2: FighterDef,
     difficulty: Difficulty,
+    private readonly online: OnlineHud | null = null,
   ) {
     const d = DEPTH.hud;
     // Every HUD object goes on the UI layer (drawn by the unzoomed UI camera).
@@ -200,7 +219,8 @@ export class HUD {
       new EnergyBar(scene, layer, COL_X + 4, 137, ENERGY_W, 10, 'left', readyLabel(p1.specialName), p1.trailColor),
       new EnergyBar(scene, layer, GAME_WIDTH - COL_X - 4 - ENERGY_W, 137, ENERGY_W, 10, 'right', `${p2.specialName.toUpperCase()} READY`, p2.trailColor),
     ];
-    this.chips = p1.styles && p1.styles.length > 1 && !p1.weapon ? new StyleChips(scene, layer, COL_X + 4, 172) : null;
+    const chips = online ? online.chips : p1.styles && p1.styles.length > 1 && !p1.weapon;
+    this.chips = chips ? new StyleChips(scene, layer, online?.mine === 1 ? CHIPS_RIGHT : COL_X + 4, 172) : null;
     this.bars = [
       new HealthBar(scene, COL_X, BAR_Y, BAR_W, BAR_H, 'left', layer),
       new HealthBar(scene, GAME_WIDTH - COL_X - BAR_W - 14, BAR_Y, BAR_W, BAR_H, 'right', layer),
@@ -209,9 +229,11 @@ export class HUD {
     this.portraits = [new Portrait(scene, layer, p1, 'left'), new Portrait(scene, layer, p2, 'right')];
 
     // Names.
-    text(COL_X + 4, 70, p1.name, textStyle(26, p1.uiColor)).setDepth(d);
-    text(COL_X + 4, 104, `${p1.style.toUpperCase()} · YOU`, textStyle(12, '#ffffff', { strokeRatio: 0.25 })).setDepth(d);
-    text(GAME_WIDTH - COL_X - 4, 70, p2.name, textStyle(26, p2.uiColor)).setOrigin(1, 0).setDepth(d);
+    this.nameTexts = [
+      text(COL_X + 4, 70, p1.name, textStyle(26, p1.uiColor)).setDepth(d),
+      text(GAME_WIDTH - COL_X - 4, 70, p2.name, textStyle(26, p2.uiColor)).setOrigin(1, 0).setDepth(d),
+    ];
+    const youText = text(COL_X + 4, 104, `${p1.style.toUpperCase()} · YOU`, textStyle(12, '#ffffff', { strokeRatio: 0.25 })).setDepth(d);
     this.cpuText = text(
       GAME_WIDTH - COL_X - 4,
       104,
@@ -220,6 +242,9 @@ export class HUD {
     )
       .setOrigin(1, 0)
       .setDepth(d);
+
+    this.tagTexts = [youText, this.cpuText];
+    if (online) for (const i of [0, 1] as const) this.nameFighter(i, i === 0 ? p1 : p2, 0);
 
     // Timer plate.
     const plate = graphics().setDepth(d);
@@ -268,7 +293,7 @@ export class HUD {
     text(
       CX,
       706,
-      controlLines(!!this.chips, p1.ultimate !== undefined, false, !!p1.weapon).join('\n'),
+      online ? onlineLines(!!this.chips) : controlLines(!!this.chips, p1.ultimate !== undefined, false, !!p1.weapon).join('\n'),
       textStyle(12, '#ffffff', { italic: false, strokeRatio: 0.3 }),
     )
       .setAlign('center')
@@ -276,6 +301,30 @@ export class HUD {
       .setAlpha(0.7)
       .setVisible(!isTouch()) // the buttons show their own names
       .setDepth(d);
+  }
+
+  /** Names, bars and labels of whoever is on this side now. */
+  private nameFighter(i: 0 | 1, def: FighterDef, energy: number): void {
+    const o = this.online!;
+    const mine = i === o.mine;
+    this.nameTexts[i].setText(def.name).setColor(def.uiColor);
+    this.tagTexts[i].setText(mine ? `${o.names[i]} · YOU` : o.names[i]);
+    this.energyBars[i].setOwner(mine ? readyLabel(def.specialName) : `${def.specialName.toUpperCase()} READY`, def.trailColor, energy);
+    if (def.ultimate) this.energyBars[i].setFullText(`${MOVES[def.ultimate].name.toUpperCase()}${mine ? `  ·  ${keyFor('ultimate')}` : ' READY'}`);
+  }
+
+  /** Someone else fights on this side from here on. */
+  setFighter(i: 0 | 1, f: Fighter, energy: number): void {
+    this.portraits[i].destroy();
+    this.portraits[i] = new Portrait(this.scene, this.layer, f.def, i === 0 ? 'left' : 'right');
+    const ratio = f.hp / f.mods.maxHp;
+    this.healthShown[i] = ratio;
+    this.bars[i].reset(ratio);
+    this.portraits[i].setLow(ratio > 0 && ratio <= 0.25);
+    this.nameFighter(i, f.def, energy);
+    if (i !== this.online?.mine) return;
+    this.chips?.setVisible(!!f.style);
+    this.setStyle(f, i);
   }
 
   setHealth(index: 0 | 1, ratio: number): void {
@@ -301,12 +350,13 @@ export class HUD {
   }
 
   /** The player changed martial art: the energy bar names its signature. */
-  setStyle(f: Fighter): void {
+  setStyle(f: Fighter, index: 0 | 1 = 0): void {
+    const bar = this.energyBars[index];
     const last = `${TEMPEST.name.toUpperCase()}  ·  ${keyFor('ultimate')}`;
-    if (f.armed) this.energyBars[0].setReadyText(readyLabel(moveData(f.moves.special).name));
-    else if (f.style) this.energyBars[0].setReadyText(f.tempest > 0 ? last : readyLabel(f.style.specialName));
+    if (f.armed) bar.setReadyText(readyLabel(moveData(f.moves.special).name));
+    else if (f.style) bar.setReadyText(f.tempest > 0 ? last : readyLabel(f.style.specialName));
     const id = f.tempest > 0 ? 'dragonTempest' : f.def.ultimate;
-    if (id) this.energyBars[0].setFullText(`${MOVES[id].name.toUpperCase()}  ·  ${keyFor('ultimate')}`);
+    if (id) bar.setFullText(`${MOVES[id].name.toUpperCase()}  ·  ${keyFor('ultimate')}`);
   }
 
   setGuard(index: 0 | 1, ratio: number): void {
@@ -422,6 +472,13 @@ export class HUD {
     this.goalShown = '';
     this.goalText.setVisible(false);
     this.goalBox.clear();
+  }
+
+  /** A tag team match: one long round. */
+  setTeams(title: string): void {
+    this.road = true;
+    this.winMarks.setVisible(false);
+    this.roundText.setText(title);
   }
 
   setRound(round: number): void {

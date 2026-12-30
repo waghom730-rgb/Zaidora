@@ -13,6 +13,9 @@
     "server": "node --env-file-if-exists=.env server/index.mjs",
     "start": "vite build && node --env-file-if-exists=.env server/index.mjs --serve-game",
     "match-server:build": "vite build -c match-server/vite.config.ts",
+    "online-tools": "vite build -c tests/online/tools/vite.config.ts",
+    "balance": "npm run online-tools --silent && node dist-match/tools/balance.mjs",
+    "load-test": "npm run match-server:build --silent && npm run online-tools --silent && node dist-match/tools/load.mjs",
     "match-server": "npm run match-server:build && node --env-file-if-exists=.env.match dist-match/server.mjs"
   },
   "dependencies": {

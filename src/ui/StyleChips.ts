@@ -21,6 +21,7 @@ export class StyleChips {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly names: Phaser.GameObjects.Text[];
   private readonly warning: Phaser.GameObjects.Text;
+  private readonly parts: Array<Phaser.GameObjects.Graphics | Phaser.GameObjects.Text>;
   private inForm = false;
 
   constructor(
@@ -34,9 +35,15 @@ export class StyleChips {
     this.g = scene.add.graphics().setDepth(DEPTH.hud);
     this.names = SLOT_ACTIONS.map((_, i) => text(this.left(i) + W / 2 + 10, '', 13));
     this.warning = text(x, 'STYLE READ  ·  CHANGE IT', 13).setOrigin(0, 0.5).setY(y + H + 18).setColor('#ff8a7a').setVisible(false);
-    layer.add([this.g, ...this.names, this.warning]);
     // By touch there is a button per style instead.
-    if (!isTouch()) layer.add([text(x - 14, keyFor('stylePrev'), 15), text(this.left(3) + 8, keyFor('styleNext'), 15)]);
+    const keys = isTouch() ? [] : [text(x - 14, keyFor('stylePrev'), 15), text(this.left(3) + 8, keyFor('styleNext'), 15)];
+    this.parts = [this.g, ...this.names, ...keys];
+    layer.add([...this.parts, this.warning]);
+  }
+
+  /** Not every fighter in a team has styles. */
+  setVisible(on: boolean): void {
+    for (const p of this.parts) p.setVisible(on);
   }
 
   /** Dragon Tempest: one bar in place of the three styles, emptying as the form runs out. */

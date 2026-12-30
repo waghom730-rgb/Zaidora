@@ -48,10 +48,8 @@ import type { StoryData } from './StoryScene';
 import { FIGHTERS, HEROES, STORY_KAI, STRANGER, opponentOf, withOutfit, type FighterDef, type FighterId, type HeroId } from '../entities/fighterDefs';
 import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
-import { contactAt, strikesOf } from '../render/ultimateShow';
 import { TEMPEST, isTempestMove } from '../combat/tempest';
 import { audio } from '../systems/AudioManager';
-import { ultimateSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
 import { reducedEffects } from '../systems/effectsSetting';
 import { armedKeyFor, ABILITY_ACTIONS, SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
@@ -611,23 +609,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
     this.p2.setInput(starting && this.phase === 'fight' ? this.opponentInput() : EMPTY_INPUT);
     const was = c.shot;
     const landed = this.combat.stepCinematic();
-    const pan = this.panAt(c.defender.x);
-    const reached = (shot: number): boolean => !starting && was < shot && c.shot >= shot;
-    if (reached(1)) {
-      audio.play('punchHeavy', { pan });
-      audio.duckMusic(0.2, 2.3);
-    }
-    const list = strikesOf(c.attacker);
-    const strike = starting ? -1 : contactAt(c.shot, list);
-    const theme = this.ultimateOf(c.attacker)?.theme;
-    if (strike >= 0) {
-      audio.play('ultFlurry', { pan, variant: strike });
-      this.fx.ultimateStrike(c.defender.x - c.attacker.facing * 14, c.defender.y - (strike % 2 ? 112 : 142), theme?.main, theme?.pale);
-      if (strike === list.length - 1) shake(this.cameras.main, 120, 0.005);
-    }
-    const storm = c.attacker.move?.id === 'dragonTempest';
-    if (storm ? reached(90) : c.full && reached(95)) audio.play(ultimateSfx(c.attacker.move?.id), { pan });
-    if (storm && !starting && strike >= 0 && strike < 3) audio.play('tpWind', { pan });
+    this.show.strike(c, was);
     for (const hit of landed) this.onHit(hit);
     this.r1.tick();
     this.r2.tick();

@@ -91,6 +91,12 @@ export class AbilityBar {
     layer.add(this.tip);
   }
 
+  /** Each hero in a team has a bar; only the one fighting shows theirs. */
+  setVisible(on: boolean): void {
+    for (const o of [this.g, ...this.slots.flatMap((s) => [s.key, s.name, s.note])]) o.setVisible(on);
+    if (!on) this.tip.setVisible(false);
+  }
+
   private nameUltimate(): void {
     const id = this.inForm ? 'dragonTempest' : this.f.def.ultimate;
     this.fit(this.slots[4].name.setText((id ? MOVES[id].name : 'Ultimate').toUpperCase()), W - 38);

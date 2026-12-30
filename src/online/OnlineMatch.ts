@@ -221,8 +221,13 @@ export class OnlineMatch {
     if (this.live) for (const t of this.teams) this.stepTeam(t);
 
     const { a, b } = this;
-    a.update();
-    b.update();
+    for (const t of this.teams) {
+      const { f } = t.now;
+      const { hp } = f;
+      f.update();
+      // Only a healing ability adds health here.
+      t.stats.healed += Math.max(0, f.hp - hp);
+    }
     this.combat.stepProjectiles();
     for (const c of this.combat.clashes) this.watch.clash?.(c);
     this.combat.separate();

@@ -44,8 +44,11 @@ export const isMode = (v: unknown): v is OnlineMode => (MODE_IDS as readonly unk
 export const COMPETITIVE = {
   health: 100,
   energy: 0,
-  /** Differences from the plain numbers, fighter by fighter. */
-  tuning: {} as Partial<Record<OnlineFighterId, Partial<FighterMods>>>,
+  /**
+   * Differences from the plain numbers, fighter by fighter. Measured with `npm run balance`: without these Mira won 34% and Ren
+   * 38% of their matches between bots. Bots don't play like people: look again after real matches.
+   */
+  tuning: { mira: { damageMult: 1.12 }, ren: { damageMult: 1.1 } } as Partial<Record<OnlineFighterId, Partial<FighterMods>>>,
 } as const;
 export const competitiveMods = (id: OnlineFighterId): FighterMods => ({ ...BASE_MODS, maxHp: COMPETITIVE.health, ...COMPETITIVE.tuning[id] });
 
