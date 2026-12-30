@@ -1,5 +1,6 @@
 // Playing by touch, without Phaser or the DOM: whether the player is on a touch screen, what the
 // on-screen stick and buttons are asking for, and the settings for them. TouchControls draws them.
+import type { AbilityState } from '../combat/abilities';
 import type { Action } from './bindings';
 
 // ------------------------------------------------------------------ mode
@@ -16,7 +17,7 @@ export function setTouch(on: boolean): void {
 export const TOUCH_NAMES: Record<Action, string> = {
   left: '◀', right: '▶', up: '▲', down: '▼',
   punch: 'P', kick: 'K', heavy: 'HP', heavyKick: 'HK',
-  block: 'GUARD', dash: 'DASH', special: 'SP', ultimate: 'ULT', throw: 'THROW', style1: '1', style2: '2', style3: '3', stylePrev: '«', styleNext: '»', ability1: 'A1', ability2: 'A2', ability3: 'A3', ability4: 'A4',
+  block: 'GUARD', dash: 'DASH', special: 'SP', ultimate: 'ULT', throw: 'THROW', style1: '1', style2: '2', style3: '3', stylePrev: '«', styleNext: '»', ability1: 'A1', ability2: 'A2', ability3: 'A3', ability4: 'A4', swap: 'SWAP',
 };
 
 /** The throw button in a weapon duel, where it is the shield bash. */
@@ -120,6 +121,34 @@ export function setButtonSize(s: ButtonSize): void {
 }
 
 // ------------------------------------------------------------------ what a scene offers
+
+/** One ability slot on its button. `wait`: how much of its recovery is left (1 = all of it). */
+export interface AbilitySlot {
+  name: string;
+  color: string;
+  wait: number;
+  state: AbilityState;
+}
+
+/** A scene with a fight in it: what a controller and the on-screen buttons need to know. */
+export interface FightControls {
+  /** Whether a controller steers the fighter now (otherwise it works the menus). */
+  readonly takesPad: boolean;
+  /** Something to read fills the screen, and the fight buttons step aside. */
+  readonly readingList: boolean;
+  /** The throw button is the shield bash. */
+  readonly bashes: boolean;
+  readonly styleSlots: Array<{ name: string; color: string; on: boolean }>;
+  /** Which energy moves can be afforded right now. */
+  readonly readyActions: { special: boolean; ultimate: boolean };
+  /** Whether the player's fighter can use this at all. */
+  hasAction(a: Action): boolean;
+  abilitySlot(i: number): AbilitySlot | null;
+  /** The swap button, in a tag team: who would come in, and how much of the wait is left. */
+  readonly swapSlot?: AbilitySlot | null;
+  /** The fight can't be stopped from here: leaving the page says nothing. */
+  readonly goesOn?: boolean;
+}
 
 /** One on-screen button outside the fight: presses a key the scene already listens to. */
 export interface TouchKey {

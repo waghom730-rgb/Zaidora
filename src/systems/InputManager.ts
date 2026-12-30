@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import type { FighterInput } from '../combat/types';
 import { ACTIONS, CHORDS, controls, type Action, type ControlSettings } from './bindings';
-import { DoubleTap, PairChord, firstPad, readPad } from './gamepad';
+import { DoubleTap, PairChord, VIEW, buttonDown, firstPad, readPad } from './gamepad';
 import { touchPad } from './touch';
 
 /** Actions that are presses (true for one step) rather than held state. */
-const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'heavyKick', 'special', 'ultimate', 'throw', 'dash', 'style1', 'style2', 'style3', 'stylePrev', 'styleNext', 'ability1', 'ability2', 'ability3', 'ability4'] as const satisfies readonly Action[];
+const PRESS_ACTIONS = ['punch', 'kick', 'heavy', 'heavyKick', 'special', 'ultimate', 'throw', 'dash', 'style1', 'style2', 'style3', 'stylePrev', 'styleNext', 'ability1', 'ability2', 'ability3', 'ability4', 'swap'] as const satisfies readonly Action[];
 type PressAction = (typeof PRESS_ACTIONS)[number];
 const DIRECTIONS = ['left', 'right'] as const;
 
@@ -22,6 +22,8 @@ export class InputManager {
   private readonly chords = { throw: new PairChord(), ultimate: new PairChord() };
   /** Direction taps since the last step, in order. */
   private taps: Array<(typeof DIRECTIONS)[number]> = [];
+  /** Swap was pressed since the last step. Only an online tag team asks. */
+  swap = false;
   private padBefore: Record<Action, boolean> | null = null;
   private step = 0;
   /** Down was held when an attack key went down. A slow frame may only look after both are released. */
@@ -58,6 +60,7 @@ export class InputManager {
     const pad = firstPad();
     const now = pad ? readPad(pad, this.settings.pad) : null;
     if (now) {
+      now.swap ||= buttonDown(pad!, VIEW);
       // The first look at a controller only records what is held, so nothing fires by itself.
       const before = this.padBefore ?? now;
       const fresh = new Set(PRESS_ACTIONS.filter((a) => now[a] && !before[a]));
@@ -108,6 +111,7 @@ export class InputManager {
       ability3: this.pressed.has('ability3'),
       ability4: this.pressed.has('ability4'),
     };
+    this.swap = this.pressed.has('swap');
     this.pressed.clear();
     this.lowPress = false;
     this.quick.clear();
