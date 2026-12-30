@@ -161,6 +161,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   }
 
   touchKeys(): TouchKey[] {
+    // On the way back to a match the menu is never built.
+    if (!this.soundLayer) return [];
     if (this.soundLayer.visible || this.controlsPanel.visible) return [{ label: 'BACK', code: 'Escape' }];
     return canGoFullScreen() ? [{ label: 'FULL SCREEN', code: FULL_SCREEN }] : [];
   }

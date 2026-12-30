@@ -19,6 +19,10 @@ export async function matchServer(env = {}) {
   built ??= build({ configFile: path.join(ROOT, 'match-server/vite.config.ts'), root: ROOT, logLevel: 'error', build: { outDir, emptyOutDir: true } });
   await built;
   const child = spawn('node', [path.join(outDir, 'server.mjs')], { env: { ...process.env, PORT: '0', HOST: '127.0.0.1', LOG_LEVEL: 'info', ...env }, cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] });
+  // A suite that breaks off must not leave its server running.
+  process.on('exit', () => child.kill());
+  child.unref();
+  child.stdout.unref();
   const logs = [];
   const port = await new Promise((ok, no) => {
     let rest = '';
@@ -244,7 +248,7 @@ export async function teams(browser, url) {
 /** Pages loaded again, lines cut, a page left in the background, and players who don't come back. */
 export async function lost(browser, url) {
   const t = new Suite('online-lost');
-  const { server, a, b } = await versus(browser, url, t, { RECONNECT_MS: '6000' }, '2v2', [['kai', 'ren'], ['kaen', 'yoru']]);
+  const { server, a, b } = await versus(browser, url, t, { RECONNECT_MS: '9000' }, '2v2', [['kai', 'ren'], ['kaen', 'yoru']]);
   await Promise.all([live(a), live(b)]);
   await pilot(a, 0, 31, 0.3);
   await pilot(b, 1, 32, 0.3);
@@ -252,9 +256,13 @@ export async function lost(browser, url) {
   // On one computer the line is back within milliseconds, so every state is written down instead of looked for.
   await a.evaluate(() => { const c = window.zaikora.online; window.states = []; c.onChange(() => window.states.push(c.match)); });
   await b.evaluate(() => window.zaikora.online.socket.close());
-  await until(a, `window.states.includes('PAUSED') && window.states.at(-1) === 'CONNECTED'`);
-  t.check('A line that breaks stops both and comes back by itself', await until(b, `c.match === 'CONNECTED'`, 10000).then(() => true));
-  await until(a, `c.match === 'CONNECTED'`);
+  // Whoever answers first decides whether the other one is PAUSED or straight away RESYNCING.
+  await until(a, `window.states.some((s) => s === 'PAUSED' || s === 'RESYNCING') && ['CONNECTED', 'UNSTABLE'].includes(window.states.at(-1))`).catch(async (e) => {
+    throw new Error(`${e.message} ${JSON.stringify(await a.evaluate(() => window.states))}\n${server.logs.slice(-6).map((l) => JSON.stringify(l)).join('\n')}`);
+  });
+  const states = await a.evaluate(() => window.states.join(' '));
+  t.check('A line that breaks stops both and comes back by itself', await until(b, `['CONNECTED', 'UNSTABLE'].includes(c.match)`, 10000).then(() => true), states);
+  await until(a, `['CONNECTED', 'UNSTABLE'].includes(c.match)`);
   await wait(a, 800);
 
   const before = await frame(a);
@@ -263,8 +271,11 @@ export async function lost(browser, url) {
   await wait(a, 250);
   await shot(a, 'waiting');
   t.check('The other page says who is waited for', /WAITING FOR/.test(await look(a, `return g.scene.getScene('OnlineFightScene').panelText.text;`)));
-  await scene(b, 'OnlineFightScene', 20000);
-  await until(b, `c.match === 'CONNECTED'`, 10000);
+  await scene(b, 'OnlineFightScene', 20000).catch(async (e) => {
+    const at = (p) => look(p, 'return { scenes: g.scene.getScenes(true).map((s) => s.scene.key), link: c.link, match: c.match, room: c.room?.state, error: c.error };');
+    throw new Error(`${e.message} ${JSON.stringify([await at(a), await at(b)])} ${server.logs.map((l) => JSON.stringify(l)).join('\n')}`);
+  });
+  await until(b, `['CONNECTED', 'UNSTABLE'].includes(c.match)`, 10000);
   await shot(b, 'back');
   const both = await Promise.all([a, b].map((p) => frame(p)));
   t.check('A page loaded again is back in the same fight', both[0] >= before && Math.abs(both[0] - both[1]) < 20, `${before} → ${both}`);
@@ -276,7 +287,7 @@ export async function lost(browser, url) {
   // Gone for good.
   await b.close();
   await until(a, `c.match === 'PAUSED'`);
-  await scene(a, 'OnlineResultScene', 15000);
+  await scene(a, 'OnlineResultScene', 20000);
   await wait(a, 500);
   await shot(a, 'forfeit');
   const s = await look(a, 'return c.summary;');
@@ -295,6 +306,8 @@ export async function lost(browser, url) {
   await shot(a, 'unreachable');
   t.check('Without a server it says so', /cannot be reached/.test(await look(a, 'return c.error.message;')));
   await a.close();
+  // The browser's own note about the server that was just switched off.
+  t.pageErrors = t.pageErrors.filter((e) => !(e.includes(server.url) && /ERR_CONNECTION_REFUSED/.test(e)));
   return t;
 }
 

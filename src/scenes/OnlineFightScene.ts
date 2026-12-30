@@ -65,6 +65,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
   private benches: Bench[] = [];
   private shadows!: Phaser.GameObjects.Graphics;
   private swapG!: Phaser.GameObjects.Graphics;
+  private mark!: Phaser.GameObjects.Text;
   private swapText!: Phaser.GameObjects.Text;
   private linkText!: Phaser.GameObjects.Text;
   private panelG!: Phaser.GameObjects.Graphics;
@@ -176,6 +177,8 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
   }
 
   private buildNotes(): void {
+    this.mark = this.add.text(0, 0, 'YOU\n▼', textStyle(17, '#ffd23f', PLAIN)).setOrigin(0.5, 1).setAlign('center').setLineSpacing(-4).setDepth(DEPTH.fighterFront + 1);
+    this.world.add(this.mark);
     this.swapG = this.addUi(this.add.graphics().setDepth(DEPTH.hud));
     this.swapText = this.addUi(this.add.text(170, 655, '', textStyle(13, '#ffffff', PLAIN)).setOrigin(0.5).setDepth(DEPTH.hud));
     this.linkText = this.addUi(this.add.text(CX, 118, '', textStyle(12, '#9fd8ff', PLAIN)).setOrigin(0.5, 0).setAlign('center').setDepth(DEPTH.hud));
@@ -435,6 +438,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
     if (this.me.style) hud.chips?.update(this.me);
     this.bars.get(this.me)?.update(m.energy.get(this.me), delta);
     hud.update(delta);
+    this.drawMark();
     this.drawSwap();
     this.drawLink();
   }
@@ -466,6 +470,13 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
   }
 
   /** Who comes in on a swap, and when. By touch this is the swap button itself. */
+  /** Which fighter is the player's own: while they walk in, and all the time when both are the same one. */
+  private drawMark(): void {
+    const { me, m } = this;
+    const twins = m.a.def.id === m.b.def.id;
+    this.mark.setVisible((twins || m.phase === 'intro') && !m.combat.cinematic && me.state !== 'ko').setPosition(me.x, me.y - 262);
+  }
+
   private drawSwap(): void {
     const g = this.swapG.clear();
     const slot = isTouch() ? null : this.swapSlot;
