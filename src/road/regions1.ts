@@ -38,6 +38,9 @@ const ONE_TRUE_BLOW: Pattern = { name: 'ONE TRUE BLOW', answer: 'LET IT MISS, TH
 /** Lin Zhaoyu: the strike is only the way in. There is a door between the two, and it can be closed. */
 const STRIKE_AND_THROW: Pattern = { name: 'KICK, STEP, THROW', answer: 'STRIKE BETWEEN THE TWO, OR JUMP', tell: 40, range: [90, 320], acts: ['kick', 14, 'throw'], rest: 50, every: 400, first: 260 };
 
+/** Han Seo-yeon: through the air, out, and through the air again. The first is there to be guarded; the second can be met. */
+const TEN_THOUSANDTH: Pattern = { name: 'THE TEN THOUSANDTH KICK', answer: 'GUARD ONE, MEET THE NEXT', tell: 42, range: [120, 330], acts: ['jump', 'back', 8, 'jump'], rest: 48, every: 400, first: 260 };
+
 // Ravi Varma's weapon duel. The names of these attacks, Agni Vyuha among them, are the game's own; they are not
 // taken from any lineage. Practitioners should look at the movements before anyone calls them authentic.
 /** A step out, then the whole blade round at the height of the ribs: a crouch does not go under it. */
@@ -120,8 +123,11 @@ export const REGIONS_1: readonly Region[] = [
         id: 'korea', name: 'HAN SEO-YEON', from: 'SOUTH KOREA', art: 'TAEKWONDO', place: 'The Winter Hall', power: 'Sky Breaker',
         signature: { damage: 14, knockback: 10 },
         body: 'mira', look: { ...SKIN.fair, gi: '#f4f6fa', giShade: '#aeb6c6', pants: '#f0f2f8', pantsShade: '#a8b0c2', trim: '#1c2030', belt: '#16181f', beltShade: '#08090c', accent: '#3a62b8', accentShade: '#213c78', hair: BLACK, streak: '#5a86e0', hands: '#f0f2f8', handsShade: '#a8b0c2' },
-        ui: '#a9c8ff', kit: KITS.kicker, temper: { aggression: 1.1, jumpiness: 2.4, evade: 1.3, retreat: 1.1, throws: 0.3 }, hp: 100,
+        ui: '#a9c8ff', kit: KITS.kicker, temper: { aggression: 1.6, jumpiness: 2.4, evade: 1.3, retreat: 1.1, throws: 0.3 }, hp: 100,
         rules: [{ k: 'seen' }],
+        // Long kicks from outside, never begun the same way twice, and gone again before the answer comes.
+        habits: { reach: 142, pause: 0.3, leave: 0.7, varies: true, combos: [['kick'], ['kick', 'heavyKick'], ['heavyKick'], ['kick', 'heavy'], ['kick', 'kick']] },
+        patterns: [TEN_THOUSANDTH],
         before: [
           ['foe', 'I have won eleven championships. Do you know what I remember? The one kick that did not land.'],
           ['kai', 'What did you do about it?'],

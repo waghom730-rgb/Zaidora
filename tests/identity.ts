@@ -34,13 +34,15 @@ export interface Identity {
   back: number;
   /** In a minute. */
   dashes: number;
+  /** Steps back out. */
+  outs: number;
   jumps: number;
   parries: number;
   announced: number;
 }
 
 export function identity(id: string, games: number, difficulty: Difficulty = 'normal'): Identity {
-  const n = { steps: 0, light: 0, heavy: 0, throws: 0, first: 0, gap: 0, guard: 0, forward: 0, back: 0, dashes: 0, jumps: 0, parries: 0, announced: 0 };
+  const n = { steps: 0, light: 0, heavy: 0, throws: 0, first: 0, gap: 0, guard: 0, forward: 0, back: 0, dashes: 0, outs: 0, jumps: 0, parries: 0, announced: 0 };
   for (let g = 0; g < games; g++) {
     const restore = seeded(g * 7919 + 13);
     const m = meet(id, difficulty);
@@ -66,6 +68,7 @@ export function identity(id: string, games: number, difficulty: Difficulty = 'no
       if (him.state !== was) {
         if (him.state === 'throw') n.throws++;
         else if (him.state === 'dash') n.dashes++;
+        else if (him.state === 'backdash') n.outs++;
         else if (him.state === 'air') n.jumps++;
         else if (him.state === 'parry') n.parries++;
       }
@@ -79,6 +82,6 @@ export function identity(id: string, games: number, difficulty: Difficulty = 'no
   return {
     rate: all / (n.steps / 60), light: n.light / all, heavy: n.heavy / all, throws: n.throws / all, single: (n.first + n.throws) / all,
     gap: n.gap / n.steps, guard: time(n.guard), forward: time(n.forward), back: time(n.back),
-    dashes: n.dashes / minutes, jumps: n.jumps / minutes, parries: n.parries / minutes, announced: n.announced / minutes,
+    dashes: n.dashes / minutes, outs: n.outs / minutes, jumps: n.jumps / minutes, parries: n.parries / minutes, announced: n.announced / minutes,
   };
 }

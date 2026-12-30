@@ -20,4 +20,8 @@ export interface Habits {
   link?: number;
   /** After an attack that touched (landed or guarded), the chance of stepping in at once to throw. */
   follow?: number;
+  /** After an attack, touched or not, the chance of stepping straight back out of reach. */
+  leave?: number;
+  /** Never begins two attacks running in the same way. */
+  varies?: boolean;
 }

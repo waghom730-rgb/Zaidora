@@ -200,9 +200,84 @@ describe('Lin Zhaoyu: never one thing alone', () => {
   }, 60_000);
 });
 
+describe('Han Seo-yeon: gone before the answer', () => {
+  it('steps back out far more often than any other of the nine, and does not fight like Hideo', () => {
+    const all = new Map(NINE.map((id) => [id, identity(id, 40)] as const));
+    const own = all.get('korea')!;
+    for (const [id, other] of all) if (id !== 'korea') expect(own.outs, id).toBeGreaterThan(other.outs * 2);
+    expect(own.rate).toBeGreaterThan(all.get('japan')!.rate * 1.1);
+    expect(own.light).toBeGreaterThan(all.get('japan')!.light + 0.15);
+  }, 60_000);
+
+  it('never begins two attacks running in the same way, and nearly always with a kick', () => {
+    const m = meet('korea');
+    const ai = new EnemyAI(m.him, m.kai, 1) as unknown as { startCombo(i: FighterInput, d: number, low: boolean): void; lastOpening: number };
+    let last = -1;
+    for (let i = 0; i < 200; i++) {
+      const input = { ...none };
+      ai.startCombo(input, 120, false);
+      expect(ai.lastOpening).not.toBe(last);
+      last = ai.lastOpening;
+      expect(input.kick || input.heavyKick).toBe(true);
+    }
+  });
+
+  it('the Ten Thousandth Kick: the first can be guarded, and the second met in the air', () => {
+    const m = announced(200, 'korea', 'THE TEN THOUSANDTH KICK');
+    let jumps = 0;
+    let was = m.him.state;
+    let after = 0;
+    for (let i = 0; i < 300 && m.piece.stage !== 'none' && m.piece.stage !== 'rest'; i++) {
+      if (m.him.state === 'air' && was !== 'air') jumps++;
+      was = m.him.state;
+      const falling = jumps === 2 && !m.him.grounded && m.him.vy > -4 && Math.abs(m.him.x - m.kai.x) < 165;
+      if (jumps === 2 && !after) after = m.him.hp;
+      m.step({ ...none, block: jumps < 2, punch: falling && i % 6 === 0 });
+      if (jumps === 1) expect(m.kai.hp).toBeGreaterThan(m.kai.mods.maxHp * 0.95);
+    }
+    expect(jumps).toBe(2);
+    expect(m.him.hp).toBeLessThan(after);
+  });
+
+  it('has nowhere to go in the corner', () => {
+    const outs = (x: number): number => {
+      let n = 0;
+      for (let g = 0; g < 20; g++) {
+        const m = meet('korea');
+        m.trial.piece.use([]);
+        const cpu = new EnemyAI(m.him, m.kai, 1);
+        let was = m.him.state;
+        for (let t = 0; t < 300; t++) {
+          if (m.him.isActionable()) [m.him.x, m.kai.x] = [x, x - 125];
+          m.step({ ...none, block: true }, cpu.getInput());
+          if (m.him.state === 'backdash' && was !== 'backdash') n++;
+          was = m.him.state;
+        }
+      }
+      return n;
+    };
+    expect(outs(800)).toBeGreaterThan(20);
+    expect(outs(1220)).toBeLessThan(outs(800) * 0.2);
+  });
+
+  it('has the same health, rule and blows as before, on both roads', () => {
+    const f = foe('korea');
+    expect([f.hp, f.rules, f.signature]).toEqual([100, [{ k: 'seen' }], { damage: 14, knockback: 10 }]);
+    expect(secondFoe('korea').habits).toEqual(f.habits);
+  });
+
+  it('is a fair third master, over many seeded fights', () => {
+    expect(rate('korea', 0.25, 0.5, 'easy')).toBeGreaterThan(0.82);
+    expect(rate('korea', 0.6, 1, 'normal')).toBeGreaterThan(0.8);
+    const hard = rate('korea', 0.6, 1, 'hard');
+    expect(hard).toBeGreaterThan(0.55);
+    expect(hard).toBeLessThan(0.92);
+  }, 60_000);
+});
+
 describe('everyone else', () => {
   it('has no habits yet, and so fights exactly as before', () => {
-    expect([...FOES.values()].filter((f) => f.habits || f.phases?.some((p) => p.habits)).map((f) => f.id)).toEqual(['japan', 'china', 'india']);
+    expect([...FOES.values()].filter((f) => f.habits || f.phases?.some((p) => p.habits)).map((f) => f.id)).toEqual(['japan', 'china', 'korea', 'india']);
   });
   it('no sword cut has the name of an unarmed blow', () => {
     const unarmed = new Set(Object.values(MOVES).map((m) => m.name));

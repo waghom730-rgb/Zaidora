@@ -7,6 +7,7 @@ const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.g
 const PIECES = [
   { id: 'japan', name: 'ONE TRUE BLOW', answer: 'LET IT MISS' },
   { id: 'china', name: 'KICK, STEP, THROW', answer: 'STRIKE BETWEEN' },
+  { id: 'korea', name: 'THE TEN THOUSANDTH KICK', answer: 'GUARD ONE' },
 ];
 
 export async function run(browser, url) {

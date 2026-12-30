@@ -4,7 +4,7 @@
 The remedy below was tried in a separate copy only.
 
 **Since then:** the owner approved habits for the nine masters of Chapters 1 to 3, one at a time. **Ravi Varma is done**, as a weapon duel
-([WEAPON_DUEL](WEAPON_DUEL.md), with his difficulty beside the other eight). **Hideo Arakawa and Lin Zhaoyu are done** (below). The other six still fight as described here. The figures on this page were taken before that.
+([WEAPON_DUEL](WEAPON_DUEL.md), with his difficulty beside the other eight). **The three masters of Chapter 1, Hideo Arakawa, Lin Zhaoyu and Han Seo-yeon, are done too** (below). The other five still fight as described here. The figures on this page were taken before that.
 
 ## Why they feel alike
 
@@ -69,6 +69,25 @@ Seeded fights won by the stand-in player, 1,000 before, 500 after:
 | **Lin now** | 92 | 71 | 91 | 77 |
 
 A beginner on Normal finds Lin harder than before, an average player on Hard finds Lin easier. The name of the attack is plain description; a Sanda practitioner should still see it.
+
+## Done: Han Seo-yeon, gone before the answer
+
+*"I threw it ten thousand more times, and then I never threw it twice in a row again."*
+
+- **In, one kick, out.** Seven times in ten Han steps straight back out after an attack: about 15 times a minute (the others 1 to 4). In the corner there is no out.
+- **Never the same beginning twice running**, and always a kick, mostly quick ones from far outside.
+- **The Ten Thousandth Kick**, announced: 42 steps of warning, a flying kick, a step out, another flying kick, 48 steps open if neither lands. *Guard one, meet the next.*
+- Health, damage and the rule (*Already Seen*) are unchanged. Skill 0.01 to 0.30, eagerness to attack 1.10 to 1.60.
+
+| | Easy, beginner | Normal, beginner | Normal, average | Hard, average |
+|---|---|---|---|---|
+| Han before (1,000 fights) | 93 | 78 | 95 | 71 |
+| **Han now** (500) | 92 | 70 | 94 | 80 |
+
+Mashing buttons wins 12% of fights against Han (2% before; 0 to 3% against the others), because it sometimes catches the way in.
+A Taekwondo practitioner should still see it. The name of the attack is the game's own.
+
+**Chapter 1 now asks three different questions:** Hideo, can you wait? Lin, can you act in between? Han, can you follow?
 
 ## The remedy
 
