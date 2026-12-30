@@ -16,4 +16,8 @@ export interface Habits {
   pause?: number;
   /** Chance of really going when they think of walking, dashing or jumping in. Otherwise they stand and wait. */
   advance?: number;
+  /** Chance of going on with each step of a combination, when it is higher than their skill would make it. */
+  link?: number;
+  /** After an attack that touched (landed or guarded), the chance of stepping in at once to throw. */
+  follow?: number;
 }

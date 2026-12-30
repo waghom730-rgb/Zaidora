@@ -4,7 +4,10 @@ import { Suite, openGame, startScene, wait, waitForFight } from './harness.mjs';
 const shot = async (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
 const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.game.scene.getScene('FightScene')), body);
 
-const PIECES = [{ id: 'japan', name: 'ONE TRUE BLOW', answer: 'LET IT MISS' }];
+const PIECES = [
+  { id: 'japan', name: 'ONE TRUE BLOW', answer: 'LET IT MISS' },
+  { id: 'china', name: 'KICK, STEP, THROW', answer: 'STRIKE BETWEEN' },
+];
 
 export async function run(browser, url) {
   const t = new Suite('masters');

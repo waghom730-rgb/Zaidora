@@ -3,7 +3,7 @@ import type { FightScene } from '../scenes/FightScene';
 import { ABILITY_ACTIONS, ACTIONS, SLOT_ACTIONS, type Action } from '../systems/bindings';
 import { firstPad } from '../systems/gamepad';
 import { pressKey } from '../systems/pressKey';
-import { TOUCH_NAMES, buttonSize, isTouch, setTouch, stickDirections, touchPad, type TouchKey, type TouchScene } from '../systems/touch';
+import { BASH, TOUCH_NAMES, buttonSize, isTouch, setTouch, stickDirections, touchPad, type TouchKey, type TouchScene } from '../systems/touch';
 
 /** Fight buttons by column (from the right edge) and row (from the bottom). The thumb rests on P and K. */
 const LAYOUT: Array<{ action: Action; col: number; row: number; tint: string }> = [
@@ -224,6 +224,9 @@ class TouchControls {
       b.style.setProperty('--tint', color);
       b.classList.toggle('current', on);
     });
+    const grab = this.buttons.get('throw');
+    const does = fighting && fight.bashes ? BASH : TOUCH_NAMES.throw;
+    if (grab && grab.textContent !== does) grab.textContent = does;
     if (fighting) this.showAbilities(fight);
     for (const a of ['special', 'ultimate'] as const) this.buttons.get(a)?.classList.toggle('dim', !!ready && !ready[a]);
   }

@@ -190,6 +190,8 @@ type Plan = 'approach' | 'retreat' | 'hold' | 'jumpIn' | 'dashIn' | 'bait';
 /** How long someone has to be seen guarding before it counts as "keeps blocking", and how often to think again. */
 const GUARD_SEEN = 14;
 const GUARD_AGAIN = 90;
+/** How long someone who follows a strike with a throw goes on trying. */
+const FOLLOW_FOR = 40;
 /** Within this range a throw is a danger worth guessing about. */
 const THROW_DANGER = 130;
 
@@ -264,6 +266,9 @@ export class EnemyAI {
   private guessIn = 0;
   /** moveSerial of the attack it has decided to turn aside with a timed guard. */
   private deflectFor = -1;
+  /** Steps left of stepping in to throw after their own attack, and the attack that was decided for. */
+  private following = 0;
+  private followFor = -1;
   /** Added to every distance in a sword duel. */
   private readonly far: number;
   /** Only for a hero with abilities; everyone else fights exactly as before. */
@@ -308,6 +313,8 @@ export class EnemyAI {
     this.throwPlan = null;
     this.escapeOn = null;
     this.wasThrown = false;
+    this.following = 0;
+    this.followFor = -1;
   }
 
   /** 0..1: how well it has read a style. Always 0 on Easy. */
@@ -385,6 +392,10 @@ export class EnemyAI {
 
     // Mid-attack: hit-confirm into the next part of the planned combo.
     if (me.state === 'attack') {
+      if (habits?.follow && me.moveConnected && this.followFor !== me.moveSerial) {
+        this.followFor = me.moveSerial;
+        this.following = roll(habits.follow) ? FOLLOW_FOR : 0;
+      }
       if (!me.moveConnected) this.wasBlocked = false;
       else if (op.state === 'blockstun') this.wasBlocked = true;
       if (this.brain?.combo(input)) {
@@ -447,6 +458,21 @@ export class EnemyAI {
     }
     if (this.recoveryBlock) this.blockTimer = Math.max(this.blockTimer, 10);
     this.recoveryBlock = null;
+    // From the strike straight into the throw. Whoever swings, jumps or steps away in between is out of it.
+    if (this.following > 0) {
+      this.following--;
+      this.wasBlocked = false;
+      if (op.grounded && opHittable && !seenThreat && dist < 200) {
+        if (dist > THROW.range - 6) input[toward] = true;
+        else if (op.throwable) {
+          this.following = 0;
+          this.cooldown = 20;
+          input.throw = true;
+        }
+        return input;
+      }
+      this.following = 0;
+    }
     // Our attack was blocked, so it's their turn: go back to guard (more so against a habitual blocker).
     if (this.wasBlocked) {
       this.wasBlocked = false;
@@ -888,7 +914,7 @@ export class EnemyAI {
 
     this.queue = [];
     for (const b of pick.slice(1) as AttackButton[]) {
-      if (!roll(this.p.comboChance)) break;
+      if (!roll(Math.max(this.p.comboChance, habits?.link ?? 0))) break;
       this.queue.push(b);
     }
     // With energy to spare, finish a confirmed combo with the special instead

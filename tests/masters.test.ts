@@ -25,15 +25,15 @@ const rate = (id: string, sense: number, level: number, d: 'easy' | 'normal' | '
   return won / games;
 };
 
-/** Hideo in the middle of his announcement, with the player at a distance. */
-function announced(gap = 180) {
-  const m = meet('japan');
+/** In the middle of an announcement, with the player at a distance. */
+function announced(gap = 180, id = 'japan', name = 'ONE TRUE BLOW') {
+  const m = meet(id);
   const step = (a: FighterInput = none): void => m.step(a, none);
   for (let i = 0; i < 2000 && m.trial.piece.stage !== 'tell'; i++) {
     m.kai.x = m.him.x - gap;
     step();
   }
-  expect(m.trial.piece.now?.name).toBe('ONE TRUE BLOW');
+  expect(m.trial.piece.now?.name).toBe(name);
   return { ...m, step, piece: m.trial.piece };
 }
 
@@ -114,9 +114,95 @@ describe('Hideo Arakawa: the one who waits', () => {
   }, 60_000);
 });
 
+describe('Lin Zhaoyu: never one thing alone', () => {
+  const told = (gap?: number) => announced(gap, 'china', 'KICK, STEP, THROW');
+  /** The kick is guarded; what happens after it is up to the player. */
+  function afterTheKick() {
+    const m = told(120);
+    for (let i = 0; i < 200 && m.kai.state !== 'blockstun'; i++) m.step({ ...none, block: true });
+    expect(m.kai.state).toBe('blockstun');
+    return m;
+  }
+
+  it('throws more than any other of the nine, and leaves fewer strikes alone', () => {
+    const all = new Map(NINE.map((id) => [id, identity(id, 40)] as const));
+    const own = all.get('china')!;
+    for (const [id, other] of all) {
+      if (id === 'china') continue;
+      expect(own.throws, id).toBeGreaterThan(other.throws + 0.05);
+      expect(own.single, id).toBeLessThan(other.single);
+    }
+  }, 60_000);
+
+  it('kick, step, throw: whoever only guards is thrown', () => {
+    const m = afterTheKick();
+    let thrown = false;
+    for (let i = 0; i < 120; i++) {
+      m.step({ ...none, block: true });
+      thrown ||= m.kai.state === 'thrown';
+    }
+    expect(thrown).toBe(true);
+  });
+
+  it('there is time to strike between the two, or to jump', () => {
+    for (const answer of ['punch', 'up'] as const) {
+      const m = afterTheKick();
+      const before = m.him.hp;
+      let thrown = false;
+      let waited = 0;
+      for (let i = 0; i < 90; i++) {
+        // Not at once: a third of a second is a person's pace.
+        const free = m.kai.isActionable() && ++waited > 4;
+        m.step({ ...none, [answer]: free && waited % 12 === 5, block: false });
+        thrown ||= m.kai.state === 'thrown';
+        if (answer === 'punch' && m.him.hp < before) break;
+      }
+      expect(thrown, answer).toBe(false);
+      if (answer === 'punch') expect(m.him.hp).toBeLessThan(before);
+    }
+  });
+
+  it('steps in to throw in the open fight too, but not through a strike', () => {
+    let throws = 0;
+    let through = 0;
+    for (let g = 0; g < 30; g++) {
+      const m = meet('china');
+      m.trial.piece.use([]);
+      m.him.habits = { ...m.him.habits, follow: 1 };
+      const cpu = new EnemyAI(m.him, m.kai, 1);
+      m.kai.x = m.him.x - 110;
+      let was = m.him.state;
+      for (let t = 0; t < 400; t++) {
+        m.step({ ...none, block: true }, cpu.getInput());
+        if (m.him.state === 'throw' && was !== 'throw') {
+          throws++;
+          if (m.kai.state === 'attack') through++;
+        }
+        was = m.him.state;
+      }
+    }
+    expect(throws).toBeGreaterThan(20);
+    expect(through).toBe(0);
+  });
+
+  it('has the same health, rule and blows as before, on both roads', () => {
+    const f = foe('china');
+    expect([f.hp, f.rules, f.signature]).toEqual([100, [{ k: 'charged', rate: 1.8 }], { damage: 13, lunge: 7 }]);
+    expect(secondFoe('china').habits).toEqual(f.habits);
+  });
+
+  it('is a fair second master, over many seeded fights', () => {
+    expect(rate('china', 0.25, 0.5, 'easy')).toBeGreaterThan(0.82);
+    expect(rate('china', 0.6, 1, 'normal')).toBeGreaterThan(0.78);
+    const hard = rate('china', 0.6, 1, 'hard');
+    expect(hard).toBeGreaterThan(0.55);
+    expect(hard).toBeLessThan(0.9);
+  }, 60_000);
+});
+
 describe('everyone else', () => {
   it('has no habits yet, and so fights exactly as before', () => {
-    expect([...FOES.values()].filter((f) => f.habits || f.phases?.some((p) => p.habits)).map((f) => f.id)).toEqual(['japan', 'india']);
+    expect([...FOES.values()].filter((f) => f.habits || f.phases?.some((p) => p.habits)).map((f) => f.id)).toEqual(['japan', 'china', 'india']);
   });
   it('no sword cut has the name of an unarmed blow', () => {
     const unarmed = new Set(Object.values(MOVES).map((m) => m.name));

@@ -35,6 +35,9 @@ const LAST_WORD: Pattern = { name: 'THE LAST WORD', answer: 'GUARD TWO, THEN JUM
 /** Hideo Arakawa: one blow with everything in it. Whoever lets it pass has all the time in the world. */
 const ONE_TRUE_BLOW: Pattern = { name: 'ONE TRUE BLOW', answer: 'LET IT MISS, THEN ANSWER', tell: 52, range: [90, 260], acts: ['heavy'], rest: 56, every: 420, first: 300 };
 
+/** Lin Zhaoyu: the strike is only the way in. There is a door between the two, and it can be closed. */
+const STRIKE_AND_THROW: Pattern = { name: 'KICK, STEP, THROW', answer: 'STRIKE BETWEEN THE TWO, OR JUMP', tell: 40, range: [90, 320], acts: ['kick', 14, 'throw'], rest: 50, every: 400, first: 260 };
+
 // Ravi Varma's weapon duel. The names of these attacks, Agni Vyuha among them, are the game's own; they are not
 // taken from any lineage. Practitioners should look at the movements before anyone calls them authentic.
 /** A step out, then the whole blade round at the height of the ribs: a crouch does not go under it. */
@@ -94,8 +97,11 @@ export const REGIONS_1: readonly Region[] = [
         id: 'china', name: 'LIN ZHAOYU', from: 'CHINA', art: 'SANDA', place: 'The Moon Gate Courtyard', power: 'Lightning Strike',
         signature: { damage: 13, lunge: 7 },
         body: 'mira', look: { ...SKIN.light, gi: '#c8342c', giShade: '#7c1a18', pants: '#22242e', pantsShade: '#12131a', trim: '#f0c860', belt: '#22242e', beltShade: '#101118', accent: '#8c1f1c', accentShade: '#541010', hair: BLACK, streak: '#c8342c', hands: '#22242e', handsShade: '#12131a' },
-        ui: '#ff9a7a', kit: KITS.boxer, temper: { aggression: 1.25, dash: 1.5, throws: 1.3, retreat: 0.6 }, hp: 100,
+        ui: '#ff9a7a', kit: KITS.boxer, temper: { aggression: 0.7, dash: 1.5, throws: 1.3, retreat: 0.6 }, hp: 100,
         rules: [{ k: 'charged', rate: 1.8 }],
+        // Never one thing alone: every strike is the start of the next one, and the last of them is a throw.
+        habits: { reach: 100, pause: 1.4, link: 0.65, follow: 0.5, combos: [['kick', 'heavyKick'], ['punch', 'kick'], ['punch', 'punch', 'kick'], ['kick', 'heavy'], ['punch', 'punch', 'heavy']] },
+        patterns: [STRIKE_AND_THROW],
         before: [
           ['foe', 'You are late. The lesson began when you came through the gate.'],
           ['kai', 'I have not done anything yet.'],

@@ -28,8 +28,8 @@ of Chapters 1 to 3, one more side quest, safer guest saves, and the campaign rea
 story questions ([STORY_DECISIONS](STORY_DECISIONS.md)) and a measured comparison of the masters ([MASTER_VARIETY](MASTER_VARIETY.md)).
 
 **After the owner's answers:** the story mended, three masters renamed and redrawn, and Ravi Varma's fight made a sword-and-shield duel
-([WEAPON_DUEL](WEAPON_DUEL.md)). Hideo Arakawa fights in his own way too
-([MASTER_VARIETY](MASTER_VARIETY.md)). Next: the other seven masters of Chapters 1 to 3, one at a time.
+([WEAPON_DUEL](WEAPON_DUEL.md)). Hideo Arakawa and Lin Zhaoyu fight in their own way too
+([MASTER_VARIETY](MASTER_VARIETY.md)). Next: the other six masters of Chapters 1 to 3, one at a time.
 
 ## For the owner to decide
 
