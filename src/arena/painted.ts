@@ -13,4 +13,11 @@ export const PAINTED_PLACES: readonly string[] = [
 ];
 /** Drawn and checked, waiting for approval: only shown with ?newart=1. */
 export const WAITING_PLACES: readonly string[] = [
+  'road:cambodia',
+  'road:china',
+  'road:indonesia',
+  'road:korea',
+  'road:miraDevika',
+  'road:philippines',
+  'road:thailand',
 ];
