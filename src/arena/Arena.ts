@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { PAINTED_PLACES, WAITING_PLACES } from './painted';
+import { newArtOn } from '../render/pilotSprites';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { paintDojo } from './dojo';
 import { paintRuins } from './ruins';
@@ -9,9 +11,9 @@ import { PLACES, paintPlace } from '../road/places';
 export type StageId = ArenaId | `road:${string}`;
 const roadPlace = (id: StageId) => (id.startsWith('road:') ? PLACES[id.slice(5)] : undefined);
 
-export const arenaKey = (id: StageId): string => `arena-${id}`;
+const arenaKey = (id: StageId): string => `arena-${id}`;
 /** Painted above screen resolution so it stays sharp under the fight camera's zoom. */
-export const ARENA_RES = 1.5;
+const ARENA_RES = 1.5;
 
 /** Deterministic PRNG so the painted background is identical every run. */
 function seeded(seed: number): () => number {
@@ -22,9 +24,30 @@ function seeded(seed: number): () => number {
   };
 }
 
+const artKey = (id: StageId): string => `place-${id}`;
+const isPainted = (id: StageId): boolean => PAINTED_PLACES.includes(id) || (WAITING_PLACES.includes(id) && newArtOn());
+
+/** Call from a scene's preload with the arenas it will show, so their painted pictures are there from the first moment. */
+export function loadArenas(scene: Phaser.Scene, ...ids: StageId[]): void {
+  for (const id of ids) if (isPainted(id) && !scene.textures.exists(artKey(id))) scene.load.image(artKey(id), `art/places/${id.replace(':', '_')}.webp`);
+}
+
+/** A background filling the screen. A painted picture that isn't loaded yet takes over from the code-painted one as soon as it is. */
+export function arenaImage(scene: Phaser.Scene, id: StageId): Phaser.GameObjects.Image {
+  createArenaTexture(scene, id);
+  const art = artKey(id), ready = scene.textures.exists(art);
+  const image = scene.add.image(0, 0, ready ? art : arenaKey(id)).setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(DEPTH.bg);
+  if (!ready && isPainted(id)) {
+    loadArenas(scene, id);
+    scene.load.once(`filecomplete-image-${art}`, () => image.active && image.setTexture(art).setDisplaySize(GAME_WIDTH, GAME_HEIGHT));
+    scene.load.start();
+  }
+  return image;
+}
+
 /** Paints a stage background into a canvas texture, the first time that arena is needed. */
 export function createArenaTexture(scene: Phaser.Scene, id: StageId = 'dojo'): void {
-  if (scene.textures.exists(arenaKey(id))) return;
+  if (scene.textures.exists(arenaKey(id)) || scene.textures.exists(artKey(id))) return;
   const place = roadPlace(id);
   const tex = scene.textures.createCanvas(arenaKey(id), GAME_WIDTH * ARENA_RES, GAME_HEIGHT * ARENA_RES);
   if (!tex) return;
@@ -41,7 +64,7 @@ export function createArenaTexture(scene: Phaser.Scene, id: StageId = 'dojo'): v
 /** Takes the road's places out of memory again, except the one still in use: thirty-seven of them would be too many to keep. */
 export function forgetPlaces(scene: Phaser.Scene, keep?: StageId): void {
   for (const key of scene.textures.getTextureKeys()) {
-    if (key.startsWith('arena-road:') && key !== (keep && arenaKey(keep))) scene.textures.remove(key);
+    if ((key.startsWith('arena-road:') && key !== (keep && arenaKey(keep))) || (key.startsWith('place-road:') && key !== (keep && artKey(keep)))) scene.textures.remove(key);
   }
 }
 
@@ -96,7 +119,7 @@ export class Arena {
       layer?.add(o);
       return o;
     };
-    track(scene.add.image(0, 0, arenaKey(id)).setOrigin(0).setScale(1 / ARENA_RES).setDepth(DEPTH.bg));
+    track(arenaImage(scene, id));
 
     for (const [x, y, tint, scale] of def.glows) {
       const glow = track(scene.add.image(x, y, 'glow'))

@@ -215,11 +215,8 @@ function backHair(c: C, def: FighterDef): void {
       );
       break;
     case 'kai':
-      // Thick and untidy: uneven locks lying back and down, not a crown of spikes.
-      hair(c, def, jagged(10, -46, -2, -56.6, -16, -57, -13, -53, -25.6, -50.6, -19, -46.6, -24, -43, -20, -41, -29.6, -33, -20.6, -34, -23, -28.6, -18.6, -28, -23.4, -16.6, -15.6, -20.6, -15.4, -10.6, -8, -15, -3, -28), -58, -12, () => {
-        strands(c, def.look.hair[2], 0.8, [-6, -48, -13, -51, -23, -49.6], [-8, -40, -17, -39, -26, -34], [-8, -30, -15, -29, -21, -20]);
-        crease(c, -12, -42, -20, -41, -26.6, -35, 1.1, def.look.streak ?? dark);
-      });
+      // Cut short: close to the skull, two small tufts at the crown and a clean nape.
+      hair(c, def, jagged(8, -46, -4, -53, -11, -53, -18, -51.6, -17, -47, -21.6, -43.6, -18.6, -39.6, -18.4, -32, -16.4, -25, -13, -19, -9, -16.4, -3, -28), -54, -16);
       break;
     case 'masterKarate':
       // Short, with a small topknot.
@@ -271,14 +268,16 @@ function frontHair(c: C, def: FighterDef): void {
       break;
     case 'kai':
       paintCap();
-      // Loose fringe of long and short locks falling over the brow, one of them between the eyes.
-      hair(c, def, jagged(-8.6, -22.6, -11, -37, -17.6, -46, -12, -48.6, -14, -56, -6, -55, -4.6, -61.6, 1.6, -57, 9.6, -61, 9.6, -56, 18.6, -56.4, 15.6, -51, 21.6, -46, 18.6, -43.4, 21.6, -33, 17.8, -37, 17.6, -22.6, 14.4, -33.6, 12.8, -29.6, 11.4, -34.6, 9.4, -21.4, 6, -34, 3.6, -30.6, 2, -36, -2.6, -26.6, -4, -34.6, -5.8, -30.4, -6.6, -35), -61, -24, () => {
-        strands(c, light, 0.8, [-7, -38, -7, -48, -11, -54], [1, -40, 1, -51, -3, -59], [13, -40, 14, -49, 16, -55], [4, -36, 6, -48, 8, -58]);
-        // A few thin red streaks, each following its lock.
-        const red = def.look.streak ?? light;
-        crease(c, 9.2, -23, 7, -38, 2.4, -53, 1.15, red);
-        crease(c, 17.2, -24.6, 16, -38, 10.4, -52, 1, red);
-        crease(c, -2.8, -28, -2.6, -39, -7, -51, 1, red);
+      // The side is clipped close, so a little skin shows through it.
+      inside(c, cap, () =>
+        solid(c, curve(-4, -39, -10, -40, -14.6, -34, -14.4, -25, -10.6, -17, -7, -19, -6, -28, -3, -34, -4, -39), mix(def.look.hair[1], def.look.skinShade, 0.3)),
+      );
+      // Short on top, swept forward and up: broad locks, with the forehead and both eyes clear.
+      hair(c, def, jagged(-4.6, -34.6, -9.6, -38.4, -15.6, -41, -15, -48, -11, -53.6, -4, -56.6, -2.6, -54.8, 5, -58.6, 6.4, -55.6, 14.6, -57, 14, -53, 20.6, -50.6, 17.6, -47, 19.4, -40, 15.4, -42.6, 12.4, -36.6, 9.6, -41.4, 4.4, -35.4, 2.6, -40.4, -2.4, -36.4), -58, -34, () => {
+        strands(c, dark, 1.1, [2.6, -40.4, 2, -47, -4, -53], [9.6, -41.4, 10, -48, 5, -54], [15.4, -42.6, 15.6, -48, 12.6, -53]);
+        strands(c, light, 0.8, [-4, -39, -6, -46, -11, -50], [-1.4, -39, -1.6, -46, -6.6, -52]);
+        // One red lock at the front, not stripes all over.
+        solid(c, curve(5.6, -54, 11.6, -52, 13.6, -45, 12.4, -36.6, 11.4, -41, 11, -47, 5.6, -54), def.look.streak ?? light);
       });
       break;
     case 'masterKarate':

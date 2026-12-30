@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DIFFICULTIES, TALE_GATES, beaten, roadOpen } from '../../shared/progression.js';
-import { ARENA_RES, arenaKey, createArenaTexture } from '../arena/Arena';
+import { arenaImage } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { HEROES } from '../entities/fighterDefs';
 import { ART_RES, headKey, paintFace } from '../render/CharacterArt';
@@ -56,8 +56,7 @@ export class TalesScene extends Phaser.Scene implements TouchScene {
   create(): void {
     forgetRoad(this);
     const place = placeOf(TALES[0].parts[4]);
-    createArenaTexture(this, place);
-    this.add.image(0, 0, arenaKey(place)).setOrigin(0).setScale(1 / ARENA_RES).setDepth(0);
+    arenaImage(this, place);
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x07040f, 0.74).setOrigin(0).setDepth(1);
     this.add.text(CX, 40, 'THE OTHER TWO', textStyle(42, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
     this.add.text(CX, 78, 'What Mira and Ren were doing while nobody was watching', textStyle(16, '#ffffff', plain)).setOrigin(0.5).setDepth(DEPTH.hud);

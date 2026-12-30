@@ -258,6 +258,7 @@ class TouchControls {
     if (wasFighting && !(fighting && isTouch())) this.letGo();
     for (const [a, b] of this.buttons) b.hidden = !actions.includes(a);
     this.bar.replaceChildren();
+    this.bar.classList.toggle('corner', keys.length === 1 && keys[0].code === FULL_SCREEN);
     for (const k of keys) {
       const b = div(`touch-key${k.main ? ' main' : ''}`, this.bar, k.label);
       b.dataset.code = k.code;

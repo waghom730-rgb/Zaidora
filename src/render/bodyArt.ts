@@ -58,6 +58,14 @@ export function paintUpperArm(c: C, def: FighterDef): void {
   switch (def.id) {
     case 'kaen':
       bareUpperArm(c, def, m);
+      if (L.rival) {
+        // Armhole of the sleeveless coat.
+        form(c, curve(-11, 2, -12, -12, 0, -13, 11.8, -12, 10.8, 0, 5, -5, -1, -3.6, -7, -1.6, -11, 2), L.gi, L.giShade, 4, () => {
+          line(c, [-11.8, 1.4, -4, -4.4, 11.4, -1.8], L.trim, 2);
+          crease(c, -4, -11.6, -2, -8, -4, -5, 1, L.giShade);
+        });
+        break;
+      }
       // Torn-off gi sleeve.
       form(
         c,
@@ -77,6 +85,15 @@ export function paintUpperArm(c: C, def: FighterDef): void {
       );
       break;
     case 'yoru':
+      if (L.rival) {
+        bareUpperArm(c, def, 1);
+        // Violet cord crossed round the arm.
+        for (const pts of [[-8, 14, 0, 18, 8, 13], [-7.6, 21, 0, 25, 7.4, 20], [-8, 14.6, 0, 20, 7.4, 21], [8, 13.4, 1, 18, -7.6, 21.6]]) {
+          line(c, pts, inkOf(L.accentShade), 2.5);
+          line(c, pts, L.accent, 1.3);
+        }
+        break;
+      }
       form(c, limb([0, 9.2, 9], [14, 8.8, 8.8], [34, 7.4, 7.4]), L.gi, L.giShade, 4, () => {
         crease(c, -8, 17, 0, 23, 8, 15, 1.2, L.giShade);
         crease(c, -8, 26, 0, 31, 7, 25, 1, L.giShade);
@@ -150,6 +167,17 @@ export function paintUpperArm(c: C, def: FighterDef): void {
   }
 }
 
+const BRONZE = '#b98a4a';
+
+/** Stiff leather guard from the elbow to the wrist, with metal edges. */
+function bracer(c: C, base: string, shade: string, edge: string): void {
+  form(c, curve(-7.4, 7, 0, 4.6, 8, 6, 7.4, 17, 5.6, 27.6, 0, 29.6, -5.6, 27.8, -7.4, 17, -7.4, 7), base, shade, 3.6, () => {
+    for (const y of [12.6, 17, 21.4]) crease(c, -8, y + 1.2, 0, y + 3, 8, y - 0.8, 0.5, lighter(base, 0.25));
+    line(c, [-8, 8.4, 0, 6.2, 8.6, 7.6], edge, 2);
+    line(c, [-7, 25.6, 0, 27.6, 7, 25.2], edge, 2);
+  });
+}
+
 export function paintForearm(c: C, def: FighterDef): void {
   const L = def.look;
   const m = def.build ?? BULK[def.id];
@@ -159,6 +187,10 @@ export function paintForearm(c: C, def: FighterDef): void {
     case 'kaen':
       bare();
       fist(c, L.skin, L.skinShade, m);
+      if (L.rival) {
+        bracer(c, L.belt, L.beltShade, BRONZE);
+        break;
+      }
       wraps(c, L.hands, L.handsShade, 14, 31.5, 6.2);
       break;
     case 'kai':
@@ -191,6 +223,12 @@ export function paintForearm(c: C, def: FighterDef): void {
       });
       break;
     case 'yoru':
+      if (L.rival) {
+        bare();
+        fist(c, L.hands, L.handsShade, 0.96);
+        bracer(c, L.hands, L.handsShade, L.trim);
+        break;
+      }
       form(c, foreArm(1), '#2e2850', '#1a1630', 3);
       fist(c, '#3a3260', L.handsShade, 0.96);
       form(c, curve(-5.4, 37, 0, 35.6, 6.2, 37, 6.6, 39.6, 5, 40.2, 0, 41, -5, 40, -6, 38.6, -5.4, 37), '#8f88b8', '#4a4272', 3, undefined, 0.8);
@@ -258,7 +296,13 @@ export function paintThigh(c: C, def: FighterDef): void {
     crease(c, -2, 14, 4, 19, 11, 17, 1.1 * w + 0.3, fold);
     crease(c, -8, 42, 0, 35, 9, 40, 1.4 * w + 0.4, fold);
     crease(c, -7, 34, -1, 29, 4, 31, 1 * w + 0.2, fold);
-    if (def.id === 'yoru') line(c, [-1, 3, -3, 24, -1, 47], L.giShade, 1.2);
+    if (def.id === 'kaen' && L.rival) {
+      // Flames climbing the outside of the leg.
+      crease(c, -2, 40, 9, 30, 1, 12, 2.6, L.hair[1]);
+      crease(c, 3, 38, 11, 31, 7, 20, 1.7, L.hair[1]);
+      crease(c, -3, 38, -8, 31, -4, 23, 1.5, L.hair[1]);
+    }
+    if (def.id === 'yoru' && !L.rival) line(c, [-1, 3, -3, 24, -1, 47], L.giShade, 1.2);
     if (def.id === 'mira') {
       // Gold scrollwork: one long stem with curls off it.
       for (const [x0, y0, cx, cy, x1, y1, w] of [
@@ -306,6 +350,15 @@ export function foot(c: C, base: string, shade: string, boot = false): void {
   }
 }
 
+/** A thin crescent, open to the front. */
+function moon(c: C, x: number, y: number, r: number, color: string): void {
+  c.beginPath();
+  c.arc(x, y, r, Math.PI * 0.3, Math.PI * 1.7, false);
+  c.arc(x + r * 0.45, y, r * 0.82, Math.PI * 1.6, Math.PI * 0.4, true);
+  c.fillStyle = color;
+  c.fill();
+}
+
 export const bareShin = (m = 1): PathFn => limb([0, 6.8 * m, 7 * m], [12, 6.6 * m, 9 * m], [28, 5 * m, 5.8 * m], [43, 4.3 * m, 4.2 * m]);
 
 /** Trouser leg from the knee to `y1`, `flare` wide at the hem. */
@@ -341,6 +394,10 @@ export function paintShin(c: C, def: FighterDef): void {
       foot(c, L.skin, L.skinShade);
       wraps(c, L.hands, L.handsShade, 32, 44, 5.8);
       trouser(c, def, 25, 11.4);
+      if (L.rival) {
+        // Torn hem.
+        for (let x = -10; x <= 10; x += 4) solid(c, poly(x - 2, 25, x + 2, 25, x + (x % 8 ? 0.8 : -0.6), x % 8 ? 32 : 30), L.pantsShade);
+      }
       break;
     case 'kai':
       foot(c, '#33303a', '#17151c', true);
@@ -378,6 +435,12 @@ export function paintShin(c: C, def: FighterDef): void {
       form(c, bareShin(0.98), '#39325c', '#1c1730', 3.4, () => {
         for (let y = 20; y < 46; y += 4.2) crease(c, -9, y + 1.4, 0, y + 3, 9, y - 1, 0.55, '#8d84bd');
       });
+      if (L.rival) {
+        // Longer and wider, with a row of moons above the hem.
+        trouser(c, def, 25, 12.4);
+        for (const [x, y] of [[-7.4, 20], [0, 22], [7.4, 20]]) moon(c, x, y, 2.5, L.trim);
+        break;
+      }
       trouser(c, def, 21, 10.6);
       break;
     case 'mira':
@@ -473,8 +536,55 @@ function openChest(c: C, def: FighterDef, path: PathFn): void {
   });
 }
 
+/** Long sleeveless coat, open over a black shirt. Its tails are cloth (ropeSpecs). */
+function paintKaenCoat(c: C, def: FighterDef): void {
+  const L = def.look;
+  // Upper part of the coat's skirt: long behind, cut back in front.
+  for (const s of [curve(-15.4, 1, -21, 14, -23, 30, -15, 33, -6.4, 27, -8, 12, -7, 1), curve(12, 1, 14, 12, 17, 24, 21, 25, 24, 20, 21, 9, 15.4, 1)])
+    form(c, s, L.gi, L.giShade, 5, () => {
+      crease(c, -12, 4, -14, 16, -17, 28, 1.3, L.giShade);
+      line(c, [-7.6, 0, -8.8, 13, -7.2, 28], L.trim, 2);
+      line(c, [12.6, 0, 14.6, 12, 18, 25], L.trim, 2);
+    });
+  form(c, trunk(1.04, 1), L.gi, L.giShade, 8, () => {
+    const shirt = curve(-3.6, -64, -2, -40, -1, 4, 6, 8, 14.6, 4, 13, -14, 16.6, -40, 14.6, -64);
+    solid(c, shirt, L.beltShade);
+    inside(c, shirt, () => {
+      c.save();
+      c.translate(3, 0);
+      solid(c, shirt, L.belt);
+      c.restore();
+      // Neck of the shirt, and the body under the cloth.
+      solid(c, curve(-4, -66, 5, -48, 15, -66), L.skin);
+      line(c, [-4, -65, 5, -48, 15, -65], lighter(L.belt, 0.2), 1.6);
+      crease(c, 0, -40, 6, -35, 9, -39, 1.1, L.beltShade);
+      crease(c, 9, -39, 12, -36, 17, -39, 1.1, L.beltShade);
+      crease(c, 8.6, -37, 9.4, -24, 8, -9, 0.9, L.beltShade);
+      crease(c, 0, -14, 6, -10, 13, -14, 1, L.beltShade);
+      crease(c, 0, -24, 5, -21, 13, -25, 0.8, L.beltShade);
+    });
+    for (const edge of [[-4.4, -64, -2.6, -40, -1.6, 4], [15, -64, 17.6, -40, 14, 4]]) {
+      line(c, edge, inkOf(L.giShade), 4.6);
+      line(c, edge, L.trim, 2.8);
+    }
+    crease(c, -15, -34, -10, -25, -5, -26, 1.3, L.giShade);
+    crease(c, -13, -13, -8, -18, -3, -15, 1.4, L.giShade);
+  });
+  // Folded collar.
+  form(c, poly(-13, -55, -14, -65, -6, -65, -1, -57, 1, -43, -6, -48), L.gi, L.giShade, 2.8, () => line(c, [-13.4, -64.4, -6, -64, -1, -56.6], L.trim, 2));
+  form(c, poly(14, -46, 13.4, -58, 17, -64, 21, -56, 19.4, -48), L.gi, L.giShade, 2.4, () => line(c, [14.4, -46, 13.8, -58, 17, -63.4], L.trim, 2));
+  belt(c, L.belt, L.beltShade, 4.8);
+  // Bronze sun.
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    solid(c, poly(9 + Math.cos(a - 0.3) * 4.6, Math.sin(a - 0.3) * 4.6, 9 + Math.cos(a) * 8, Math.sin(a) * 8, 9 + Math.cos(a + 0.3) * 4.6, Math.sin(a + 0.3) * 4.6), darker(BRONZE, 0.25));
+  }
+  form(c, ellipse(9, 0, 5, 5.2), BRONZE, darker(BRONZE, 0.42), 1.8, () => line(c, [6, 1.6, 9, 3, 12, 1.4], darker(BRONZE, 0.42), 0.9));
+}
+
 function paintKaenTorso(c: C, def: FighterDef): void {
   const L = def.look;
+  if (L.rival) return paintKaenCoat(c, def);
   for (const s of [curve(-15, 1, -20, 12, -21, 23, -12, 25, -2.6, 22, -3, 10, -0.6, 1), curve(0.6, 1, 2, 12, 3, 22.4, 13, 25, 22.4, 22.6, 20, 11, 15, 1)]) {
     form(c, s, L.gi, L.giShade, 5.6, () => {
       for (const [k, x] of [-18, -12, -6, 4.6, 11, 17].entries()) {
@@ -528,8 +638,44 @@ function paintMasterTorso(c: C, def: FighterDef): void {
   knot(c, 12, L.belt, L.beltShade);
 }
 
+function scarf(c: C, L: FighterDef['look']): void {
+  form(c, curve(-14, -57, -18, -66, -9, -70, 0, -73, 10, -69.6, 18, -65, 14.6, -57, 0, -51.4, -14, -57), L.accent, L.accentShade, 5, () => {
+    crease(c, -14, -61, 0, -54, 15, -62, 1.2, L.accentShade);
+    crease(c, -9, -67.6, 2, -61, 13, -67.4, 1, L.accentShade);
+    crease(c, -11, -64, 0, -57.6, 12, -64.6, 0.6, lighter(L.accent, 0.35));
+  });
+}
+
+/** Sleeveless armour of small dark plates, laced at the side. */
+function paintYoruArmour(c: C, def: FighterDef): void {
+  const L = def.look;
+  for (const s of [curve(-15, 1, -20, 10, -21.6, 20, -12, 24, -1.6, 21, -2.4, 10, -0.6, 1), curve(0.6, 1, 2.4, 10, 3, 20.6, 13, 24, 22, 20, 20, 10, 15, 1)])
+    form(c, s, L.pants, L.pantsShade, 5, () => {
+      line(c, [-22.4, 18.4, -12, 22, -1, 19], L.trim, 1.8);
+      line(c, [2, 19, 13, 22, 23, 18], L.trim, 1.8);
+      crease(c, -9, 3, -10, 10, -12, 17, 1, L.pantsShade);
+    });
+  form(c, trunk(1, 0.98), L.gi, L.giShade, 8, () => {
+    // Rows of plates, each with a lit upper edge.
+    for (let y = -47; y < 2; y += 8.6) {
+      line(c, [-22, y, 2, y + 4.4, 24, y - 0.6], inkOf(L.giShade), 1.7);
+      line(c, [-22, y + 1.5, 2, y + 5.9, 24, y + 0.9], lighter(L.gi, 0.2), 0.8);
+      for (const x of [-13, -5, 3, 11]) line(c, [x, y + 2, x + 0.6, y + 11], inkOf(L.giShade), 1.1);
+    }
+    // Violet lacing down the side.
+    for (let y = -34; y < -8; y += 7) {
+      line(c, [-13, y, -6, y + 6], L.accent, 1.4);
+      line(c, [-6, y, -13, y + 6], L.accent, 1.4);
+    }
+  });
+  belt(c, L.belt, L.beltShade, 5.6);
+  knot(c, 12, L.belt, L.beltShade);
+  scarf(c, L);
+}
+
 function paintYoruTorso(c: C, def: FighterDef): void {
   const L = def.look;
+  if (L.rival) return paintYoruArmour(c, def);
   const hem = (x0: number, x1: number): PathFn => (k) => {
     k.moveTo(x0 * 0.72, 1);
     k.lineTo(x0, 21);
@@ -570,11 +716,7 @@ function paintYoruTorso(c: C, def: FighterDef): void {
   belt(c, L.belt, L.beltShade, 5.4);
   knot(c, 12, L.belt, L.beltShade);
   // Scarf wound twice round the neck.
-  form(c, curve(-14, -57, -18, -66, -9, -70, 0, -73, 10, -69.6, 18, -65, 14.6, -57, 0, -51.4, -14, -57), L.accent, L.accentShade, 5, () => {
-    crease(c, -14, -61, 0, -54, 15, -62, 1.2, L.accentShade);
-    crease(c, -9, -67.6, 2, -61, 13, -67.4, 1, L.accentShade);
-    crease(c, -11, -64, 0, -57.6, 12, -64.6, 0.6, lighter(L.accent, 0.35));
-  });
+  scarf(c, L);
 }
 
 /** The village crest: three paths turning inside one ring. */

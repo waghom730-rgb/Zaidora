@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { STONES, bandOf, beaten, type EndingId, type RoadRewards } from '../../shared/progression.js';
-import { Arena } from '../arena/Arena';
+import { Arena, loadArenas } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fighterDefs';
 import { forgetCharacter, paintCharacter } from '../render/CharacterArt';
@@ -12,7 +12,7 @@ import { travel } from '../road/travel';
 import { greeting, onSecond, wonNow } from '../road/second';
 import { questsOf } from '../road/quests';
 import type { Foe, Line, Region, Speaker, Tale } from '../road/types';
-import { panelTexture } from '../story/panels';
+import { loadPanels, panelTexture } from '../story/panels';
 import { reducedEffects } from '../systems/effectsSetting';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -110,6 +110,12 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     this.won = null;
     this.picture = null;
     this.awakened = false;
+  }
+
+  preload(): void {
+    loadArenas(this, placeOf(this.foe));
+    const region = REGIONS[regionIndex(this.foe.id)];
+    if (region?.boss.id === this.foe.id) loadPanels(this, region.closing?.map((c) => c.panel) ?? []);
   }
 
   create(): void {

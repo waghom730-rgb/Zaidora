@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Arena } from '../arena/Arena';
+import { Arena, loadArenas } from '../arena/Arena';
 import { ARENAS, ARENA_IDS, LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y, type Difficulty } from '../config';
 import { flash } from '../effects/screen';
@@ -64,6 +64,10 @@ export class CharacterSelectScene extends Phaser.Scene implements TouchScene {
     this.confirmed = false;
     this.slots = [];
     this.elapsed = 0;
+  }
+
+  preload(): void {
+    loadArenas(this, 'dojo', 'kalari', 'roda', 'ruins');
   }
 
   create(): void {

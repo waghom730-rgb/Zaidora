@@ -1,5 +1,5 @@
 import { ROAD, beaten, roadOpen, type Difficulty, type SaveData } from '../../shared/progression.js';
-import { HEROES, KAEN, KAI, MASTER_KARATE, MIRA, REN, STORY_KAI, STRANGER, YORU, type FighterDef } from '../entities/fighterDefs';
+import { HEROES, KAI, MASTER_KARATE, MIRA, PLAIN_KAEN, PLAIN_YORU, REN, STORY_KAI, STRANGER, type FighterDef } from '../entities/fighterDefs';
 import type { StageId } from '../arena/Arena';
 import type { Person } from './people';
 import { KITS } from '../combat/abilities';
@@ -12,7 +12,7 @@ import { TALES } from './tales';
 import type { Body, Foe, Region, Tale } from './types';
 export { TALES };
 
-const BODIES: Record<Body, FighterDef> = { kai: KAI, kaen: KAEN, yoru: YORU, mira: MIRA, ren: REN, masterKarate: MASTER_KARATE, stranger: STRANGER };
+const BODIES: Record<Body, FighterDef> = { kai: KAI, kaen: PLAIN_KAEN, yoru: PLAIN_YORU, mira: MIRA, ren: REN, masterKarate: MASTER_KARATE, stranger: STRANGER };
 
 export const REGIONS: readonly Region[] = [...REGIONS_1, ...REGIONS_2];
 export const foesOf = (r: Region): readonly Foe[] => [...r.masters, r.boss];

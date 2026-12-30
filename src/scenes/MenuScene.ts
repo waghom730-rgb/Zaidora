@@ -1,8 +1,6 @@
 import Phaser from 'phaser';
 import { DIFFICULTIES, LADDER, TITLES, bandOf, missions, type Difficulty } from '../../shared/progression.js';
-import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { KAEN, YORU, withOutfit } from '../entities/fighterDefs';
 import { FOES } from '../road';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -13,20 +11,41 @@ import { tapZone } from '../ui/tapZone';
 import { controlLines } from '../systems/bindings';
 import { AudioPanel } from '../ui/AudioPanel';
 import { ControlsPanel } from '../ui/ControlsPanel';
+import { MenuButton, type ButtonLook } from '../ui/MenuButton';
+import { SealRing } from '../ui/SealRing';
 import { textStyle } from '../ui/textStyles';
-import { Showcase } from './showcase';
 
 const CX = GAME_WIDTH / 2;
+/** Where the painted sun sits on screen: the First Pulse, at the heart of the seal ring. */
+const SUN_Y = 158;
+/** The first six are the ways to play. The rest sit in a quiet row along the bottom. */
+const MAIN = 6;
 
 type ItemId = 'story' | 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'journey' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
 const ITEMS: ItemId[] = ['story', 'ladder', 'versus', 'training', 'lab', 'dojo', 'journey', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
+
+/** By touch: one big button in the middle, three down each side where the thumbs rest, and the settings along the bottom. */
+const SIDE = { w: 330, h: 104, size: 29 }, FOOT = { w: 238, h: 84, size: 24, color: 0xb7a4e8 };
+const TOUCH: Record<ItemId, { x: number; y: number; look: ButtonLook }> = {
+  story: { x: CX, y: 486, look: { w: 460, h: 118, size: 46, color: 0xffd23f, main: true } },
+  ladder: { x: 191, y: 214, look: { ...SIDE, color: 0xffc04a, icon: 'ladder' } },
+  versus: { x: 191, y: 336, look: { ...SIDE, color: 0xff6a4e, icon: 'versus' } },
+  dojo: { x: 191, y: 458, look: { ...SIDE, color: 0xff9ac0, icon: 'dojo' } },
+  training: { x: GAME_WIDTH - 191, y: 214, look: { ...SIDE, color: 0x6fd8ff, icon: 'training' } },
+  lab: { x: GAME_WIDTH - 191, y: 336, look: { ...SIDE, color: 0x7be07a, icon: 'lab' } },
+  journey: { x: GAME_WIDTH - 191, y: 458, look: { ...SIDE, color: 0xc8a2ff, icon: 'journey' } },
+  profile: { x: 145, y: 656, look: FOOT },
+  difficulty: { x: 392.5, y: 656, look: FOOT },
+  sound: { x: CX, y: 656, look: FOOT },
+  controls: { x: 887.5, y: 656, look: FOOT },
+  logout: { x: 1135, y: 656, look: FOOT },
+};
 
 export class MenuScene extends Phaser.Scene implements TouchScene {
   private selected = 0;
   private items: Phaser.GameObjects.Text[] = [];
   private cursor!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
-  private showcase!: Showcase;
   private starting = false;
   /** The sound settings overlay (opened from the SOUND item). */
   private soundLayer!: Phaser.GameObjects.Container;
@@ -34,6 +53,9 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   /** The controls overlay (opened from the CONTROLS item). */
   private controlsPanel!: ControlsPanel;
   private help!: Phaser.GameObjects.Text;
+  private ring!: SealRing;
+  /** The buttons, by touch only. */
+  private buttons: MenuButton[] = [];
 
   constructor() {
     super('MenuScene');
@@ -43,24 +65,24 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     return profile.save.settings.difficulty;
   }
 
+  preload(): void {
+    if (!this.textures.exists('menu-backdrop')) this.load.image('menu-backdrop', 'art/menu-backdrop.webp');
+  }
+
   create(): void {
     this.selected = 0;
     this.starting = false;
     this.items = [];
 
-    new Arena(this);
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x07040f, 0.5).setOrigin(0).setDepth(DEPTH.dim);
-    this.showcase = new Showcase(this, this.add.graphics().setDepth(DEPTH.shadow));
-    this.showcase.add(withOutfit(KAEN, profile.outfit('kaen')), 205, 1, 1.2, DEPTH.fighter);
-    this.showcase.add(withOutfit(YORU, profile.outfit('yoru')), GAME_WIDTH - 205, -1, 1.2, DEPTH.fighter);
+    this.buildBackdrop();
 
-    const logo = this.add.text(CX, 92, 'ZAIKORA', textStyle(110, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
+    const logo = this.add.text(CX, 340, 'ZAIKORA', textStyle(88, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud);
     const grad = logo.context.createLinearGradient(0, 0, 0, logo.height);
     grad.addColorStop(0.15, '#fff3b0');
     grad.addColorStop(0.55, '#ffb02e');
     grad.addColorStop(0.95, '#ff5a1f');
     logo.setFill(grad);
-    this.add.text(CX, 168, 'ANIME MARTIAL ARTS', textStyle(20, '#ffffff', { strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.add.text(CX, 392, 'ANIME MARTIAL ARTS', textStyle(15, '#ffffff', { strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
 
     // Account badge.
     const s = profile.save;
@@ -75,15 +97,14 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     this.buildItems();
     this.cursor = this.add.text(0, 0, '▶', textStyle(24, '#ffd23f')).setOrigin(0.5).setDepth(DEPTH.hud).setVisible(!isTouch());
     this.tweens.add({ targets: this.cursor, alpha: 0.35, duration: 450, yoyo: true, repeat: -1 });
-    this.hint = this.add.text(CX, isTouch() ? 610 : 540, '', textStyle(isTouch() ? 19 : 15, '#ffcf9a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.hint = this.add.text(CX, isTouch() ? 580 : 618, '', textStyle(isTouch() ? 19 : 16, '#ffe0b8', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud);
 
     this.help = this.add
-      .text(CX, 640, controlLines().join('\n'), textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.3 }))
+      .text(CX, 618, controlLines().join('\n'), textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.3 }))
       .setOrigin(0.5)
       .setAlign('center')
       .setLineSpacing(6)
-      .setAlpha(0.85)
-      .setVisible(!isTouch())
+      .setVisible(false)
       .setDepth(DEPTH.hud);
 
     this.buildSoundLayer();
@@ -97,22 +118,32 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     this.cameras.main.fadeIn(400);
   }
 
-  /** One column for the keyboard. By touch, two columns of buttons big enough for a thumb. */
+  /** The road at sunset, with the First Pulse and its thirty seals where the sun is. */
+  private buildBackdrop(): void {
+    this.cameras.main.setBackgroundColor(0x1a1028);
+    // The picture is a little larger than the screen, so its sun can sit behind the seals.
+    if (this.textures.exists('menu-backdrop')) this.add.image(631, 322, 'menu-backdrop').setDisplaySize(GAME_WIDTH * 1.105, GAME_HEIGHT * 1.105).setDepth(DEPTH.bg);
+    const shade = this.add.graphics().setDepth(DEPTH.dim), ink = 0x0b0616;
+    shade.fillGradientStyle(ink, ink, ink, ink, 0, 0, 0.8, 0.8).fillRect(0, 340, GAME_WIDTH, 200);
+    shade.fillStyle(ink, 0.8).fillRect(0, 540, GAME_WIDTH, GAME_HEIGHT - 540);
+    this.ring = new SealRing(this, CX, SUN_Y, 138, DEPTH.shadow);
+  }
+
+  /** The ways to play on the road, everything else along the bottom. */
   private buildItems(): void {
-    const big = isTouch();
-    const half = Math.ceil(ITEMS.length / 2);
-    const plates = this.add.graphics().setDepth(DEPTH.hud - 1);
+    this.buttons = isTouch() ? ITEMS.map((id, i) => new MenuButton(this, TOUCH[id].x, TOUCH[id].y, TOUCH[id].look, DEPTH.hud, () => this.tapItem(i))) : [];
+    if (this.buttons.length) {
+      this.items = this.buttons.map((b) => b.title);
+      return;
+    }
+    const step = (GAME_WIDTH - 40) / (ITEMS.length - MAIN);
     this.items = ITEMS.map((_, i) => {
-      const x = big ? CX + (i < half ? -205 : 205) : CX;
-      const y = big ? 220 + (i % half) * 68 : 220 + i * 27;
-      const [w, h] = big ? [396, 62] : [440, 26];
-      if (big) {
-        plates.fillStyle(0x120a22, 0.85).fillRoundedRect(x - w / 2, y - h / 2, w, h, 14);
-        plates.lineStyle(2, 0xc8b6ff, 0.45).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 14);
-      }
+      const main = i < MAIN;
+      const [x, y, w, h] = main ? [CX, 430 + i * 30, 480, 30] : [20 + step * (i - MAIN + 0.5), 678, step - 8, 34];
       tapZone(this, x, y, w, h, () => this.tapItem(i));
-      return this.add.text(x, y, '', textStyle(big ? 20 : 24)).setOrigin(0.5).setDepth(DEPTH.hud);
+      return this.add.text(x, y, '', textStyle(main ? 25 : 15, '#ffffff', main ? {} : { italic: false, strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
     });
+    this.add.graphics().setDepth(DEPTH.hud - 1).lineStyle(1, 0xffd9a0, 0.3).lineBetween(60, 650, GAME_WIDTH - 60, 650);
   }
 
   private tapItem(i: number): void {
@@ -144,10 +175,6 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     this.refreshMenu();
   }
 
-  update(_time: number, delta: number): void {
-    this.showcase.update(delta);
-  }
-
   private label(id: ItemId): string {
     const L = profile.save.ladder;
     switch (id) {
@@ -166,18 +193,18 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         return 'DOJO';
       case 'journey': {
         const today = missions(profile.save).filter((m) => m.kind === 'daily');
-        return `JOURNEY  ·  TODAY ${today.filter((m) => m.done).length}/${today.length}`;
+        return `JOURNEY  ${today.filter((m) => m.done).length}/${today.length}`;
       }
       case 'profile':
         return 'PROFILE';
       case 'difficulty':
-        return `DIFFICULTY   <  ${this.difficulty.toUpperCase()}  >`;
+        return `CPU  <  ${this.difficulty.toUpperCase()}  >`;
       case 'sound':
-        return `SETTINGS  ·  SOUND ${audio.muted ? 'OFF' : `${Math.round(audio.volumes.master * 100)}%`}`;
+        return `SETTINGS  ♪ ${audio.muted ? 'OFF' : `${Math.round(audio.volumes.master * 100)}%`}`;
       case 'controls':
         return 'CONTROLS';
       case 'logout':
-        return profile.online ? 'LOG OUT' : 'SIGN IN / SWITCH';
+        return profile.online ? 'LOG OUT' : 'SIGN IN';
     }
   }
 
@@ -211,15 +238,30 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     }
   }
 
+  /** A button's title, and what belongs in smaller letters under it. */
+  private buttonLabel(id: ItemId): [string, string?] {
+    if (id === 'difficulty') return ['CPU', this.difficulty.toUpperCase()];
+    if (id === 'sound') return ['SETTINGS', audio.muted ? 'SOUND OFF' : `SOUND ${Math.round(audio.volumes.master * 100)}%`];
+    if (id === 'journey') return ['JOURNEY', this.label(id).replace('JOURNEY  ', 'TODAY ')];
+    const [title, ...rest] = this.label(id).split('  ·  ');
+    return [title, rest.join('  ')];
+  }
+
   private refreshMenu(): void {
-    this.items.forEach((t, i) => {
+    this.buttons.forEach((b, i) => b.setLabel(...this.buttonLabel(ITEMS[i])));
+    if (!this.buttons.length) this.items.forEach((t, i) => {
       t.setText(this.label(ITEMS[i]));
-      t.setColor(i === this.selected ? '#ffd23f' : '#ffffff');
+      t.setColor(i === this.selected ? '#ffd23f' : i < MAIN ? '#ffffff' : '#d8cce6');
       t.setScale(i === this.selected ? 1.06 : 1);
     });
     const sel = this.items[this.selected];
-    this.cursor.setPosition(sel.x - sel.displayWidth / 2 - 24, sel.y);
+    this.cursor.setPosition(sel.x - sel.displayWidth / 2 - (this.selected < MAIN ? 24 : 10), sel.y).setScale(this.selected < MAIN ? 1 : 0.7);
     this.hint.setText(this.hintFor(ITEMS[this.selected]));
+    // The keys are listed only when asked for.
+    const keys = ITEMS[this.selected] === 'controls' && !isTouch();
+    this.help.setVisible(keys);
+    this.hint.setVisible(!keys);
+    this.ring.refresh();
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -250,11 +292,11 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         break;
       case 'KeyA':
       case 'ArrowLeft':
-        if (id === 'difficulty') this.cycleDifficulty(-1);
+        this.sideways(id, -1);
         break;
       case 'KeyD':
       case 'ArrowRight':
-        if (id === 'difficulty') this.cycleDifficulty(1);
+        this.sideways(id, 1);
         break;
       case 'Enter':
       case 'Space':
@@ -265,6 +307,15 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         return;
     }
     this.refreshMenu();
+  }
+
+  /** Left and right walk along the bottom row, except on the difficulty, which they change. */
+  private sideways(id: ItemId, step: number): void {
+    if (id === 'difficulty') return this.cycleDifficulty(step);
+    if (this.selected < MAIN) return;
+    const row = ITEMS.length - MAIN;
+    this.selected = MAIN + ((this.selected - MAIN + step + row) % row);
+    audio.play('select');
   }
 
   private activate(id: ItemId): void {

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { STORY_STEPS, type StoryStep } from '../../shared/progression.js';
-import { Arena } from '../arena/Arena';
+import { Arena, loadArenas } from '../arena/Arena';
 import { EMPTY_INPUT } from '../combat/types';
 import { STYLES } from '../combat/styles';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
@@ -10,7 +10,7 @@ import { dressed } from '../render/sashes';
 import { INSTRUCTOR, STORY_KAI, STRANGER, type FighterDef } from '../entities/fighterDefs';
 import { profile } from '../services/profile';
 import { ACTS, CHAPTER, LOST, actAt, type Act, type Beat, type Cue, type Guest, type Shot, type Speaker } from '../story/chapter1';
-import { SYMBOLS, panelTexture } from '../story/panels';
+import { SYMBOLS, loadPanels, panelTexture } from '../story/panels';
 import { audio } from '../systems/AudioManager';
 import { reducedEffects } from '../systems/effectsSetting';
 import { onKeyPress } from '../systems/InputManager';
@@ -92,6 +92,11 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     this.menuTexts = [];
     this.glows = [];
     this.clash = 0;
+  }
+
+  preload(): void {
+    loadArenas(this, 'dojo', 'ruins');
+    loadPanels(this, ['seals', 'crack', 'chamber', 'order', 'road']);
   }
 
   create(): void {
