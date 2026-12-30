@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { createArenaTexture, createFxTextures, loadArenas } from '../arena/Arena';
+import { loadSheets } from '../effects/vfxSheets';
 import { allLooks } from '../entities/fighterDefs';
 import { paintCharacter, paintFlameTexture } from '../render/CharacterArt';
 import { newArtOn, PILOT } from '../render/pilotSprites';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 
-/** Paints all art in code (only the ?newart=1 trial downloads any), restores the last login, then opens the menu. */
+/** Loads the energy effects' drawings and the first arena, paints all other art in code, restores the last login, then opens the menu. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('BootScene');
@@ -15,6 +16,7 @@ export class BootScene extends Phaser.Scene {
   preload(): void {
     loadArenas(this, 'dojo');
     if (newArtOn()) this.load.atlas(PILOT.sheet, `art/${PILOT.sheet}.png`, `art/${PILOT.sheet}.json`);
+    loadSheets(this);
   }
 
   create(): void {

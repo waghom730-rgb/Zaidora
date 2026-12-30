@@ -1,6 +1,9 @@
 import type Phaser from 'phaser';
 import type { FighterDef } from '../entities/fighterDefs';
 import type { C } from './artKit';
+import type { WeaponLook } from '../combat/weapons';
+import { OUTFITS } from './outfitArt';
+import { paintShield, paintSword } from './weaponArt';
 import { paintForearm, paintShin, paintThigh, paintTorso, paintUpperArm } from './bodyArt';
 import { paintExtra } from '../road/extras';
 import { paintHead } from './headArt';
@@ -60,12 +63,21 @@ function paintPart(
 
 export function paintCharacter(scene: Phaser.Scene, def: FighterDef): void {
   const id = def.artKey ?? def.id;
-  paintPart(scene, partKey(id, 'upper'), 36, 58, 18, 15, (c) => paintUpperArm(c, def));
-  paintPart(scene, partKey(id, 'fore'), 34, 60, 17, 12, (c) => paintForearm(c, def));
-  paintPart(scene, partKey(id, 'thigh'), 40, 76, 20, 16, (c) => paintThigh(c, def));
-  paintPart(scene, partKey(id, 'shin'), 50, 78, 20, 16, (c) => paintShin(c, def));
-  paintPart(scene, partKey(id, 'torso'), 66, 114, 33, 76, (c) => paintTorso(c, def));
+  const own = def.look.outfit && OUTFITS[def.look.outfit];
+  paintPart(scene, partKey(id, 'upper'), 36, 58, 18, 15, (c) => (own ? own.upper : paintUpperArm)(c, def));
+  paintPart(scene, partKey(id, 'fore'), 34, 60, 17, 12, (c) => (own ? own.fore : paintForearm)(c, def));
+  paintPart(scene, partKey(id, 'thigh'), 40, 76, 20, 16, (c) => (own ? own.thigh : paintThigh)(c, def));
+  paintPart(scene, partKey(id, 'shin'), 50, 78, 20, 16, (c) => (own ? own.shin : paintShin)(c, def));
+  paintPart(scene, partKey(id, 'torso'), 66, 114, 33, 76, (c) => (own ? own.torso : paintTorso)(c, def));
   for (const e of EXPRESSIONS) paintFace(scene, def, e);
+}
+
+export const swordKey = (look: WeaponLook): string => `weapon:${look.id}:sword`;
+export const shieldKey = (look: WeaponLook): string => `weapon:${look.id}:shield`;
+/** Both parts of a set, painted when somebody first holds it. */
+export function paintWeapon(scene: Phaser.Scene, look: WeaponLook): void {
+  paintPart(scene, swordKey(look), 24, 96, 12, 17, (c) => paintSword(c, look));
+  paintPart(scene, shieldKey(look), 40, 64, 20, 32, (c) => paintShield(c, look));
 }
 
 /** Only the face: enough for the cards on the road's map. */

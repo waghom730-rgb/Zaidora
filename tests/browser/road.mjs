@@ -1,5 +1,5 @@
 // The Road of Thirty Seals: the map, the meetings, the rules of the fights, winning, losing, the ending, and all forty fights.
-import { Suite, activeScenes, openGame, pickMenu, tap, wait } from './harness.mjs';
+import { Suite, activeScenes, openGame, pickMenu, tap, wait, startScene } from './harness.mjs';
 import { openPhone, tapGame, tapKey } from './touch.mjs';
 
 const shot = async (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/road-${name}.png` });
@@ -129,6 +129,18 @@ async function rules(browser, url, t) {
   t.check('A commander changes phase on the mark, and both fighters wait', hp === floor && index === 1 && pause > 0, JSON.stringify([hp, floor, index, pause]));
   await shot(page, 'phase');
   await page.waitForFunction(() => window.game.scene.getScene('FightScene').road.trial.pause === 0);
+  // Their own attack: said first, and open afterwards when it hits nothing.
+  t.check('and says a line of their own', await fight(page, 'return s.ui.list.some((o) => o.text?.includes("remembers their feet"))'));
+  await trial('t.clock = 1; t.piece.wait = 0; s.p1.x = 400; s.p2.x = 700;');
+  await page.waitForFunction(() => window.game.scene.getScene('FightScene').road.trial.piece.stage === 'tell', null, { timeout: 5000 });
+  await wait(page, 200);
+  const said = await fight(page, 'return s.ui.getAll ? s.ui.getAll().flatMap((o) => o.list ?? [o]).map((o) => o.text ?? "").join("|") : s.ui.list.flatMap((o) => o.list ?? [o]).map((o) => o.text ?? "").join("|")');
+  t.check('An attack of their own is announced with its answer', said.includes('TURNED AWAY') && said.includes('IT IS A THROW'), said.slice(0, 300));
+  await shot(page, 'tell');
+  await trial('t.clock = 1; s.p1.x = 1200; s.p2.x = 200;');
+  await page.waitForFunction(() => { const s = window.game.scene.getScene('FightScene'); s.road.trial.clock = 1; s.p1.x = s.p2.x > 640 ? 70 : 1200; return s.road.trial.piece.stage === 'rest'; }, null, { timeout: 9000, polling: 'raf' });
+  t.check('and leaves them open when it misses', true);
+  await trial('t.piece.use([]);');
   // The ground: standing hurts, jumping does not.
   const before = await trial('s.p1.x = 400; s.p2.x = 900; t.clock = 0; t.glow = 30; return s.p1.hp');
   await wait(page, 150);
@@ -218,7 +230,7 @@ async function everyone(browser, url, t) {
   let most = 0;
   const bad = [];
   for (const id of all) {
-    await page.evaluate((k) => window.game.scene.getScenes(true)[0].scene.start('EncounterScene', { id: k, at: 'before' }), id);
+    await startScene(page, 'EncounterScene', { id: id, at: 'before' });
     await page.waitForFunction((k) => { const s = window.game.scene.getScene('EncounterScene'); return s.sys.isActive() && s.foe?.id === k; }, id, { timeout: 30000 });
     if (process.env.SHOTS) { await wait(page, 700); await shot(page, `meet-${id}`); }
     await start(page, id, false);
@@ -243,7 +255,7 @@ async function phone(browser, url, t) {
   await scene(page, 'RoadScene');
   await wait(page, 400);
   await shot(page, 'phone-map');
-  await page.evaluate(() => window.game.scene.getScene('RoadScene').scene.start('EncounterScene', { id: 'china', at: 'before' }));
+  await startScene(page, 'EncounterScene', { id: 'china', at: 'before' }, 'RoadScene');
   await scene(page, 'EncounterScene');
   const long = await page.evaluate(async () => {
     const { REGIONS, ENDINGS, FAREWELL } = await import('/src/road/index.ts');
@@ -252,7 +264,7 @@ async function phone(browser, url, t) {
     return [said.length, said.filter(([, text]) => { d.say('X', '#ffffff', text); d.finish(); return d.line.y + d.line.height > d.frame.y + d.frame.h; }).map(([, text]) => text)];
   });
   t.check('Phone: every line of the road fits its box', long[1].length === 0, `${long[0]} lines ${long[1].join(' | ')}`);
-  await page.evaluate(() => window.game.scene.getScene('EncounterScene').scene.start('RoadScene', {}));
+  await startScene(page, 'RoadScene', {}, 'EncounterScene');
   await scene(page, 'RoadScene');
   await tapGame(page, 488, 430);
   await wait(page, 200);
@@ -297,7 +309,7 @@ async function journey(browser, url, t) {
   const page = await openGame(browser, url, t);
   const all = await order(page);
   await seed(page, [], 'easy');
-  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('RoadScene', {}));
+  await startScene(page, 'RoadScene', {}, 'MenuScene');
   const done = await page.evaluate(async (ids) => {
     const { EnemyAI } = await import('/src/systems/EnemyAI.ts');
     const { scene } = window.game;
@@ -350,7 +362,7 @@ async function account(browser, url, t, server) {
     await new Promise((r) => setTimeout(r, 3000));
     await route.continue();
   });
-  await page.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('StoryScene', { at: 'warning' }));
+  await startScene(page, 'StoryScene', { at: 'warning' });
   await scene(page, 'StoryScene');
   await wait(page, 300);
   await page.keyboard.press('Escape');

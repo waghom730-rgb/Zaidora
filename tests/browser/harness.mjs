@@ -1,6 +1,8 @@
 // Shared helpers for the real-browser regression suites (`npm run test:browser`).
 // These drive the actual game in Chrome — rendering, scenes, input and timing included —
 // complementing the headless vitest simulation in tests/*.test.ts.
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright-core';
@@ -23,7 +25,9 @@ export async function startServer() {
     await new Promise((r) => api.server.listen(0, r));
   }
   const proxy = api ? { '/api': `http://127.0.0.1:${api.server.address().port}` } : undefined;
-  const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5190, strictPort: false, proxy } });
+  // Checkouts often share one node_modules by a link. A cache of its own keeps a server here from reloading the pages of another.
+  const cacheDir = path.join(tmpdir(), `zaikora-vite-${createHash('md5').update(ROOT).digest('hex').slice(0, 8)}`);
+  const server = await createServer({ root: ROOT, cacheDir, logLevel: 'error', server: { port: 5190, strictPort: false, proxy } });
   await server.listen();
   const url = server.resolvedUrls?.local[0];
   if (!url) throw new Error('Vite did not report a local URL');
@@ -46,6 +50,7 @@ export async function startServer() {
 
 /**
  * Headless Chrome with software WebGL (works without a GPU). Set CHROME_PATH to override.
+ * Sound goes to a stand-in device: a sleeping Mac's own one can stop the audio clock, and with it every music test.
  * BROWSER_GPU=1 (macOS) draws on the GPU instead: far less CPU, so suites can run side by side.
  * BROWSER=firefox or BROWSER=webkit (Safari's engine) runs the suites there instead; install them
  * once with `npx playwright-core install firefox webkit`.
@@ -55,7 +60,7 @@ export function launchBrowser() {
   if (process.env.BROWSER === 'webkit') return webkit.launch({ headless: true });
   const opts = {
     headless: true,
-    args: [...(process.env.BROWSER_GPU ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--enable-precise-memory-info'],
+    args: [...(process.env.BROWSER_GPU ? ['--use-angle=metal', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--enable-precise-memory-info', '--disable-audio-output'],
   };
   if (process.env.CHROME_PATH) opts.executablePath = process.env.CHROME_PATH;
   else opts.channel = 'chrome';
@@ -131,12 +136,23 @@ export function waitForFight(page, round) {
   );
 }
 
+/**
+ * Starts a scene from the one named `from` (or whichever is showing) and waits until it has been made afresh.
+ * A page must never hand back what `scene.start` returns: that is the scene itself, and copying the whole game out of
+ * the page takes seconds, in which a fight begins by itself. And "is it showing?" is not enough when a fight follows a
+ * fight, because the old one still is.
+ */
+export function startScene(page, key, data = {}, from = null) {
+  return page.evaluate(([key, data, from]) => new Promise((made) => {
+    const { scene } = window.game;
+    scene.getScene(key).events.once('create', () => made());
+    (from ? scene.getScene(from) : scene.getScenes(true)[0]).scene.start(key, data);
+  }), [key, data, from]);
+}
+
 /** Skips the menus: starts a fight directly, waits for "FIGHT!", installs test hooks. */
 export async function startFight(page, { player = 'kaen', difficulty = 'normal' } = {}) {
-  await page.evaluate(
-    ([p, d]) => window.game.scene.getScene('MenuScene').scene.start('FightScene', { difficulty: d, player: p }),
-    [player, difficulty],
-  );
+  await startScene(page, 'FightScene', { difficulty: difficulty, player: player }, 'MenuScene');
   await waitForFight(page);
   await installHooks(page);
 }

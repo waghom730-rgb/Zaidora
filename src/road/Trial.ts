@@ -7,6 +7,7 @@ import type { HitEvent, ThrowEvent } from '../combat/CombatManager';
 import type { FighterInput } from '../combat/types';
 import { STAGE_LEFT, STAGE_RIGHT } from '../config';
 import type { Fighter } from '../entities/Fighter';
+import { SetPiece, type PieceEvent } from './SetPiece';
 import type { Foe, Phase, Rule, RuleId } from './types';
 
 /** Steps both fighters stand apart while a commander changes phase, and the health Kai gets back. */
@@ -47,11 +48,14 @@ export type TrialEvent =
   | { k: 'seen' }
   | { k: 'rage' }
   | { k: 'wind'; dir: 1 | -1 }
-  | { k: 'rushed' };
+  | { k: 'rushed' }
+  | PieceEvent;
 
 export class Trial {
   readonly events: TrialEvent[] = [];
   index = 0;
+  /** The lesson before a duel: nothing hurts. */
+  teaching = false;
   /** Steps left of the break between two phases. */
   pause = 0;
   /** The martial art the ward has closed to. */
@@ -87,6 +91,8 @@ export class Trial {
   /** Steps left of expecting the next attack. */
   private wary = 0;
   private wasHurt = false;
+  /** Their own attacks, for a commander who has them. */
+  readonly piece: SetPiece;
 
   constructor(
     private readonly kai: Fighter,
@@ -97,7 +103,10 @@ export class Trial {
     private readonly patience = 3,
     /** Chance of guarding against more of the same after a combo. */
     private readonly caution = 0.5,
+    /** How long the warnings of a commander's own attacks are, against the listed length. */
+    warning = 1,
   ) {
+    this.piece = new SetPiece(him, kai, warning);
     this.strength = him.mods.damageMult;
     him.damageRule = (d, move, from) => this.taken(d, move, from);
     kai.damageRule = (d, move) => this.given(d, move);
@@ -148,6 +157,18 @@ export class Trial {
     this.him.mods.damageMult = this.strength;
     this.him.mods.counterDamageMult = this.rule('punish')?.damage ?? 1;
     this.him.mods.energyGainMult = this.rule('charged')?.rate ?? 1;
+    this.piece.use(phase?.patterns);
+    this.him.habits = phase?.habits ?? null;
+  }
+
+  /** Back to the beginning, after the lesson before a duel. */
+  restart(): void {
+    this.teaching = false;
+    this.landed.clear();
+    this.rush = this.breath = this.run = this.wary = this.pause = 0;
+    this.turned = false;
+    this.events.length = 0;
+    this.begin(0);
   }
 
   /** The art Kai has landed the most hits with, or the one he is using. */
@@ -167,7 +188,7 @@ export class Trial {
   // ---------------------------------------------------------------- damage
 
   private taken(damage: number, move: MoveData | null, from: Fighter): number {
-    if (this.pause > 0) return 0;
+    if (this.pause > 0 || this.teaching) return 0;
     this.quiet = 0;
     const style = from.style?.id ?? null;
     let k = 1;
@@ -197,7 +218,7 @@ export class Trial {
   }
 
   private given(damage: number, move: MoveData | null): number {
-    if (this.pause > 0) return 0;
+    if (this.pause > 0 || this.teaching) return 0;
     if (!move) return Math.round(damage * (this.rule('grip')?.damage ?? 1));
     const drain = this.rule('drain');
     if (drain) this.addEnergy(this.kai, -drain.amount);
@@ -250,10 +271,12 @@ export class Trial {
   }
 
   onHit(h: HitEvent): void {
+    if (h.attacker === this.him && !h.blocked && !h.parried) this.piece.hit();
     if (this.turned && h.parried && h.defender === this.him) this.events.push({ k: 'rushed' });
     if ((h.defender === this.him && h.guardBreak) || (h.defender === this.kai && h.parried && !h.projectile)) this.breakOpen();
   }
-  onThrow(_t: ThrowEvent): void {
+  onThrow(t: ThrowEvent): void {
+    if (t.kind === 'slam' && t.attacker === this.him) this.piece.hit();
     this.quiet = 0;
   }
 
@@ -320,7 +343,7 @@ export class Trial {
         hit = r.kind === 'hit' ? 'hit' : 'block';
       }
       this.events.push({ k: 'quake', hit });
-    } else if (this.clock % every === 0) {
+    } else if (this.clock % every === 0 && !this.piece.busy) {
       this.glow = PULSE_WARNING;
       this.events.push({ k: 'glow' });
     }
@@ -331,7 +354,7 @@ export class Trial {
     if (this.gateClosed) {
       this.him.guard = Math.max(this.him.guard, 100);
       if (this.gateTimer >= hold) this.openGate();
-    } else if (this.gateTimer >= every && this.him.isActionable()) {
+    } else if (this.gateTimer >= every && this.him.isActionable() && !this.piece.busy) {
       this.gateClosed = true;
       this.gateTimer = 0;
       this.events.push({ k: 'gate', closed: true });
@@ -343,6 +366,9 @@ export class Trial {
     if (this.gateClosed) {
       return { ...input, block: true, left: false, right: false, up: false, down: false, punch: false, kick: false, heavy: false, heavyKick: false, special: false, throw: false, dash: false, ...NO_ABILITIES };
     }
+    const own = this.piece.step(this.glow === 0 && !this.rushing);
+    this.events.push(...this.piece.events.splice(0));
+    if (own) return own;
     const hurt = this.him.state === 'hitstun' || this.him.state === 'down' || this.him.state === 'getup';
     if (this.wasHurt && !hurt) this.wary = this.run >= FLURRY && Math.random() < this.caution ? WARY_FOR : 0;
     else if (this.wary > 0) this.wary--;

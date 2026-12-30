@@ -27,7 +27,7 @@ export function snapshot(op: Fighter, me: Fighter): Snapshot {
     phase: op.movePhase,
     move: m,
     serial: op.moveSerial,
-    style: op.style?.id ?? null,
+    style: op.weapon ? null : (op.style?.id ?? null),
     framesLeft: m ? m.startup + m.active + m.recovery - op.moveFrame : 0,
     connected: op.moveConnected,
     grounded: op.grounded,

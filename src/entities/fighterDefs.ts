@@ -1,5 +1,7 @@
 import type { MoveData, MoveId } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
+import type { Armed } from '../combat/weapons';
+import type { OutfitId } from '../render/outfitArt';
 import type { Extra } from '../road/extras';
 import type { Temper } from '../road/types';
 
@@ -37,6 +39,10 @@ export interface FighterLook {
   wayfinder?: boolean;
   /** Kaen's long coat and Yoru's laced armour (approved 30 December 2026). Others who share their bodies keep the plain clothes. */
   rival?: boolean;
+  /** Clothes of their own in place of the body's (render/outfitArt.ts). */
+  outfit?: OutfitId;
+  /** Hair of their own: short, or long and tied back with a tail that moves. */
+  hairdo?: 'cropped' | 'tied';
 }
 
 /** The ground normals a fighter opens with (chains from them live in the move data). */
@@ -87,6 +93,8 @@ export interface FighterDef {
   build?: number;
   /** The CPU's habits, in place of the body's own. */
   temper?: Temper;
+  /** What they hold in this fight. Never part of who they are: it is added to a copy made for one duel. */
+  weapon?: Armed;
   /** Headgear, beards and masks painted over the head. */
   extras?: readonly Extra[];
 }

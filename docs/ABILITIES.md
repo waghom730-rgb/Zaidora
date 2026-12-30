@@ -58,7 +58,10 @@ raise an average player's chances on the later road by about 0 to 15 points; no 
 ## Tests
 `tests/abilities.test.ts`; `node tests/browser/run.mjs abilities abilities-touch abilities-cpu`.
 
-## Proposals, not decided
-- The name and look of **True North**.
-- Another brief calls Afterimage Strike "Afterimage Step" and makes Wayfinder's Trace Ren's ultimate. Here it is his fourth ability.
+## Decided (2026-12-29)
+- **Wayfinder's Trace** is Ren's fourth ability, not his ultimate.
+- **True North** is the name and look of Ren's ultimate.
+
+## Notes
+- Another brief calls Afterimage Strike "Afterimage Step". The game uses Afterimage Strike.
 - No ability uses a beam, several shots at once, an explosion or a projectile thrown in the air, so none of those was built.

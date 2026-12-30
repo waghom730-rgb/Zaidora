@@ -9,6 +9,7 @@ import type { FighterRig } from '../render/FighterRig';
 import { audio } from '../systems/AudioManager';
 import { keyFor } from '../systems/bindings';
 import type { HUD } from '../ui/HUD';
+import { textStyle } from '../ui/textStyles';
 import { RULE_TEXT, alertFor, byUrgency } from './rules';
 import { PULSE_WARNING, type Trial, type TrialEvent } from './Trial';
 
@@ -19,6 +20,8 @@ interface Stage {
   fx: Effects;
   hud: HUD;
   add<T extends Phaser.GameObjects.GameObject>(o: T): T;
+  /** Over the picture, where the camera doesn't move it. */
+  addUi<T extends Phaser.GameObjects.GameObject>(o: T): T;
   pan(x: number): number;
   /** Takes flying fireballs away, as a commander changes phase. */
   clear(): void;
@@ -32,6 +35,7 @@ export class RoadFight {
   private readonly over: Phaser.GameObjects.Graphics;
   private explained = 0;
   private clock = 0;
+  private line: Phaser.GameObjects.Text | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -96,6 +100,7 @@ export class RoadFight {
         fx.aura(p1.x, GROUND_Y, p1.def.fx, 10);
         hud.portraitShout(1);
         hud.announce(e.phase.title, { size: 66, color: p2.def.uiColor, hold: 950 });
+        if (e.phase.says) this.speak(e.phase.says);
         break;
       case 'glow':
         audio.play('ready');
@@ -133,10 +138,28 @@ export class RoadFight {
       case 'wind':
         audio.play('dash', { pan: e.dir * 0.5 });
         break;
+      case 'tell':
+        audio.play('ready', { pan });
+        break;
+      case 'broken':
+        audio.play('guardBreak', { pan });
+        hud.callout(0, 'STOPPED IT!', '#ffd23f');
+        break;
+      case 'spent':
+        hud.callout(0, 'OPEN!', '#ffd23f');
+        break;
       case 'rushed':
         hud.announce('DON\'T RUSH', { color: '#ff9a8a', size: 48, hold: 500 });
         break;
     }
+  }
+
+  /** One line from the commander, over the fight, while it stands still between two phases. */
+  private speak(text: string): void {
+    this.line?.destroy();
+    const line = this.s.addUi(this.scene.add.text(GAME_WIDTH / 2, 372, `"${text}"`, textStyle(24, this.s.p2.def.uiColor, { italic: true, strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud + 2).setAlpha(0));
+    this.line = line;
+    this.scene.tweens.add({ targets: line, alpha: 1, duration: 200, hold: 2300, yoyo: true, onComplete: () => line.destroy() });
   }
 
   draw(): void {
@@ -177,7 +200,17 @@ export class RoadFight {
       over.fillStyle(ring, 0.1);
       over.fillEllipse(p2.x, p2.y - 88, 150 * breath, 212 * breath);
     }
-    if (t.open > 0 && p2.hp > 0) {
+    // Their own attack is coming: a ring closes on them, and is white when it arrives.
+    const { stage, left, length, now } = t.piece;
+    if (now && stage === 'tell' && p2.hp > 0) {
+      const k = 1 - left / length;
+      const wide = 150 + 190 * (1 - k);
+      over.lineStyle(3 + 4 * k, k > 0.8 ? 0xffffff : p2.def.trailColor, 0.45 + 0.5 * k);
+      over.strokeEllipse(p2.x, GROUND_Y, wide, wide * 0.2);
+      over.fillStyle(p2.def.trailColor, 0.1 + 0.2 * k);
+      over.fillEllipse(p2.x, GROUND_Y, wide, wide * 0.2);
+    }
+    if ((t.open > 0 || stage === 'rest') && p2.hp > 0) {
       over.lineStyle(3, 0xffd23f, 0.4 + 0.4 * Math.sin(this.clock / 4));
       over.strokeEllipse(p2.x, GROUND_Y, 150, 26);
     }

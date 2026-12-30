@@ -1,6 +1,6 @@
 // Stage 4 with real key presses: throws and escapes, launchers and air combos, and combo damage
 // in a normal fight. SHOTS=<dir> saves screenshots.
-import { Suite, fightState, openGame, place, setCpu, setCpuFn, startFight, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, fightState, openGame, place, setCpu, setCpuFn, startFight, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.game.scene.getScene('FightScene')), body);
 const shot = async (page, name) => {
@@ -94,7 +94,7 @@ export async function run(browser, url) {
   // ---------------------------------------------------------------- launchers, in the Style Lab
   await fight(page, "s.scene.start('MenuScene');");
   await wait(page, 600);
-  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { training: true, lab: true }));
+  await startScene(page, 'FightScene', { training: true, lab: true }, 'MenuScene');
   await waitForFight(page);
   await fight(page, 's.__hits = [];');
   await wait(page, 500);

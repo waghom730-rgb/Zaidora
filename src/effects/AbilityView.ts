@@ -39,7 +39,7 @@ const fixed = (n: number): number => {
 const WARD_ENDING = 45;
 
 /**
- * The light of the heroes' abilities: what gathers, what strikes, what lingers, and everything they throw. Three drawing
+ * The light of the heroes' abilities: what gathers, what strikes and what lingers. What they throw is ProjectileView's. Three drawing
  * surfaces for the whole match, redrawn from the logic steps, so nothing is created or left behind while fighting,
  * and a pause or a slow computer can't put it out of step.
  */
@@ -177,11 +177,7 @@ export class AbilityView {
       case 'warriorsRecovery':
         return this.breath(x, y, charge, act, out, light);
       case 'crimsonWave': {
-        const hx = x - dir * 34;
-        const hy = y - 92;
         if (t < s) {
-          this.gather(hx, hy, charge, 120, light);
-          this.ball(this.front, hx, hy, 6 + 20 * charge * charge, main, pale, 0.9);
           // The floor lights up under him: this one is coming.
           this.flatRing(x, 50 + 26 * charge, 3 + 3 * charge, main, 0.3 + 0.5 * charge);
           return;
@@ -256,9 +252,6 @@ export class AbilityView {
         }
         return;
       }
-      case 'windDisc':
-        if (t < s) this.disc(this.front, x - dir * (40 - 70 * charge ** 4), y - 100, 8 + 26 * charge, light, charge, this.clock);
-        return;
       case 'stillnessRecovery': {
         // Rings on still water: slow, even and quiet.
         const k = t < s ? charge : out;
@@ -368,52 +361,33 @@ export class AbilityView {
     // Its shadow of light on the floor shows how far away it is.
     this.floor.fillStyle(light.main, 0.28).fillEllipse(p.x, GROUND_Y + 4, p.w * 1.1, 13);
     if (p.move.id === 'crimsonWave') this.wave(p.x, p.y, dir, born, light);
-    else if (p.move.id === 'crescentPulse') {
-      const a = Math.atan2(Math.cos(Math.PI * clamp01(p.age / 62)) * -0.7, 1) * dir;
-      const mid = dir > 0 ? a : Math.PI + a;
-      for (let i = 3; i > 0 && this.full; i--) this.crescent(this.back, p.x - p.vx * i * 1.6, p.y + Math.sin(a) * dir * i * -10, 30, 14, mid - 1.5, mid + 1.5, light.main, 0.16 * (4 - i));
-      this.crescent(this.front, p.x, p.y, 37 * born, 22, mid - 1.75, mid + 1.75, light.deep, 0.75);
-      this.crescent(this.front, p.x, p.y, 34 * born, 17, mid - 1.65, mid + 1.65, light.main, 1);
-      this.crescent(this.front, p.x, p.y, 31 * born, 8, mid - 1.35, mid + 1.35, light.pale, 1);
-    } else {
-      for (let i = 3; i > 0 && this.full; i--) this.disc(this.back, p.x - p.vx * i * 1.5, p.y, 30 - i * 3, light, 0.28, p.age - i);
-      this.disc(this.front, p.x, p.y, 33 * born, light, 1, p.age * (p.returning ? -1 : 1));
-    }
   }
 
-  /** A ring of wind seen a little from above, with blades turning in it. */
-  private disc(g: G, x: number, y: number, r: number, { main, pale, deep }: Light, alpha: number, spin: number): void {
-    g.lineStyle(7, deep, 0.45 * alpha).strokeEllipse(x, y, r * 2, r * 1.5);
-    g.lineStyle(3.5, main, alpha).strokeEllipse(x, y, r * 2, r * 1.5);
-    for (let i = 0; i < 3; i++) this.crescent(g, x, y, r * 0.96, 9, spin * 0.42 + (i / 3) * TAU, spin * 0.42 + (i / 3) * TAU + 1.4, pale, alpha, 1, 0.75);
-    g.fillStyle(pale, 0.22 * alpha).fillEllipse(x, y, r * 0.9, r * 0.66);
-  }
-
-  /** A wall of fire with a dragon's head breaking out of the front of it. */
+  /** The dragon's head breaking out of the front of the drawn fire (see ProjectileView). */
   private wave(x: number, y: number, dir: number, born: number, { main, pale, deep }: Light): void {
-    const p = (list: ReadonlyArray<readonly [number, number]>, k = 1): P[] => list.map(([px, py]) => ({ x: x + dir * px * born * k, y: y + py * born * k }));
     const w = (i: number, by: number): number => Math.sin(this.clock / 2.6 + i * 1.9) * by;
-    // Streaming back in five tongues.
-    const body = (k: number): P[] => p([
-      [30, -40], [-10, -54], [-74, -58 + w(0, 8)], [-34, -34], [-118 + w(1, 12), -26 + w(2, 6)], [-46, -10],
-      [-138 + w(3, 14), 4 + w(4, 6)], [-46, 14], [-108 + w(5, 12), 32 + w(6, 6)], [-30, 34], [-64, 56 + w(7, 8)], [6, 50], [34, 36],
-    ], k);
-    this.haze(x - dir * 16, y, 250 * born, 190 * born, main, 0.45);
-    this.front.fillStyle(deep, 0.9).fillPoints(body(1.08), true);
-    this.front.fillStyle(main, 1).fillPoints(body(0.92), true);
-    this.front.fillStyle(pale, 0.95).fillPoints(body(0.56), true);
-    // Horns, brow and snout, the open jaw, and the eye.
-    this.front.fillStyle(deep, 1);
-    this.front.fillPoints(p([[20, -36], [-34, -72], [38, -26]]), true);
-    this.front.fillPoints(p([[6, -30], [-52, -48], [24, -18]]), true);
-    this.front.fillStyle(main, 1);
-    this.front.fillPoints(p([[2, -32], [34, -40], [58, -28], [86, -20], [92, -8], [70, -3], [34, 0], [4, 2]]), true);
-    this.front.fillPoints(p([[2, 10], [36, 12], [66, 18], [74, 28], [38, 36], [4, 34]]), true);
-    this.front.fillStyle(pale, 1);
-    this.front.fillPoints(p([[10, -26], [36, -33], [58, -23], [80, -16], [40, -10], [10, -10]]), true);
-    this.front.fillPoints(p([[62, -4], [67, 9], [73, -5]]), true);
-    this.front.fillPoints(p([[48, -2], [51, 8], [56, -3]]), true);
-    this.front.fillPoints(p([[58, 19], [62, 8], [67, 21]]), true);
-    this.front.fillStyle(0x2a0608, 1).fillPoints(p([[36, -25], [52, -20], [38, -17]]), true);
+    const p = (list: ReadonlyArray<readonly [number, number]>): P[] => list.map(([px, py]) => ({ x: x + dir * px * born, y: y + py * born }));
+    // Horns, mane, brow and snout, the open jaw. Each is inked first, then coloured, then lit from above.
+    const ink = 0x3a0410;
+    const horn = [[20, -34], [-6, -54], [-52, -74], [-20, -46], [2, -26]] as const;
+    const horn2 = [[8, -26], [-26, -40], [-68, -46], [-30, -28], [0, -14]] as const;
+    const skull = [[-6, -30], [16, -40], [38, -40], [52, -29], [70, -26], [86, -27], [95, -17], [92, -7], [74, -2], [52, 1], [30, 6], [2, 8]] as const;
+    const jaw = [[2, 10], [28, 13], [50, 20], [70, 19], [79, 27], [66, 36], [36, 40], [6, 34]] as const;
+    for (const part of [horn2, horn, skull, jaw]) this.front.lineStyle(7, ink, 1).strokePoints(p(part), true, true);
+    this.front.fillStyle(deep, 1).fillPoints(p(horn2), true);
+    this.front.fillStyle(main, 1).fillPoints(p(horn), true);
+    // The dark of the mouth, with fire in the throat.
+    this.front.fillStyle(ink, 1).fillPoints(p([[4, 2], [40, 2], [76, -3], [70, 21], [40, 20], [4, 16]]), true);
+    this.front.fillStyle(0xff8a1e, 1).fillPoints(p([[4, 4], [34, 6], [48 + w(1, 5), 11], [32, 15], [4, 14]]), true);
+    this.front.fillStyle(main, 1).fillPoints(p(skull), true).fillPoints(p(jaw), true);
+    this.front.fillStyle(deep, 1).fillPoints(p([[2, 2], [34, -3], [66, -8], [92, -8], [74, -2], [52, 1], [30, 6], [2, 8]]), true).fillPoints(p([[6, 26], [36, 31], [66, 28], [79, 27], [66, 36], [36, 40], [6, 34]]), true);
+    this.front.fillStyle(0xff7a2a, 1).fillPoints(p([[0, -28], [18, -37], [36, -37], [50, -26], [68, -23], [84, -24], [64, -17], [40, -19], [16, -22]]), true);
+    this.front.fillStyle(pale, 1).fillPoints(p([[14, -35], [34, -36], [46, -27], [30, -30]]), true).fillPoints(p([[-46, -71], [-6, -52], [8, -40], [-12, -50]]), true);
+    // Fangs, a nostril and a cheek spike.
+    this.front.fillStyle(0xfff3d6, 1);
+    for (const fang of [[[84, -5], [79, 11], [73, -3]], [[66, -2], [62, 8], [57, 0]], [[50, 1], [47, 8], [42, 2]], [[72, 20], [68, 8], [62, 20]], [[54, 20], [51, 12], [46, 19]]] as const) this.front.fillPoints(p(fang), true);
+    this.front.fillStyle(ink, 1).fillPoints(p([[84, -19], [90, -18], [87, -14]]), true);
+    this.front.fillStyle(0xffe27a, 1).fillPoints(p([[32, -25], [52, -20], [36, -15]]), true);
+    this.front.fillStyle(0x2a0608, 1).fillPoints(p([[41, -23], [44, -19], [41, -16], [39, -19]]), true);
   }
 }

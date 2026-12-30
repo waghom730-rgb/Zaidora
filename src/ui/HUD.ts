@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH, ROUNDS_TO_WIN, type Difficulty } from '../config';
 import { MOVES } from '../combat/moves';
+import { moveData } from '../combat/weapons';
 import { TEMPEST } from '../combat/tempest';
 import type { Fighter } from '../entities/Fighter';
 import type { FighterDef } from '../entities/fighterDefs';
@@ -199,7 +200,7 @@ export class HUD {
       new EnergyBar(scene, layer, COL_X + 4, 137, ENERGY_W, 10, 'left', readyLabel(p1.specialName), p1.trailColor),
       new EnergyBar(scene, layer, GAME_WIDTH - COL_X - 4 - ENERGY_W, 137, ENERGY_W, 10, 'right', `${p2.specialName.toUpperCase()} READY`, p2.trailColor),
     ];
-    this.chips = p1.styles && p1.styles.length > 1 ? new StyleChips(scene, layer, COL_X + 4, 172) : null;
+    this.chips = p1.styles && p1.styles.length > 1 && !p1.weapon ? new StyleChips(scene, layer, COL_X + 4, 172) : null;
     this.bars = [
       new HealthBar(scene, COL_X, BAR_Y, BAR_W, BAR_H, 'left', layer),
       new HealthBar(scene, GAME_WIDTH - COL_X - BAR_W - 14, BAR_Y, BAR_W, BAR_H, 'right', layer),
@@ -267,7 +268,7 @@ export class HUD {
     text(
       CX,
       706,
-      controlLines(!!this.chips, p1.ultimate !== undefined).join('\n'),
+      controlLines(!!this.chips, p1.ultimate !== undefined, false, !!p1.weapon).join('\n'),
       textStyle(12, '#ffffff', { italic: false, strokeRatio: 0.3 }),
     )
       .setAlign('center')
@@ -302,7 +303,8 @@ export class HUD {
   /** The player changed martial art: the energy bar names its signature. */
   setStyle(f: Fighter): void {
     const last = `${TEMPEST.name.toUpperCase()}  ·  ${keyFor('ultimate')}`;
-    if (f.style) this.energyBars[0].setReadyText(f.tempest > 0 ? last : readyLabel(f.style.specialName));
+    if (f.armed) this.energyBars[0].setReadyText(readyLabel(moveData(f.moves.special).name));
+    else if (f.style) this.energyBars[0].setReadyText(f.tempest > 0 ? last : readyLabel(f.style.specialName));
     const id = f.tempest > 0 ? 'dragonTempest' : f.def.ultimate;
     if (id) this.energyBars[0].setFullText(`${MOVES[id].name.toUpperCase()}  ·  ${keyFor('ultimate')}`);
   }
@@ -399,11 +401,11 @@ export class HUD {
   private goalShown = '';
 
   /** What the exchange asks for, with one mark per time it has to be done. */
-  setGoal(count: string, goal: string, done: number, need: number): void {
+  setGoal(count: string, goal: string, done: number, need: number, kind = 'EXCHANGE'): void {
     const now = `${count} ${goal} ${done}`;
     if (now === this.goalShown) return;
     this.goalShown = now;
-    this.goalText.setText(`EXCHANGE ${count}\n${goal}`).setVisible(true);
+    this.goalText.setText(`${kind} ${count}\n${goal}`).setVisible(true);
     const w = Math.max(this.goalText.width + 44, 260);
     const h = this.goalText.height + 34;
     const g = this.goalBox.clear();

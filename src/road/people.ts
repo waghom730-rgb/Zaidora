@@ -301,6 +301,13 @@ export const PEOPLE: readonly Person[] = [
         ['me', 'I have copied out nineteen verdicts. My grandfather taught one of them. I wrote "of no further use", in my best hand, and I did not even slow down.'],
         ['me', 'I shall file this on top. He always reads what is on top. And then, I think, I shall go and look for my grandfather\'s stick.'],
       ],
+      'mask:2': [
+        ['kai', 'The staff ledger. Is there a page missing?'],
+        ['me', 'You must not... How did you know? It was cut with a ruler. Very neat. I have been afraid for a month that they would think it was me.'],
+        ['me', 'There is a heading left. "Instructor." And whoever wrote the last entry leaned hard on the pen. If you hold the next page to the lamp...'],
+        ['narrator', 'The clerk holds it to the lamp. Four words stand up out of the empty paper: THEY ARE ONLY CHILDREN.'],
+        ['me', 'I came here at eleven years old. That is why they call me that. I had wondered whether anybody had noticed.'],
+      ],
       'evidence:done': [['me', 'They called me Eleven. I wrote my own name in the margin today. Only small. Only once. It looked well there.']],
       idle: [['me', 'Please do not lean on the verdicts. They are not dry.']],
     },
@@ -308,6 +315,25 @@ export const PEOPLE: readonly Person[] = [
   {
     id: 'mira', name: 'MIRA', region: 2, spot: 3, x: 670, body: 'mira', posture: 'easy', color: '#f7b9d3', look: { streak: '#8a48e0' },
     says: {
+      'mask:0': [
+        ['me', 'There is one place in this hall that hums. There, by the staff ledger. Somebody stood on that stone for a whole night, not long ago, and could not decide something.'],
+        ['kai', 'The one with the bone mask. They were at the Iron Pass before me, and on the Terraces.'],
+        ['me', 'Then you are following someone who is trying very hard not to be followed. I could hear more, but you are too loud.'],
+        ['kai', 'I have not said anything.'],
+        ['me', 'You take every blow as if it were owed to you. Win once without being hurt so much. Listen first. Then come back, and ask the clerk what is missing.'],
+      ],
+      'mask:1?': [['me', 'A quieter fight. Guard, step away, wait. You will be surprised how much people say just before they swing.']],
+      'mask:2?': [['me', 'Better. I can hear the floor again. Now ask the clerk about the staff ledger. Kindly. That is a frightened hand.']],
+      'mask:3': [
+        ['kai', 'A page was cut out. All that is left is a heading, "Instructor", and four words pressed through from the page before.'],
+        ['me', 'Which four?'],
+        ['kai', '"They are only children."'],
+        ['narrator', 'Mira puts her palm on the stone. She leaves it there for some time.'],
+        ['me', 'So that was the night. Somebody who belonged here stood on this stone, and stopped belonging.'],
+        ['kai', 'I thought they had come to our village to take something.'],
+        ['me', 'Perhaps they were looking for someone to give it back to. Do not chase them, Kai. Leave a lamp on.'],
+      ],
+      'mask:done': [['me', 'It still hums there. It is not an unhappy sound. It is somebody making up their mind.']],
       idle: [
         ['me', 'Put your hand on the floor. Do you feel it? No, you would not. There is nothing. It is the only place on this road that does not hum at all.'],
         ['kai', 'Is that bad?'],

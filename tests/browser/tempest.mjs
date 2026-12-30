@@ -1,6 +1,6 @@
 // Dragon Tempest in the real game: the trial opening it, changing with real keys and a controller, every blow of
 // the form, the finisher long and short, the form running out, reduced effects, a phone. SHOTS=<dir> saves screenshots.
-import { Suite, installHooks, openGame, place, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, installHooks, openGame, place, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 const fight = (page, body, arg) => page.evaluate(([b, a]) => new Function('s', 'arg', b)(window.game.scene.getScene('FightScene'), a), [body, arg]);
 const shot = async (page, name) => {
@@ -55,7 +55,7 @@ const master = (page, won) =>
   }, won);
 
 async function open(page, data) {
-  await page.evaluate((d) => window.game.scene.getScenes(true)[0].scene.start('FightScene', d), data);
+  await startScene(page, 'FightScene', data);
   await waitForFight(page);
   await installHooks(page);
 }
@@ -195,7 +195,7 @@ export async function run(browser, url) {
   await wait(page, 300);
   await shot(page, '8-trial');
   await master(page, true);
-  await page.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('JourneyScene'));
+  await startScene(page, 'JourneyScene');
   await wait(page, 500);
   const words = await page.evaluate(() => window.game.scene.getScene('JourneyScene').shown.filter((o) => o.text).map((o) => o.text).join(' | '));
   t.check('The journey page tells of it', /DRAGON TEMPEST/i.test(words));

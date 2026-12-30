@@ -1,6 +1,6 @@
 // Chapter 3 in the real game: its people, the evidence after a fight, the way home for Nadya, the notice, the two closing
 // pictures, and a phone. SHOTS=<dir> saves screenshots.
-import { Suite, openGame, tap, wait } from './harness.mjs';
+import { Suite, openGame, tap, wait, startScene } from './harness.mjs';
 import { openPhone, tapGame } from './touch.mjs';
 
 const shot = async (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/chapter3-${name}.png` });
@@ -13,7 +13,7 @@ const SPOTS = ['india', 'france', 'russia', 'judge'];
 const open = "profile.save.story.step = 'done'; for (const id of ['japan', 'china', 'korea', 'gatekeeper', 'thailand', 'philippines', 'indonesia', 'twinfang']) profile.clearRoad(id);";
 
 async function go(page, spot) {
-  await page.evaluate((at) => window.game.scene.getScenes(true)[0].scene.start('WalkScene', { at }), SPOTS[spot]);
+  await startScene(page, 'WalkScene', { at: SPOTS[spot] });
   await wait(page, 200);
   await place(page, 2, spot);
 }
@@ -61,7 +61,7 @@ async function desk(browser, url, t) {
   await walk(page, "profile.clearRoad('russia')");
   await go(page, 3);
   t.check('The clerk takes the evidence', (await hear(page, 'clerk', 'clerk')) && (await step(page, 'evidence')) === 3 && /\+130 XP {2}\+90 coins {2}\+1 shard/.test(await note(page)), await note(page));
-  t.check('and Mira is there to talk to', await hear(page, 'mira', 'mira'));
+  t.check('and Mira has something to ask', (await hear(page, 'mira', 'mira')) && (await step(page, 'mask')) === 1);
 
   // The Iron Judge, and the chapter's end.
   await walk(page, "s.scene.start('EncounterScene', { id: 'judge', at: 'after' })");
@@ -77,7 +77,7 @@ async function desk(browser, url, t) {
   await tap(page, 'Escape', 300);
   const card = await words(page, 'EncounterScene');
   await shot(page, 'card');
-  t.check('Then it is counted up', ['CHAPTER 3 COMPLETE', 'Side quests  2/3', 'CHAPTER 4:  THE SEA OF ANSWERS'].every((w) => card.includes(w)), card);
+  t.check('Then it is counted up', ['CHAPTER 3 COMPLETE', 'Side quests  2/4', 'CHAPTER 4:  THE SEA OF ANSWERS'].every((w) => card.includes(w)), card);
   await tap(page, 's', 80);
   await tap(page, 'Enter');
   await place(page, 2, 3);

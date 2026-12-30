@@ -27,6 +27,8 @@ export interface HitEvent {
   damage: number;
   /** True when a projectile (not a body attack) landed this hit. */
   projectile: boolean;
+  /** Which way the blow was going: 1 right, -1 left. (A parried shot has already turned round.) */
+  dir: number;
   x: number;
   y: number;
 }
@@ -52,6 +54,8 @@ export class CombatManager {
   readonly projectiles: Projectile[] = [];
   /** Where two projectiles met on this step. The scene shows them. */
   readonly clashes: Array<{ x: number; y: number }> = [];
+  /** Where two swords met on this step. */
+  readonly steel: Array<{ x: number; y: number }> = [];
   /** While set, the fight stands still: call stepCinematic instead of a normal step. */
   cinematic: Cinematic | null = null;
   /** Fighters whose ultimate has been seen in full this match. */
@@ -166,13 +170,17 @@ export class CombatManager {
       projectile?: Projectile;
     }> = [];
 
+    this.steel.length = 0;
+    if (this.crossSwords()) return [];
     for (const [att, def] of [
       [this.a, this.b],
       [this.b, this.a],
     ] as const) {
       const hitbox = att.getHitbox();
       if (!hitbox || !att.move) continue;
-      const hurt = def.getHurtboxes().find((h: Box) => boxesOverlap(hitbox, h));
+      // A raised shield stands in front of the body, and is met first.
+      const shield = att.move.blade ? def.getShield() : null;
+      const hurt = shield && boxesOverlap(hitbox, shield) ? shield : def.getHurtboxes().find((h: Box) => boxesOverlap(hitbox, h));
       // The ultimate goes under anyone who jumped; only a combo keeps them in reach.
       if (att.move.ultimate && !def.grounded && !def.isBeingComboed) continue;
       if (!hurt) continue;
@@ -217,6 +225,21 @@ export class CombatManager {
     return out;
   }
 
+  /** Two cuts in the air at once: if the blades touch, or each would land as the other does, neither gets through. */
+  private crossSwords(): boolean {
+    const { a, b } = this;
+    if (a.move?.blade !== 'sword' || b.move?.blade !== 'sword') return false;
+    const [p, q] = [a.getHitbox(), b.getHitbox()];
+    if (!p || !q) return false;
+    const met = boxesOverlap(p, q);
+    const lands = (box: Box, on: Fighter): boolean => on.getHurtboxes().some((h: Box) => boxesOverlap(box, h));
+    if (!met && !(lands(p, b) && lands(q, a))) return false;
+    this.steel.push(met ? overlapCenter(p, q) : { x: (p.x + p.w / 2 + q.x + q.w / 2) / 2, y: (p.y + p.h / 2 + q.y + q.h / 2) / 2 });
+    a.startClash();
+    b.startClash();
+    return true;
+  }
+
   /** Applies one hit and reports it. */
   private land(att: Fighter, def: Fighter, move: MoveData, at: { x: number; y: number }, hitNumber: number, projectile?: Projectile): HitEvent {
     if (!projectile) att.registerContact();
@@ -253,6 +276,7 @@ export class CombatManager {
       launched: !!outcome.launched,
       damage: hpBefore - def.hp,
       projectile: !!projectile,
+      dir: projectile ? Math.sign(projectile.vx) || att.facing : att.facing,
       x: at.x,
       y: at.y,
     };

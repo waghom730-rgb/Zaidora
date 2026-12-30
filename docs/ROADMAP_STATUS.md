@@ -21,6 +21,15 @@
 | 11 Endings, New Game+, last challenge | New Game+ and the challenge built. The road's three endings (preserve, share, release) are in, and the owner's plan of 2026-12-29 names the same three | `feature/second-road`, [STAGE13](STAGE13_SECOND_ROAD.md) |
 | 12 Final checks | Automatic ones only. No person, real phone or weak laptop has tested it, and nobody who practises the arts has read it | – |
 
+**2026-12-30, `release/chapter3-candidate`:** energy effects redrawn ([ENERGY_VFX](ENERGY_VFX.md)); attacks of their own for the commanders
+of Chapters 1 to 3, one more side quest, safer guest saves, and the campaign read through ([CAMPAIGN_AUDIT](CAMPAIGN_AUDIT.md)).
+
+**Later that day:** a review for release, with what still stands in the way ([RELEASE_READINESS](RELEASE_READINESS.md)), proposed answers to the
+story questions ([STORY_DECISIONS](STORY_DECISIONS.md)) and a measured comparison of the masters ([MASTER_VARIETY](MASTER_VARIETY.md)).
+
+**After the owner's answers:** the story mended, three masters renamed and redrawn, and Ravi Varma's fight made a sword-and-shield duel
+([WEAPON_DUEL](WEAPON_DUEL.md)). Next: fighting habits for the other eight masters of Chapters 1 to 3, one at a time.
+
 ## For the owner to decide
 
 - The final wording of the three endings (preserve, share, release).

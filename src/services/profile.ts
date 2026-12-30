@@ -10,6 +10,9 @@ export type ReportResult = { ok: true; rewards: P.Rewards } | { ok: false; error
 
 const GUEST_FLAG = 'zaikora.guest';
 const GUEST_SAVE = 'zaikora.guestSave';
+/** The guest's save as it was when the game was last opened, and one that could not be read, kept as it was found. */
+const GUEST_BACKUP = 'zaikora.guestSave.backup';
+const GUEST_DAMAGED = 'zaikora.guestSave.damaged';
 /** One per account: never the guest's, never another player's. */
 const OUTBOX = 'zaikora.outbox.';
 /** How long signing out waits for the server. What it didn't take stays on this device for the next sign-in. */
@@ -45,6 +48,20 @@ const store = {
 type Item = { kind: 'road'; id: string } | { kind: 'second'; id: string } | { kind: 'stone'; id: string } | { kind: 'quest'; id: string; step: number } | { kind: 'fight'; report: P.FightReport } | { kind: 'run'; report: P.RunReport } | { kind: 'mastery'; gains: P.MasteryGains };
 const keyOf = (i: Item): string => (i.kind === 'road' || i.kind === 'second' || i.kind === 'stone' ? `${i.kind}:${i.id}` : i.kind === 'quest' ? `quest:${i.id}:${i.step}` : i.kind === 'fight' || i.kind === 'run' ? i.report.receipt : (i.gains.receipt ?? ''));
 const newReceipt = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;
+
+const isSave = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+/** The guest's save. One that can't be read is set aside and the last good copy is used, instead of starting over on top of it. */
+function readGuest(): unknown {
+  const raw = store.get(GUEST_SAVE);
+  const now = store.json<unknown>(GUEST_SAVE);
+  if (isSave(now)) {
+    store.set(GUEST_BACKUP, raw);
+    return now;
+  }
+  if (raw !== null) store.set(GUEST_DAMAGED, raw);
+  const last = store.json<unknown>(GUEST_BACKUP);
+  return isSave(last) ? last : null;
+}
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong');
 
@@ -108,7 +125,7 @@ class Profile {
     this.kind = 'guest';
     this.username = 'Guest';
     store.set(GUEST_FLAG, '1');
-    this.save = P.recordSessionStart(P.sanitizeSave(store.json(GUEST_SAVE)));
+    this.save = P.recordSessionStart(P.sanitizeSave(readGuest()));
     this.persistGuest();
     this.trackSession();
   }
@@ -175,6 +192,8 @@ class Profile {
   }
 
   private persistGuest(): void {
+    // With nobody playing, `save` is an empty one: writing it would wipe the guest's progress.
+    if (this.kind !== 'guest') return;
     store.set(GUEST_SAVE, JSON.stringify(this.save));
   }
 

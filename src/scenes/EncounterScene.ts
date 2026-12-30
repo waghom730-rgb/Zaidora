@@ -3,10 +3,10 @@ import { STONES, bandOf, beaten, type EndingId, type RoadRewards } from '../../s
 import { Arena, loadArenas } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fighterDefs';
-import { paintCharacter } from '../render/CharacterArt';
+import { forgetCharacter, paintCharacter } from '../render/CharacterArt';
 import { dressed } from '../render/sashes';
 import type { Posture } from '../render/postures';
-import { ENDINGS, FAREWELL, REGIONS, foe as roadFoe, foeDef, heroFor, isBoss, placeOf, rankOf, regionIndex, taleOf } from '../road';
+import { ENDINGS, FAREWELL, REGIONS, foe as roadFoe, foeDef, heroFor, isBoss, metAs, placeOf, rankOf, regionIndex, taleOf } from '../road';
 import { forgetRoad } from '../road/memory';
 import { travel } from '../road/travel';
 import { greeting, onSecond, wonNow } from '../road/second';
@@ -46,7 +46,7 @@ const POSTURE: Record<Role, Posture | null> = { kai: 'easy', mira: 'easy', ren: 
 const NAMES: Record<Role, string> = { kai: 'KAI', mira: 'MIRA', ren: 'REN', devran: 'MASTER DEVRAN', stranger: 'STRANGER', sovereign: 'SOVEREIGN', foe: '' };
 
 /** How those sound who are only heard, in the pictures between chapters. */
-const VOICES: Partial<Record<Speaker, readonly [string, string]>> = { kai: ['KAI', '#ffd98a'], mira: ['MIRA', '#f7b9d3'], ren: ['REN', '#7fe3d8'], sovereign: ['SOVEREIGN', '#ff5a4a'], messenger: ['SHADOW MESSENGER', '#ff9a8a'] };
+const VOICES: Partial<Record<Speaker, readonly [string, string]>> = { kai: ['KAI', '#ffd98a'], mira: ['MIRA', '#f7b9d3'], ren: ['REN', '#7fe3d8'], sovereign: ['SOVEREIGN', '#ff5a4a'], messenger: ['GREY HERALD', '#ff9a8a'] };
 
 interface Actor {
   layer: Phaser.GameObjects.Layer;
@@ -121,7 +121,8 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   create(): void {
     const { foe } = this;
     forgetRoad(this, foe);
-    paintCharacter(this, foeDef(foe));
+    if (foe.hat) forgetCharacter(this, foeDef(foe));
+    paintCharacter(this, metAs(foe));
     new Arena(this, this.add.layer().setDepth(1), placeOf(foe));
     this.dialogue = new DialogueBox(this);
     this.title = this.add.text(36, 28, '', textStyle(22, '#ffd23f')).setDepth(DEPTH.hud);
@@ -142,7 +143,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     const place = this.tale ? `${rankOf(foe)}  ·  ${foe.place}` : `${foe.from}  ·  ${foe.place}`;
     if (this.at === 'before') {
       const again = this.again;
-      const meet = () => this.read(place, again ? greeting(foe) : foe.before, () => this.fight(), true);
+      const meet = () => this.read(place, again ? greeting(foe) : foe.rematch && beaten(profile.save, foe.id) ? [['foe', foe.rematch]] : foe.before, () => this.fight(), true);
       const started = ('parts' in chapter ? chapter.parts : [...chapter.masters, chapter.boss]).some((f) => beaten(profile.save, f.id));
       if (started || again) meet();
       else this.read(chapter.title, chapter.intro, meet);
@@ -190,7 +191,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
       case 'sovereign':
         return foeDef(roadFoe('sovereign'));
       case 'foe':
-        return foeDef(this.foe);
+        return metAs(this.foe);
     }
   }
 
@@ -262,7 +263,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   // ------------------------------------------------------------------ after the words
 
   private fight(): void {
-    const data: FightData = { road: this.foe.id, difficulty: profile.save.settings.difficulty, second: this.again };
+    const data: FightData = { road: this.foe.id, difficulty: profile.save.settings.difficulty, second: this.again, lesson: this.at === 'before' && !!this.foe.duel && !beaten(profile.save, this.foe.id) };
     this.go('FightScene', data);
   }
 

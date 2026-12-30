@@ -7,7 +7,7 @@ import { Fighter } from '../src/entities/Fighter';
 import { HEROES, KAI, STORY_KAI, type HeroId } from '../src/entities/fighterDefs';
 import { gradeFor, secondFoe } from '../src/road/second';
 import { KITS } from '../src/combat/abilities';
-import { ULTIMATE_AFTER, cautionFor, foe as roadFoe, foeDef, regionIndex, taleOf, teachFoe } from '../src/road';
+import { ULTIMATE_AFTER, cautionFor, challenger, foe as roadFoe, foeDef, regionIndex, taleOf, teachFoe } from '../src/road';
 import { challengeOf, nextInRun, softness, startRun } from '../src/road/challenges';
 import { Trial } from '../src/road/Trial';
 import { EnemyAI } from '../src/systems/EnemyAI';
@@ -50,7 +50,7 @@ export function meet(id: string, difficulty: Difficulty = 'normal', second = fal
   const grade = gradeFor(foe, difficulty, second);
   const tale = taleOf(id);
   const hero = tale ? { ...HEROES[tale.id], ultimate: id === 'miraKai' || id === 'renOrin' ? HEROES[tale.id].ultimate : undefined } : region >= ULTIMATE_AFTER ? KAI : STORY_KAI;
-  const kai = new Fighter(hero, 440, 1);
+  const kai = new Fighter(challenger(hero, foe), 440, 1);
   const him = new Fighter(foeDef(foe), 840, -1);
   // `open`: which of the hero's abilities they have by then.
   kai.learn(KITS[(tale?.id ?? 'kai') as HeroId], open);
@@ -63,7 +63,7 @@ export function meet(id: string, difficulty: Difficulty = 'normal', second = fal
   him.resetForRound(840, -1);
   const combat = new CombatManager(kai, him);
   const energy = new EnergyManager([kai, him]);
-  const trial = new Trial(kai, him, foe, (f, n) => energy.add(f, n), grade.patience, cautionFor(foe));
+  const trial = new Trial(kai, him, foe, (f, n) => energy.add(f, n), grade.patience, cautionFor(foe), grade.warning);
   const step = (a: FighterInput, b: FighterInput): void => {
     const rest = trial.pause > 0;
     kai.setInput(rest ? EMPTY_INPUT : a);
@@ -107,7 +107,7 @@ export function play(id: string, bot: Bot, level: number, difficulty: Difficulty
   const { kai, him, trial } = m;
   kai.hp = Math.max(1, Math.round(kai.mods.maxHp * health));
   him.hp = him.mods.maxHp = Math.round(him.mods.maxHp * soft.health);
-  him.mods.damageMult *= soft.damage;
+  if (!m.foe.duel) him.mods.damageMult *= soft.damage;
   const senses = { energy: (f: Fighter) => m.energy.get(f), projectiles: () => m.combat.projectiles };
   const cpu = new EnemyAI(him, kai, gradeFor(m.foe, difficulty, second).skill, senses);
   const me = new EnemyAI(kai, him, level, senses);

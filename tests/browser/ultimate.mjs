@@ -1,6 +1,6 @@
 // Stage 5 with real key presses in the Style Lab: the Inferno Dragon's shots, short second use, a block,
 // pausing in the middle, the K.O., the energy bar, and reduced effects. SHOTS=<dir> saves screenshots.
-import { Suite, installHooks, openGame, place, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, installHooks, openGame, place, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.game.scene.getScene('FightScene')), body);
 const shot = async (page, name) => {
@@ -183,7 +183,7 @@ export async function run(browser, url) {
 export async function blossom(browser, url) {
   const t = new Suite('blossom');
   const page = await openGame(browser, url, t);
-  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { training: true, lab: true, hero: 'mira' }));
+  await startScene(page, 'FightScene', { training: true, lab: true, hero: 'mira' }, 'MenuScene');
   await waitForFight(page);
   await installHooks(page);
   await tap(page, '0', 100);

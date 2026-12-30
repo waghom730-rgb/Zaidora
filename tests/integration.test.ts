@@ -4,7 +4,7 @@ import {
   FUSIONS, ROAD, advanceStory, chooseEnding, clearRoad, equipStyles, gainMastery, masteryRank, newSave, sanitizeSave, type Result, type SaveData,
 } from '../shared/progression.js';
 import { FUSION_IDS } from '../src/combat/fusion';
-import { MOVES } from '../src/combat/moves';
+import { moveData } from '../src/combat/weapons';
 import { STYLES, STYLE_IDS, type StyleId } from '../src/combat/styles';
 import { TECHNIQUES } from '../src/combat/techniques';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
@@ -115,7 +115,7 @@ describe('mastery on the road', () => {
       f.spendEnergy = () => true;
       f.setInput(press({ down: true, special: true }));
       f.update();
-      const usual = MOVES[f.moves.special];
+      const usual = moveData(f.moves.special);
       expect([f.move?.id, f.move?.damage], foe.id).toEqual([usual.id, foe.signature?.damage ?? usual.damage]);
     }
   });

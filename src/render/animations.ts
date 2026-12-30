@@ -106,6 +106,8 @@ export interface AnimSet {
   intro: Clip;
   victory: Clip;
   attacks: Record<MoveId, Clip>;
+  /** Two swords met: thrown back by it (armed only). */
+  clash?: Clip;
   /** How this character's feet re-step when the stance shifts. */
   step: StepStyle;
   /** Steps a turn-around takes (the body swings through edge-on). */
@@ -184,7 +186,7 @@ export interface AttackKeys {
 type AttackOverrides = Partial<Record<MoveId, Partial<AttackKeys>>>;
 
 /** How a character comes out of an attack. */
-interface Recovery {
+export interface Recovery {
   /** Fraction of recovery spent carrying the follow-through. */
   carry: number;
   /** Fraction of recovery at which the settle pose is reached. */
@@ -295,7 +297,7 @@ function mergeKeys(shared: AttackKeys, over: Partial<AttackKeys> | undefined): A
  *                     and returns to the base pose by the move's last frame
  * A spin (turn = 2 or 4) keeps its full turn to the end; the rig wraps it when the next clip starts.
  */
-function attackClip(stance: Pose, airRest: Pose, lowRest: Pose, m: MoveData, k: AttackKeys, rec: Recovery): Clip {
+export function attackClip(stance: Pose, airRest: Pose, lowRest: Pose, m: MoveData, k: AttackKeys, rec: Recovery): Clip {
   const base = m.air ? airRest : m.low ? lowRest : stance;
   const strike = withPose(base, k.strike);
   // A spin may carry on through the active frames (Capoeira's Whirlwind); it ends facing forward either way.

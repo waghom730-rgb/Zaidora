@@ -1,6 +1,7 @@
 // Regions 1 to 5. Names, places, looks and every line here are proposals for the owner to change.
 import { KITS } from './kits';
-import type { Region } from './types';
+import { KAI_SET, RAVI_SET } from '../combat/weapons';
+import type { Foe, Pattern, Region } from './types';
 
 const SKIN = {
   fair: { skin: '#f0c8a8', skinShade: '#c08c6c' },
@@ -14,6 +15,42 @@ const GREY: [string, string, string] = ['#4c4a52', '#8c8a92', '#c8c6cc'];
 const BROWN: [string, string, string] = ['#2c1a10', '#5a3a22', '#8c6240'];
 const FAIR: [string, string, string] = ['#7a5a2c', '#c49a50', '#f0d090'];
 
+// The commanders' own attacks. Names are proposals. Each asks for a different answer, and none can come without its warning.
+/** Slow and heavy, twice: guard both, then there is time to hit back. */
+const BAR_FALLS: Pattern = { name: 'THE BAR FALLS', answer: 'GUARD, THEN STRIKE BACK', tell: 50, range: [90, 420], acts: ['heavy', 12, 'heavyKick'], rest: 48, every: 380 };
+/** A rush into a throw: guarding is the wrong answer. */
+const TURNED_AWAY: Pattern = { name: 'TURNED AWAY', answer: 'IT IS A THROW: JUMP, OR HIT FIRST', tell: 46, range: [130, 460], acts: ['dash', 'throw'], rest: 50, every: 360 };
+/** In, out, and in again. */
+const TWO_BITES: Pattern = { name: 'TWO BITES', answer: 'IT COMES TWICE: KEEP GUARDING', tell: 38, range: [90, 460], acts: ['dash', 'heavy', 'back', 'dash', 'heavyKick'], rest: 44, every: 340 };
+/** From above, then along the floor. */
+const CLOSING_JAW: Pattern = { name: 'THE JAW CLOSES', answer: 'FROM ABOVE, THEN BELOW: GUARD', tell: 36, range: [120, 330], acts: ['jump', 'low', 8, 'heavy'], rest: 46, every: 320 };
+/** Three different blows with a wait between them: whoever swings back too early is caught by the next. */
+const THREE_EXHIBITS: Pattern = { name: 'EXHIBITS ONE, TWO, THREE', answer: 'WAIT FOR THE THIRD, THEN ANSWER', tell: 44, range: [80, 380], acts: ['punch', 16, 'kick', 20, 'heavy'], rest: 46, every: 380 };
+/** Steps in, steps out, and hits whatever was swung at the empty place. */
+const LEADING_QUESTION: Pattern = { name: 'A LEADING QUESTION', answer: 'DO NOT SWING: GUARD', tell: 40, range: [80, 360], acts: ['dash', 'back', 6, 'dash', 'heavy'], rest: 52, every: 340 };
+/** Two blows that teach you to guard, and a throw for having learned it. */
+const LAST_WORD: Pattern = { name: 'THE LAST WORD', answer: 'GUARD TWO, THEN JUMP THE THROW', tell: 44, range: [90, 420], acts: ['heavy', 'kick', 10, 'throw'], rest: 54, every: 340 };
+
+// Ravi Varma's weapon duel. The names of these attacks, Agni Vyuha among them, are the game's own; they are not
+// taken from any lineage. Practitioners should look at the movements before anyone calls them authentic.
+/** A step out, then the whole blade round at the height of the ribs: a crouch does not go under it. */
+const TURNING_STEP: Pattern = { name: 'THE TURNING STEP', answer: 'STAY OUT, OR RAISE THE SHIELD', tell: 44, range: [90, 420], acts: ['back', 'dash', 'heavyKick'], rest: 50, every: 300, first: 100, shielded: true };
+/** Low, then a leap with the blade coming down. */
+const LION_LEAPS: Pattern = { name: 'THE LION LEAPS', answer: 'FROM ABOVE: SHIELD, OR STEP UNDER', tell: 42, range: [150, 400], acts: ['jump'], rest: 46, every: 300, first: 100 };
+/** The final test: a level cut, a rising one, a step out behind the shield to catch the answer, in again, and one great diagonal. */
+const AGNI_VYUHA: Pattern = { name: 'AGNI VYUHA', answer: 'SHIELD UP. PARRY OR STEP BACK FROM THE LAST CUT', tell: 66, range: [90, 440], acts: ['punch', 'kick', 'back', 'guard', 'dash', 'agni'], rest: 80, every: 240, first: 30, shielded: true };
+
+const RAVI_DUEL: Pick<Foe, 'duel' | 'phases'> = {
+  duel: { theirs: { id: 'valumParichayum', look: RAVI_SET }, ours: { id: 'valumParichayum', look: KAI_SET } },
+  phases: [
+    // He keeps the point of the sword between them, cuts once or twice, and waits to see what comes back.
+    { at: 1, title: 'THE SPACE BETWEEN', rules: [], habits: { reach: 150, pause: 1.35, deflect: 0.25, combos: [['punch'], ['punch', 'punch'], ['kick'], ['punch', 'kick'], ['heavy']] } },
+    // The shield begins to answer, and the cuts come from every side.
+    { at: 0.66, title: 'SHIELD AND BLADE', says: 'Good. You have stopped looking at the sword. Now look at the shield.', rules: [], patterns: [TURNING_STEP, LION_LEAPS], habits: { reach: 140, pause: 1.1, deflect: 0.6, combos: [['punch', 'punch', 'kick'], ['kick'], ['throw', 'punch'], ['throw', 'heavy'], ['heavy'], ['punch', 'kick']] } },
+    { at: 0.33, title: 'AGNI VYUHA', says: 'One lesson is left. You will see it coming. That is the lesson.', rules: [], patterns: [AGNI_VYUHA], habits: { reach: 145, pause: 1.2, deflect: 0.6, combos: [['punch', 'punch', 'kick'], ['throw', 'punch'], ['kick'], ['heavyKick'], ['punch', 'punch']] } },
+  ],
+};
+
 export const REGIONS_1: readonly Region[] = [
   // ================================================================== 1
   {
@@ -22,7 +59,7 @@ export const REGIONS_1: readonly Region[] = [
     theme: 'Discipline',
     intro: [
       ['narrator', 'Beyond the mountains the road divides. Thirty seals, thirty masters, and somebody walking ahead of Kai, opening doors that were meant to stay closed.'],
-      ['devran', 'You felt three arts answer you at the shrine. There are twenty-seven more. Do not go to take them. Go to be recognised.'],
+      ['devran', 'You felt three arts answer you at the shrine. There are thirty masters out there. Do not go to take them. Go to be recognised.'],
       ['kai', 'And if they say no?'],
       ['devran', 'Then you listen to why. That will be worth more than the seal.'],
     ],
@@ -42,6 +79,7 @@ export const REGIONS_1: readonly Region[] = [
           ['kai', 'You could have ended it three times.'],
           ['foe', 'Four. The seal knows you now. Men in grey came last month and asked it nothing. They only stood close, and listened.'],
         ],
+        rematch: 'The floor is swept, and I have thought about the last time. Come. One attack that you mean.',
         lost: 'You attack because waiting frightens you. Wait. Let me miss, and then answer.',
         lesson: 'One blow you mean is worth ten you do not.',
       },
@@ -61,6 +99,7 @@ export const REGIONS_1: readonly Region[] = [
           ['foe', 'The grey men asked my students what the seal sounds like. I told them it sounds like a door being shut in their faces.'],
           ['kai', 'Sounds like? They are not trying to break them, then.'],
         ],
+        rematch: 'On time today. Good. Then there is nothing to talk about. Begin.',
         lost: 'My energy fills quickly. Guard when you see me gather, then hit me while I recover.',
         lesson: 'Between two moves there is a door. Close it yourself.',
       },
@@ -81,6 +120,7 @@ export const REGIONS_1: readonly Region[] = [
           ['kai', 'Here? What happened?'],
           ['foe', 'They saw what one stolen technique can do. They decided that nobody should learn anything again.'],
         ],
+        rematch: 'I have been practising against what you did. You will have to do something else.',
         lost: 'I saw that attack coming because I had just seen it twice. Change it.',
         lesson: 'Practise it ten thousand times. Then do something else.',
       },
@@ -93,9 +133,9 @@ export const REGIONS_1: readonly Region[] = [
       ui: '#9fd8ea', kit: KITS.straight, temper: { aggression: 0.7, dash: 0.4, punish: 1.3, jumpiness: 0.1, retreat: 0.3, blockChance: 1.2 }, hp: 160,
       rules: [],
       phases: [
-        { at: 1, title: 'THE CLOSED GATE', rules: [{ k: 'gate', every: 420, hold: 200 }] },
-        { at: 0.67, title: 'THE GROUND REMEMBERS', rules: [{ k: 'pulse', every: 330, damage: 8 }] },
-        { at: 0.34, title: 'THE WARD', rules: [{ k: 'ward' }, { k: 'pulse', every: 420, damage: 8 }] },
+        { at: 1, title: 'THE CLOSED GATE', rules: [{ k: 'gate', every: 420, hold: 200 }], patterns: [BAR_FALLS] },
+        { at: 0.67, title: 'THE GROUND REMEMBERS', says: 'The ground here has carried a hundred thieves. It remembers their feet.', rules: [{ k: 'pulse', every: 330, damage: 8 }], patterns: [TURNED_AWAY] },
+        { at: 0.34, title: 'THE WARD', says: 'I buried them myself. I will not dig again!', rules: [{ k: 'ward' }, { k: 'pulse', every: 420, damage: 8 }], patterns: [BAR_FALLS, TURNED_AWAY] },
       ],
       before: [
         ['narrator', 'The three seals tremble together. In the pass ahead, a figure stands where the road should be.'],
@@ -109,7 +149,11 @@ export const REGIONS_1: readonly Region[] = [
         ['foe', 'You threw me when you could not break me. You found another way through.'],
         ['kai', 'A gate opens too. That is the difference between a gate and a wall.'],
         ['foe', 'Then hear this. The Order is not stealing seals. We sit beside them and learn who they answer to. They have started answering to you.'],
+        ['foe', 'You are the second to come this week. The first wore a face of bone, and did not ask me to open. They asked whether I was tired.'],
+        ['kai', 'What did you say?'],
+        ['foe', 'That a door is not tired. ...I have been thinking about it ever since.'],
       ],
+      rematch: 'The road stays open. This is only to find out whether I would lose again.',
       lost: 'Strikes will not open a closed gate. Take hold of me and throw me.',
       lesson: 'A gate is a wall that trusts someone.',
     },
@@ -164,6 +208,7 @@ export const REGIONS_1: readonly Region[] = [
           ['foe', 'You stopped tickling and started hitting. Good! Eat the other half.'],
           ['foe', 'They took a boy from the next camp. He could copy anything he saw. They were pleased about that. I was not.'],
         ],
+        rematch: 'You have eaten? Half? Good. Then come and walk into my elbow again.',
         lost: 'Light blows do not move me. Hit me with something heavy, or throw me.',
         lesson: 'Do not step back from small things.',
       },
@@ -183,6 +228,7 @@ export const REGIONS_1: readonly Region[] = [
           ['foe', 'Two of the Order\'s people came by boat. They finished each other\'s sentences. I did not like it.'],
           ['ren', 'The Twin Fang. They were in my teacher\'s village too.'],
         ],
+        rematch: 'The tide is right and my hands are bored. Listen for the beat. I have changed it.',
         lost: 'I speed up when I am tired. Keep something in hand for the second half.',
         lesson: 'The pattern lives in the hand, not in the weapon.',
       },
@@ -199,8 +245,10 @@ export const REGIONS_1: readonly Region[] = [
         ],
         after: [
           ['foe', 'You walked through the reflection. Good. Few people trust their feet more than their eyes.'],
+          ['foe', 'Someone with a face of bone stood here at the new moon. They looked into my water for an hour, and then they apologised to it.'],
           ['foe', 'The seal here has been restless. It leans, like a plant toward a window. Tonight it leans toward you.'],
         ],
+        rematch: 'The mountain is back in the water. Come and look for me beside it.',
         lost: 'I fade when I am far away. Stay close to me, and you will see everything.',
         lesson: 'Trust your feet before your eyes.',
       },
@@ -211,8 +259,8 @@ export const REGIONS_1: readonly Region[] = [
       ui: '#c8f07a', kit: KITS.shade, styles: ['kalaripayattu', 'capoeira'], temper: { aggression: 1.25, dash: 1.5, evade: 1.4, retreat: 0.9 }, hp: 160,
       rules: [],
       phases: [
-        { at: 1, title: 'THE FIRST FANG', rules: [{ k: 'shift', every: 300 }] },
-        { at: 0.5, title: 'THE SECOND FANG', rules: [{ k: 'shift', every: 200 }, { k: 'rage', at: 1, damage: 1.15 }] },
+        { at: 1, title: 'THE FIRST FANG', rules: [{ k: 'shift', every: 300 }], patterns: [TWO_BITES] },
+        { at: 0.5, title: 'THE SECOND FANG', says: 'My turn, sister. No. Mine. Ours.', rules: [{ k: 'shift', every: 200 }, { k: 'rage', at: 1, damage: 1.15 }], patterns: [CLOSING_JAW, TWO_BITES] },
       ],
       before: [
         ['foe', 'We were two. Sister and brother. We finished each other\'s attacks.'],
@@ -226,6 +274,7 @@ export const REGIONS_1: readonly Region[] = [
         ['ren', 'Where is he?'],
         ['foe', 'Alive. In the north, with the Marshal. He still plays. The guards pretend they cannot hear it.'],
       ],
+      rematch: 'It is quieter in here now. We would like to fight you once without being angry.',
       lost: 'We change every few breaths. Watch the feet: low is one of us, swaying is the other.',
       lesson: 'Grief can learn to fight. It cannot learn to rest.',
     },
@@ -272,22 +321,28 @@ export const REGIONS_1: readonly Region[] = [
     ],
     masters: [
       {
-        id: 'india', name: 'GURUKKAL VASUDEVAN', from: 'INDIA', art: 'KALARIPAYATTU', place: 'The Dawn Kalari', power: 'Serpent Flow',
-        body: 'masterKarate', look: { ...SKIN.brown, gi: '#e8842a', giShade: '#a4501a', pants: '#f0e2c4', pantsShade: '#b49c74', trim: '#ffd98a', belt: '#a4301c', beltShade: '#641810', accent: '#e8842a', accentShade: '#a4501a', hair: ['#6a686e', '#b4b2b8', '#f0eef0'], iris: '#5a3a20' },
-        extras: [{ k: 'beard', color: '#e4e0dc', long: true }],
-        ui: '#ffc27a', kit: KITS.serpent, temper: { aggression: 0.85, punish: 1.25, bait: 1.5, retreat: 0.9 }, hp: 105,
+        id: 'india', name: 'RAVI VARMA', from: 'INDIA', art: 'KALARIPAYATTU', place: 'The Dawn Kalari', power: 'Serpent Combination',
+        body: 'masterKarate', look: { ...SKIN.brown, outfit: 'kalari', hairdo: 'tied', gi: '#b9591f', giShade: '#6e2f14', pants: '#b9591f', pantsShade: '#6e2f14', trim: '#33292a', belt: '#2f2a2e', beltShade: '#151216', accent: '#b9591f', accentShade: '#6e2f14', hair: ['#17151b', '#34323a', '#77757f'], iris: '#5a3a20', hands: '#6a4228', handsShade: '#3c2414' },
+        extras: [{ k: 'beard', color: '#b8b4b6', long: true }, { k: 'moustache', color: '#d0ccce' }],
+        ui: '#ffc27a', kit: KITS.serpent, temper: { aggression: 0.85, punish: 1.25, bait: 1.5, retreat: 0.9, blockChance: 1.4 }, hp: 105,
         rules: [{ k: 'mend' }],
+        ...RAVI_DUEL,
         before: [
           ['foe', 'You step in with the right foot, touch the earth, touch your brow. Somebody taught you well.'],
           ['kai', 'My teacher, Devran. He said the ground is the first master.'],
-          ['foe', 'Then he was also taught well. In this kalari we learn to heal a body before we learn to strike one. I shall be doing both today.'],
+          ['foe', 'Then he was also taught well. In this kalari we learn to heal a body before we learn to strike one. The sword comes last of all.'],
+          ['narrator', 'He takes a second sword and a second shield from the wall, weighs them against his own, and holds them out to Kai.'],
+          ['kai', 'I have never held one of these.'],
+          ['foe', 'It is the twin of mine: no longer, and no sharper. First learn the space between us. It belongs to neither. Whoever forgets that is cut.'],
         ],
         after: [
           ['foe', 'You did not let me rest. That was not cruelty. It was attention.'],
+          ['foe', 'The sword goes back on the wall. What it taught you about distance goes with you, into your open hand.'],
           ['foe', 'Kalaripayattu answered you once, under the shrine. It answers again, and more gladly. Mira, go with this one. They will need someone who listens.'],
           ['mira', 'I had already packed, Gurukkal.'],
         ],
-        lost: 'Left alone, I recover. Stay near me. Do not give me a quiet moment.',
+        rematch: 'You are walking well. Let us see what needs mending today, and which of us needs it.',
+        lost: 'Left alone, I recover. Stay near me, turn the slow cut aside with your shield, and answer it at once.',
         lesson: 'Learn to mend what you are able to break.',
       },
       {
@@ -303,8 +358,9 @@ export const REGIONS_1: readonly Region[] = [
         ],
         after: [
           ['foe', 'Fifty-something seconds. You see? Hesitation was the only thing in your way.'],
-          ['foe', 'A person calling themselves a judge measured my kick with a ruler. They wrote down "acceptable". I have never been so insulted.'],
+          ['foe', 'A man who calls himself a judge measured my kick with a ruler. He wrote down "acceptable". I have never been so insulted.'],
         ],
+        rematch: 'One minute, as always. I have a class at six, as always. You may keep your shoes on.',
         lost: 'I only need to last one minute. You need to catch me. Come forward!',
         lesson: 'Elegance is what is left when you stop hesitating.',
       },
@@ -324,6 +380,7 @@ export const REGIONS_1: readonly Region[] = [
           ['foe', 'You slipped out! Twice! The grain could learn from you.'],
           ['foe', 'The judge will ask you which art is best. Do not answer. It is a trap, and also a stupid question.'],
         ],
+        rematch: 'You came back! The tea is hot. First we fight, so that we have earned it.',
         lost: 'When I take hold of you, press throw at once and break free. Or do not let me come so close.',
         lesson: 'To hold someone, first let them come.',
       },
@@ -336,9 +393,9 @@ export const REGIONS_1: readonly Region[] = [
       ui: '#d0d4de', kit: KITS.straight, temper: { aggression: 0.9, punish: 1.4, blockChance: 1.2, retreat: 0.6 }, hp: 170,
       rules: [],
       phases: [
-        { at: 1, title: 'EVIDENCE', rules: [{ k: 'seen' }] },
-        { at: 0.6, title: 'CROSS-EXAMINATION', rules: [{ k: 'punish', damage: 1.4 }] },
-        { at: 0.28, title: 'SENTENCE', rules: [{ k: 'seen' }, { k: 'charged', rate: 2 }] },
+        { at: 1, title: 'EVIDENCE', rules: [{ k: 'seen' }], patterns: [THREE_EXHIBITS] },
+        { at: 0.6, title: 'CROSS-EXAMINATION', says: 'You answer quickly. Guilty people do.', rules: [{ k: 'punish', damage: 1.4 }], patterns: [LEADING_QUESTION] },
+        { at: 0.28, title: 'SENTENCE', says: 'I have never needed a second page before.', rules: [{ k: 'seen' }, { k: 'charged', rate: 2 }], patterns: [LAST_WORD, THREE_EXHIBITS] },
       ],
       before: [
         ['foe', 'Savate: acceptable. Sambo: useful. Kalaripayattu: old. I have weighed nineteen arts, and I will strike out all but one.'],
@@ -351,6 +408,7 @@ export const REGIONS_1: readonly Region[] = [
         ['kai', 'What happens to the arts you strike out?'],
         ['foe', 'They are forgotten. That is the design. One perfect style, held by one person. I only keep the ledger. The one who asked for it is sealed, and is patient.'],
       ],
+      rematch: 'I have opened a new page. It has no verdict on it. Help me leave it that way.',
       lost: 'I admit no evidence twice. Never show me the same attack three times.',
       lesson: 'The question "which is best" has already forgotten "for whom".',
     },
@@ -432,10 +490,10 @@ export const REGIONS_1: readonly Region[] = [
         lesson: 'What lasts is not the winner but the starting line.',
       },
       {
-        id: 'turkey', name: 'KEMAL PEHLIVAN', from: 'TURKEY', art: 'YAĞLI GÜREŞ', place: 'The Festival Meadow', power: 'Iron Fortress',
+        id: 'turkey', name: 'CEMAL ÇELİK', from: 'TURKEY', art: 'YAĞLI GÜREŞ', place: 'The Festival Meadow', power: 'Iron Fortress',
         signature: { damage: 14, knockback: 11 },
-        body: 'masterKarate', build: 1.28, look: { ...SKIN.tan, gi: '#cc966a', giShade: '#94623e', pants: '#3a2a1e', pantsShade: '#1f1610', trim: '#8a6240', belt: '#3a2a1e', beltShade: '#1f1610', accent: '#cc966a', accentShade: '#94623e', hair: BLACK, hands: '#cc966a', handsShade: '#94623e' },
-        extras: [{ k: 'moustache', color: '#1c1614' }],
+        body: 'masterKarate', build: 1.28, look: { ...SKIN.tan, outfit: 'kispet', hairdo: 'cropped', gi: '#cc966a', giShade: '#94623e', pants: '#2b2628', pantsShade: '#121013', trim: '#c89a40', belt: '#4a3a2c', beltShade: '#261c14', accent: '#cc966a', accentShade: '#94623e', hair: BLACK, hands: '#cc966a', handsShade: '#94623e' },
+        extras: [{ k: 'beard', color: '#1c1614' }, { k: 'moustache', color: '#2a2220' }],
         ui: '#e8c89a', kit: KITS.wrestler, temper: { aggression: 0.8, dash: 0.6, throws: 2, blockChance: 1.4, retreat: 0.2, jumpiness: 0.1 }, hp: 95,
         rules: [{ k: 'fortress', open: 420 }],
         before: [
@@ -496,10 +554,11 @@ export const REGIONS_1: readonly Region[] = [
     ],
     masters: [
       {
-        id: 'mongolia', name: 'BATBAYAR', from: 'MONGOLIA', art: 'BÖKH', place: 'The Open Steppe', power: 'Earthquake',
+        id: 'mongolia', name: 'BAATAR', from: 'MONGOLIA', art: 'BÖKH', place: 'The Open Steppe', power: 'Earthquake',
         signature: { damage: 14, knockback: 12 },
-        body: 'kaen', build: 1.32, look: { ...SKIN.tan, gi: '#2f5fae', giShade: '#1a386e', pants: '#a83038', pantsShade: '#661a20', trim: '#e8c860', belt: '#e8c860', beltShade: '#a08430', hair: BLACK, iris: '#4a3220', accent: '#e8c860', accentShade: '#a08430', hands: '#a87850', handsShade: '#6c482c' },
-        extras: [{ k: 'cap', color: '#a83038', band: '#2c2420' }],
+        body: 'kaen', build: 1.32, look: { ...SKIN.tan, outfit: 'bokh', hairdo: 'cropped', gi: '#2f5fae', giShade: '#1a386e', pants: '#2a52a0', pantsShade: '#173268', trim: '#e8c860', belt: '#e8c860', beltShade: '#a08430', hair: BLACK, iris: '#4a3220', accent: '#a83038', accentShade: '#661a20', hands: '#5a3a26', handsShade: '#301c10' },
+        extras: [{ k: 'moustache', color: '#1a1512' }],
+        hat: { k: 'cap', color: '#a83038', band: '#2c2420' },
         ui: '#a8c8f8', kit: KITS.wrestler, temper: { aggression: 0.85, dash: 0.6, throws: 2.2, retreat: 0.1, jumpiness: 0.1 }, hp: 120,
         rules: [{ k: 'armour' }, { k: 'grip', damage: 1.25 }],
         before: [

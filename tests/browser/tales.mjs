@@ -1,12 +1,12 @@
 // Mira's and Ren's own stories: choosing a chapter, winning, losing, the last chapters, all ten fights, and touch.
-import { Suite, activeScenes, openGame, tap, wait } from './harness.mjs';
+import { Suite, activeScenes, openGame, tap, wait, startScene } from './harness.mjs';
 import { openPhone, tapGame, tapKey } from './touch.mjs';
 
 const shot = async (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/tales-${name}.png` });
 const scene = (page, key) => page.waitForFunction((k) => window.game.scene.isActive(k) && window.game.scene.getScene(k).cameras.main.fadeEffect.isRunning === false, key, { timeout: 30000 });
 const inScene = (page, key, body) => page.evaluate(([k, b]) => new Function('s', b)(window.game.scene.getScene(k)), [key, body]);
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('zaikora.guestSave')));
-const open = (page, key, data = {}) => page.evaluate(([k, d]) => window.game.scene.getScenes(true)[0].scene.start(k, d), [key, data]);
+const open = (page, key, data = {}) => startScene(page, key, data);
 const lists = (page) => page.evaluate(async () => { const P = await import('/shared/progression.js'); return { road: P.ROAD.flat(), ...P.TALES }; });
 const seed = (page, cleared, tales) => page.evaluate(([c, t]) => {
   const { profile } = window.zaikora;

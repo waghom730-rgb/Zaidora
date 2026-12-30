@@ -1,5 +1,5 @@
 // Training mode, arena choice and achievements, with real key presses.
-import { Suite, activeScenes, fightState, openGame, pickMenu, place, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, activeScenes, fightState, openGame, pickMenu, place, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 const training = (page) =>
   page.evaluate(() => {
@@ -74,7 +74,7 @@ export async function run(browser, url) {
   t.check('Quit returns to the menu', (await activeScenes(page)).includes('MenuScene'), (await activeScenes(page)).join());
   const kept = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('zaikora.trials.')).map(([, v]) => v).join());
   t.check('Finished trials are saved', kept.includes('jjk') && kept.includes('break'), kept);
-  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { difficulty: 'easy', player: 'kaen', arena: 'roda' }));
+  await startScene(page, 'FightScene', { difficulty: 'easy', player: 'kaen', arena: 'roda' }, 'MenuScene');
   await waitForFight(page);
   s = await training(page);
   t.check('A normal fight afterwards has its clock and no training panel', !s.on && /^\d+$/.test(s.timer) && s.arena === 'roda', `${s.timer} ${s.arena}`);
@@ -90,7 +90,7 @@ export async function run(browser, url) {
     () => t.check('The results screen announces the new achievement', true),
     () => t.check('The results screen announces the new achievement', false),
   );
-  await page.evaluate(() => window.game.scene.getScene('ResultScene').scene.start('ProfileScene'));
+  await startScene(page, 'ProfileScene', {}, 'ResultScene');
   await wait(page, 700);
   await tap(page, 'Tab', 300);
   const awards = await page.evaluate(() => {

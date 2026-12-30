@@ -1,60 +1,62 @@
 import Phaser from 'phaser';
+import type { Projectile } from '../combat/Projectile';
 import { DEPTH } from '../config';
+import { reducedEffects } from '../systems/effectsSetting';
+import type { SpriteFx } from './SpriteFx';
+import { SHEETS, SHOTS, sheetKey, type Sheet, type ShotLook } from './vfxSheets';
 
-/** Visual for a flying fireball: glowing core, flickering halo and a flame trail. */
-export class FireballView {
-  private readonly halo: Phaser.GameObjects.Image;
-  private readonly core: Phaser.GameObjects.Image;
-  private readonly trail: Phaser.GameObjects.Particles.ParticleEmitter;
-  private t = 0;
+/** Logic steps each drawing stays: 20 drawings a second, on threes. */
+const STEPS = 3;
+const GONE_MS = 240;
+
+/** What a flying shot looks like: its drawn loop over a soft light. When it ends, however it ends, it falls apart where it was. */
+export class ShotView {
+  private readonly glow: Phaser.GameObjects.Image;
+  private readonly body: Phaser.GameObjects.Image | null = null;
+  private readonly sheet: Sheet;
+  private readonly look: ShotLook;
+  private dir = 1;
+  private rot = 0;
 
   constructor(
-    private readonly scene: Phaser.Scene,
+    scene: Phaser.Scene,
     layer: Phaser.GameObjects.Layer | undefined,
-    x: number,
-    y: number,
-    dir: number,
+    private readonly fx: SpriteFx,
+    private readonly p: Projectile,
   ) {
-    this.halo = scene.add
-      .image(x, y, 'glow')
-      .setTint(0xff6a1a)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setScale(1.9)
-      .setDepth(DEPTH.effects);
-    // The flame texture's tip points up; turn it so the tip trails behind the flight.
-    this.core = scene.add
-      .image(x, y, 'flame')
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setScale(1.25)
-      .setRotation(dir > 0 ? -Math.PI / 2 : Math.PI / 2)
-      .setDepth(DEPTH.effects + 0.1);
-    this.trail = scene.add
-      .particles(x, y, 'flame', {
-        lifespan: { min: 180, max: 360 },
-        speed: { min: 20, max: 80 },
-        angle: dir > 0 ? { min: 160, max: 200 } : { min: -20, max: 20 },
-        scale: { start: 0.75, end: 0 },
-        alpha: { start: 0.9, end: 0 },
-        blendMode: Phaser.BlendModes.ADD,
-        frequency: 18,
-        quantity: 2,
-      })
-      .setDepth(DEPTH.effects - 0.1);
-    layer?.add([this.trail, this.halo, this.core]);
+    this.look = SHOTS[p.move.id] ?? SHOTS.fireball!;
+    this.sheet = SHEETS[this.look.fly];
+    this.glow = scene.add.image(p.x, p.y, 'glow').setTint(this.look.glow).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.effects - 0.9);
+    layer?.add(this.glow);
+    if (scene.textures.exists(sheetKey(this.look.fly))) {
+      this.body = scene.add.image(p.x, p.y, sheetKey(this.look.fly), 0).setOrigin(this.sheet.cx, 0.5).setDepth(DEPTH.effects - 0.7);
+      layer?.add(this.body);
+    }
+    this.update();
   }
 
-  update(x: number, y: number, dt: number): void {
-    this.t += dt;
-    this.halo.setPosition(x, y).setScale(1.8 + Math.sin(this.t / 55) * 0.18);
-    this.core.setPosition(x, y).setScale(1.2 + Math.sin(this.t / 40) * 0.08, 1.25);
-    this.trail.setPosition(x, y);
+  /** Follows the logic steps, so it freezes with the fight. */
+  update(): void {
+    const { p, look } = this;
+    this.dir = Math.sign(p.vx) || this.dir;
+    // The moon climbs and falls: it leans the way it flies.
+    this.rot = p.move.special?.projectile?.path === 'arc' && !p.reflected ? Math.atan(-0.7 * Math.cos(Math.PI * Math.min(1, p.age / 62))) * this.dir : 0;
+    const born = Math.min(1, 0.45 + p.age / 9);
+    const beat = 1 + 0.07 * Math.sin(p.age / 2.3);
+    this.glow
+      .setPosition(p.x, p.y)
+      .setScale((p.w / 64) * 3.4 * born * beat, (p.h / 64) * 3.2 * born * beat)
+      .setAlpha(reducedEffects() ? 0.3 : 0.55);
+    this.body
+      ?.setPosition(p.x, p.y)
+      .setFrame(Math.floor(p.age / STEPS) % (this.sheet.loop ?? 1))
+      .setScale(look.scale * born * this.dir, look.scale * born)
+      .setRotation(this.rot);
   }
 
-  /** Removes the fireball; the trail is left to fade out naturally. */
   finish(): void {
-    this.halo.destroy();
-    this.core.destroy();
-    this.trail.stop();
-    this.scene.time.delayedCall(450, () => this.trail.destroy());
+    this.fx.play(this.look.fly, this.p.x, this.p.y, { from: this.sheet.loop, dir: this.dir, rot: this.rot, scale: this.look.scale, ms: GONE_MS, under: true });
+    this.glow.destroy();
+    this.body?.destroy();
   }
 }

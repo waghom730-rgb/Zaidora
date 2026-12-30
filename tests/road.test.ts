@@ -38,9 +38,9 @@ describe('the road: content', () => {
     expect(Object.keys(PLACES).every((id) => FOES.has(id) || TALE_FOES.has(id))).toBe(true);
   });
 
-  it('commanders have phases that go down from full health; masters have none', () => {
+  it('commanders have phases that go down from full health; masters have none, but for a weapon duel', () => {
     for (const f of FOES.values()) {
-      expect(!!f.phases, f.id).toBe(isBoss(f));
+      expect(!!f.phases, f.id).toBe(isBoss(f) || !!f.duel);
       const at = f.phases?.map((p) => p.at) ?? [];
       if (at.length) expect(at[0]).toBe(1);
       expect([...at].sort((a, b) => b - a)).toEqual(at);
@@ -53,6 +53,13 @@ describe('the road: content', () => {
     const used = new Set<RuleId>([...FOES.values(), ...SIDE_FOES].flatMap((f) => [...f.rules, ...(f.phases ?? []).flatMap((p) => p.rules)].map((r) => r.k)));
     expect([...used].sort()).toEqual((Object.keys(RULE_TEXT) as RuleId[]).sort());
     for (const f of [...FOES.values(), ...SIDE_FOES]) for (const r of f.rules) expect(RULE_TEXT[r.k].about(() => 'X', r).length).toBeGreaterThan(10);
+  });
+
+  it('whoever is met again in the first three chapters does not repeat how they met', () => {
+    const met = REGIONS.slice(0, 3).flatMap((r) => [...foesOf(r)]);
+    for (const f of met) expect(f.rematch?.length, f.id).toBeGreaterThan(20);
+    expect(new Set(met.map((f) => f.rematch)).size).toBe(met.length);
+    for (const f of met) expect(f.rematch!.length, f.id).toBeLessThan(120);
   });
 
   it('keeps every line short enough to read at a glance', () => {

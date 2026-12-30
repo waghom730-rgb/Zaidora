@@ -1,13 +1,15 @@
 import Phaser from 'phaser';
 import type { StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
-import { ART_RES, headKey, partKey, partOrigin, type Expression, type PartId } from './CharacterArt';
+import { ART_RES, headKey, paintWeapon, partKey, partOrigin, shieldKey, swordKey, type Expression, type PartId } from './CharacterArt';
 import { PoseDriver } from './PoseDriver';
 import { newArtOn, PILOT, pilotFrame, SPRITE_CELL } from './pilotSprites';
 import type { Posture } from './postures';
 import { Rope, type RopeOptions } from './Rope';
 import { ropeSpecs, type RopeSpec } from './ropeSpecs';
-import { add, rot, type V } from './skeleton';
+import { bladeAngle, bladeBox } from './blade';
+import { add, dir, mul, rot, type V } from './skeleton';
+import { DUEL, type WeaponLook } from '../combat/weapons';
 import { HERO_LIGHT, kitOwner } from '../combat/abilities';
 import type { HeroId } from '../entities/fighterDefs';
 import { ABILITY_LIMB } from './abilityAnims';
@@ -16,6 +18,7 @@ import { STRIKE_LIMB } from './strikeLimb';
 import { cinematicLimb, contactAt, strikesOf } from './ultimateShow';
 import { isTempestMove } from '../combat/tempest';
 import { reducedEffects } from '../systems/effectsSetting';
+import { GROUND_Y } from '../config';
 
 const DEG = Math.PI / 180;
 const BACK_TINT = 0xa49cb8;
@@ -23,6 +26,8 @@ const BACK_TINT = 0xa49cb8;
 const DIM_TINT = 0x5a5470;
 const INK = 0x150e1a;
 const OUT = 1.6;
+/** Pieces of blade trail for each step of a cut. */
+const CUT_FILL = 4;
 
 type PartName = 'upperB' | 'foreB' | 'shinB' | 'thighB' | 'shinF' | 'thighF' | 'torso' | 'head' | 'upperF' | 'foreF';
 /** Back-to-front draw order. */
@@ -47,6 +52,14 @@ function multiply(a: number, b: number): number {
 
 interface RopeSlot extends RopeSpec {
   rope: Rope;
+}
+
+/** Sword and shield in the hands, and the sword on the ground after it was knocked away. */
+interface Gear {
+  look: WeaponLook;
+  sword: Phaser.GameObjects.Image;
+  shield: Phaser.GameObjects.Image;
+  fallen: Phaser.GameObjects.Image;
 }
 
 interface Ghost {
@@ -115,6 +128,10 @@ export class FighterRig {
   private handB: V = { x: 0, y: 0 };
   private toeF: V = { x: 0, y: 0 };
   private readonly trail: V[] = [];
+  private readonly gear: Gear | null = null;
+  /** The outer half of the blade, step by step while it cuts. */
+  private readonly cut: Array<readonly [V, V]> = [];
+  private cutFrom: { hand: V; angle: number } | null = null;
 
   constructor(
     scene: Phaser.Scene,
@@ -144,6 +161,7 @@ export class FighterRig {
       this.drawing = scene.add.image(0, 0, PILOT.sheet).setOrigin(0.5, c.floor / c.h).setScale(c.scale).setVisible(false);
       this.root.add(this.drawing);
     }
+    if (f.def.weapon) this.gear = this.takeUp(f.def.weapon.look);
     this.frontG = this.track(scene.add.graphics());
     this.trailG = this.track(scene.add.graphics()).setBlendMode(Phaser.BlendModes.ADD);
 
@@ -158,6 +176,20 @@ export class FighterRig {
     this.snap();
   }
 
+  private takeUp(look: WeaponLook): Gear {
+    paintWeapon(this.scene, look);
+    const make = (key: string): Phaser.GameObjects.Image => {
+      const o = partOrigin(key);
+      return this.scene.add.image(0, 0, key).setOrigin(o.x, o.y).setScale(1 / ART_RES);
+    };
+    const [sword, shield] = [make(swordKey(look)), make(shieldKey(look))];
+    // The fist closes over the grip; the shield is in front of the body and behind the near arm.
+    this.body.addAt(sword, this.body.getIndex(this.parts.foreF));
+    this.body.addAt(shield, this.body.getIndex(this.parts.upperF));
+    const fallen = this.track(make(swordKey(look)).setVisible(false));
+    return { look, sword, shield, fallen };
+  }
+
   private track<T extends Phaser.GameObjects.GameObject>(o: T): T {
     this.layer?.add(o);
     return o;
@@ -169,6 +201,7 @@ export class FighterRig {
     this.root.setDepth(d);
     this.frontG.setDepth(d + 0.3);
     this.trailG.setDepth(d + 0.4);
+    this.gear?.fallen.setDepth(d - 0.6);
   }
 
   /** How the character stands while nothing is happening: at rest, or in the fighting stance (null). */
@@ -208,6 +241,10 @@ export class FighterRig {
       const base = name.endsWith('B') ? BACK_TINT : 0xffffff;
       img.setTint(this.dimmed ? multiply(base, this.dimTint) : base);
     }
+    for (const img of this.gear ? [this.gear.sword, this.gear.shield] : []) {
+      if (this.flashing || this.silhouette) img.setTintFill(this.silhouette ? INK : 0xffffff);
+      else img.setTint(this.dimmed ? this.dimTint : 0xffffff);
+    }
   }
 
   /** Jump straight to the current state's pose and re-seat hair/cloth (round start, teleports). */
@@ -216,7 +253,7 @@ export class FighterRig {
     this.apply();
     this.ropesReady = false;
     this.stepRopes();
-    this.trail.length = 0;
+    this.trail.length = this.cut.length = 0;
   }
 
   // ------------------------------------------------------------------ animation
@@ -228,6 +265,7 @@ export class FighterRig {
     this.apply();
     this.stepRopes();
     this.stepTrail();
+    this.stepGear();
     this.stepOutline();
     this.maybeGhost();
   }
@@ -243,6 +281,7 @@ export class FighterRig {
     switch (f.state) {
       case 'hitstun':
       case 'parried':
+      case 'clash':
       case 'guardBroken':
       case 'thrown':
       case 'launched':
@@ -309,6 +348,12 @@ export class FighterRig {
     this.handF = j.handF;
     this.handB = j.handB;
     this.toeF = j.toeF;
+    if (this.gear) {
+      const { sword, shield } = this.gear;
+      sword.setPosition(j.handF.x, j.handF.y).setRotation(-bladeAngle(p) * DEG).setVisible(f.disarmed <= 0);
+      // Strapped to the forearm, but always turned to face the other fighter.
+      shield.setPosition(j.handB.x, j.handB.y).setRotation((p.lean * 0.4 - p.rootRot) * DEG);
+    }
 
     this.root.setPosition(f.x + this.shakeX, f.y).setScale(d.scaleX, this.scale * p.squash);
   }
@@ -348,9 +393,48 @@ export class FighterRig {
     this.ropesReady = true;
   }
 
+  /** Knocked out of the hand, the sword turns over once in the air and lies there until it is taken up again. */
+  private stepGear(): void {
+    if (!this.gear) return;
+    const { fallen } = this.gear;
+    const out = this.f.disarmed > 0;
+    if (out && !fallen.visible) {
+      const from = this.toWorld(this.handF);
+      const away = -this.f.facing;
+      fallen.setPosition(from.x, from.y).setRotation(0).setVisible(true).setAlpha(1);
+      this.scene.tweens.killTweensOf(fallen);
+      this.scene.tweens.add({ targets: fallen, x: this.f.x + away * 150, rotation: away * 4.6, duration: 420 });
+      this.scene.tweens.add({ targets: fallen, y: { from: from.y - 60, to: GROUND_Y - 3 }, duration: 420, ease: 'Bounce.easeOut' });
+    } else if (!out && fallen.visible) {
+      this.scene.tweens.killTweensOf(fallen);
+      fallen.setVisible(false);
+    }
+  }
+
   private stepTrail(): void {
     const f = this.f;
     const m = f.move;
+    if (this.gear) {
+      // A blade draws a surface, not a line. It lasts a few steps longer than the cut.
+      if (f.state === 'attack' && m?.blade === 'sword' && (bladeBox(m, f.moveFrame) || bladeBox(m, f.moveFrame + 1))) {
+        // A fast cut turns far in one step: fill in the way it went, or the band would cut the corner.
+        const now = { hand: this.handF, angle: bladeAngle(this.drive.pose) };
+        const was = this.cutFrom ?? now;
+        for (let i = 1; i <= CUT_FILL; i++) {
+          const k = i / CUT_FILL;
+          const hand = { x: was.hand.x + (now.hand.x - was.hand.x) * k, y: was.hand.y + (now.hand.y - was.hand.y) * k };
+          const way = dir(was.angle + (now.angle - was.angle) * k);
+          const at = (far: number): V => this.toWorld(add(hand, mul(way, far)));
+          this.cut.push([at(DUEL.blade * 0.45), at(DUEL.blade)]);
+        }
+        this.cutFrom = now;
+        this.cut.splice(0, this.cut.length - CUT_FILL * 5);
+      } else {
+        this.cutFrom = null;
+        this.cut.splice(0, CUT_FILL * 2);
+      }
+      return;
+    }
     const inWindow = f.state === 'attack' && m && f.moveFrame >= m.startup - 2 && f.moveFrame <= m.startup + m.active + 1;
     const limb = f.cinematic ? cinematicLimb(f.cinematic.role === 'striker' ? f.cinematic.shot : 0, f) : inWindow && m ? (m.ability ? (ABILITY_LIMB[m.id] ?? null) : STRIKE_LIMB[m.id as MoveId]) : null;
     if (limb) {
@@ -409,10 +493,10 @@ export class FighterRig {
       .setAlpha(alpha)
       .setDepth(this.depth - 0.5);
     g.body.setPosition(this.body.x, this.body.y).setRotation(this.body.rotation);
-    ORDER.forEach((name, i) => {
-      const src = this.parts[name];
+    (this.body.list as Phaser.GameObjects.Image[]).forEach((src, i) => {
       g.parts[i]
         .setTexture(src.texture.key)
+        .setVisible(src.visible)
         .setPosition(src.x, src.y)
         .setRotation(src.rotation)
         .setTintFill(this.light ?? this.f.style?.color ?? this.f.def.ghostColor);
@@ -444,8 +528,7 @@ export class FighterRig {
     const body = this.scene.add.container(0, 0);
     root.add(body);
     const color = this.f.def.ghostColor;
-    const parts = ORDER.map((name) => {
-      const src = this.parts[name];
+    const parts = (this.body.list as Phaser.GameObjects.Image[]).map((src) => {
       const img = this.scene.add
         .image(0, 0, src.texture.key)
         .setOrigin(src.originX, src.originY)
@@ -484,6 +567,7 @@ export class FighterRig {
     }
 
     this.trailG.clear();
+    if (this.gear && this.cut.length > 1) sweep(this.trailG, this.cut, this.gear.look.trail);
     if (this.trail.length >= 2) {
       const pts = styleTrail(this.trail, this.f.style?.id, this.scale);
       const color = this.light ?? this.f.style?.color ?? this.f.def.trailColor;
@@ -508,6 +592,7 @@ export class FighterRig {
     this.backG.destroy();
     this.frontG.destroy();
     this.trailG.destroy();
+    this.gear?.fallen.destroy();
     for (const g of [...this.ghosts, ...this.outline]) g.root.destroy();
   }
 }
@@ -587,6 +672,17 @@ function hairTail(g: Phaser.GameObjects.Graphics, rope: ReadonlyArray<V>, width:
     // The colour runs up into the dark hair in a point.
     g.fillStyle(tip, 1).fillPoints([at(k, 0.5, 0.2), ...outline(k, 0.72)], true, true);
     g.lineStyle(Math.max(1, width * 0.06), 0xffffff, 0.15).strokePoints(steps(0).slice(0, 7).map((u) => at(k, u, 0.35)), false);
+  }
+}
+
+/** The band a blade leaves behind it: each piece fainter the older it is, with a bright edge where the point went. */
+function sweep(g: Phaser.GameObjects.Graphics, cut: ReadonlyArray<readonly [V, V]>, color: number): void {
+  for (let i = 1; i < cut.length; i++) {
+    const k = i / (cut.length - 1);
+    const [a0, b0] = cut[i - 1];
+    const [a1, b1] = cut[i];
+    g.fillStyle(color, 0.1 + 0.4 * k).fillPoints([a0, b0, b1, a1], true, true);
+    g.lineStyle(1 + 3 * k, 0xffffff, 0.2 + 0.6 * k).lineBetween(b0.x, b0.y, b1.x, b1.y);
   }
 }
 

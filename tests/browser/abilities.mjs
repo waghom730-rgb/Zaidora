@@ -1,6 +1,6 @@
 // The heroes' abilities in the real game: the bar and its states, real keys, a controller, healing, projectiles, what is
 // left behind (nothing), the buttons on a phone, and a CPU that uses them. SHOTS=<dir> saves screenshots.
-import { Suite, installHooks, openGame, place, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, installHooks, openGame, place, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 const fight = (page, body, arg) => page.evaluate(([b, a]) => new Function('s', 'arg', b)(window.game.scene.getScene('FightScene'), a), [body, arg]);
 const shot = async (page, name) => {
@@ -34,7 +34,7 @@ const progress = (page, n) =>
 
 /** A fight, with every ability the player starts noted down. */
 async function open(page, data) {
-  await page.evaluate((d) => window.game.scene.getScenes(true)[0].scene.start('FightScene', d), data);
+  await startScene(page, 'FightScene', data);
   await waitForFight(page);
   await installHooks(page);
   await fight(page, `s.__used = []; if (s.__watch) return; s.__watch = true;
@@ -166,7 +166,7 @@ export async function run(browser, url) {
   t.check('Drawing them takes well under a millisecond', cost[0] < 1, `average ${cost[0].toFixed(3)} ms, slowest 1% over ${cost[1].toFixed(3)} ms`);
 
   // ---------------------------------------------------------------- Kaen and Yoru are as they were
-  await page.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('FightScene', { player: 'kaen', difficulty: 'normal' }));
+  await startScene(page, 'FightScene', { player: 'kaen', difficulty: 'normal' });
   await waitForFight(page);
   await installHooks(page);
   await place(page, 500, 700, 100);
@@ -235,7 +235,7 @@ export async function cpu(browser, url) {
   const t = new Suite('abilities-cpu');
   const page = await openGame(browser, url, t);
   await progress(page, 4);
-  await page.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('FightScene', { road: 'miraKai' }));
+  await startScene(page, 'FightScene', { road: 'miraKai' });
   await waitForFight(page);
   t.check('Kai knows his four abilities, and Mira hers', await fight(page, 'return s.p2.kit[3].id === "crimsonWave" && s.p2.hasAbilities && s.p1.kit[3].id === "lotusTempest";'));
   // Mira stands still and never falls: long enough to see what he does.
@@ -244,7 +244,7 @@ export async function cpu(browser, url) {
     const step = s.step.bind(s); s.step = () => { s.p1.hp = Math.max(60, s.p1.hp); s.timeLeft = 90; if (s.__foe.length < 3) s.energy.add(s.p2, 0.5); step(); };`);
   t.check('He uses them by himself', await until(page, 's.__foe.length >= 3', 40000), await fight(page, 'return s.__foe.join();'));
   // Only the first ultimate of a match has the close-up, and he may have used his by now: a new match.
-  await page.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('FightScene', { road: 'miraKai' }));
+  await startScene(page, 'FightScene', { road: 'miraKai' });
   await page.waitForFunction(() => window.game.scene.getScene('FightScene').phase !== 'fight', null, { timeout: 5000 });
   await waitForFight(page);
   await installHooks(page);

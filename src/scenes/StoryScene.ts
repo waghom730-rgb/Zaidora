@@ -41,7 +41,7 @@ const VOICES: Record<Speaker, { name: string; color: string }> = {
   kai: { name: 'KAI', color: STORY_KAI.uiColor },
   instructor: { name: 'MASTER DEVRAN', color: INSTRUCTOR.uiColor },
   stranger: { name: 'STRANGER', color: STRANGER.uiColor },
-  messenger: { name: 'SHADOW MESSENGER', color: '#ff9a8a' },
+  messenger: { name: 'GREY HERALD', color: '#ff9a8a' },
   sovereign: { name: 'SOVEREIGN', color: '#ff5a4a' },
 };
 

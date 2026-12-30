@@ -1,10 +1,10 @@
 // The real CPU opponent in the real fight scene (the other suites replace it with a stand-in).
-import { Suite, openGame, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, openGame, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 export async function run(browser, url) {
   const t = new Suite('cpu');
   const page = await openGame(browser, url, t);
-  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { difficulty: 'hard', player: 'kaen' }));
+  await startScene(page, 'FightScene', { difficulty: 'hard', player: 'kaen' }, 'MenuScene');
   await waitForFight(page);
   await page.evaluate(() => {
     const s = window.game.scene.getScene('FightScene');
@@ -37,9 +37,9 @@ export async function run(browser, url) {
   await page.evaluate(() => window.game.scene.getScene('FightScene').endRound('time'));
   await waitForFight(page, 2);
   t.check('it still remembers in round 2', (await habit()) > 0.4, (await habit()).toFixed(2));
-  await page.evaluate(() => window.game.scene.getScene('FightScene').scene.start('MenuScene'));
+  await startScene(page, 'MenuScene', {}, 'FightScene');
   await wait(page, 500);
-  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { difficulty: 'hard', player: 'kaen' }));
+  await startScene(page, 'FightScene', { difficulty: 'hard', player: 'kaen' }, 'MenuScene');
   await waitForFight(page);
   t.check('a new match starts with no assumptions', (await habit()) === 0);
 

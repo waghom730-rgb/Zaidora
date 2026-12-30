@@ -34,6 +34,16 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
     { space: 'torso', anchor: { x: 12.5, y: 3 }, front: true, w0: w, w1: w * 0.85, color, opts: beltTail(long, 0.15, 0) },
     { space: 'torso', anchor: { x: 11, y: 3 }, front: true, w0: w, w1: w * 0.85, color, opts: beltTail(short, -0.1, 19) },
   ];
+  if (L.outfit) {
+    const list = L.outfit === 'kalari' ? belts(css(L.belt), 7, 40, 31) : L.outfit === 'bokh' ? belts(css(L.belt), 3.4, 22, 17) : [];
+    if (L.hairdo === 'tied') {
+      list.unshift({
+        space: 'head', anchor: { x: -15, y: -22 }, front: false, tip: css(L.hair[2]), w0: 14, w1: 2, color: css(L.hair[1]),
+        opts: { segments: 7, length: 42, gravity: 0.45, damping: 0.9, stiffness: 0.05, rest: { x: -0.55, y: 0.85 }, flutter: 0.5, phase: 23 },
+      });
+    }
+    return list;
+  }
   if (def.id === 'kai') {
     // Long, loose ends of his sash: the brightest thing on him, so they lead every movement.
     const end = (length: number, x: number, phase: number): RopeOptions => ({

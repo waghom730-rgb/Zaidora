@@ -2,6 +2,9 @@ import { BASE_MODS, type FighterMods } from '../../shared/progression.js';
 import { GROUND_Y, MAX_HP, PHYS, STAGE_LEFT, STAGE_RIGHT } from '../config';
 import { MOVES, type AbilityRules, type AttackButton, type MoveData, type MoveId } from '../combat/moves';
 import { EMPTY_INPUT, type Box, type FighterInput } from '../combat/types';
+import { DUEL, WEAPONS, moveData, type Armed, type WeaponDef, type WeaponMoveId } from '../combat/weapons';
+import type { Habits } from '../combat/habits';
+import { bladeBox, handBox, shieldBox } from '../render/blade';
 import { COMBO_DAMAGE_CAP, COMBO_KNOCKDOWN_HIT, STYLES, SWITCH, comboScale, type StyleDef, type StyleId, type StyleMoves } from '../combat/styles';
 import { RANK, TECHNIQUES } from '../combat/techniques';
 import { FUSION_WINDOW, RECIPES, fusionOf } from '../combat/fusion';
@@ -28,6 +31,8 @@ export type FighterState =
   | 'throw'
   | 'thrown'
   | 'throwBreak'
+  /** Two swords met: thrown back by it. */
+  | 'clash'
   | 'block'
   | 'blockstun'
   | 'parry'
@@ -67,7 +72,10 @@ export type FighterEvent =
   | 'heal'
   | 'ward'
   | 'slip'
-  | 'shrug';
+  | 'shrug'
+  /** The sword is struck out of the hand, and taken up again. */
+  | 'disarm'
+  | 'rearm';
 
 /** How an incoming attack was resolved by the defender. */
 export interface HitOutcome {
@@ -123,6 +131,12 @@ export class Fighter {
 
   /** The martial art in use, or null for fighters with one fixed moveset. */
   style: StyleDef | null = null;
+  /** Sword and shield, in a weapon duel. While armed, martial arts, abilities and ultimates rest. */
+  readonly weapon: WeaponDef | null;
+  /** Steps until the sword is back in the hand. The shield never leaves it. */
+  disarmed = 0;
+  /** How this one likes to fight (CPU only; see EnemyAI). A road fight can change it as it goes on. */
+  habits: Habits | null = null;
   /** Steps before another switch from standing. */
   switchCooldown = 0;
   /** Combo switches used in the current combo. */
@@ -239,11 +253,23 @@ export class Fighter {
       this.slots = def.styles;
       this.style = STYLES[def.styles[0]];
     }
+    this.weapon = def.weapon ? WEAPONS[def.weapon.id] : null;
+    // What is learned with the sword counts towards the art it belongs to.
+    if (this.weapon && def.styles?.includes('kalaripayattu')) this.style = STYLES.kalaripayattu;
+  }
+
+  get armed(): Armed | null {
+    return this.def.weapon ?? null;
+  }
+
+  /** How they travel and guard: a weapon's way comes before a martial art's, so that both sides of a duel are alike. */
+  private get way(): Pick<StyleDef, 'walkForward' | 'walkBack' | 'dashSpeed' | 'guardDrainMult' | 'evadeInvulnFrames' | 'lowDash'> | null {
+    return this.weapon ?? this.style;
   }
 
   /** What mastery has opened in the style in use, from `rank` on. */
   private technique(kind: 'variation' | 'advanced', rank: number = RANK[kind]): MoveId | null {
-    if (this.tempest > 0) return null;
+    if (this.tempest > 0 || this.weapon) return null;
     const id = this.style?.id;
     return id && (this.ranks[id] ?? 0) >= rank ? TECHNIQUES[id][kind] : null;
   }
@@ -257,7 +283,7 @@ export class Fighter {
     const own = this.def.styles ?? [];
     if (styles.length !== own.length || !own.every((id) => styles.includes(id))) return;
     this.slots = [...styles];
-    if (open && this.slots.length) this.style = STYLES[this.slots[0]];
+    if (open && this.slots.length && !this.weapon) this.style = STYLES[this.slots[0]];
   }
 
   /** Gives the fighter a hero's abilities. The locked ones keep their slots. */
@@ -291,7 +317,11 @@ export class Fighter {
   }
 
   /** What each button does now. */
-  get moves(): StyleMoves {
+  get moves(): Record<keyof StyleMoves, MoveId | WeaponMoveId> {
+    if (this.weapon) {
+      const { moves, bash } = this.weapon;
+      return this.disarmed > 0 ? { punch: bash, kick: bash, lowKick: bash, heavy: bash, heavyKick: bash, special: moves.special } : moves;
+    }
     const usual = this.style?.moves ?? this.ownMoves;
     return this.tempest > 0 ? { ...TEMPEST_MOVES, special: usual.special } : usual;
   }
@@ -330,6 +360,7 @@ export class Fighter {
     this.leaving = null;
     this.tempest = 0;
     this.tempestUntil = -1;
+    this.disarmed = 0;
     this.cooldowns.fill(0);
     this.healsUsed = 0;
     this.ward = null;
@@ -370,7 +401,7 @@ export class Fighter {
   }
 
   private get evadeInvuln(): number {
-    return this.style?.evadeInvulnFrames ?? PHYS.backdashInvulnFrames;
+    return this.way?.evadeInvulnFrames ?? PHYS.backdashInvulnFrames;
   }
 
   /** Sliding past the opponent, or round them. */
@@ -399,7 +430,7 @@ export class Fighter {
     return (
       this.state === 'crouch' ||
       (this.state === 'attack' && !!this.move?.low) ||
-      (this.state === 'dash' && !!this.style?.lowDash && this.stateTime >= 3 && this.stateTime <= 12)
+      (this.state === 'dash' && !!this.way?.lowDash && this.stateTime >= 3 && this.stateTime <= 12)
     );
   }
 
@@ -456,7 +487,7 @@ export class Fighter {
       if (this.state === 'thrown') this.escaping ||= this.stateTime < THROW.escapeFrames;
       else this.throwBuffer = this.bufferFrames;
     }
-    const ultimate = input.ultimate && (!!this.def.ultimate || this.canTempest);
+    const ultimate = input.ultimate && !this.weapon && (!!this.def.ultimate || this.canTempest);
     if (ultimate) this.ultimateBuffer = this.bufferFrames;
     if (input.up && !this.held.up) this.jumpBuffer = this.bufferFrames;
     // A fresh block press opens a short parry window — unless one was opened very
@@ -472,7 +503,7 @@ export class Fighter {
     if (button === 'special' && this.tempest > 0) button = 'heavy';
     if (ultimate) this.buffer = null;
     else if (button) this.buffer = { button, low: input.down, frames: this.bufferFrames };
-    if (this.kit.length) {
+    if (this.kit.length && !this.weapon) {
       const slot = input.ability1 ? 0 : input.ability2 ? 1 : input.ability3 ? 2 : input.ability4 ? 3 : -1;
       if (slot >= 0) this.abilityBuffer = { slot, frames: this.bufferFrames };
     }
@@ -488,6 +519,7 @@ export class Fighter {
     this.idleSteps++;
     if (this.hitFlash > 0) this.hitFlash--;
     this.stepTempest();
+    if (this.disarmed > 0 && (this.disarmed > 1 || this.state !== 'attack') && --this.disarmed === 0) this.events.push('rearm');
     for (let i = 0; i < 4; i++) if (this.cooldowns[i] > 0) this.cooldowns[i]--;
     if (this.ward && --this.ward.left <= 0) this.ward = null;
     if (this.abilityBuffer && this.state !== 'switch' && --this.abilityBuffer.frames <= 0) this.abilityBuffer = null;
@@ -548,7 +580,7 @@ export class Fighter {
         }
         if (fwd !== back) {
           if (this.state !== 'walk') this.setState('walk');
-          this.vx = (fwd ? (this.style?.walkForward ?? PHYS.walkForward) : -(this.style?.walkBack ?? PHYS.walkBack)) * this.facing;
+          this.vx = (fwd ? (this.way?.walkForward ?? PHYS.walkForward) : -(this.way?.walkBack ?? PHYS.walkBack)) * this.facing;
         } else {
           if (this.state !== 'idle') this.setState('idle');
           this.vx = 0;
@@ -560,7 +592,7 @@ export class Fighter {
         const u = Math.min(1, this.stateTime / PHYS.dashFrames);
         const holding = fwd && !back && !inp.block && !inp.down;
         const end = holding ? PHYS.runSpeed : 0;
-        this.vx = (end + ((this.style?.dashSpeed ?? PHYS.dashSpeed) - end) * Math.pow(1 - u, 0.7)) * this.facing;
+        this.vx = (end + ((this.way?.dashSpeed ?? PHYS.dashSpeed) - end) * Math.pow(1 - u, 0.7)) * this.facing;
         if (this.stateTime >= PHYS.dashAttackFrom && (this.tryUltimate() || this.tryThrow() || this.tryAbility() || this.tryStartAttack())) break;
         if (u >= 1) this.setState(holding ? 'run' : 'idle');
         break;
@@ -606,6 +638,7 @@ export class Fighter {
         break;
 
       case 'throwBreak':
+      case 'clash':
         if (--this.stun <= 0) this.setState('idle');
         break;
 
@@ -625,7 +658,7 @@ export class Fighter {
 
       case 'parry':
         // Deflect pose: an attack can come out of it at once (the counter); otherwise back to guard.
-        if (this.tryUltimate() || this.tryAbility() || this.tryStartAttack()) break;
+        if (this.tryUltimate() || (this.weapon && this.tryThrow()) || this.tryAbility() || this.tryStartAttack()) break;
         if (this.stateTime >= PHYS.parryFrames) this.setState(inp.block ? 'block' : 'idle');
         break;
 
@@ -723,7 +756,7 @@ export class Fighter {
 
   /** Buffers a style press: a slot, or a step round. Asking for the style in use takes back an earlier request. */
   private askForStyle(input: FighterInput): void {
-    if (!this.style || this.slots.length < 2 || this.tempest > 0) return;
+    if (!this.style || this.slots.length < 2 || this.tempest > 0 || this.weapon) return;
     const n = this.slots.length;
     let slot = [input.style1, input.style2, input.style3].indexOf(true);
     if (slot < 0 && input.styleNext !== input.stylePrev) slot = (this.slots.indexOf(this.style.id) + (input.styleNext ? 1 : -1) + n) % n;
@@ -817,6 +850,10 @@ export class Fighter {
     if (this.throwBuffer <= 0 || !this.grounded) return false;
     this.throwBuffer = 0;
     this.buffer = null;
+    if (this.weapon) {
+      this.startMove(moveData(this.weapon.bash));
+      return true;
+    }
     this.vx = 0;
     this.setState('throw');
     return true;
@@ -836,18 +873,20 @@ export class Fighter {
       this.buffer = null;
       return this.trySpecial(low);
     }
-    let id: MoveId;
-    if (this.grounded) {
+    let id: MoveId | WeaponMoveId;
+    if (this.weapon && button === 'heavy' && low && this.grounded && !this.disarmed) {
+      id = this.weapon.downHeavy;
+    } else if (this.grounded) {
       const extra = button === 'heavyKick' && low ? this.technique('variation') : null;
       id = extra ?? (button === 'kick' && low ? this.moves.lowKick : this.moves[button]);
     } else {
-      if (this.airAttackUsed) return false;
+      if (this.airAttackUsed || this.disarmed) return false;
       // No separate air heavies: both heavy buttons in the air are the (bigger) air kick.
-      id = button === 'punch' ? 'airPunch' : 'airKick';
+      id = this.weapon?.air ?? (button === 'punch' ? 'airPunch' : 'airKick');
       this.airAttackUsed = true;
     }
     this.buffer = null;
-    this.startMove(MOVES[id], low);
+    this.startMove(moveData(id), low);
     return true;
   }
 
@@ -859,9 +898,10 @@ export class Fighter {
 
   /** Starts this character's special if grounded and the energy can be paid. */
   private trySpecial(low = false): boolean {
-    const own = MOVES[this.moves.special];
+    if (this.disarmed > 0) return false;
+    const own = moveData(this.moves.special);
     // A road master's own numbers belong to their usual special only.
-    const usual = this.def.signature ? { ...own, ...this.def.signature } : own;
+    const usual = this.def.signature && !this.weapon ? { ...own, ...this.def.signature } : own;
     if (!this.grounded || !usual.special) return false;
     const extra = low ? this.technique('advanced') : this.fusionMove();
     const m = extra && this.spendEnergy(MOVES[extra].special?.energyCost ?? Infinity) ? MOVES[extra] : usual;
@@ -936,7 +976,7 @@ export class Fighter {
     if (this.launchLanded && this.buffer && (this.buffer.button === 'punch' || this.buffer.button === 'kick' || this.buffer.button === 'heavyKick')) {
       const { button } = this.buffer;
       this.buffer = null;
-      this.startMove(MOVES[this.moves[button]]);
+      this.startMove(moveData(this.moves[button]));
       return;
     }
 
@@ -962,7 +1002,7 @@ export class Fighter {
       const next = extra ?? m.chain[b] ?? (b === 'heavy' && m.heavyCancel ? this.moves.heavy : undefined);
       if (next) {
         this.buffer = null;
-        this.startMove(MOVES[next], low);
+        this.startMove(moveData(next), low);
         return;
       }
     }
@@ -1093,6 +1133,10 @@ export class Fighter {
     if (!this.move || this.movePhase !== 'active' || this.move.ability?.flow) return null;
     if (this.move.ability?.multi ? this.hitIndex <= this.hitDone || !!this.slip : this.moveHitDone) return null;
     if (this.move.special?.kind === 'projectile') return null; // the projectile does the hitting
+    if (this.move.blade) {
+      const b = bladeBox(this.move, this.moveFrame);
+      return b && this.toWorld(b);
+    }
     return this.toWorld(this.move.hitbox);
   }
 
@@ -1109,10 +1153,24 @@ export class Fighter {
     // The attacking limb is hittable too, so whiffed attacks can be punished.
     const phase = this.movePhase;
     if (this.move && (phase === 'active' || phase === 'recovery')) {
-      const hb = this.toWorld(this.move.hitbox);
+      const hb = this.toWorld(this.move.blade ? handBox(this.move, this.moveFrame) : this.move.hitbox);
       boxes.push({ x: hb.x + 6, y: hb.y + 4, w: hb.w - 12, h: hb.h - 8 });
     }
     return boxes;
+  }
+
+  /** Where the shield is while it is held up: a blade that meets it has not reached the body. */
+  getShield(): Box | null {
+    if (!this.weapon || !this.defence()) return null;
+    return this.toWorld(shieldBox(this.weapon.id));
+  }
+
+  /** The two swords met: both are thrown back, and nobody is hurt. */
+  startClash(): void {
+    this.dropPlans();
+    this.setState('clash');
+    this.stun = DUEL.clashFrames;
+    this.vx = -this.facing * DUEL.clashPush;
   }
 
   getPushbox(): Box {
@@ -1228,7 +1286,7 @@ export class Fighter {
     const free = this.isActionable();
     if (this.parryReady && (free || this.state === 'blockstun' || this.state === 'parry')) return 'parry';
     if (this.state === 'block' || this.state === 'blockstun' || this.state === 'parry') return 'block';
-    return this.held.block && (free || this.state === 'throwBreak') ? 'block' : null;
+    return this.held.block && (free || this.state === 'throwBreak' || this.state === 'clash') ? 'block' : null;
   }
 
   /**
@@ -1256,8 +1314,13 @@ export class Fighter {
     }
 
     if (defence === 'block') {
-      this.guard -= move.guardDamage * (this.style?.guardDrainMult ?? 1) * (this.ward?.guard ?? 1);
+      this.guard -= move.guardDamage * (this.way?.guardDrainMult ?? 1) * (this.ward?.guard ?? 1);
       this.guardRest = PHYS.guardRegenDelay;
+      // A shield takes the edge off a cut, not all of it; but nobody falls behind one.
+      if (move.blade === 'sword') {
+        const through = Math.round(move.damage * DUEL.chip * from.mods.damageMult);
+        this.hp = Math.max(Math.min(1, this.hp), this.hp - (this.damageRule?.(through, move, from) ?? through));
+      }
       if (this.guard <= 0) {
         this.guard = PHYS.guardMax;
         this.setState('guardBroken');
@@ -1279,6 +1342,10 @@ export class Fighter {
       this.state === 'guardBroken' ||
       (this.state === 'attack' && this.movePhase === 'startup') ||
       (this.state === 'backdash' && this.stateTime > this.evadeInvuln);
+    if (this.weapon && this.state === 'parried' && move.blade === 'shield' && !this.disarmed) {
+      this.disarmed = DUEL.disarmFrames;
+      this.events.push('disarm');
+    }
     let mult = from.mods.damageMult;
     if (move.special) mult *= from.mods.specialDamageMult;
     if (counter) mult *= PHYS.counterDamage * from.mods.counterDamageMult;

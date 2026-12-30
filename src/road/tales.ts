@@ -230,7 +230,7 @@ const REN: Tale = {
         ['narrator', 'Nearly two years, and a door that was not even locked. Inside, white shelves run into the dark, and on them is everyone.'],
         ['foe', 'Ren. No family name. Left-handed when he is lying. Do sit down. Your teacher is on shelf four hundred and six.'],
         ['ren', 'Just like that?'],
-        ['foe', 'I have no quarrel with the truth. Read whatever you like. But the Collectors come at dawn for the next nine names, and I shall give them those as well. I do not take sides.'],
+        ['foe', 'I have no quarrel with the truth. I only decide which of it is kept. Read what you like. But the Collectors come at dawn for nine more names, and I shall give them those too. I take no sides.'],
         ['ren', 'You are standing in the middle of one.'],
       ],
       after: [
