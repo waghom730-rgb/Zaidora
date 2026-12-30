@@ -3,9 +3,6 @@
 
 /** Approved by the game's owner: shown to everyone. */
 export const PAINTED_PLACES: readonly string[] = [
-];
-/** Drawn and checked, waiting for approval: only shown with ?newart=1. */
-export const WAITING_PLACES: readonly string[] = [
   'dojo',
   'kalari',
   'road:miraKai',
@@ -13,4 +10,7 @@ export const WAITING_PLACES: readonly string[] = [
   'road:usa',
   'roda',
   'ruins',
+];
+/** Drawn and checked, waiting for approval: only shown with ?newart=1. */
+export const WAITING_PLACES: readonly string[] = [
 ];
