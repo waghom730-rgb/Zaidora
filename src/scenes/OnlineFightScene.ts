@@ -128,7 +128,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
     });
     this.fx = new Effects(this, this.world);
     const mates = m.teams[mine].members.map((t) => t.f);
-    this.hud = new HUD(this, this.ui, m.a.def, m.b.def, 'normal', { names: online!.names, mine, chips: mates.some((f) => f.style) });
+    this.hud = new HUD(this, this.ui, m.a.def, m.b.def, 'normal', { names: online!.names, mine, chips: mates.some((f) => f.style), teams: m.rules.size > 1 });
     if (m.rules.size > 1) this.hud.setTeams(`${ls.setup.mode.toUpperCase()}  ·  TAG TEAM`);
     for (const t of m.teams) {
       for (const { f } of t.members) {

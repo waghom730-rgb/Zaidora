@@ -310,11 +310,11 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
     this.grid.set([
       ...cards,
       me.locked
-        ? { x: CX - 140, y: 686, w: 260, h: 48, label: 'CHANGE', size: 20, onPick: () => this.send(online!.unlock) }
-        : { x: CX - 140, y: 686, w: 260, h: 48, label: done ? 'CONFIRM' : `${picks.length} OF ${size}`, size: 20, main: done, off: !done, onPick: () => this.confirm() },
+        ? { x: CX - 140, y: 667, w: 260, h: 44, label: 'CHANGE', size: 20, onPick: () => this.send(online!.unlock) }
+        : { x: CX - 140, y: 667, w: 260, h: 44, label: done ? 'CONFIRM' : `${picks.length} OF ${size}`, size: 20, main: done, off: !done, onPick: () => this.confirm() },
       room.you === 0
-        ? { x: CX + 140, y: 686, w: 260, h: 48, label: 'CHANGE MODE', size: 18, onPick: () => this.send(online!.back) }
-        : { x: CX + 140, y: 686, w: 260, h: 48, label: 'LEAVE', size: 18, onPick: () => this.turn('leave') },
+        ? { x: CX + 140, y: 667, w: 260, h: 44, label: 'CHANGE MODE', size: 18, onPick: () => this.send(online!.back) }
+        : { x: CX + 140, y: 667, w: 260, h: 44, label: 'LEAVE', size: 18, onPick: () => this.turn('leave') },
     ], done && !me.locked ? cards.length : this.grid.labels.length === cards.length + 2 ? Math.min(this.grid.focused, cards.length) : 0);
     this.describe();
   }

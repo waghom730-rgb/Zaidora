@@ -4,7 +4,7 @@ import path from 'node:path';
 import { build } from 'vite';
 import { spawn } from 'node:child_process';
 import { ROOT, Suite, openGame, pickMenu, tap, wait } from './harness.mjs';
-import { tmpdir } from 'node:os';
+import { rmSync } from 'node:fs';
 import { openPhone, tapGame } from './touch.mjs';
 
 const SHOTS = process.env.SHOTS;
@@ -13,7 +13,9 @@ const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/on
 let built = null;
 /** The match server as it would run when hosted, on a free port, with short waits. */
 export async function matchServer(env = {}) {
-  const outDir = path.join(tmpdir(), `zaikora-match-${process.pid}`);
+  // Inside the project, so that it finds its packages.
+  const outDir = path.join(ROOT, 'dist-match', `test-${process.pid}`);
+  if (!built) process.on('exit', () => rmSync(outDir, { recursive: true, force: true }));
   built ??= build({ configFile: path.join(ROOT, 'match-server/vite.config.ts'), root: ROOT, logLevel: 'error', build: { outDir, emptyOutDir: true } });
   await built;
   const child = spawn('node', [path.join(outDir, 'server.mjs')], { env: { ...process.env, PORT: '0', HOST: '127.0.0.1', LOG_LEVEL: 'info', ...env }, cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -92,6 +94,12 @@ async function agree(a, b, teams) {
   await Promise.all([a, b].map((p) => until(p, 'c.lockstep.match.frame > 5')));
 }
 
+/** The first place two saves differ, for the report. */
+const differs = (x, y) => {
+  const i = [...x].findIndex((c, k) => c !== y[k]);
+  return i < 0 && x.length === y.length ? '' : `${x.slice(Math.max(0, i - 50), i + 30)}  →  ${y.slice(Math.max(0, i - 50), i + 30)}`;
+};
+
 /** 1v1 from the menu to the result and a rematch. */
 export async function run(browser, url) {
   const t = new Suite('online');
@@ -102,8 +110,9 @@ export async function run(browser, url) {
 
   await pickMenu(a, 'ONLINE');
   await shot(a, 'menu');
-  await tap(a, 'Enter', 800);
-  t.check('ONLINE is on the menu and opens the lobby', await look(a, `return g.scene.isActive('OnlineScene');`));
+  await tap(a, 'Enter');
+  t.check('ONLINE is on the menu and opens the lobby', await scene(a, 'OnlineScene').then(() => true, () => false));
+  await wait(a, 500);
   await shot(a, 'home');
   await pick(a, 'ENTER A CODE');
   await a.keyboard.type('acd', { delay: 50 });
@@ -166,7 +175,7 @@ export async function run(browser, url) {
   t.check('Both get the same result, checked by the server', JSON.stringify(sa) === JSON.stringify(sb) && sa.verified && sa.winner !== null, `${sa.by}, ${sa.rounds}, ${sa.finalFrame} frames`);
   const titles = [(await said(a, 'OnlineResultScene'))[0], (await said(b, 'OnlineResultScene'))[0]];
   t.check('One won and the other lost', titles.sort().join() === 'DEFEAT,VICTORY', titles.join());
-  t.check('No states differed', !server.logs.some((l) => /differ|does not match/.test(l.msg ?? '')));
+  t.check('No states differed', !server.logs.some((l) => /states differ|does not match/.test(JSON.stringify(l))));
 
   await wait(a, 500);
   await pick(a, 'REMATCH', 'OnlineResultScene');
@@ -179,7 +188,173 @@ export async function run(browser, url) {
   await pick(b, 'LEAVE');
   await until(a, `c.room?.state === 'WAITING'`);
   t.check('When the guest leaves, the room waits again', true);
-  t.check('The saves are untouched', (await save(a)) === before[0] && (await save(b)) === before[1]);
+  const after = [await save(a), await save(b)];
+  t.check('The saves are untouched', after[0] === before[0] && after[1] === before[1], differs(before[0], after[0]) || differs(before[1], after[1]));
+  await a.close();
+  await b.close();
+  await server.close();
+  return t;
+}
+
+/** Straight into a fight between two fresh pages. */
+async function versus(browser, url, t, env, mode, teams, open = openGame) {
+  const server = await matchServer(env);
+  const [a, b] = await Promise.all([openGame(browser, at(url, server), t), open(browser, at(url, server), t)]);
+  await room(a, b, mode);
+  await agree(a, b, teams);
+  return { server, a, b, close: async () => { await a.close(); await b.close(); await server.close(); } };
+}
+const live = (p) => until(p, `c.lockstep.match.phase === 'fight'`);
+const team = (p, side) => look(p, `return c.lockstep.match.team(${side}).map((m) => [m.characterId, m.health, m.active, m.alive, m.swapCooldownFrames]);`);
+
+/** A tag team match: swapping by key, the bench, a knockout, and the whole team's result. */
+export async function teams(browser, url) {
+  const t = new Suite('online-team');
+  const { server, a, b, close } = await versus(browser, url, t, {}, '3v3', [['kai', 'kaen', 'mira'], ['yoru', 'ren', 'kai']]);
+  await Promise.all([live(a), live(b)]);
+  await shot(a, 'team');
+  await tap(a, 'g', 900);
+  const after = [await team(a, 0), await team(b, 0)];
+  t.check('G brings in the next fighter, on both pages', after.every((x) => x[1][2] && !x[0][2]) && after[0][0][4] > 0, JSON.stringify(after[1]));
+  const drawn = await look(a, `const s = g.scene.getScene('OnlineFightScene'); return [...s.rigs].filter(([, r]) => r.root.alpha > 0).map(([f]) => f.def.id);`);
+  t.check('Only the two who fight are drawn', drawn.length === 2 && drawn.includes('kaen') && drawn.includes('yoru'), drawn.join());
+  await shot(a, 'swapped');
+  await tap(a, 'g', 300);
+  t.check('A second swap has to wait', (await team(a, 0))[1][2]);
+  await pilot(a, 0, 21, 'hard');
+  await pilot(b, 1, 22, 'normal');
+  await until(a, `c.lockstep.match.phase === 'knockout'`, 90000);
+  await wait(a, 500);
+  await shot(a, 'knockout');
+  await until(a, `c.lockstep.match.phase === 'fight'`, 15000);
+  await wait(a, 700);
+  await shot(a, 'next');
+  const down = await look(a, `const m = c.lockstep.match; return m.teams.map((x) => [x.members.filter((y) => !y.alive).length, x.now.alive]);`);
+  t.check('After a knockout the next one comes in', down.every(([, alive]) => alive) && down.some(([n]) => n > 0), JSON.stringify(down));
+  await Promise.all([a, b].map((p) => scene(p, 'OnlineResultScene', 240000)));
+  await wait(a, 600);
+  await shot(a, 'team-result');
+  const [sa, sb] = [await look(a, 'return c.summary;'), await look(b, 'return c.summary;')];
+  t.check('Both get the same result, checked by the server', JSON.stringify(sa) === JSON.stringify(sb) && sa.verified, `${sa.by} after ${sa.seconds} s, swaps ${sa.stats.map((s) => s.swaps)}`);
+  t.check('No states differed', !server.logs.some((l) => /states differ|does not match/.test(JSON.stringify(l))));
+  await close();
+  return t;
+}
+
+/** Pages loaded again, lines cut, a page left in the background, and players who don't come back. */
+export async function lost(browser, url) {
+  const t = new Suite('online-lost');
+  const { server, a, b } = await versus(browser, url, t, { RECONNECT_MS: '6000' }, '2v2', [['kai', 'ren'], ['kaen', 'yoru']]);
+  await Promise.all([live(a), live(b)]);
+  await pilot(a, 0, 31, 0.3);
+  await pilot(b, 1, 32, 0.3);
+  await wait(a, 1500);
+  // On one computer the line is back within milliseconds, so every state is written down instead of looked for.
+  await a.evaluate(() => { const c = window.zaikora.online; window.states = []; c.onChange(() => window.states.push(c.match)); });
+  await b.evaluate(() => window.zaikora.online.socket.close());
+  await until(a, `window.states.includes('PAUSED') && window.states.at(-1) === 'CONNECTED'`);
+  t.check('A line that breaks stops both and comes back by itself', await until(b, `c.match === 'CONNECTED'`, 10000).then(() => true));
+  await until(a, `c.match === 'CONNECTED'`);
+  await wait(a, 800);
+
+  const before = await frame(a);
+  await b.reload();
+  await until(a, `c.match === 'PAUSED'`);
+  await wait(a, 250);
+  await shot(a, 'waiting');
+  t.check('The other page says who is waited for', /WAITING FOR/.test(await look(a, `return g.scene.getScene('OnlineFightScene').panelText.text;`)));
+  await scene(b, 'OnlineFightScene', 20000);
+  await until(b, `c.match === 'CONNECTED'`, 10000);
+  await shot(b, 'back');
+  const both = await Promise.all([a, b].map((p) => frame(p)));
+  t.check('A page loaded again is back in the same fight', both[0] >= before && Math.abs(both[0] - both[1]) < 20, `${before} → ${both}`);
+  await pilot(b, 1, 33, 0.3);
+  await wait(a, 2500);
+  t.check('and the fight goes on', (await frame(a)) > both[0] + 60);
+  t.check('in the same state on both', !server.logs.some((l) => /states differ/.test(JSON.stringify(l))));
+
+  // Gone for good.
+  await b.close();
+  await until(a, `c.match === 'PAUSED'`);
+  await scene(a, 'OnlineResultScene', 15000);
+  await wait(a, 500);
+  await shot(a, 'forfeit');
+  const s = await look(a, 'return c.summary;');
+  t.check('Not coming back gives the match to the other', s.forfeit === 1 && s.winner === 0 && (await said(a, 'OnlineResultScene'))[0] === 'VICTORY', s.by);
+  await wait(a, 900);
+  await tap(a, 'Escape', 400);
+  await scene(a, 'OnlineScene');
+  await tap(a, 'Escape', 800);
+  await scene(a, 'MenuScene');
+  t.check('and the way back to the menu is open', true);
+  await server.close();
+  await a.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('OnlineScene'));
+  await scene(a, 'OnlineScene');
+  await pick(a, 'MAKE A ROOM');
+  await until(a, 'c.error');
+  await shot(a, 'unreachable');
+  t.check('Without a server it says so', /cannot be reached/.test(await look(a, 'return c.error.message;')));
+  await a.close();
+  return t;
+}
+
+/** The guest plays on a phone. */
+export async function touch(browser, url) {
+  const t = new Suite('online-touch');
+  const server = await matchServer();
+  const [a, b] = await Promise.all([openGame(browser, at(url, server), t), openPhone(browser, at(url, server), t)]);
+  await shot(b, 'phone-menu');
+  const item = await look(b, `const m = g.scene.getScene('MenuScene').items.find((i) => i.text === 'ONLINE'); return { x: m.x, y: m.y };`);
+  await tapGame(b, item.x, item.y);
+  await scene(b, 'OnlineScene');
+  const press = async (label, key = 'OnlineScene') => {
+    const p = await (await b.waitForFunction(([k, l]) => { const m = window.game.scene.getScene(k).grid?.made.find((x) => x.b.label === l && !x.b.off); return m ? { x: m.b.x, y: m.b.y } : null; }, [key, label], { timeout: 10000 })).jsonValue();
+    await tapGame(b, p.x, p.y);
+    await wait(b, 120);
+  };
+  await a.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('OnlineScene'));
+  await pick(a, 'MAKE A ROOM');
+  await until(a, 'c.room?.code');
+  await wait(b, 400);
+  await press('ENTER A CODE');
+  for (const l of await look(a, 'return c.room.code;')) await press(l);
+  await shot(b, 'phone-code');
+  await press('JOIN');
+  await until(b, `c.room?.state === 'MODE_SELECT'`);
+  await pick(a, '2V2');
+  await pick(a, 'CHOOSE TEAMS');
+  await until(b, `c.room?.state === 'TEAM_SELECT'`);
+  const card = async (i) => {
+    const p = await look(b, `const m = g.scene.getScene('OnlineScene').grid.made[${i}].b; return { x: m.x, y: m.y };`);
+    await tapGame(b, p.x, p.y);
+    await wait(b, 150);
+  };
+  await card(1);
+  await card(4);
+  await shot(b, 'phone-teams');
+  await press('CONFIRM');
+  await choose(a, ['kai', 'ren']);
+  await pick(a, 'READY');
+  await press('READY');
+  await Promise.all([live(a), live(b)]);
+  t.check('A phone joins, chooses and gets ready by tapping', (await look(b, 'return c.lockstep.setup.teams[1].join();')) === 'mira,yoru');
+  await wait(b, 200);
+  await shot(b, 'phone-fight');
+  const middle = async (sel) => (await b.evaluate((q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; }, sel));
+  const swap = await middle(`.touch-button[data-action='swap']`);
+  t.check('There is a swap button', !!swap);
+  await b.touchscreen.tap(...swap);
+  await until(a, `c.lockstep.match.teams[1].at === 1`, 4000);
+  t.check('It swaps, on both pages', true);
+  await wait(b, 500);
+  await shot(b, 'phone-swapped');
+  await b.touchscreen.tap(...(await middle('.touch-pause')));
+  await wait(b, 250);
+  await shot(b, 'phone-leave');
+  const leave = await look(b, `const m = g.scene.getScene('OnlineFightScene').leaveGrid.made[1].b; return { x: m.x, y: m.y };`);
+  await tapGame(b, leave.x, leave.y);
+  await scene(a, 'OnlineResultScene');
+  t.check('Leaving gives the match up', (await look(a, 'return c.summary.forfeit;')) === 1);
   await a.close();
   await b.close();
   await server.close();

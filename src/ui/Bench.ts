@@ -6,7 +6,8 @@ import { onlineDef } from '../online/rules';
 import { ART_RES, headKey } from '../render/CharacterArt';
 import { textStyle } from './textStyles';
 
-const W = 84;
+/** Narrow enough to leave room for the key beside the style chips. */
+const W = 74;
 const H = 42;
 const TOP = 112;
 const EDGE = 16;
@@ -25,8 +26,8 @@ export class Bench {
     layer.add(this.g);
     const x = this.left;
     const places = Array.from({ length: size - 1 }, (_, i) => TOP + i * (H + 5));
-    this.faces = places.map((y) => scene.add.image(x + 21, y + H / 2, headKey('kaen', 'normal')).setScale(0.5 / ART_RES).setFlipX(side === 1).setDepth(DEPTH.hud));
-    this.marks = places.map((y) => scene.add.text(x + 62, y + H / 2, '', textStyle(13, '#ff8a7a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud));
+    this.faces = places.map((y) => scene.add.image(x + 19, y + H / 2, headKey('kaen', 'normal')).setScale(0.5 / ART_RES).setFlipX(side === 1).setDepth(DEPTH.hud));
+    this.marks = places.map((y) => scene.add.text(x + 54, y + H / 2, '', textStyle(13, '#ff8a7a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud));
     layer.add([...this.faces, ...this.marks]);
   }
 
@@ -51,12 +52,12 @@ export class Bench {
       g.fillStyle(0x0c0a12, 0.88).fillRoundedRect(x, y, W, H, 6);
       g.lineStyle(1.5, parseInt(def.uiColor.slice(1), 16), m.alive ? 0.9 : 0.3).strokeRoundedRect(x, y, W, H, 6);
       if (!m.alive) continue;
-      const w = 36;
-      g.fillStyle(0x3a2f45, 1).fillRect(x + 42, y + 13, w, 8);
-      g.fillStyle(0xff9ab0, 0.8).fillRect(x + 42, y + 13, (w * Math.min(100, m.health + m.recoveryHealth)) / 100, 8);
-      g.fillStyle(m.health <= 25 ? 0xff4d3d : 0xffd23f, 1).fillRect(x + 42, y + 13, (w * m.health) / 100, 8);
-      g.fillStyle(0x231c30, 1).fillRect(x + 42, y + 25, w, 4);
-      g.fillStyle(def.trailColor, 1).fillRect(x + 42, y + 25, (w * m.energy) / 100, 4);
+      const w = 30;
+      g.fillStyle(0x3a2f45, 1).fillRect(x + 38, y + 13, w, 8);
+      g.fillStyle(0xff9ab0, 0.8).fillRect(x + 38, y + 13, (w * Math.min(100, m.health + m.recoveryHealth)) / 100, 8);
+      g.fillStyle(m.health <= 25 ? 0xff4d3d : 0xffd23f, 1).fillRect(x + 38, y + 13, (w * m.health) / 100, 8);
+      g.fillStyle(0x231c30, 1).fillRect(x + 38, y + 25, w, 4);
+      g.fillStyle(def.trailColor, 1).fillRect(x + 38, y + 25, (w * m.energy) / 100, 4);
     }
     const ready = 1 - (team[0]?.swapCooldownFrames ?? 0) / TAG.cooldown;
     const y = TOP + this.faces.length * (H + 5);
