@@ -173,7 +173,7 @@ power. Together, they maintained a balance between physical discipline,
 intent and an ancient force known as the **First Pulse**.
 
 A secret organisation called the **Order of Shadows** believes the seals
-can awaken an ancient warrior---the **Eclipse Sovereign**---and reshape
+can awaken an ancient warrior---the **Sovereign of Shadows**---and reshape
 the world under one absolute fighting doctrine.
 
 The Order has begun hunting the seals. Masters around the world are
@@ -184,7 +184,7 @@ is actually trying to awaken.
 ## 3.2 The deeper truth
 
 The First Pulse responds to discipline and intent. It cannot be
-controlled by raw aggression alone. The Eclipse Sovereign was once a
+controlled by raw aggression alone. The Sovereign was once a
 guardian who tried to end conflict by forcing every fighter to follow
 one perfect style. That attempt erased choice, individuality and the
 value of different traditions.

@@ -1,7 +1,13 @@
-# Six story questions, for the owner to decide
+# Six story questions, and what was decided
 
 **Date:** 2026-12-30 · Every line of dialogue in the ten regions, the prologue, both hero stories, the carved stones, the side
-quests and the design bible was read for this. **Nothing in the game has been changed.** New lines below are proposals.
+quests and the design bible was read for this. 
+**Decided by the owner on 2026-12-30 and in the game** (commit `ce50c8a`): *the original alliance created the Thirty Seals, and its messenger
+eventually became the Sovereign.* The proposals below were built as written, with two additions that the owner has not seen yet:
+- Kai's line in Chapter 6 (106) ends "…the people who made them, to keep the arts safe."
+- The Archivist, in Ren's story: "I have no quarrel with the truth. **I only decide which of it is kept.** Read what you like."
+
+The rest of this page is the reasoning, as it was before the decision: "now" means before the change.
 
 One answer settles questions 1, 2 and 4 together, so they are best decided at the same time.
 

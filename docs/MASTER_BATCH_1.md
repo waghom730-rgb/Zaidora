@@ -1,9 +1,18 @@
 # The first four masters: from design to game
 
-**Date:** 2026-12-30 · **Waiting for approval; nothing is built.** From the owner's profiles and [concept sheets](concepts/masters-batch-1.jpg).
+**Date:** 2026-12-30 · **Decided; Ravi is built, and the other two have their designs.** From the owner's profiles and [concept sheets](concepts/masters-batch-1.jpg).
 The sheets are concept art, and stay out of the game's files.
 
-## Decide first
+## Decided by the owner
+
+- **Cemal Çelik** is the Turkish master, bearded, in the leather *kıspet*. **Baatar**, without "Khan", is the Mongolian master, in the short *shuudag* and the open jacket. Both stay empty-handed.
+- **Mestra Iara stays**, with her story. João does not replace her. Capoeira stays primarily unarmed.
+- **Ravi Varma** is the Indian master, in burnt ochre, charcoal and dark brown. He fights with **sword and shield**, not only in his introduction: [WEAPON_DUEL](WEAPON_DUEL.md).
+- Names, looks and Ravi's fight are in the game. Cemal's and Baatar's moves below are not built. No seal, quest or save changed: the masters keep their internal ids.
+
+The rest of this page is the plan as it was before those decisions.
+
+## The questions that were asked
 
 | Question | Why it matters | Suggested |
 |---|---|---|

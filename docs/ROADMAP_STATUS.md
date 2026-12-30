@@ -27,9 +27,11 @@ of Chapters 1 to 3, one more side quest, safer guest saves, and the campaign rea
 **Later that day:** a review for release, with what still stands in the way ([RELEASE_READINESS](RELEASE_READINESS.md)), proposed answers to the
 story questions ([STORY_DECISIONS](STORY_DECISIONS.md)) and a measured comparison of the masters ([MASTER_VARIETY](MASTER_VARIETY.md)).
 
+**After the owner's answers:** the story mended, three masters renamed and redrawn, and Ravi Varma's fight made a sword-and-shield duel
+([WEAPON_DUEL](WEAPON_DUEL.md)). Next: fighting habits for the other eight masters of Chapters 1 to 3, one at a time.
+
 ## For the owner to decide
 
-- The six story questions in [CAMPAIGN_AUDIT](CAMPAIGN_AUDIT.md), above all who made the seals.
 - The final wording of the three endings (preserve, share, release).
 - Ren's conflict, his origin (former scribe or travelling scholar; the two sheets differ). His look and the title "The Wayfinder" follow the owner's sheets and are in the game.
 - Dragon Tempest: how it opens (both Masters and the trial, as built), its length (180 steps as built; the second sheet says 192) and the trial's lines.

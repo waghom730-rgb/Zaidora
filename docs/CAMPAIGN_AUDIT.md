@@ -12,8 +12,8 @@ stories. **Every line, name and new quest is still a proposal for the owner.** N
 | Coming back to a master Kai had beaten replayed the first meeting ("I came about the seal") | All twelve opponents of Chapters 1 to 3 have a line for a rematch |
 | Commanders changed phase without a word | One line each, in their own voice |
 
-### For the owner to decide (nothing changed)
-Proposed answers, with every line concerned: [STORY_DECISIONS](STORY_DECISIONS.md).
+### Decided on 2026-12-30, and mended
+All six were settled by the owner and are in the game: [STORY_DECISIONS](STORY_DECISIONS.md). The table shows what was wrong.
 
 | Question | Where |
 |---|---|
@@ -36,8 +36,8 @@ The roles asked for are already filled, so **no villain was added**: a second se
 
 | Role | Who fills it | Suggested name |
 |---|---|---|
-| Central antagonist | The Sovereign of Shadows. Heard after the prologue and Chapters 1 to 3, seen only in region 10; the identity comes out in region 6 | Eclipse Sovereign: same person, name to be settled |
-| Historical manipulator | The Iron Judge, who strikes arts out of the record | The Archivist **already exists**, in Ren's story, and does not take sides |
+| Central antagonist | The Sovereign of Shadows. Heard after the prologue and Chapters 1 to 3, seen only in region 10; the identity comes out in region 6 | Eclipse Sovereign: same person. Decided: Sovereign of Shadows |
+| Historical manipulator | The Iron Judge, who strikes arts out of the record | The Archivist **already exists**, in Ren's story, takes no side, and decides what is kept |
 | Deceptive operative | The Masked Regent, who cut the First Guardian's face off the wall | Veiled Hand |
 | Powerful enforcer | The Gatekeeper early, the Colossus and the Chain Master late | Iron Warden |
 | Fallen disciple, recurring | The stranger with the bone mask, who trained the Order's Enforcers and left | Fallen Disciple |
@@ -46,8 +46,8 @@ The roles asked for are already filled, so **no villain was added**: a second se
 |---|---|---|---|---|
 | Gatekeeper | That nobody is hurt by what they learn | A closed gate never hurt anyone | Was Han Seo-yeon's student | Opens the pass, carries Marta's sacks, returns in an ending |
 | Twin Fang | To stop feeling a death | Two can live in one | Took Ren's teacher | Opens the water gate, tells where the teacher is |
-| Iron Judge | One perfect style | Everything can be weighed | Closed Vasudevan's kalari | Writes "inconclusive"; the ledger returns in an ending |
-| Oathbreaker | Never to have to choose again | An oath weighs one child | Wrestled at Kemal's festival | Lights the lamp, points to the stranger |
+| Iron Judge | One perfect style | Everything can be weighed | Closed Ravi Varma's kalari | Writes "inconclusive"; the ledger returns in an ending |
+| Oathbreaker | Never to have to choose again | An oath weighs one child | Wrestled at Cemal's festival | Lights the lamp, points to the stranger |
 
 Regions 5 to 10 have the same parts written. The one weak link is the Regent, who is not foreshadowed before region 6.
 
@@ -60,9 +60,9 @@ rule, words before and after, words when Kai loses, and a lesson.
 |---|---|
 | 1 | Hideo Arakawa, Karate · Lin Zhaoyu, Sanda · Han Seo-yeon, Taekwondo |
 | 2 | Kru Somchai, Muay Thai · Ligaya Santos, Arnis · Pak Surya, Pencak Silat |
-| 3 | Gurukkal Vasudevan, Kalaripayattu · Colette Marchand, Savate · Viktor Sokolov, Sambo |
-| 4 | Noa Ben-Ami, Krav Maga · Theron Kallias, Pankration · Kemal Pehlivan, Yağlı Güreş |
-| 5 | Batbayar, Bökh · Moussa Diop, Laamb · Saya Ko Htet, Lethwei |
+| 3 | Ravi Varma, Kalaripayattu · Colette Marchand, Savate · Viktor Sokolov, Sambo |
+| 4 | Noa Ben-Ami, Krav Maga · Theron Kallias, Pankration · Cemal Çelik, Yağlı Güreş |
+| 5 | Baatar, Bökh · Moussa Diop, Laamb · Saya Ko Htet, Lethwei |
 | 6 | Sovann, Bokator · Tran Minh Anh, Vovinam · Cikgu Rahman, Silat Melayu |
 | 7 | Ueli Brunner, Schwingen · Sigrún Hallsdóttir, Glíma · El Cometa Azul, Lucha Libre |
 | 8 | Dana Brooks, American Kickboxing · Arthur Pell, Catch Wrestling · Levan Beridze, Chidaoba |
@@ -79,7 +79,7 @@ rule, words before and after, words when Kai loses, and a lesson.
 **For somebody who practises or knows the art** (raised from general knowledge, not checked with anyone)
 - The specials ("Dragon Fist", "Frost Lock") are inventions of the game, and should never be presented as traditional techniques.
 - Donga is known from the Suri and Mursi of south-western Ethiopia. The game sets it on "the High Plateau", with a name from elsewhere in the country.
-- Several "surnames" are titles or bywords: Pehlivan, Gurukkal, Kru, Cikgu, Morshed, Saya, Dan Dambe.
+- Several "surnames" are titles or bywords: Kru, Cikgu, Morshed, Saya, Dan Dambe.
 - Seated, standing and bowing customs in Yağlı Güreş, Varzesh-e Bastani and Kalaripayattu.
 - Arnis and Jogo do Pau are stick arts fought here with empty hands. The words explain it; practitioners should say whether that is acceptable.
 
@@ -148,7 +148,7 @@ Share of 100 simulated fights won: a beginner on Easy, an average player on Norm
 | Philippines | 81 | 92 | 51 | 19 s |
 | Indonesia | 96 | 90 | 58 | 20 s |
 | **Twin Fang** | 82 | 72 | 34 | 34 s |
-| India | 91 | 90 | 63 | 24 s |
+| India (before the weapon duel; now see [WEAPON_DUEL](WEAPON_DUEL.md)) | 91 | 90 | 63 | 24 s |
 | France | 96 | 79 | 44 | 21 s |
 | Russia | 94 | 80 | 50 | 23 s |
 | **Iron Judge** | 82 | 67 | 35 | 34 s |

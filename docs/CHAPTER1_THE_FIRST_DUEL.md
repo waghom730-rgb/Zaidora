@@ -86,9 +86,9 @@ three. The symbols are abstract shapes, not religious signs.
 
 ### Act 5: the first warning
 
-> **Shadow Messenger:** The First Pulse has responded.
+> **Grey Herald:** The First Pulse has responded.
 > **Sovereign:** To whom?
-> **Messenger:** A young fighter. He carries three paths.
+> **Grey Herald:** A young fighter. He carries three paths.
 > **Sovereign:** Then the old mistake is repeating itself.
 
 ## 3. Decided by the owner
@@ -97,7 +97,7 @@ three. The symbols are abstract shapes, not religious signs.
 |---|---|
 | The chamber | Karate, Capoeira and Kalaripayattu are three complementary paths connected to the same First Pulse. Kai's ability isn't choosing one perfect style. It is understanding when each path is needed |
 | The village | It sits on an ancient mountain road, where travelling teachers have gathered and shared their knowledge for generations |
-| The Eclipse Sovereign | Still sealed. We hear his voice and never see him in Chapter 1 |
+| The Sovereign of Shadows | Still sealed. We hear his voice and never see him in Chapter 1 |
 | The stranger | A former member of the Order of Shadows. His identity and history stay mysterious |
 | Under the shrine | A fragment of one of the thirty seals |
 | The instructor | Master Devran |

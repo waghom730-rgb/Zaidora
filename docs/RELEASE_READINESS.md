@@ -1,14 +1,14 @@
 # Chapters 1 to 3: ready to be played, not ready to be released
 
 **Branch:** `release/chapter3-candidate` · **Date:** 2026-12-30 · Not pushed, merged or deployed. `main` is untouched and Chapter 4 has not been started.
-In this phase only the browser tests and documents changed. **The game itself is the same as at `9d2655b`.**
+This page was first written for the review of that morning, when the game was as at `9d2655b`. **Since then** the owner's answers were built: the story mended
+([STORY_DECISIONS](STORY_DECISIONS.md)), three masters renamed and redrawn ([MASTER_BATCH_1](MASTER_BATCH_1.md)), and Ravi Varma's sword-and-shield duel ([WEAPON_DUEL](WEAPON_DUEL.md)).
 
 ## What stops a release
 
 | Blocker | Who |
 |---|---|
 | Nobody has played Chapters 1 to 3 from start to end | Owner |
-| Six story questions, above all who made the seals ([STORY_DECISIONS](STORY_DECISIONS.md)) | Owner |
 | No real iPhone, Android phone, weak laptop, controller or Safari has run it | Owner, with the devices |
 | The live save server does not know the new quests, stones and abilities | Owner approves the update |
 | Nobody who practises the arts has read their masters | Outside readers |
@@ -47,8 +47,8 @@ accidental delay. No time limit was raised, and no check was removed or weakened
 |---|---|
 | Progression | Every chapter opens, ends and hands over to the next; every quest can be finished and pays once. Covered by tests |
 | Saves | Old, damaged and offline saves are covered, and accounts against a real local database |
-| Story | Six contradictions; the smaller points are in the same document. In these chapters a player can only notice the two messengers, the stranger's and the Judge's pronouns, and "twenty-seven" said twice |
-| **Repetition** | **The main weakness.** All twelve meetings have the same shape: words, a fight, words. The nine masters fight much alike. No master asks for anything but a fight, although the design bible (§2.3) wants some to refuse at first |
+| Story | The six contradictions are mended |
+| **Repetition** | **The main weakness.** All twelve meetings have the same shape: words, a fight, words. Eight of the nine masters fight much alike; Ravi Varma no longer does. No master asks for anything but a fight, although the design bible (§2.3) wants some to refuse at first |
 | Commanders | Different from each other, on paper and in simulation. Whether they feel fair is for a person to say |
 | Hard | Lin Zhaoyu and Han Seo-yeon win more often than the Gatekeeper who follows them |
 | Side quests | Ten: four ask for something in a fight, three wait for the commander, three are only talk. Rewards rise from 60 to 130 XP |
@@ -89,12 +89,9 @@ Looked at in pictures from the game and measured. They are **drawn by a program,
 
 ## Decisions needed
 
-1. Who made the seals. The recommended answer also settles two of the other five.
-2. The other story questions: yes or no to each proposal.
-3. May the nine masters of Chapters 1 to 3 get fighting habits of their own? It needs a round of balancing.
-4. May regions 1 to 3 get sounds, training posts and side paths?
-5. The five questions about your first four masters ([MASTER_BATCH_1](MASTER_BATCH_1.md)).
-6. After you have played it and tried it on real devices: the release itself.
+1. Does Ravi's duel feel right and fair? The other eight masters follow the same standard, one at a time.
+2. May regions 1 to 3 get sounds, training posts and side paths?
+3. After you have played it and tried it on real devices: the release itself.
 
 ## The order of a release
 

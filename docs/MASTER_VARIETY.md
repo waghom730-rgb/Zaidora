@@ -1,7 +1,10 @@
 # Do thirty masters fight like thirty people?
 
 **Date:** 2026-12-30 · **Not yet.** Their rules, words, looks and places differ. What they do with their hands hardly does.
-**Nothing in the game has been changed**; the remedy below was tried in a separate copy only.
+The remedy below was tried in a separate copy only.
+
+**Since then:** the owner approved habits for the nine masters of Chapters 1 to 3, one at a time. **Ravi Varma is done**, as a weapon duel
+([WEAPON_DUEL](WEAPON_DUEL.md), with his difficulty beside the other eight). The other eight still fight as described here. The figures on this page were taken before that.
 
 ## Why they feel alike
 
@@ -41,7 +44,7 @@ How well each habit suits its art is general knowledge, and somebody who practis
 
 | Master | Habit to give them | What the player learns |
 |---|---|---|
-| Batbayar, Bökh | Comes very close, throws or strikes heavily, never hurries | Keep away, jump the hold |
+| Baatar, Bökh | Comes very close, throws or strikes heavily, never hurries | Keep away, jump the hold |
 | Ueli Brunner, Schwingen | Patient grip: guards, light touch, then a hold | Don't lean on his guard |
 | Arthur Pell, Catch | Strings light blows until a hold is there | Break the string, not only the hold |
 | Rustam Yusupov, Kurash | Waits at arm's length, then one heavy attempt | Bait it, then punish |
@@ -52,7 +55,7 @@ How well each habit suits its art is general knowledge, and somebody who practis
 | Joaquim Faria, Jogo do Pau | Stays far out, with wide heavy blows | Get inside |
 | Noa Ben-Ami, Krav Maga | Short bursts that end in a heavy | Don't swing first |
 | Musa Dan Dambe, Dambe | One strong hand, thrown rarely and hard | Guard once, answer once |
-| Gurukkal Vasudevan, Kalaripayattu | Long, low kicks from outside | Stay close |
+| Ravi Varma, Kalaripayattu | **Built:** sword and shield, keeps the distance, answers with the shield | Parry the slow cut, then answer |
 
 **Tried in a copy, openings and reach only, first rough values:**
 

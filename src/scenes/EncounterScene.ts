@@ -3,7 +3,7 @@ import { STONES, bandOf, beaten, type EndingId, type RoadRewards } from '../../s
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fighterDefs';
-import { paintCharacter } from '../render/CharacterArt';
+import { forgetCharacter, paintCharacter } from '../render/CharacterArt';
 import { dressed } from '../render/sashes';
 import type { Posture } from '../render/postures';
 import { ENDINGS, FAREWELL, REGIONS, foe as roadFoe, foeDef, heroFor, isBoss, metAs, placeOf, rankOf, regionIndex, taleOf } from '../road';
@@ -115,6 +115,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   create(): void {
     const { foe } = this;
     forgetRoad(this, foe);
+    if (foe.hat) forgetCharacter(this, foeDef(foe));
     paintCharacter(this, metAs(foe));
     new Arena(this, this.add.layer().setDepth(1), placeOf(foe));
     this.dialogue = new DialogueBox(this);

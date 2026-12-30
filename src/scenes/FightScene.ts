@@ -30,7 +30,7 @@ import { UltimateView } from '../effects/UltimateView';
 import { BASE_MODS, LADDER, abilitiesOpen, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains, tempestOpen } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
 import { Duel, EXCHANGES } from '../story/duel';
-import { cautionFor, challenger, foe as roadFoe, foeDef, heroFor, heroHealth, placeOf, rankOf, taleOf, teachFoe } from '../road';
+import { cautionFor, challenger, foe as roadFoe, foeDef, heroFor, heroHealth, metAs, placeOf, rankOf, taleOf, teachFoe } from '../road';
 import { challengeOf, softness, type Run } from '../road/challenges';
 import { LESSON, WeaponLesson } from '../road/WeaponLesson';
 import { RoadFight } from '../road/RoadFight';
@@ -38,7 +38,7 @@ import { Trial as RoadTrial } from '../road/Trial';
 import { travel } from '../road/travel';
 import { gradeFor, secondFoe } from '../road/second';
 import type { Foe } from '../road/types';
-import { paintCharacter } from '../render/CharacterArt';
+import { forgetCharacter, paintCharacter } from '../render/CharacterArt';
 import { dressed } from '../render/sashes';
 import type { ChallengeData } from './ChallengeScene';
 import type { EncounterData } from './EncounterScene';
@@ -420,6 +420,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (this.story) return [dressed(this, STORY_KAI, profile.save), STRANGER];
     if (this.foe) {
       const def = foeDef(this.foe);
+      // The hat was for the meeting: that second set of drawings goes before this one is painted.
+      if (this.foe.hat) forgetCharacter(this, metAs(this.foe));
       paintCharacter(this, def);
       return [dressed(this, challenger(heroFor(profile.save, this.foe), this.foe), profile.save), def];
     }
