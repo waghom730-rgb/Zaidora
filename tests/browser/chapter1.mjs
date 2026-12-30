@@ -84,7 +84,7 @@ async function desk(browser, url, t) {
   await shot(page, 'order');
   t.check('The chapter closes with the Order, only heard', await inScene(page, 'EncounterScene', "return !!s.picture && s.picture.texture.key === 'story-order' && s.lines.length === 5"));
   for (let i = 0; i < 2; i++) await tap(page, 'Enter', 60);
-  t.check('and the messenger speaks', (await inScene(page, 'EncounterScene', 'return s.dialogue.nameText.text')) === 'SHADOW MESSENGER', await inScene(page, 'EncounterScene', 'return s.dialogue.nameText.text'));
+  t.check('and the messenger speaks', (await inScene(page, 'EncounterScene', 'return s.dialogue.nameText.text')) === 'GREY HERALD', await inScene(page, 'EncounterScene', 'return s.dialogue.nameText.text'));
   await tap(page, 'Escape', 700);
   await shot(page, 'road');
   await tap(page, 'Escape', 300);

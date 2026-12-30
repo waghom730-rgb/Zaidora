@@ -89,9 +89,9 @@ export const REGIONS_2: readonly Region[] = [
       before: [
         ['foe', 'Welcome! And you have brought back one of mine. Which face are you wearing today, my dear? Regret?'],
         ['stranger', 'I trained your Enforcers. I left when I saw what they were for.'],
-        ['foe', 'You left because of a feeling. How ordinary. I rule while our Sovereign sleeps, and I have had no feelings for twenty years.'],
+        ['foe', 'You left because of a feeling. How ordinary. I rule, because everyone believes that our Sovereign sleeps, and I have had no feelings for twenty years.'],
         ['kai', 'Who is the Sovereign? The face was cut off the wall.'],
-        ['foe', 'By me. It was a kind face. It was bad for discipline. The First Guardian, child. The one who made the seals.'],
+        ['foe', 'By me. It was a kind face. It was bad for discipline. The First Guardian, child. The one the seals were made without.'],
       ],
       after: [
         ['narrator', 'The mask splits. Behind it is somebody very old, who looks surprised at the light.'],
@@ -103,7 +103,7 @@ export const REGIONS_2: readonly Region[] = [
       lesson: 'A mask that keeps out judgement keeps out everything.',
     },
     outro: [
-      ['kai', 'The first guardian. The Sovereign is not a conqueror who wanted the seals. The Sovereign made them.'],
+      ['kai', 'The first guardian. The Sovereign is not a conqueror who wanted the seals. The Sovereign carried the word between the people who made them, to keep the arts safe.'],
       ['stranger', 'And a lock needs one hand that all of them trust. Do you hear it now, Kai? What I tried to tell you in the ruins?'],
       ['kai', 'You were not testing whether I was strong enough. You were testing whether I could be stopped.'],
     ],
@@ -361,7 +361,7 @@ export const REGIONS_2: readonly Region[] = [
         after: [
           ['foe', 'You broke my verse in the middle. Now I shall have to begin it again, and you will have to hear all of it.'],
           ['kai', 'Will you come with us?'],
-          ['foe', 'To the one who made the seals? I shall bring the poem. Everyone who is alone too long should be read to.'],
+          ['foe', 'To the one they locked away? I shall bring the poem. Everyone who is alone too long should be read to.'],
         ],
         lost: 'I stand firm until something opens my guard. Break it, parry or throw, and do not let me recover.',
         lesson: 'Build a low door, so that everyone must bow.',
@@ -430,7 +430,7 @@ export const REGIONS_2: readonly Region[] = [
       ['narrator', 'Three seals are left. Behind Kai the road is not empty any more. Twenty-seven masters are walking on it, arguing about the pace.'],
       ['devran', 'I said, go to be recognised. I did not say, bring everyone.'],
       ['kai', 'Master Devran! You walked all this way?'],
-      ['devran', 'I heard there was a flock. When the thirtieth seal answers you, the lock will open, and the one inside will wake. Do you have a plan?'],
+      ['devran', 'I heard there was a flock. When the thirtieth seal answers you, the lock will open, and the one inside will walk out. Do you have a plan?'],
       ['kai', 'I have thirty.'],
     ],
     masters: [
@@ -505,7 +505,7 @@ export const REGIONS_2: readonly Region[] = [
         { at: 0.25, title: 'THE FIRST GUARDIAN', rules: [{ k: 'ward' }, { k: 'shift', every: 200 }] },
       ],
       before: [
-        ['sovereign', 'Thirty hands. I made thirty locks, and they were meant to be opened by one. Which of you is mine?'],
+        ['sovereign', 'Thirty hands. I carried the word for every one of those locks, and I was the only one they never gave a key. Which of you is mine?'],
         ['kai', 'None of us.'],
         ['sovereign', 'I watched them kill each other for a hundred years over whose way was right. I offered them an end. One way. No more questions. And they buried me for it.'],
         ['kai', 'You were tired of watching people get hurt.'],
@@ -537,7 +537,7 @@ export const ENDINGS: ReadonlyArray<{ id: EndingId; title: string; about: string
       ['mira', 'I will bring food.'],
       ['narrator', 'The Winter Hall opens its doors to anyone who asks. The Gatekeeper sits beside them, and asks each guest one question: "Who will you teach it to?"'],
       ['sovereign', 'And I?'],
-      ['kai', 'You made thirty locks. You could help us make thirty doors.'],
+      ['kai', 'You know the way to all thirty doors. Help us keep them open.'],
     ],
   },
   {

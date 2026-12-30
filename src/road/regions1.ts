@@ -38,7 +38,7 @@ export const REGIONS_1: readonly Region[] = [
     theme: 'Discipline',
     intro: [
       ['narrator', 'Beyond the mountains the road divides. Thirty seals, thirty masters, and somebody walking ahead of Kai, opening doors that were meant to stay closed.'],
-      ['devran', 'You felt three arts answer you at the shrine. There are twenty-seven more. Do not go to take them. Go to be recognised.'],
+      ['devran', 'You felt three arts answer you at the shrine. There are thirty masters out there. Do not go to take them. Go to be recognised.'],
       ['kai', 'And if they say no?'],
       ['devran', 'Then you listen to why. That will be worth more than the seal.'],
     ],
@@ -332,7 +332,7 @@ export const REGIONS_1: readonly Region[] = [
         ],
         after: [
           ['foe', 'Fifty-something seconds. You see? Hesitation was the only thing in your way.'],
-          ['foe', 'A person calling themselves a judge measured my kick with a ruler. They wrote down "acceptable". I have never been so insulted.'],
+          ['foe', 'A man who calls himself a judge measured my kick with a ruler. He wrote down "acceptable". I have never been so insulted.'],
         ],
         rematch: 'One minute, as always. I have a class at six, as always. You may keep your shoes on.',
         lost: 'I only need to last one minute. You need to catch me. Come forward!',

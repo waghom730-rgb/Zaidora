@@ -86,7 +86,7 @@ export const ACTS: readonly Act[] = [
           say('stranger', 'Someone who has seen what happens when power is left in the wrong hands.'),
           //
           say('stranger', 'This village is no longer safe. Tell Devran I said so.', 'leave'),
-          say('kai', 'He read every punch... No. This is not finished.'),
+          say('kai', 'They read every punch... No. This is not finished.'),
         ],
       },
     ],
@@ -102,7 +102,7 @@ export const ACTS: readonly Act[] = [
         kai: true,
         guest: 'stranger',
         beats: [
-          say('narrator', 'Kai follows him up the old road, to a training ground nobody has used for a hundred years.'),
+          say('narrator', 'Kai follows them up the old road, to a training ground nobody has used for a hundred years.'),
           say('stranger', 'You followed me. Good. Down there you were defending your pride.'),
           say('kai', 'And up here?'),
           say('stranger', 'Up here nobody is watching. So stop showing me how hard you can hit, and show me what you know.', 'ready'),
@@ -125,7 +125,7 @@ export const ACTS: readonly Act[] = [
           say('kai', 'We are not done! Raise your hands!'),
           say('stranger', 'You changed, and it answered. I came to see whether that was still possible.'),
           say('stranger', 'Others will have felt it too. Learn quickly, Kai.', 'leave'),
-          say('kai', 'I never told him my name.'),
+          say('kai', 'I never told them my name.'),
         ],
       },
       {
@@ -155,7 +155,7 @@ export const ACTS: readonly Act[] = [
     next: 'done',
     shots: [
       {
-        // The Sovereign is only a voice behind the sealed gate: the Order still hopes to wake him.
+        // The Sovereign is only a voice behind the sealed gate: sealed in, and wide awake. The Order hopes to let the Sovereign out.
         place: 'order',
         beats: [
           say('narrator', 'Far away, the Order of Shadows kneels before a sealed gate.'),
@@ -182,8 +182,8 @@ export const ACTS: readonly Act[] = [
 export const LOST: readonly (readonly [string, string])[] = [
   ['I rushed in... I see it now.', 'You throw every punch as if it were the last. Hit, move, and hit again.'],
   ['I need to stop walking into them.', 'Your arms are not only for hitting. Let me come to you, and guard.'],
-  ['He just stands there behind his guard.', 'A guard stops fists. It does not stop hands. Take hold of me.'],
-  ['He knows what I am going to do.', 'You keep giving me one answer. You were taught three.'],
+  ['They just stand there behind that guard.', 'A guard stops fists. It does not stop hands. Take hold of me.'],
+  ['They know what I am going to do.', 'You keep giving me one answer. You were taught three.'],
   ['So close.', 'You had it, and then you went back to hitting harder. Again.'],
 ];
 
