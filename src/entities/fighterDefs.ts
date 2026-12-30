@@ -35,6 +35,8 @@ export interface FighterLook {
   streak?: string;
   /** Ren's own coat, scarf and crest. Others who share his body wear a plain traveller's coat. */
   wayfinder?: boolean;
+  /** Kaen's long coat and Yoru's laced armour (approved 30 December 2026). Others who share their bodies keep the plain clothes. */
+  rival?: boolean;
 }
 
 /** The ground normals a fighter opens with (chains from them live in the move data). */
@@ -89,7 +91,8 @@ export interface FighterDef {
   extras?: readonly Extra[];
 }
 
-export const KAEN: FighterDef = {
+/** Kaen's body in plain clothes, for the people of the road who share it. */
+export const PLAIN_KAEN: FighterDef = {
   id: 'kaen',
   name: 'KAEN',
   style: 'Blazing Fist',
@@ -122,7 +125,25 @@ export const KAEN: FighterDef = {
   },
 };
 
-export const YORU: FighterDef = {
+/** Kaen in the costume the owner chose (docs/art/kaen-yoru-new-designs.jpg, B). */
+export const KAEN: FighterDef = {
+  ...PLAIN_KAEN,
+  look: {
+    ...PLAIN_KAEN.look,
+    rival: true,
+    gi: '#cf3a2c',
+    giShade: '#7f1f1b',
+    pants: '#35313b',
+    pantsShade: '#1a171f',
+    trim: '#f0862e',
+    belt: '#2a262f',
+    beltShade: '#121016',
+    hair: ['#3f0a10', '#bd2620', '#ff9236'],
+  },
+};
+
+/** Yoru's body in plain clothes, for the people of the road who share it. */
+export const PLAIN_YORU: FighterDef = {
   id: 'yoru',
   name: 'YORU',
   style: 'Silent Shadow',
@@ -153,6 +174,27 @@ export const YORU: FighterDef = {
     hands: '#241e3c',
     handsShade: '#141022',
     mask: '#1c1931',
+  },
+};
+
+/** Yoru in the costume the owner chose (docs/art/kaen-yoru-new-designs.jpg, B). */
+export const YORU: FighterDef = {
+  ...PLAIN_YORU,
+  look: {
+    ...PLAIN_YORU.look,
+    rival: true,
+    gi: '#2b2a35',
+    giShade: '#14131b',
+    pants: '#2c3560',
+    pantsShade: '#181d3a',
+    trim: '#c9d2e6',
+    belt: '#bfeaf4',
+    beltShade: '#6fa9bb',
+    accent: '#9a3fe6',
+    accentShade: '#5a1f96',
+    hands: '#26242e',
+    handsShade: '#121118',
+    mask: '#1d1b24',
   },
 };
 

@@ -271,4 +271,4 @@ To correct:
 - Still to be drawn for Kai: guard, jump, crouch, hit reactions, dash.
 - Still to be measured: speed on a weak laptop with all backgrounds in; full browser tests after the backgrounds are in.
 
-Kaen and Yoru: two new costume options each in `docs/art/kaen-yoru-new-designs.jpg`. Concept art, not approved yet.
+Kaen and Yoru: two new costume options each in `docs/art/kaen-yoru-new-designs.jpg`. The owner chose B for both on 30 December 2026. The jointed fighters wear them now (`look.rival`); hand-drawn moves wait until Kai's are approved.

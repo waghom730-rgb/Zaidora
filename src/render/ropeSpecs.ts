@@ -101,6 +101,9 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
   }
   if (def.id === 'kaen') {
     const band = css(L.accent);
+    const coat = (length: number, x: number, phase: number): RopeOptions => ({
+      segments: 6, length, gravity: 0.32, damping: 0.91, stiffness: 0.055, rest: { x, y: 1 }, flutter: 0.7, phase,
+    });
     const tail = (length: number, droop: number, phase: number): RopeOptions => ({
       segments: 5,
       length,
@@ -114,7 +117,13 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
     return [
       { space: 'head', anchor: { x: -17, y: -39 }, front: false, w0: 5, w1: 2.5, color: band, opts: tail(36, 0.25, 0) },
       { space: 'head', anchor: { x: -17, y: -38 }, front: false, w0: 5, w1: 2.5, color: band, opts: tail(28, 0.6, 37) },
-      ...belts(css(L.belt), 5, 20, 15),
+      // The long coat's tails, lining first; in plain clothes just the ends of his belt.
+      ...(L.rival
+        ? ([
+            { space: 'torso', anchor: { x: 2, y: 4 }, front: false, w0: 17, w1: 19, color: css(L.trim), opts: coat(56, -0.35, 29) },
+            { space: 'torso', anchor: { x: -8, y: 4 }, front: false, w0: 19, w1: 22, color: css(L.gi), opts: coat(66, -0.7, 0) },
+          ] satisfies RopeSpec[])
+        : belts(css(L.belt), 5, 20, 15)),
     ];
   }
   const hair = css(L.hair[1]);
@@ -156,7 +165,7 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
       w0: 13,
       w1: 2,
       color: hair,
-      opts: { segments: 7, length: 50, gravity: 0.45, damping: 0.9, stiffness: 0.06, rest: { x: -0.75, y: 0.7 }, flutter: 0.7, phase: 23 },
+      opts: { segments: 7, length: L.rival ? 70 : 50, gravity: 0.45, damping: 0.9, stiffness: 0.06, rest: { x: -0.75, y: 0.7 }, flutter: 0.7, phase: 23 },
     },
     {
       space: 'torso',

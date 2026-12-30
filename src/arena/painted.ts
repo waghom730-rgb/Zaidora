@@ -8,6 +8,9 @@ export const PAINTED_PLACES: readonly string[] = [
 export const WAITING_PLACES: readonly string[] = [
   'dojo',
   'kalari',
+  'road:miraKai',
+  'road:renOrin',
+  'road:usa',
   'roda',
   'ruins',
 ];
