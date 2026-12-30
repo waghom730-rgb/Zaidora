@@ -13,6 +13,8 @@ stories. **Every line, name and new quest is still a proposal for the owner.** N
 | Commanders changed phase without a word | One line each, in their own voice |
 
 ### For the owner to decide (nothing changed)
+Proposed answers, with every line concerned: [STORY_DECISIONS](STORY_DECISIONS.md).
+
 | Question | Where |
 |---|---|
 | **Who made the seals?** The carved stones say thirty teachers did, and that a thirty-first person, "the messenger", was shut *outside*. The Regent and the Sovereign say the First Guardian made them, and was locked *inside*. Both can be true only if somebody says so | `stones.ts`, regions 6 and 10 |
@@ -70,6 +72,7 @@ rule, words before and after, words when Kai loses, and a lesson.
 **Incomplete**
 - **Movesets are shared.** Eight masters use the wrestling set and six the boxing set. Four pairs have the same set *and* the same
   kinds of rule, and differ mainly in look, pace and words: China and Senegal, Russia and the UK, Israel and Nigeria, Mongolia and Switzerland.
+  Measured in fights, the closest are Mongolia and Switzerland, and the UK and Uzbekistan: see [MASTER_VARIETY](MASTER_VARIETY.md).
 - **Bodies are shared.** Thirty masters are recolours of five bodies. No master has drawings of their own.
 - **Wrestling is thin.** One throw serves Bökh, Schwingen, Glíma, Kurash and the rest.
 
@@ -172,7 +175,7 @@ the same report sent twice. The new quest needs no change to the save's shape.
 
 ### Before the save server is updated (not done; nothing was deployed)
 1. Take a backup of the Atlas database and check that it can be restored.
-2. Deploy the **server first**, then the game. An older server refuses the new quests, stones and runs. They wait on the player's
+2. Deploy the **server first**, then the game. Render builds from `main`, so follow the order in [RELEASE_READINESS](RELEASE_READINESS.md). An older server refuses the new quests, stones and runs. They wait on the player's
    device, but progress made inside a fight for a quest would have to be earned again.
 3. `server/app.mjs`, `shared/progression.js` and `shared/activities.js` must come from the same commit.
 4. Open `/api/health`: it should say `"db":true`.

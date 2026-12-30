@@ -24,6 +24,9 @@
 **2026-12-30, `release/chapter3-candidate`:** energy effects redrawn ([ENERGY_VFX](ENERGY_VFX.md)); attacks of their own for the commanders
 of Chapters 1 to 3, one more side quest, safer guest saves, and the campaign read through ([CAMPAIGN_AUDIT](CAMPAIGN_AUDIT.md)).
 
+**Later that day:** a review for release, with what still stands in the way ([RELEASE_READINESS](RELEASE_READINESS.md)), proposed answers to the
+story questions ([STORY_DECISIONS](STORY_DECISIONS.md)) and a measured comparison of the masters ([MASTER_VARIETY](MASTER_VARIETY.md)).
+
 ## For the owner to decide
 
 - The six story questions in [CAMPAIGN_AUDIT](CAMPAIGN_AUDIT.md), above all who made the seals.
