@@ -119,13 +119,13 @@ export async function run(browser, url) {
   await wait(a, 500);
   await shot(a, 'home');
   await pick(a, 'ENTER A CODE');
-  await a.keyboard.type('acd', { delay: 50 });
+  await a.keyboard.type('acm', { delay: 50 });
   await shot(a, 'code');
   await tap(a, 'Backspace', 80);
   t.check('A code is typed and corrected', (await look(a, `return g.scene.getScene('OnlineScene').code;`)) === 'AC');
+  t.check('M is a letter here, not the mute key', !(await a.evaluate(() => window.zaikora.audio.muted)));
   await tap(a, 'Escape', 100);
 
-  await a.evaluate(() => 0);
   const code = await room(a, b, '1v1');
   t.check('Both are in the same room', (await look(b, 'return c.room.code;')) === code, code);
   await until(b, `c.room?.state === 'TEAM_SELECT'`);

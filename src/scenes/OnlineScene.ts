@@ -65,7 +65,11 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
     this.grid = new ButtonGrid(this, DEPTH.hud);
     onKeyPress(this, (e) => this.onKey(e));
     const off = online!.onChange(() => this.refresh());
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
+    audio.typing = () => this.stage === 'join';
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      off();
+      audio.typing = () => false;
+    });
     if (online!.canResume) {
       this.returning = true;
       online!.comeBack();
