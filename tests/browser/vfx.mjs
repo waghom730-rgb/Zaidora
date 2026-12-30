@@ -1,13 +1,13 @@
 // The drawn energy effects in the real game: each shot charges, leaves the hand, flies, lands once and is gone; a guard, a
 // parry and a clash look different; nothing is left behind and drawing stays cheap. SHOTS=<dir> saves screenshots.
-import { Suite, installHooks, openGame, place, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, installHooks, openGame, place, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 const fight = (page, body, arg) => page.evaluate(([b, a]) => new Function('s', 'arg', b)(window.game.scene.getScene('FightScene'), a), [body, arg]);
 const until = (page, cond, ms = 6000) => page.waitForFunction((c) => new Function('s', `return ${c}`)(window.game.scene.getScene('FightScene')), cond, { timeout: ms, polling: 8 }).then(() => true, () => false);
 const shot = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/vfx-${name}.png` }); };
 
 async function open(page, data) {
-  await page.evaluate((d) => window.game.scene.getScenes(true)[0].scene.start('FightScene', d), data);
+  await startScene(page, 'FightScene', data);
   await waitForFight(page);
   await installHooks(page);
   // Every drawn effect asked for, and where it was put.

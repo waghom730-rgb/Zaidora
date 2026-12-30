@@ -1,7 +1,7 @@
 // Progression and saving in the real game: Arcade Ladder + checkpoints, rewards, Dojo
 // purchases, consumables, profile/habits — as a guest, and (when TEST_MONGODB_URI is set)
 // with a real account whose data is checked directly in MongoDB.
-import { Suite, activeScenes, openGame, pickMenu, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, activeScenes, openGame, pickMenu, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 const save = (page) => page.evaluate(() => window.zaikora.profile.save);
 const scene = (page, key) => page.evaluate((k) => window.game.scene.isActive(k), key);
@@ -68,7 +68,7 @@ export async function run(browser, url, server) {
   t.check('Items: buy an Energy Tonic and ready it for the next match', s.inventory.energyTonic === 1 && s.queued.includes('energyTonic'), `stock ${s.inventory.energyTonic}, queued ${s.queued}`);
 
   await tap(page, 'Escape', 700);
-  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { mode: 'versus', player: 'kaen', difficulty: 'easy' }));
+  await startScene(page, 'FightScene', { mode: 'versus', player: 'kaen', difficulty: 'easy' }, 'MenuScene');
   await waitForFight(page);
   const fight = await page.evaluate(() => {
     const f = window.game.scene.getScene('FightScene');
@@ -80,7 +80,7 @@ export async function run(browser, url, server) {
   t.check('The consumable is used up by the match', s.queued.length === 0, String(s.queued));
 
   await tap(page, 'Escape', 700);
-  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('ProfileScene'));
+  await startScene(page, 'ProfileScene', {}, 'MenuScene');
   await wait(page, 600);
   const profileText = await page.evaluate(() =>
     window.game.scene.getScene('ProfileScene').children.list.filter((o) => o.type === 'Text').map((o) => o.text).join('\n'),

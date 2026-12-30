@@ -1,5 +1,5 @@
 // Mastery in the real Style Lab: goals on screen, a rank earned by playing, its new attack, the save and the profile page.
-import { Suite, openGame, place, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, openGame, place, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.game.scene.getScene('FightScene')), body);
 const shot = async (page, name) => {
@@ -7,7 +7,7 @@ const shot = async (page, name) => {
 };
 const saved = (page) => page.evaluate(() => Object.values(localStorage).flatMap((v) => { try { return JSON.parse(v)?.styles?.mastery?.karate ?? []; } catch { return []; } })[0]);
 const lab = async (page) => {
-  await page.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('FightScene', { training: true, lab: true }));
+  await startScene(page, 'FightScene', { training: true, lab: true });
   await wait(page, 400);
   await waitForFight(page);
   await wait(page, 300);
@@ -147,7 +147,7 @@ export async function run(browser, url) {
 
   await tap(page, 'Escape', 200);
   await tap(page, 'q', 900);
-  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('ProfileScene'));
+  await startScene(page, 'ProfileScene', {}, 'MenuScene');
   await wait(page, 700);
   await tap(page, 'Tab', 150);
   await tap(page, 'Tab', 200);
@@ -163,7 +163,7 @@ export async function run(browser, url) {
 
   // ---------------------------------------------------------------- the same mastery for Mira, and on the road
   const enter = async (data) => {
-    await page.evaluate((d) => window.game.scene.getScenes(true)[0].scene.start('FightScene', d), data);
+    await startScene(page, 'FightScene', data);
     await wait(page, 500);
     await waitForFight(page);
     await fight(page, "const none = Object.fromEntries(Object.keys(s.p1.held).map((k) => [k, false])); s.ai = { getInput: () => ({ ...none }), reset() {}, readOf: () => 0 };");

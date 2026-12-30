@@ -1,5 +1,5 @@
 // Challenges in the real game: a lesson from the board to its reward, a survival run that carries its wounds, leaving, and a phone.
-import { Suite, openGame, tap, wait } from './harness.mjs';
+import { Suite, openGame, tap, wait, startScene } from './harness.mjs';
 import { openPhone, tapGame, tapKey } from './touch.mjs';
 
 const shot = async (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/challenge-${name}.png` });
@@ -96,7 +96,7 @@ async function desk(browser, url, t) {
   t.check('Leaving a fight goes back to the challenges', (await inScene(page, 'JourneyScene', 'return s.page')) === 1);
 
   // The road itself is as it was.
-  await page.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('FightScene', { road: 'japan' }));
+  await startScene(page, 'FightScene', { road: 'japan' });
   await scene(page, 'FightScene');
   t.check('A road fight after it carries nothing over', (await inScene(page, 'FightScene', 'return [s.run, s.p1.hp === s.p1.mods.maxHp].join()')) === ',true');
   await page.reload();
@@ -105,7 +105,7 @@ async function desk(browser, url, t) {
   // Everyone off the road, and one of each kind, can be shown and fought.
   await inScene(page, 'MenuScene', 'profile.save.challenges = { lesson1: 1, lesson2: 1, lesson3: 1 };');
   for (const [id, foes] of [['shrine', ['echo']], ['lesson2', ['devranHold']], ['lesson3', ['devranAnswer']], ['cup1', ['japan', 'china', 'korea']]]) {
-    await page.evaluate(([id, foes]) => window.game.scene.getScenes(true)[0].scene.start('ChallengeScene', { run: { id, foes, won: 0, health: 1 } }), [id, foes]);
+    await startScene(page, 'ChallengeScene', { run: { id, foes, won: 0, health: 1 } });
     await scene(page, 'ChallengeScene');
     await shot(page, id);
     await tap(page, 'Enter');

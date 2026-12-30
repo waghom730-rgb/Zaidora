@@ -136,12 +136,23 @@ export function waitForFight(page, round) {
   );
 }
 
+/**
+ * Starts a scene from the one named `from` (or whichever is showing) and waits until it has been made afresh.
+ * A page must never hand back what `scene.start` returns: that is the scene itself, and copying the whole game out of
+ * the page takes seconds, in which a fight begins by itself. And "is it showing?" is not enough when a fight follows a
+ * fight, because the old one still is.
+ */
+export function startScene(page, key, data = {}, from = null) {
+  return page.evaluate(([key, data, from]) => new Promise((made) => {
+    const { scene } = window.game;
+    scene.getScene(key).events.once('create', () => made());
+    (from ? scene.getScene(from) : scene.getScenes(true)[0]).scene.start(key, data);
+  }), [key, data, from]);
+}
+
 /** Skips the menus: starts a fight directly, waits for "FIGHT!", installs test hooks. */
 export async function startFight(page, { player = 'kaen', difficulty = 'normal' } = {}) {
-  await page.evaluate(
-    ([p, d]) => window.game.scene.getScene('MenuScene').scene.start('FightScene', { difficulty: d, player: p }),
-    [player, difficulty],
-  );
+  await startScene(page, 'FightScene', { difficulty: difficulty, player: player }, 'MenuScene');
   await waitForFight(page);
   await installHooks(page);
 }

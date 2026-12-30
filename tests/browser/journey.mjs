@@ -1,5 +1,5 @@
 // The journey in the real game: mastery earned in a road fight, the grade and rewards, the board, titles, and an account that keeps it all.
-import { Suite, openGame, pickMenu, place, tap, wait } from './harness.mjs';
+import { Suite, openGame, pickMenu, place, tap, wait, startScene } from './harness.mjs';
 import { openPhone, tapGame, tapKey } from './touch.mjs';
 
 const shot = async (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/journey-${name}.png` });
@@ -9,7 +9,7 @@ const fight = (page, body) => inScene(page, 'FightScene', body);
 
 /** Straight into a fight with someone who stands still. */
 async function start(page, data) {
-  await page.evaluate((d) => window.game.scene.getScenes(true)[0].scene.start('FightScene', d), data);
+  await startScene(page, 'FightScene', data);
   await scene(page, 'FightScene');
   await fight(page, `
     s.phase = 'fight'; s.phaseTimer = 0;
@@ -71,7 +71,7 @@ async function guest(browser, url, t) {
   t.check('A fight without any effort pays nothing, and says so', (await words(page)).includes('Too few hits'), await words(page));
   await shot(page, 'lost');
 
-  await page.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('MenuScene'));
+  await startScene(page, 'MenuScene');
   await scene(page, 'MenuScene');
   await pickMenu(page, 'JOURNEY');
   await shot(page, 'menu');

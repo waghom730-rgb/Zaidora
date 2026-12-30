@@ -1,7 +1,7 @@
 // Audio in the real game: autoplay unlock, scene music, combat sounds, duplicate protection,
 // pause, cleanup when a scene ends, settings and their persistence, hidden tabs, asset fallback,
 // repeated matches, and offline-rendered levels.
-import { Suite, installHooks, openGame, pickMenu, place, setCpuFn, startFight, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, installHooks, openGame, pickMenu, place, setCpuFn, startFight, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 const dbg = (page) => page.evaluate(() => window.zaikora.audio.debug());
 const sceneActive = (page, key) => page.waitForFunction((k) => window.game.scene.isActive(k), key, { timeout: 30000 });
@@ -248,7 +248,7 @@ export async function run(browser, url) {
   // Scene changes while muted: nothing may queue up on the frozen clock and burst out on unmute.
   await tap(page, 'm', 400);
   const go = async (from, to, data) => {
-    await page.evaluate(([f, k, dt]) => window.game.scene.getScene(f).scene.start(k, dt), [from, to, data]);
+    await startScene(page, to, data, from);
     await sceneActive(page, to);
     await wait(page, 300);
   };
@@ -542,7 +542,7 @@ export async function specialMusic(browser, url) {
   await wait(page, 350);
   d = await dbg(page);
   t.check("the CPU's special takes the music over", d.theme === 'kaen', `${d.theme}`);
-  await page.evaluate(() => window.game.scene.getScene('FightScene').scene.start('MenuScene'));
+  await startScene(page, 'MenuScene', {}, 'FightScene');
   await sceneActive(page, 'MenuScene');
   await wait(page, 900);
   d = await dbg(page);

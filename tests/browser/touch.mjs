@@ -1,5 +1,5 @@
 // The game on a phone: menus by tapping, a fight with two thumbs, pausing, turning the phone, and the smallest screen.
-import { Suite, fightState, installHooks, place, setCpuFn, wait, waitForFight } from './harness.mjs';
+import { Suite, fightState, installHooks, place, setCpuFn, wait, waitForFight, startScene } from './harness.mjs';
 
 const SHOTS = process.env.SHOTS;
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/touch-${name}.png` });
@@ -407,7 +407,7 @@ export async function run(browser, url) {
   // ---------------------------------------------------------------- small and large screens: nothing overlaps or falls off
   for (const [name, width, height] of [['small phone', 667, 375], ['small phone in a browser', 667, 320], ['tablet', 1180, 820]]) {
     page = await openPhone(browser, url, t, { width, height });
-    await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { training: true, lab: true }));
+    await startScene(page, 'FightScene', { training: true, lab: true }, 'MenuScene');
     await waitForFight(page);
     await wait(page, 300);
     await shot(page, name.replaceAll(' ', '-'));

@@ -1,6 +1,6 @@
 // The Style Lab with real key presses: the menu entry and intro card, switching, combos across
 // styles, the on-screen chips and trials. SHOTS=<dir> saves screenshots.
-import { Suite, activeScenes, openGame, pickMenu, place, tap, wait, waitForFight } from './harness.mjs';
+import { Suite, activeScenes, openGame, pickMenu, place, tap, wait, waitForFight, startScene } from './harness.mjs';
 
 const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.game.scene.getScene('FightScene')), body);
 const shot = async (page, name) => {
@@ -168,7 +168,7 @@ export async function run(browser, url) {
   t.check('The next visit opens with slot 1', (await state(page)).style === 'kalaripayattu', (await state(page)).style);
   await fight(page, "s.scene.start('MenuScene');");
   await wait(page, 600);
-  await page.evaluate(() => window.game.scene.getScene('MenuScene').scene.start('FightScene', { difficulty: 'easy', player: 'kaen' }));
+  await startScene(page, 'FightScene', { difficulty: 'easy', player: 'kaen' }, 'MenuScene');
   await waitForFight(page);
   await tap(page, 'e', 60);
   await tap(page, '2', 100);

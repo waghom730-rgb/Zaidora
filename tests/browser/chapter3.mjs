@@ -1,6 +1,6 @@
 // Chapter 3 in the real game: its people, the evidence after a fight, the way home for Nadya, the notice, the two closing
 // pictures, and a phone. SHOTS=<dir> saves screenshots.
-import { Suite, openGame, tap, wait } from './harness.mjs';
+import { Suite, openGame, tap, wait, startScene } from './harness.mjs';
 import { openPhone, tapGame } from './touch.mjs';
 
 const shot = async (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/chapter3-${name}.png` });
@@ -13,7 +13,7 @@ const SPOTS = ['india', 'france', 'russia', 'judge'];
 const open = "profile.save.story.step = 'done'; for (const id of ['japan', 'china', 'korea', 'gatekeeper', 'thailand', 'philippines', 'indonesia', 'twinfang']) profile.clearRoad(id);";
 
 async function go(page, spot) {
-  await page.evaluate((at) => window.game.scene.getScenes(true)[0].scene.start('WalkScene', { at }), SPOTS[spot]);
+  await startScene(page, 'WalkScene', { at: SPOTS[spot] });
   await wait(page, 200);
   await place(page, 2, spot);
 }
