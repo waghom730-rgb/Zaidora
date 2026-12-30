@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/../.."
 T=${ZAIKORA_ART_TOOLS:-$HOME/zaikora-art-tools}
 pose() { # drawing words
-  [ -f "$T/kai-pilot/$1.png" ] || tools/art/redraw.sh "$T/kai-poses/kai_karate_$1.png" "$T/kai-approved/side.png" "${SEED:-301}" "$T/kai-pilot/$1.png" "$2 Exactly two arms, two hands, two legs and two feet; a hand hidden in image 1 stays hidden." 2>&1 | grep -E "saved|rror"
+  [ -f "$T/kai-pilot/$1.png" ] || tools/art/redraw.sh "$T/kai-poses/kai_karate_$1.png" "$T/kai-short/finished/side-plain.png" "${SEED:-301}" "$T/kai-pilot/$1.png" "$2 Exactly two arms, two hands, two legs and two feet; a hand hidden in image 1 stays hidden. Short tousled black hair, forehead and eyebrows visible, all black, no red streaks." 2>&1 | grep -E "saved|rror"
 }
 same() { [ -f "$T/kai-pilot/$1.png" ] || { [ -f "$T/kai-pilot/$2.png" ] && cp "$T/kai-pilot/$2.png" "$T/kai-pilot/$1.png"; }; }
 calm="Focused face, mouth closed, fists clenched." shout="Fierce face, mouth open in a shout, fists clenched."
