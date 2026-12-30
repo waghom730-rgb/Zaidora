@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 
-export const FONT = '"Arial Black", "Segoe UI Black", "Helvetica Neue", Impact, sans-serif';
+export const FONT = '"Arial Black", "Segoe UI Black", "Helvetica Neue", Impact, "Zaikora Icons", sans-serif';
 
 export function textStyle(
   size: number,

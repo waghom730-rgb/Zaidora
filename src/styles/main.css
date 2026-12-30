@@ -106,7 +106,16 @@ canvas {
   height: calc(69 * var(--u));
 }
 
+/* The signs on the buttons (src/systems/touchIcons.ts). */
+@font-face {
+  font-family: 'Zaikora Icons';
+  src: url('../assets/zaikora-icons.woff2') format('woff2');
+  font-weight: 100 900; /* never thickened by the browser */
+}
+
 .touch-button {
+  font-family: 'Zaikora Icons', 'Segoe UI', system-ui, sans-serif;
+  line-height: 1;
   position: absolute;
   right: calc(env(safe-area-inset-right) + (3 + 16.5 * var(--col)) * var(--u));
   bottom: calc((5 + 16.5 * var(--row)) * var(--u));
@@ -125,15 +134,9 @@ canvas {
   color: #ffffff;
   font-weight: 900;
   text-shadow: 0 1px 2px #0a0616, 0 0 3px #0a0616;
-  font-size: calc(6 * var(--u));
-  opacity: 0.88;
+  font-size: calc(7.9 * var(--u));
+  opacity: 0.92;
   pointer-events: none;
-}
-
-.touch-button[data-action='block'],
-.touch-button[data-action='dash'],
-.touch-button[data-action='throw'] {
-  font-size: calc(3.2 * var(--u));
 }
 
 .touch-button[data-action^='style'] {
@@ -145,8 +148,16 @@ canvas {
   right: calc(env(safe-area-inset-right) + (4 + 16.5 * var(--col)) * var(--u));
   width: calc(13 * var(--u));
   height: calc(13 * var(--u));
-  font-size: calc(2.7 * var(--u));
+  flex-direction: column;
+  font-size: calc(5.6 * var(--u));
   background: conic-gradient(rgba(255, 255, 255, 0.28) var(--wait, 0deg), rgba(12, 8, 24, 0.5) 0);
+}
+
+/* The ability's name, small, under its sign. */
+.touch-button[data-caption]:not([data-caption=''])::after {
+  content: attr(data-caption);
+  margin-top: calc(0.3 * var(--u));
+  font-size: calc(2.1 * var(--u));
 }
 
 .touch-button[data-action^='ability'].current,
