@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DIFFICULTIES, ROAD } from '../../shared/progression.js';
-import { ARENA_RES, arenaKey, createArenaTexture } from '../arena/Arena';
+import { arenaImage } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { ART_RES, headKey, paintFace } from '../render/CharacterArt';
 import { ENDINGS, FOES, REGIONS, commandersBeaten, foeDef, foesOf, isBoss, nextFoe, placeOf, regionIndex } from '../road';
@@ -102,8 +102,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
       return o;
     };
     const place = placeOf(this.foes[0]);
-    createArenaTexture(this, place);
-    put(this.add.image(0, 0, arenaKey(place)).setOrigin(0).setScale(1 / ARENA_RES).setDepth(0));
+    put(arenaImage(this, place));
     put(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x07040f, 0.62).setOrigin(0).setDepth(1));
     put(this.add.text(CX, 214, `${region.title}`, textStyle(32, '#ffffff')).setOrigin(0.5).setDepth(DEPTH.hud));
     put(this.add.text(CX, 246, `CHAPTER ${this.region + 1}  ·  ${region.theme.toUpperCase()}`, textStyle(15, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud));

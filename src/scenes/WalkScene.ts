@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ROAD, STONES } from '../../shared/progression.js';
-import { Arena } from '../arena/Arena';
+import { Arena, loadArenas } from '../arena/Arena';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y, STAGE_LEFT, STAGE_RIGHT, STEP_MS } from '../config';
 import { Fighter } from '../entities/Fighter';
@@ -94,6 +94,10 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
 
   private get foe(): Foe {
     return foesOf(REGIONS[this.region])[this.spot];
+  }
+
+  preload(): void {
+    loadArenas(this, placeOf(this.foe));
   }
 
   create(): void {

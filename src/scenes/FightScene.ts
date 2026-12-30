@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Arena } from '../arena/Arena';
+import { Arena, loadArenas } from '../arena/Arena';
 import { LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import type { StageId } from '../arena/Arena';
 import { CombatManager, type HitEvent, type ThrowEvent } from '../combat/CombatManager';
@@ -289,6 +289,10 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.abilityFx = null;
     this.abilityBar = null;
     this.ultimateReady = false;
+  }
+
+  preload(): void {
+    loadArenas(this, this.arenaId);
   }
 
   create(): void {

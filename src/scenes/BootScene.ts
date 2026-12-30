@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { createArenaTexture, createFxTextures } from '../arena/Arena';
+import { createArenaTexture, createFxTextures, loadArenas } from '../arena/Arena';
 import { allLooks } from '../entities/fighterDefs';
 import { paintCharacter, paintFlameTexture } from '../render/CharacterArt';
 import { newArtOn, PILOT } from '../render/pilotSprites';
@@ -13,6 +13,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
+    loadArenas(this, 'dojo');
     if (newArtOn()) this.load.atlas(PILOT.sheet, `art/${PILOT.sheet}.png`, `art/${PILOT.sheet}.json`);
   }
 

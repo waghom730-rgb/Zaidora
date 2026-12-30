@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { STORY_STEPS, type StoryStep } from '../../shared/progression.js';
-import { Arena } from '../arena/Arena';
+import { Arena, loadArenas } from '../arena/Arena';
 import { EMPTY_INPUT } from '../combat/types';
 import { STYLES } from '../combat/styles';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
@@ -95,6 +95,7 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
   }
 
   preload(): void {
+    loadArenas(this, 'dojo', 'ruins');
     loadPanels(this, ['seals', 'crack', 'chamber', 'order', 'road']);
   }
 

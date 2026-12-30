@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ITEMS, LADDER, achievements, type MatchReport, type Mode, type Rewards } from '../../shared/progression.js';
-import { Arena } from '../arena/Arena';
+import { Arena, loadArenas } from '../arena/Arena';
 import type { ArenaId } from '../arena/arenas';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y, type Difficulty } from '../config';
 import { Effects } from '../effects/Effects';
@@ -45,6 +45,10 @@ export class ResultScene extends Phaser.Scene implements TouchScene {
     this.result = data;
     this.leaving = false;
     this.saved = false;
+  }
+
+  preload(): void {
+    loadArenas(this, this.result.arena);
   }
 
   create(): void {
