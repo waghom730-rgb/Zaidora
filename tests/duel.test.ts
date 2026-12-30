@@ -69,6 +69,30 @@ describe('a fair duel', () => {
     }
   });
 
+  it('every attack takes the same from either, all its hits together, on both roads', () => {
+    const buttons = [{ punch: true }, { kick: true }, { heavy: true }, { heavyKick: true }, { throw: true }, { special: true }, { down: true, heavy: true }];
+    for (const second of [false, true]) for (const button of buttons) {
+      const dealt = (mine: boolean): number => {
+        const m = meet('india', 'normal', second);
+        m.trial.steer = (i) => i;
+        m.trial.piece.use([]);
+        m.kai.x = 500;
+        m.him.x = 610;
+        m.energy.add(m.kai, 100);
+        m.energy.add(m.him, 100);
+        const hurt = mine ? m.him : m.kai;
+        const full = hurt.hp;
+        for (let i = 0; i < 100; i++) {
+          const p = i === 2 ? press(button) : none;
+          m.step(mine ? p : none, mine ? none : p);
+        }
+        return full - hurt.hp;
+      };
+      expect(dealt(true), JSON.stringify([second, button])).toBe(dealt(false));
+      expect(dealt(true), JSON.stringify([second, button])).toBeGreaterThan(0);
+    }
+  });
+
   it('a step of running phases never makes his cuts heavier than the challenger\'s', () => {
     const { him, trial } = meet('india');
     for (const _ of foe('india').phases!) {

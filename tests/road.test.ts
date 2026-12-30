@@ -154,6 +154,29 @@ describe('the road: rules', () => {
     expect(blow(m, { heavy: true })).toBeGreaterThan(0);
   });
 
+  it('an attack of several hits counts as one: all of it lands, until the third time running', () => {
+    // The same technique with and without the rule. A long wait in between, so that no combo makes the hits smaller.
+    const uses = (id: string, second: boolean, input: Partial<FighterInput>, rule: boolean): number[] => {
+      const m = meet(id, 'normal', second, [true, true, true, true]);
+      if (!rule) (m.trial as unknown as { rules: Map<string, unknown> }).rules.delete('seen');
+      m.trial.steer = () => EMPTY_INPUT;
+      m.him.hp = m.him.mods.maxHp = 900;
+      return [1, 2, 3].map(() => {
+        m.kai.cooldowns.fill(0);
+        m.energy.add(m.kai, 100);
+        const dealt = blow(m, input, 110);
+        for (let i = 0; i < 120; i++) m.step(EMPTY_INPUT, EMPTY_INPUT);
+        return dealt;
+      });
+    };
+    for (const [id, second, input] of [['india', true, { special: true }], ['renArchive', false, { ability4: true }], ['renArchive', false, { ability2: true }]] as const) {
+      const [free, bound] = [uses(id, second, input, false), uses(id, second, input, true)];
+      expect(free[0], id).toBeGreaterThan(0);
+      expect(bound.slice(0, 2), `${id} ${Object.keys(input)}`).toEqual(free.slice(0, 2));
+      expect(bound[2], id).toBe(0);
+    }
+  });
+
   it('a closed gate takes no blow, and opens to a throw', () => {
     const m = meet('gatekeeper');
     for (let i = 0; i < 2000 && !m.trial.gateClosed; i++) m.step(EMPTY_INPUT, EMPTY_INPUT);
