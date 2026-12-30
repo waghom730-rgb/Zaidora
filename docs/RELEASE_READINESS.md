@@ -55,9 +55,9 @@ a third of a second; they passed without any change to them.
 | Progression | Every chapter opens, ends and hands over to the next; every quest can be finished and pays once. Covered by tests |
 | Saves | Old, damaged and offline saves are covered, and accounts against a real local database |
 | Story | The six contradictions are mended |
-| **Repetition** | **The main weakness.** All twelve meetings have the same shape: words, a fight, words. Eight of the nine masters fight much alike; Ravi Varma no longer does. No master asks for anything but a fight, although the design bible (§2.3) wants some to refuse at first |
+| **Repetition** | **The main weakness.** All twelve meetings have the same shape: words, a fight, words. Five of the nine masters fight much alike; Ravi Varma and the three of Chapter 1 no longer do. No master asks for anything but a fight, although the design bible (§2.3) wants some to refuse at first |
 | Commanders | Different from each other, on paper and in simulation. Whether they feel fair is for a person to say |
-| Hard | Lin Zhaoyu and Han Seo-yeon win more often than the Gatekeeper who follows them |
+| Hard | Settled by the new habits: Lin Zhaoyu and Han Seo-yeon used to win more often than the Gatekeeper who follows them |
 | Side quests | Ten: four ask for something in a fight, three wait for the commander, three are only talk. Rewards rise from 60 to 130 XP |
 | Kai, Mira, Ren | Kai has the prologue. Ren joins in Chapter 2 and Mira in Chapter 3. They talk in scenes, but do not walk beside Kai or help in a fight |
 

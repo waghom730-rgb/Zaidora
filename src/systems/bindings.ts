@@ -1,7 +1,7 @@
 // The player's controls: which key and controller button does what, the input buffer and
 // double-tap dash. No Phaser code, so all of it is tested headlessly. Kept on this device.
 
-import { TOUCH_NAMES, isTouch } from './touch';
+import { BASH, TOUCH_NAMES, isTouch } from './touch';
 
 export const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'heavy', 'kick', 'heavyKick', 'block', 'dash', 'special', 'ultimate', 'throw', 'style1', 'style2', 'style3', 'stylePrev', 'styleNext', 'ability1', 'ability2', 'ability3', 'ability4'] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -197,12 +197,14 @@ export function setControls(s: ControlSettings): void {
 
 /** The key for an action as shown on screen, e.g. "J". By touch, the name on its button. */
 export const keyFor = (a: Action): string => (isTouch() ? TOUCH_NAMES[a] : (keyName(controls().keys[a]) ?? '?'));
+/** The same with a shield in the hand: on a phone the throw button is then called what it does. */
+export const armedKeyFor = (a: Action): string => (isTouch() && a === 'throw' ? BASH : keyFor(a));
 /** Several keys in a row, e.g. "J  J  K". */
 export const keysFor = (...actions: Action[]): string => actions.map(keyFor).join('  ');
 
 /** The controls as two lines of help text. */
 export function controlLines(styles = false, ultimate = styles, abilities = false, armed = false): [string, string] {
-  const k = keyFor;
+  const k = armed ? armedKeyFor : keyFor;
   if (armed) {
     if (isTouch()) return ['Left thumb: move, jump, crouch. Flick twice to dash', `Right thumb: ${k('punch')} quick cut   ${k('kick')} rising cut   ${k('heavy')} falling cut   ${k('heavyKick')} turning cut   ${k('throw')} shield bash`];
     return [

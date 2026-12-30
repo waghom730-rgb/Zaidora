@@ -52,7 +52,7 @@ import { audio } from '../systems/AudioManager';
 import { abilitySfx, hurtSfx, impactSfx, swingSfx, switchSfx, throwSfx, ultimateSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
 import { reducedEffects } from '../systems/effectsSetting';
-import { ABILITY_ACTIONS, SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
+import { armedKeyFor, ABILITY_ACTIONS, SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
 import { InputManager, onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { DUMMY_LABEL, DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode, type Trial } from '../systems/Training';
@@ -444,6 +444,11 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (a.startsWith('ability')) return this.p1.kit.length > 0;
     if (a === 'ultimate') return !!this.p1.def.ultimate || this.p1.canTempest;
     return a.startsWith('style') ? !!this.p1.def.styles && !this.p1.armed : true;
+  }
+
+  /** In a weapon duel the throw button is the shield bash. */
+  get bashes(): boolean {
+    return !!this.p1.armed;
   }
 
   /** The style slots for the on-screen buttons. */
@@ -1190,7 +1195,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
 
   private showLesson(): void {
     const { part, index, progress } = this.lesson!;
-    this.hud.setGoal(`${index + 1} / ${LESSON.length}  ·  ${part.title}`, `${part.about(keyFor)}${isTouch() ? '' : '\nENTER  skip the lesson'}`, progress, part.need, 'LESSON');
+    this.hud.setGoal(`${index + 1} / ${LESSON.length}  ·  ${part.title}`, `${part.about(armedKeyFor)}${isTouch() ? '' : '\nENTER  skip the lesson'}`, progress, part.need, 'LESSON');
   }
 
   private stepLesson(): void {

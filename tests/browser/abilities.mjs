@@ -238,10 +238,11 @@ export async function cpu(browser, url) {
   await startScene(page, 'FightScene', { road: 'miraKai' });
   await waitForFight(page);
   t.check('Kai knows his four abilities, and Mira hers', await fight(page, 'return s.p2.kit[3].id === "crimsonWave" && s.p2.hasAbilities && s.p1.kit[3].id === "lotusTempest";'));
-  // Mira stands still and never falls: long enough to see what he does.
+  // Mira stands still and never falls: long enough to see what he does. When he acts is chance: over 400 simulated fights the third
+  // technique took 19 seconds as a rule and 62 at most, so the fight runs three times as fast here.
   await fight(page, `s.__foe = []; const was = s.drainEvents.bind(s);
     s.drainEvents = (f) => { if (f === s.p2) for (const e of f.events) if (e === 'ability' || e === 'ultimate') s.__foe.push(f.move.id); return was(f); };
-    const step = s.step.bind(s); s.step = () => { s.p1.hp = Math.max(60, s.p1.hp); s.timeLeft = 90; if (s.__foe.length < 3) s.energy.add(s.p2, 0.5); step(); };`);
+    const step = s.step.bind(s); s.step = () => { s.p1.hp = Math.max(60, s.p1.hp); s.timeLeft = 90; if (s.__foe.length < 3) s.energy.add(s.p2, 0.5); step(); }; s.__fast = s.step; s.step = () => { for (let i = 0; i < 3; i++) s.__fast(); };`);
   t.check('He uses them by himself', await until(page, 's.__foe.length >= 3', 40000), await fight(page, 'return s.__foe.join();'));
   // Only the first ultimate of a match has the close-up, and he may have used his by now: a new match.
   await startScene(page, 'FightScene', { road: 'miraKai' });

@@ -113,7 +113,7 @@ export function rankOf(f: Foe): string {
  * road (tests/road.test.ts checks the slope).
  */
 const LEVELS: Record<string, readonly [skill: number, might: number]> = {
-  japan: [0.90, 0.72], china: [0.00, 0.56], korea: [0.01, 0.72], gatekeeper: [0.57, 0.72],
+  japan: [0.90, 0.72], china: [0.15, 0.56], korea: [0.30, 0.72], gatekeeper: [0.57, 0.72],
   thailand: [0.00, 0.50], philippines: [0.08, 0.73], indonesia: [0.67, 0.73], twinfang: [0.29, 0.73],
   india: [0.87, 0.75], france: [0.34, 0.75], russia: [0.29, 0.75], judge: [0.20, 0.75],
   israel: [0.00, 0.75], greece: [0.00, 0.68], turkey: [0.29, 0.77], oathbreaker: [0.22, 0.77],

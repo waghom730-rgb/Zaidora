@@ -19,6 +19,9 @@ export const TOUCH_NAMES: Record<Action, string> = {
   block: 'GUARD', dash: 'DASH', special: 'SP', ultimate: 'ULT', throw: 'THROW', style1: '1', style2: '2', style3: '3', stylePrev: '«', styleNext: '»', ability1: 'A1', ability2: 'A2', ability3: 'A3', ability4: 'A4',
 };
 
+/** The throw button in a weapon duel, where it is the shield bash. */
+export const BASH = 'BASH';
+
 // ------------------------------------------------------------------ stick
 
 export type Direction = 'left' | 'right' | 'up' | 'down';
