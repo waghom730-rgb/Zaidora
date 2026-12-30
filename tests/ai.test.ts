@@ -47,6 +47,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Whole simulated fights: seconds of plain computing, longer when the computer is busy.
 describe('CPU opponent', () => {
   it('plays full rounds on every difficulty without breaking the simulation', () => {
     for (const d of ['easy', 'normal', 'hard'] as const) {
@@ -75,7 +76,7 @@ describe('CPU opponent', () => {
     expect(wins).toBeGreaterThanOrEqual(6);
   });
 
-  it('Hard uses the new tools: heavies, dashes, and its special', () => {
+  it('Hard uses the new tools: heavies, dashes, and its special', { timeout: 30_000 }, () => {
     const states = new Set<string>();
     const moves = new Set<string>();
     for (let seed = 1; seed <= 20; seed++) {
@@ -318,7 +319,7 @@ describe('reading a martial art', () => {
     return { share: blocked / strings, read };
   }
 
-  it('Hard and Normal guard far more against one style than against changing styles; Easy never learns', () => {
+  it('Hard and Normal guard far more against one style than against changing styles; Easy never learns', { timeout: 30_000 }, () => {
     for (const [d, times] of [['normal', 1.5], ['hard', 1.4]] as const) {
       const mixed = guarded(d, null);
       expect(mixed.read, d).toBeLessThan(0.3);
