@@ -157,8 +157,8 @@ export class Trial {
     this.him.mods.damageMult = this.strength;
     this.him.mods.counterDamageMult = this.rule('punish')?.damage ?? 1;
     this.him.mods.energyGainMult = this.rule('charged')?.rate ?? 1;
-    this.piece.use(phase?.patterns);
-    this.him.habits = phase?.habits ?? null;
+    this.piece.use(phase ? phase.patterns : this.foe.patterns);
+    this.him.habits = (phase ? phase.habits : this.foe.habits) ?? null;
   }
 
   /** Back to the beginning, after the lesson before a duel. */

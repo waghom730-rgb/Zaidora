@@ -76,7 +76,7 @@ export const WEAPON_MOVES: Record<WeaponMoveId, MoveData> = {
   },
   /** From below: the one quick cut a crouch does not go under. */
   vpRising: {
-    ...base, id: 'vpRising', name: 'Rising Fang', startup: 11, active: 4, recovery: 19, damage: 9, hitstun: 21, blockstun: 13, guardDamage: 13,
+    ...base, id: 'vpRising', name: 'Rising Edge', startup: 11, active: 4, recovery: 19, damage: 9, hitstun: 21, blockstun: 13, guardDamage: 13,
     knockback: 5, blockPush: 5, hitstop: 9, lunge: 1.5, hitbox: { x: 65, y: -227, w: 101, h: 207 },
     energyGain: 6, heavyCancel: true, specialCancel: true,
   },

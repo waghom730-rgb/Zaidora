@@ -4,7 +4,7 @@
 The remedy below was tried in a separate copy only.
 
 **Since then:** the owner approved habits for the nine masters of Chapters 1 to 3, one at a time. **Ravi Varma is done**, as a weapon duel
-([WEAPON_DUEL](WEAPON_DUEL.md), with his difficulty beside the other eight). The other eight still fight as described here. The figures on this page were taken before that.
+([WEAPON_DUEL](WEAPON_DUEL.md), with his difficulty beside the other eight). **Hideo Arakawa is done** (below). The other seven still fight as described here. The figures on this page were taken before that.
 
 ## Why they feel alike
 
@@ -31,6 +31,26 @@ The same master measured twice differs by about 0.3; two masters picked at rando
 | Israel, Nigeria | 0.82 | 38 | Named, but Nigeria hits much harder. Israel is closer to Iran (0.55) |
 
 A second run moved single values by up to 0.3, but the first two pairs came first both times.
+
+## Done: Hideo Arakawa, the one who waits
+
+*"I will stand here. I will not chase you. Show me one attack you truly mean."* His lines said it; now his fight does.
+
+- **Holds his ground.** Two times in three, when he would walk in, he stands instead. He comes forward if cornered, or if he is losing with 15 seconds left.
+- **Few blows, nearly all alone.** 0.4 a second (the others 0.55 to 0.9), about half of them heavy (the others 9 to 23%).
+- **One True Blow**, announced: 52 steps of warning, one lunge punch, 56 steps open if it misses. *Let it miss, then answer.* It can be guarded, and a kick or heavy during the warning stops it. A jab passes over him.
+- The name is the game's own. Health, damage and his rule (*The Answer*) are unchanged; his skill went from 0.43 to 0.90 to make up for the waiting.
+
+Seeded fights won by the stand-in player, 1,000 before, 500 after; the other eight for comparison, 500 each:
+
+| | Easy, beginner | Normal, beginner | Normal, average | Hard, average |
+|---|---|---|---|---|
+| Hideo before | 98 | 80 | 93 | 72 |
+| **Hideo now** | 95 | 80 | 93 | 80 |
+| The other eight | 88–97 | 59–79 | 81–94 | 40–70 |
+
+He is the first master, so he may stay the kindest on Hard. 39 other opponents were compared fight by fight and are exactly as before.
+A karate practitioner should still see him. Measured by `tests/identity.ts`; tests in `tests/masters.test.ts` and `tests/browser/masters.mjs`.
 
 ## The remedy
 
