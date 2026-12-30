@@ -321,11 +321,11 @@ describe('the lesson before it', () => {
 
 describe('nothing of it stays', () => {
   it('the sword belongs to one fight: the hero and the save know nothing of it', () => {
-    const before = JSON.stringify(newSave());
+    const before = JSON.stringify(newSave(1));
     const armed = challenger(KAI, foe('india'));
     expect(armed.weapon).toBeDefined();
     expect(KAI.weapon).toBeUndefined();
-    expect(JSON.stringify(newSave())).toBe(before);
+    expect(JSON.stringify(newSave(1))).toBe(before);
     for (const f of FOES.values()) if (f.id !== 'india') expect(challenger(KAI, f), f.id).toBe(KAI);
   });
 
