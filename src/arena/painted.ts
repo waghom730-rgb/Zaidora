@@ -5,20 +5,10 @@
 export const PAINTED_PLACES: readonly string[] = [
   'dojo',
   'kalari',
-  'road:miraKai',
-  'road:renOrin',
-  'road:usa',
-  'roda',
-  'ruins',
-];
-/** Drawn and checked, waiting for approval: only shown with ?newart=1. */
-export const WAITING_PLACES: readonly string[] = [
   'road:cambodia',
-  'road:chainmaster',
   'road:china',
   'road:ethiopia',
   'road:france',
-  'road:gatekeeper',
   'road:georgia',
   'road:greece',
   'road:iceland',
@@ -29,19 +19,29 @@ export const WAITING_PLACES: readonly string[] = [
   'road:malaysia',
   'road:mexico',
   'road:miraDevika',
+  'road:miraKai',
   'road:mongolia',
   'road:myanmar',
   'road:nigeria',
-  'road:oathbreaker',
   'road:philippines',
   'road:portugal',
+  'road:renOrin',
   'road:russia',
   'road:senegal',
   'road:switzerland',
   'road:thailand',
   'road:turkey',
-  'road:twinfang',
   'road:uk',
+  'road:usa',
   'road:uzbekistan',
   'road:vietnam',
+  'roda',
+  'ruins',
+];
+/** Drawn and checked, waiting for approval: only shown with ?newart=1. */
+export const WAITING_PLACES: readonly string[] = [
+  'road:chainmaster',
+  'road:gatekeeper',
+  'road:oathbreaker',
+  'road:twinfang',
 ];
