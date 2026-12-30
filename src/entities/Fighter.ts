@@ -182,6 +182,8 @@ export class Fighter {
   gainEnergy: (amount: number) => void = () => undefined;
   /** A rule of this fight that changes the damage taken from a move, or from a throw (null). */
   damageRule: ((damage: number, move: MoveData | null, from: Fighter) => number) | null = null;
+  /** Which attack of theirs the hit now landing belongs to: every hit of one attack, or of one shot, has the same. */
+  striking: object | number | null = null;
   /** A rule of this fight that lets this move hurt without staggering. */
   armourRule: ((move: MoveData) => boolean) | null = null;
 

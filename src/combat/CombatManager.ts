@@ -244,6 +244,7 @@ export class CombatManager {
   private land(att: Fighter, def: Fighter, move: MoveData, at: { x: number; y: number }, hitNumber: number, projectile?: Projectile): HitEvent {
     if (!projectile) att.registerContact();
     const hpBefore = def.hp;
+    att.striking = projectile ?? att.moveSerial;
     const outcome = def.receiveHit(move, att, projectile ? Math.sign(projectile.vx) : undefined, hitNumber, !projectile && att.launching);
     const blocked = outcome.kind !== 'hit';
     const parried = outcome.kind === 'parry';
