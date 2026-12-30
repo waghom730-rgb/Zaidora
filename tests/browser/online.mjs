@@ -41,7 +41,7 @@ export async function matchServer(env = {}) {
 }
 
 const at = (url, server) => `${url}?match=${encodeURIComponent(server.url)}`;
-const scene = (page, key, ms = 15000) => page.waitForFunction((k) => window.game?.scene.isActive(k), key, { timeout: ms });
+const scene = (page, key, ms = 15000) => page.waitForFunction((k) => window.game?.scene?.isActive(k), key, { timeout: ms });
 const look = (page, body) => page.evaluate((b) => new Function('c', 'g', b)(window.zaikora.online, window.game), body);
 const until = (page, body, ms = 15000) => page.waitForFunction((b) => new Function('c', 'g', `return ${b}`)(window.zaikora.online, window.game), body, { timeout: ms });
 const said = (page, key) => page.evaluate((k) => window.game.scene.getScene(k).children.list.filter((o) => o.type === 'Text' && o.visible).map((o) => o.text), key);
@@ -370,6 +370,87 @@ export async function touch(browser, url) {
   t.check('Leaving gives the match up', (await look(a, 'return c.summary.forfeit;')) === 1);
   await a.close();
   await b.close();
+  await server.close();
+  return t;
+}
+
+/** The host has only a controller in hand. */
+export async function pad(browser, url) {
+  const t = new Suite('online-pad');
+  const server = await matchServer();
+  const [a, b] = await Promise.all([openGame(browser, at(url, server), t), openGame(browser, at(url, server), t)]);
+  await a.evaluate(() => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    window.__pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons };
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__pad, null, null, null] });
+  });
+  const set = (i, on) => a.evaluate(([n, v]) => Object.assign(window.__pad.buttons[n], { pressed: v, value: v ? 1 : 0 }), [i, on]);
+  const btn = async (i, gap = 120) => {
+    await set(i, true);
+    await wait(a, 80);
+    await set(i, false);
+    await wait(a, gap);
+  };
+  /** Walks to a button with the D-pad, one step at a time, and presses A. */
+  const go = async (label, nth = 0) => {
+    await a.waitForFunction((l) => window.game.scene.getScene('OnlineScene').grid?.made.some((m) => m.b.label === l && !m.b.off), label, { timeout: 10000 });
+    for (let i = 0; i < 12; i++) {
+      const [dx, dy] = await a.evaluate(([l, n]) => {
+        const { grid } = window.game.scene.getScene('OnlineScene');
+        const to = grid.made.filter((m) => m.b.label === l)[n].b;
+        const from = grid.made[grid.focused].b;
+        return [to.x - from.x, to.y - from.y];
+      }, [label, nth]);
+      if (!dx && !dy) break;
+      await btn(Math.abs(dy) > 10 ? (dy > 0 ? 13 : 12) : dx > 0 ? 15 : 14);
+    }
+    await btn(0, 200);
+  };
+  await wait(a, 100);
+  await b.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('OnlineScene'));
+  await scene(b, 'OnlineScene');
+  for (let i = 0; i < 9 && (await look(a, `const m = g.scene.getScene('MenuScene'); return m.items[m.selected]?.text;`)) !== 'ONLINE'; i++) await btn(13);
+  await btn(0, 100);
+  await scene(a, 'OnlineScene');
+  await wait(a, 400);
+  await go('MAKE A ROOM');
+  await until(a, 'c.room?.code');
+  const code = await look(a, 'return c.room.code;');
+  await pick(b, 'ENTER A CODE');
+  await b.keyboard.type(code, { delay: 60 });
+  await pick(b, 'JOIN');
+  await until(b, `c.room?.state === 'MODE_SELECT'`);
+  await go('2V2');
+  await until(b, `c.room.mode === '2v2'`);
+  await go('CHOOSE TEAMS');
+  await until(a, `c.room?.state === 'TEAM_SELECT'`);
+  await wait(a, 300);
+  await go('CHOOSE', 0);
+  await go('CHOOSE', 0);
+  await go('CONFIRM');
+  await choose(b, ['kaen', 'yoru']);
+  await until(a, `c.room?.state === 'READY_CHECK'`);
+  await wait(a, 300);
+  await go('READY');
+  await pick(b, 'READY');
+  await Promise.all([a, b].map((p) => scene(p, 'OnlineFightScene')));
+  t.check('A controller alone gets from the menu into a match', true);
+  await Promise.all([a, b].map((p) => until(p, `c.lockstep.match.phase === 'fight'`)));
+  const now = (p) => look(p, 'return c.lockstep.match.a.def.id;');
+  const first = await now(a);
+  await btn(8, 900);
+  t.check('VIEW swaps, on both pages', (await now(a)) !== first && (await now(a)) === (await now(b)), `${first} → ${await now(b)}`);
+  const x = await look(b, 'return c.lockstep.match.a.x;');
+  await a.evaluate(() => (window.__pad.axes[0] = 1));
+  await wait(a, 500);
+  await a.evaluate(() => (window.__pad.axes[0] = 0));
+  await wait(a, 300);
+  t.check('The stick walks, on both pages', (await look(b, 'return c.lockstep.match.a.x;')) > x + 20);
+  await btn(9, 300);
+  const asked = await look(a, `return g.scene.getScene('OnlineFightScene').leaveGrid.made.length;`);
+  await btn(0, 300);
+  t.check('START asks about leaving, and A stays', asked === 2 && (await look(a, `return g.scene.isActive('OnlineFightScene') && g.scene.getScene('OnlineFightScene').leaveGrid.made.length === 0;`)), String(asked));
+  await Promise.all([a.close(), b.close()]);
   await server.close();
   return t;
 }

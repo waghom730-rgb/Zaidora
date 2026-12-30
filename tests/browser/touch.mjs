@@ -4,7 +4,7 @@ import { Suite, fightState, installHooks, place, setCpuFn, wait, waitForFight, s
 const SHOTS = process.env.SHOTS;
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/touch-${name}.png` });
 const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.game.scene.getScene('FightScene')), body);
-const active = (page, key) => page.waitForFunction((k) => window.game?.scene.isActive(k), key, { timeout: 12000 });
+const active = (page, key) => page.waitForFunction((k) => window.game?.scene?.isActive(k), key, { timeout: 12000 });
 const saw = (page, i, value) => fight(page, `return s.__trace.some((r) => r[${i}] === '${value}');`);
 
 export async function openPhone(browser, url, suite, { width = 844, height = 390, seen = true, guest = true } = {}) {

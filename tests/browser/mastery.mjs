@@ -155,7 +155,7 @@ export async function run(browser, url) {
   t.check('The profile has a mastery page', pages.join() === 'false,false,true', pages.join());
   await shot(page, 'profile');
   await page.reload();
-  await page.waitForFunction(() => window.game?.scene.isActive('MenuScene'), null, { timeout: 20000 });
+  await page.waitForFunction(() => window.game?.scene?.isActive('MenuScene'), null, { timeout: 20000 });
   await wait(page, 500);
   await lab(page);
   t.check('After a reload the ranks are still there', (await fight(page, 'return Object.values(s.p1.ranks).join();')) === '4,4,4');

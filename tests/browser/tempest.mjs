@@ -214,7 +214,7 @@ export async function touch(browser, url) {
   page.on('pageerror', (e) => t.pageErrors.push(e.message));
   await page.addInitScript(() => { Element.prototype.setPointerCapture = () => undefined; localStorage.setItem('zaikora.guest', '1'); ['touch', 'lab', 'controls'].forEach((n) => localStorage.setItem(`zaikora.${n}Seen`, '1')); });
   await page.goto(url);
-  await page.waitForFunction(() => window.game?.scene.isActive('MenuScene'), null, { timeout: 30000 });
+  await page.waitForFunction(() => window.game?.scene?.isActive('MenuScene'), null, { timeout: 30000 });
   await master(page, true);
   await open(page, LAB);
   await place(page, 560, 640, 100);

@@ -62,7 +62,7 @@ Open the game in two windows. A phone in the same network can join at `http://<t
 | Command | What |
 | --- | --- |
 | `npm test` | The rules, 10,000 frames twice over, two players over real sockets, bad connections, dishonest messages |
-| `node tests/browser/run.mjs online online-team online-lost online-touch` | Two real pages: 1v1, teams, reloads and lost connections, a phone |
+| `node tests/browser/run.mjs online online-team online-lost online-touch online-pad` | Two real pages: 1v1, teams, reloads and lost connections, a phone, a controller. They need a free graphics chip |
 | `node tests/browser/run.mjs engines` | Chrome, Firefox and Safari's engine compute the same fights |
 | `npm run balance -- 300` | Bots on every pairing and on teams |
 | `npm run load-test -- 150` | That many matches at once on one server |
