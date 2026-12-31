@@ -41,6 +41,21 @@ const STRIKE_AND_THROW: Pattern = { name: 'KICK, STEP, THROW', answer: 'STRIKE B
 /** Han Seo-yeon: through the air, out, and through the air again. The first is there to be guarded; the second can be met. */
 const TEN_THOUSANDTH: Pattern = { name: 'THE TEN THOUSANDTH KICK', answer: 'GUARD ONE, MEET THE NEXT', tell: 42, range: [120, 330], acts: ['jump', 'back', 8, 'jump'], rest: 48, every: 400, first: 260 };
 
+/** Kru Somchai: three steps forward on an even beat, and the elbow is the third. */
+const WALK_INTO_IT: Pattern = { name: 'WALK INTO MY ELBOW', answer: 'GUARD TWO, STEP BACK FROM THE THIRD', tell: 42, range: [90, 340], acts: ['punch', 14, 'kick', 14, 'heavy'], rest: 52, every: 400, first: 260 };
+
+/** Ligaya Santos: one beat, and each wait shorter than the last. */
+const BEAT_GETS_FASTER: Pattern = { name: 'THE BEAT GETS FASTER', answer: 'KEEP GUARDING UNTIL IT STOPS', tell: 40, range: [90, 320], acts: ['punch', 20, 'punch', 13, 'punch', 6, 'kick', 'heavy'], rest: 54, every: 400, first: 260 };
+
+/** Pak Surya: the one who steps away was only the reflection. */
+const IN_THE_WATER: Pattern = { name: 'THE MOUNTAIN IN THE WATER', answer: 'DO NOT FOLLOW: GUARD, THEN ANSWER', tell: 40, range: [80, 300], acts: ['back', 18, 'dash', 'low', 'heavy'], rest: 52, every: 520, first: 260 };
+
+/** Colette Marchand: two kicks to keep somebody where they are, and a step out of the answer. */
+const POLITE_REFUSAL: Pattern = { name: 'A POLITE REFUSAL', answer: 'GUARD BOTH, THEN GO AFTER HER', tell: 38, range: [100, 340], acts: ['kick', 8, 'heavyKick', 'back'], rest: 50, every: 380, first: 260 };
+
+/** Viktor Sokolov: straight in to take hold. A guard is no help at all. */
+const SACK_OF_GRAIN: Pattern = { name: 'THE SACK OF GRAIN', answer: 'IT IS A THROW: JUMP, OR HIT FIRST', tell: 44, range: [120, 420], acts: ['dash', 'throw'], rest: 54, every: 400, first: 260 };
+
 // Ravi Varma's weapon duel. The names of these attacks, Agni Vyuha among them, are the game's own; they are not
 // taken from any lineage. Practitioners should look at the movements before anyone calls them authentic.
 /** A step out, then the whole blade round at the height of the ribs: a crouch does not go under it. */
@@ -218,6 +233,9 @@ export const REGIONS_1: readonly Region[] = [
         body: 'kaen', build: 1.06, look: { ...SKIN.tan, gi: '#c9925f', giShade: '#94603a', pants: '#c22a34', pantsShade: '#7a1620', trim: '#f4d060', belt: '#f4d060', beltShade: '#b08a28', hair: BLACK, iris: '#5a3a20', accent: '#f4d060', accentShade: '#b08a28', hands: '#f2ece0', handsShade: '#b4aa98' },
         ui: '#ffcf6a', kit: KITS.boxer, temper: { aggression: 1.3, dash: 1.1, throws: 1.4, retreat: 0.3 }, hp: 105,
         rules: [{ k: 'armour' }],
+        // Always coming forward on the same even beat, and straight through whatever is small.
+        habits: { reach: 88, pause: 1.5, through: 0.3, combos: [['punch', 'heavy'], ['punch'], ['kick', 'heavy'], ['punch'], ['heavy'], ['punch', 'kick'], ['kick']] },
+        patterns: [WALK_INTO_IT],
         before: [
           ['foe', 'Eat first. You cannot learn on an empty stomach, and you cannot be hit on a full one. So eat half.'],
           ['kai', 'You are not going to ask why I am here?'],
@@ -237,6 +255,9 @@ export const REGIONS_1: readonly Region[] = [
         extras: [{ k: 'headband', color: '#c83a2c' }],
         ui: '#ffd9a0', kit: KITS.staff, temper: { aggression: 1.35, dash: 1.2, evade: 1.2, retreat: 0.8 }, hp: 100,
         rules: [{ k: 'rage', at: 0.5, damage: 1.2 }],
+        // Many light strikes that run into each other, and less and less time between them.
+        habits: { reach: 112, pause: 1.9, quicken: 0.3, link: 0.85, combos: [['punch', 'punch', 'kick'], ['punch', 'kick'], ['kick', 'kick'], ['punch', 'punch', 'heavy'], ['kick', 'kick']] },
+        patterns: [BEAT_GETS_FASTER],
         before: [
           ['foe', 'My grandmother taught this with fishing poles, because soldiers had taken the sticks. The hand remembers the pattern, whatever it is holding.'],
           ['kai', 'You are not holding anything.'],
@@ -255,8 +276,11 @@ export const REGIONS_1: readonly Region[] = [
         id: 'indonesia', name: 'PAK SURYA', from: 'INDONESIA', art: 'PENCAK SILAT', place: 'The Terraces', power: 'Shadow Dance',
         body: 'masterKarate', look: { ...SKIN.tan, gi: '#22242c', giShade: '#0f1016', pants: '#1c1e26', pantsShade: '#0c0d12', trim: '#c89a3c', belt: '#8c5a2c', beltShade: '#543214', accent: '#22242c', accentShade: '#0f1016', hair: GREY },
         extras: [{ k: 'headband', color: '#8c5a2c' }],
-        ui: '#d8c090', kit: KITS.serpent, temper: { aggression: 0.9, bait: 2, evade: 1.5, punish: 1.2, retreat: 1.2 }, hp: 100,
+        ui: '#d8c090', kit: KITS.serpent, temper: { aggression: 0.9, bait: 2, evade: 0.6, punish: 1.2, retreat: 1.2 }, hp: 100,
         rules: [{ k: 'ghost' }],
+        // Not there when the blow arrives, and straight back in along the floor.
+        habits: { reach: 118, advance: 0.7, pause: 0.9, slip: 0.3, combos: [['low'], ['low', 'heavy'], ['punch', 'kick'], ['low'], ['kick']] },
+        patterns: [IN_THE_WATER],
         before: [
           ['foe', 'Sit. Look at the water in the terraces. Tell me where the mountain is.'],
           ['kai', 'Behind me. That is only its reflection.'],
@@ -370,6 +394,9 @@ export const REGIONS_1: readonly Region[] = [
         body: 'mira', look: { ...SKIN.fair, gi: '#22305c', giShade: '#121a36', pants: '#e8e4dc', pantsShade: '#a8a298', trim: '#e8e4dc', belt: '#c8343c', beltShade: '#7a1a20', accent: '#c8343c', accentShade: '#7a1a20', hair: ['#5a2414', '#a84a24', '#e88a4a'], streak: '#e88a4a', iris: '#4a7a5a', hands: '#c8343c', handsShade: '#7a1a20' },
         ui: '#a8b8f0', kit: KITS.kicker, temper: { aggression: 1.1, evade: 1.6, bait: 1.8, throws: 0.2, retreat: 1.4 }, hp: 100,
         rules: [{ k: 'hourglass', seconds: 60 }],
+        // Keeps a leg's length between them: whoever walks in is met on the way, and she gives ground, not blows.
+        habits: { reach: 160, keep: 175, pause: 1.7, stop: 0.35, combos: [['kick'], ['kick', 'heavyKick'], ['kick'], ['heavyKick']] },
+        patterns: [POLITE_REFUSAL],
         before: [
           ['foe', 'You have one minute. I am teaching at six, and I am never late.'],
           ['kai', 'You would settle a seal in one minute?'],
@@ -390,6 +417,9 @@ export const REGIONS_1: readonly Region[] = [
         extras: [{ k: 'beard', color: '#8a7048' }],
         ui: '#9ac0f0', kit: KITS.wrestler, temper: { aggression: 1, dash: 1.2, throws: 2.4, retreat: 0.3, jumpiness: 0.2 }, hp: 110,
         rules: [{ k: 'grip', damage: 1.5 }],
+        // Hands first: runs in to take hold, whatever is in the way.
+        habits: { reach: 90, pause: 1.6, seize: 0.6, combos: [['heavy'], ['punch'], ['punch', 'kick'], ['kick']] },
+        patterns: [SACK_OF_GRAIN],
         before: [
           ['foe', 'Long journey. Cold hands. Tea, then we fight, then more tea.'],
           ['kai', 'You are the first one who seems happy to see me.'],
