@@ -106,6 +106,10 @@ canvas {
   height: calc(69 * var(--u));
 }
 
+.tag .touch-pad {
+  width: calc(env(safe-area-inset-right) + 86 * var(--u));
+}
+
 /* The signs on the buttons (src/systems/touchIcons.ts). */
 @font-face {
   font-family: 'Zaikora Icons';
@@ -163,6 +167,13 @@ canvas {
 .touch-button[data-action^='ability'].current,
 .touch-button[data-action^='ability'].on {
   background: var(--tint);
+}
+
+/* Swapping, in an online tag team: the same shade, on a button of the usual size. */
+.touch-button[data-action='swap'] {
+  flex-direction: column;
+  font-size: calc(6 * var(--u));
+  background: conic-gradient(rgba(255, 255, 255, 0.28) var(--wait, 0deg), rgba(12, 8, 24, 0.5) 0);
 }
 
 /* The style in use: filled, so it reads without telling colours apart. */

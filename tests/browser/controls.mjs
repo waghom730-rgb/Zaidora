@@ -123,7 +123,7 @@ export async function run(browser, url) {
   t.check('Esc closes it, and the menu shows the new key', !help.open && help.help.includes('G guard'), help.help.split('\n')[1]);
 
   await page.reload();
-  await page.waitForFunction(() => window.game?.scene.isActive('MenuScene'), null, { timeout: 30000 });
+  await page.waitForFunction(() => window.game?.scene?.isActive('MenuScene'), null, { timeout: 30000 });
   await wait(page, 500);
   await startFight(page, { player: 'yoru' });
   await wait(page, 100);

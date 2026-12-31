@@ -185,7 +185,7 @@ describe('key layout', () => {
 
   it('is the confirmed one', () => {
     expect(ACTIONS.map((a) => `${a} ${keyName(s.keys[a])}`)).toEqual([
-      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'ultimate R', 'throw F', 'style1 1', 'style2 2', 'style3 3', 'stylePrev Q', 'styleNext E', 'ability1 Z', 'ability2 X', 'ability3 C', 'ability4 V',
+      'left A', 'right D', 'up W', 'down S', 'punch J', 'heavy K', 'kick U', 'heavyKick I', 'block SPACE', 'dash SHIFT', 'special L', 'ultimate R', 'throw F', 'style1 1', 'style2 2', 'style3 3', 'stylePrev Q', 'styleNext E', 'ability1 Z', 'ability2 X', 'ability3 C', 'ability4 V', 'swap G',
     ]);
   });
 
@@ -216,12 +216,12 @@ describe('key layout', () => {
       expect(parseControls(bad), String(bad)).toEqual(s);
     }
     // A damaged keyboard layout doesn't lose the controller's.
-    expect(parseControls('{"keys":{"punch":75},"pad":{"punch":11}}')).toEqual({ ...s, pad: { ...s.pad, punch: 11 } });
+    expect(parseControls('{"keys":{"punch":75},"pad":{"punch":11}}')).toEqual({ ...s, pad: { ...s.pad, punch: 11, swap: NO_BUTTON } });
   });
 
   it('a layout saved before style switching keeps its keys; the new actions find free ones', () => {
     const old = JSON.parse(JSON.stringify(s));
-    for (const d of ['keys', 'pad']) for (const a of ['stylePrev', 'styleNext']) delete old[d][a];
+    for (const d of ['keys', 'pad']) for (const a of ['stylePrev', 'styleNext', 'swap']) delete old[d][a];
     expect(parseControls(JSON.stringify(old))).toEqual(s);
     old.keys.dash = 69; // E, now also the usual key for the next style
     old.pad.special = 6;
@@ -229,12 +229,12 @@ describe('key layout', () => {
     expect([now.keys.dash, now.keys.stylePrev, keyName(now.keys.styleNext)]).toEqual([69, 81, 'G']);
     expect(now.pad.special).toBe(6);
     const own = Object.values(now.pad).filter((b) => b !== NO_BUTTON);
-    expect([own.length, new Set(own).size]).toEqual([ACTIONS.length - 9, ACTIONS.length - 9]);
+    expect([own.length, new Set(own).size]).toEqual([ACTIONS.length - 10, ACTIONS.length - 10]); // swapping has VIEW left
   });
 
   it('a layout from before the style slots keeps its keys, even on 3; one that used 9 or 0 gets a free key', () => {
     const old = JSON.parse(JSON.stringify(s));
-    for (const d of ['keys', 'pad']) for (const a of ['style1', 'style2', 'style3']) delete old[d][a];
+    for (const d of ['keys', 'pad']) for (const a of ['style1', 'style2', 'style3', 'swap']) delete old[d][a];
     expect(parseControls(JSON.stringify(old))).toEqual(s);
     old.keys.kick = 51;
     old.keys.dash = 57; // now the training dummy's key
@@ -245,6 +245,12 @@ describe('key layout', () => {
     expect(new Set(Object.values(now.keys)).size).toBe(ACTIONS.length);
   });
 
+  it('swapping, which only online teams use, trades places with whatever wants its key', () => {
+    const r = rebind(s, 'keys', 'block', 71);
+    expect(r.ok && [r.settings.keys.block, r.settings.keys.swap]).toEqual([71, 32]);
+    expect(rebind(s, 'keys', 'swap', 74)).toEqual({ ok: false, reason: 'J is already LIGHT PUNCH' });
+  });
+
   it('a controller cycles styles, and can have a button per slot', () => {
     expect(padLabel(s, 'style1')).toBe('—');
     const r = rebind(s, 'pad', 'style1', 11);
@@ -253,8 +259,7 @@ describe('key layout', () => {
 
   it('a layout saved before throws keeps its keys, and a controller throws with punch + kick', () => {
     const old = JSON.parse(JSON.stringify(s));
-    delete old.keys.throw;
-    delete old.pad.throw;
+    for (const a of ['throw', 'swap']) for (const d of ['keys', 'pad']) delete old[d][a];
     expect(parseControls(JSON.stringify(old))).toEqual(s);
     old.keys.kick = 70; // F, now also the usual key for throw
     old.pad.kick = 11;
@@ -281,8 +286,7 @@ describe('a layout from before the ultimate', () => {
   it('keeps its keys, and the controller uses heavy kick + special', () => {
     const s = defaultControls();
     const old = JSON.parse(JSON.stringify(s));
-    delete old.keys.ultimate;
-    delete old.pad.ultimate;
+    for (const a of ['ultimate', 'swap']) for (const d of ['keys', 'pad']) delete old[d][a];
     expect(parseControls(JSON.stringify(old))).toEqual(s);
     old.keys.throw = 82; // R, where stage 4 sent a throw whose key was taken
     old.pad.special = 11;

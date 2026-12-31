@@ -1,5 +1,6 @@
 import { STAGE_LEFT, STAGE_RIGHT } from '../config';
 import type { Fighter } from '../entities/Fighter';
+import { arch } from './exact';
 import type { MoveData } from './moves';
 import type { Box } from './types';
 
@@ -53,7 +54,7 @@ export class Projectile {
     this.x += this.vx;
     if (spec?.path === 'arc') {
       const u = Math.abs(this.x - this.startX) / (spec.range ?? 500);
-      this.y = this.startY - Math.sin(Math.PI * Math.min(1, u)) * (spec.rise ?? 0) + Math.max(0, u - 0.5) * 60;
+      this.y = this.startY - arch(Math.min(1, u)) * (spec.rise ?? 0) + Math.max(0, u - 0.5) * 60;
       if (u >= 1) this.alive = false;
     }
     if (this.age >= LONGEST || this.x < STAGE_LEFT - 80 || this.x > STAGE_RIGHT + 80) this.alive = false;

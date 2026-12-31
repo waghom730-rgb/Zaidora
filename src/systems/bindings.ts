@@ -1,9 +1,9 @@
 // The player's controls: which key and controller button does what, the input buffer and
 // double-tap dash. No Phaser code, so all of it is tested headlessly. Kept on this device.
 
-import { TOUCH_NAMES, isTouch } from './touch';
+import { BASH, TOUCH_NAMES, isTouch } from './touch';
 
-export const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'heavy', 'kick', 'heavyKick', 'block', 'dash', 'special', 'ultimate', 'throw', 'style1', 'style2', 'style3', 'stylePrev', 'styleNext', 'ability1', 'ability2', 'ability3', 'ability4'] as const;
+export const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'heavy', 'kick', 'heavyKick', 'block', 'dash', 'special', 'ultimate', 'throw', 'style1', 'style2', 'style3', 'stylePrev', 'styleNext', 'ability1', 'ability2', 'ability3', 'ability4', 'swap'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 /** Straight to a style slot, in slot order. */
@@ -36,6 +36,7 @@ export const ACTION_LABEL: Record<Action, string> = {
   ability2: 'ABILITY 2',
   ability3: 'ABILITY 3 (HEAL)',
   ability4: 'ABILITY 4',
+  swap: 'SWAP FIGHTER (ONLINE)',
 };
 
 export interface ControlSettings {
@@ -54,16 +55,16 @@ export const NO_BUTTON = -1;
 export const CHORDS = { throw: ['punch', 'kick'], ultimate: ['heavyKick', 'special'] } as const satisfies Partial<Record<Action, readonly [Action, Action]>>;
 export type ChordAction = keyof typeof CHORDS;
 const isChord = (a: Action): a is ChordAction => a in CHORDS;
-const buttonOptional = (a: Action): boolean => isChord(a) || (SLOT_ACTIONS as readonly Action[]).includes(a) || a in STICK_NAMES;
+const buttonOptional = (a: Action): boolean => isChord(a) || (SLOT_ACTIONS as readonly Action[]).includes(a) || a in STICK_NAMES || a === 'swap';
 
 export const BUFFER_MIN = 6;
 export const BUFFER_MAX = 16;
 
 export function defaultControls(): ControlSettings {
   return {
-    // A D W S, J K U I, Space, Shift, L, R, F, 1 2 3, Q E, Z X C V.
-    keys: { left: 65, right: 68, up: 87, down: 83, punch: 74, heavy: 75, kick: 85, heavyKick: 73, block: 32, dash: 16, special: 76, ultimate: 82, throw: 70, style1: 49, style2: 50, style3: 51, stylePrev: 81, styleNext: 69, ability1: 90, ability2: 88, ability3: 67, ability4: 86 },
-    pad: { left: 14, right: 15, up: 0, down: 13, punch: 2, heavy: 3, kick: 1, heavyKick: 7, block: 4, dash: 10, special: 5, ultimate: NO_BUTTON, throw: NO_BUTTON, style1: NO_BUTTON, style2: NO_BUTTON, style3: NO_BUTTON, stylePrev: 12, styleNext: 6, ability1: NO_BUTTON, ability2: NO_BUTTON, ability3: NO_BUTTON, ability4: NO_BUTTON },
+    // A D W S, J K U I, Space, Shift, L, R, F, 1 2 3, Q E, Z X C V, G.
+    keys: { left: 65, right: 68, up: 87, down: 83, punch: 74, heavy: 75, kick: 85, heavyKick: 73, block: 32, dash: 16, special: 76, ultimate: 82, throw: 70, style1: 49, style2: 50, style3: 51, stylePrev: 81, styleNext: 69, ability1: 90, ability2: 88, ability3: 67, ability4: 86, swap: 71 },
+    pad: { left: 14, right: 15, up: 0, down: 13, punch: 2, heavy: 3, kick: 1, heavyKick: 7, block: 4, dash: 10, special: 5, ultimate: NO_BUTTON, throw: NO_BUTTON, style1: NO_BUTTON, style2: NO_BUTTON, style3: NO_BUTTON, stylePrev: 12, styleNext: 6, ability1: NO_BUTTON, ability2: NO_BUTTON, ability3: NO_BUTTON, ability4: NO_BUTTON, swap: 11 },
     buffer: 10,
     doubleTap: true,
   };
@@ -102,7 +103,7 @@ const TRAINING_KEYS = [57, 48];
 /** Keys with a fixed job in fights: M, T, 9 and 0 (training). Q also quits, but only while paused. */
 const RESERVED_KEYS = new Set([77, 84, ...TRAINING_KEYS]);
 /** Actions added since layouts were first saved, and where they go when an older layout already uses their key. */
-const ADDED: ReadonlySet<Action> = new Set<Action>(['ultimate', 'throw', ...SLOT_ACTIONS, 'stylePrev', 'styleNext', ...ABILITY_ACTIONS]);
+const ADDED: ReadonlySet<Action> = new Set<Action>(['ultimate', 'throw', ...SLOT_ACTIONS, 'stylePrev', 'styleNext', ...ABILITY_ACTIONS, 'swap']);
 const SPARE: Record<Device, readonly number[]> = { keys: [71, 72, 90, 88, 67, 86, 70, 81, 69, 82, 66, 78, 89, 79, 80], pad: [11, 12, 6, 10] };
 /** View and Menu always work the menus. */
 const RESERVED_BUTTONS = new Set([8, 9]);
@@ -118,6 +119,8 @@ export function rebind(s: ControlSettings, device: Device, action: Action, code:
   if (!name) return { ok: false, reason: "That one can't be used" };
   if ((device === 'keys' ? RESERVED_KEYS : RESERVED_BUTTONS).has(code)) return { ok: false, reason: `${name} already has a fixed job in the game` };
   const user = ACTIONS.find((a) => a !== action && s[device][a] === code);
+  // Only online tag teams use it, so swapping gives its key or button up and takes the other one. (VIEW always swaps too.)
+  if (user === 'swap') return { ok: true, settings: { ...s, [device]: { ...s[device], swap: s[device][action], [action]: code } } };
   if (user) return { ok: false, reason: `${name} is already ${ACTION_LABEL[user]}` };
   return { ok: true, settings: { ...s, [device]: { ...s[device], [action]: code } } };
 }
@@ -157,7 +160,7 @@ export function parseControls(json: string | null): ControlSettings {
     const used = new Set(Object.values(map));
     const codes = ACTIONS.map((a) => {
       if (!lost(a) && (map[a] !== undefined || !ADDED.has(a))) return map[a] ?? out[device][a];
-      const code = [out[device][a], ...SPARE[device]].find((c) => c === NO_BUTTON || !used.has(c));
+      const code = [out[device][a], ...(a === 'swap' && device === 'pad' ? [NO_BUTTON] : SPARE[device])].find((c) => c === NO_BUTTON || !used.has(c));
       used.add(code);
       return code;
     });
@@ -197,12 +200,14 @@ export function setControls(s: ControlSettings): void {
 
 /** The key for an action as shown on screen, e.g. "J". By touch, the name on its button. */
 export const keyFor = (a: Action): string => (isTouch() ? TOUCH_NAMES[a] : (keyName(controls().keys[a]) ?? '?'));
+/** The same with a shield in the hand: on a phone the throw button is then called what it does. */
+export const armedKeyFor = (a: Action): string => (isTouch() && a === 'throw' ? BASH : keyFor(a));
 /** Several keys in a row, e.g. "J  J  K". */
 export const keysFor = (...actions: Action[]): string => actions.map(keyFor).join('  ');
 
 /** The controls as two lines of help text. */
 export function controlLines(styles = false, ultimate = styles, abilities = false, armed = false): [string, string] {
-  const k = keyFor;
+  const k = armed ? armedKeyFor : keyFor;
   if (armed) {
     if (isTouch()) return ['Left thumb: move, jump, crouch. Flick twice to dash', `Right thumb: ${k('punch')} quick cut   ${k('kick')} rising cut   ${k('heavy')} falling cut   ${k('heavyKick')} turning cut   ${k('throw')} shield bash`];
     return [

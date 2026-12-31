@@ -99,7 +99,7 @@ export async function openGame(browser, url, suite, { guest = true, controlsSeen
   if (guest) await page.addInitScript(() => localStorage.setItem('zaikora.guest', '1'));
   await page.goto(url);
   const scene = guest ? 'MenuScene' : 'AccountScene';
-  await page.waitForFunction((k) => window.game?.scene.isActive(k), scene, { timeout: 30000 });
+  await page.waitForFunction((k) => window.game?.scene?.isActive(k), scene, { timeout: 30000 });
   await page.waitForTimeout(500);
   return page;
 }

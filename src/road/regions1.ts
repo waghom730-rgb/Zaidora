@@ -31,6 +31,16 @@ const LEADING_QUESTION: Pattern = { name: 'A LEADING QUESTION', answer: 'DO NOT 
 /** Two blows that teach you to guard, and a throw for having learned it. */
 const LAST_WORD: Pattern = { name: 'THE LAST WORD', answer: 'GUARD TWO, THEN JUMP THE THROW', tell: 44, range: [90, 420], acts: ['heavy', 'kick', 10, 'throw'], rest: 54, every: 340 };
 
+// The masters' own habits and announced attacks, one master at a time. Made of blows they already had; the names are the game's own.
+/** Hideo Arakawa: one blow with everything in it. Whoever lets it pass has all the time in the world. */
+const ONE_TRUE_BLOW: Pattern = { name: 'ONE TRUE BLOW', answer: 'LET IT MISS, THEN ANSWER', tell: 52, range: [90, 260], acts: ['heavy'], rest: 56, every: 420, first: 300 };
+
+/** Lin Zhaoyu: the strike is only the way in. There is a door between the two, and it can be closed. */
+const STRIKE_AND_THROW: Pattern = { name: 'KICK, STEP, THROW', answer: 'STRIKE BETWEEN THE TWO, OR JUMP', tell: 40, range: [90, 320], acts: ['kick', 14, 'throw'], rest: 50, every: 400, first: 260 };
+
+/** Han Seo-yeon: through the air, out, and through the air again. The first is there to be guarded; the second can be met. */
+const TEN_THOUSANDTH: Pattern = { name: 'THE TEN THOUSANDTH KICK', answer: 'GUARD ONE, MEET THE NEXT', tell: 42, range: [120, 330], acts: ['jump', 'back', 8, 'jump'], rest: 48, every: 400, first: 260 };
+
 // Ravi Varma's weapon duel. The names of these attacks, Agni Vyuha among them, are the game's own; they are not
 // taken from any lineage. Practitioners should look at the movements before anyone calls them authentic.
 /** A step out, then the whole blade round at the height of the ribs: a crouch does not go under it. */
@@ -69,6 +79,9 @@ export const REGIONS_1: readonly Region[] = [
         body: 'masterKarate', look: {}, ui: '#f1ead8', kit: KITS.straight,
         temper: { aggression: 0.7, dash: 0.5, punish: 1.3, jumpiness: 0.1, retreat: 0.4 }, hp: 100,
         rules: [{ k: 'punish', damage: 1.4 }],
+        // He stands and lets it come: few blows, half of them heavy, and nearly all of them alone.
+        habits: { reach: 132, advance: 0.35, pause: 1.6, combos: [['heavy'], ['heavy'], ['kick'], ['punch', 'punch'], ['heavyKick']] },
+        patterns: [ONE_TRUE_BLOW],
         before: [
           ['foe', 'You bowed to the floor before you bowed to me. Good. The floor has taught more people than I have.'],
           ['kai', 'I came about the seal.'],
@@ -87,8 +100,11 @@ export const REGIONS_1: readonly Region[] = [
         id: 'china', name: 'LIN ZHAOYU', from: 'CHINA', art: 'SANDA', place: 'The Moon Gate Courtyard', power: 'Lightning Strike',
         signature: { damage: 13, lunge: 7 },
         body: 'mira', look: { ...SKIN.light, gi: '#c8342c', giShade: '#7c1a18', pants: '#22242e', pantsShade: '#12131a', trim: '#f0c860', belt: '#22242e', beltShade: '#101118', accent: '#8c1f1c', accentShade: '#541010', hair: BLACK, streak: '#c8342c', hands: '#22242e', handsShade: '#12131a' },
-        ui: '#ff9a7a', kit: KITS.boxer, temper: { aggression: 1.25, dash: 1.5, throws: 1.3, retreat: 0.6 }, hp: 100,
+        ui: '#ff9a7a', kit: KITS.boxer, temper: { aggression: 0.7, dash: 1.5, throws: 1.3, retreat: 0.6 }, hp: 100,
         rules: [{ k: 'charged', rate: 1.8 }],
+        // Never one thing alone: every strike is the start of the next one, and the last of them is a throw.
+        habits: { reach: 100, pause: 1.4, link: 0.65, follow: 0.5, combos: [['kick', 'heavyKick'], ['punch', 'kick'], ['punch', 'punch', 'kick'], ['kick', 'heavy'], ['punch', 'punch', 'heavy']] },
+        patterns: [STRIKE_AND_THROW],
         before: [
           ['foe', 'You are late. The lesson began when you came through the gate.'],
           ['kai', 'I have not done anything yet.'],
@@ -107,8 +123,11 @@ export const REGIONS_1: readonly Region[] = [
         id: 'korea', name: 'HAN SEO-YEON', from: 'SOUTH KOREA', art: 'TAEKWONDO', place: 'The Winter Hall', power: 'Sky Breaker',
         signature: { damage: 14, knockback: 10 },
         body: 'mira', look: { ...SKIN.fair, gi: '#f4f6fa', giShade: '#aeb6c6', pants: '#f0f2f8', pantsShade: '#a8b0c2', trim: '#1c2030', belt: '#16181f', beltShade: '#08090c', accent: '#3a62b8', accentShade: '#213c78', hair: BLACK, streak: '#5a86e0', hands: '#f0f2f8', handsShade: '#a8b0c2' },
-        ui: '#a9c8ff', kit: KITS.kicker, temper: { aggression: 1.1, jumpiness: 2.4, evade: 1.3, retreat: 1.1, throws: 0.3 }, hp: 100,
+        ui: '#a9c8ff', kit: KITS.kicker, temper: { aggression: 1.6, jumpiness: 2.4, evade: 1.3, retreat: 1.1, throws: 0.3 }, hp: 100,
         rules: [{ k: 'seen' }],
+        // Long kicks from outside, never begun the same way twice, and gone again before the answer comes.
+        habits: { reach: 142, pause: 0.3, leave: 0.7, varies: true, combos: [['kick'], ['kick', 'heavyKick'], ['heavyKick'], ['kick', 'heavy'], ['kick', 'kick']] },
+        patterns: [TEN_THOUSANDTH],
         before: [
           ['foe', 'I have won eleven championships. Do you know what I remember? The one kick that did not land.'],
           ['kai', 'What did you do about it?'],

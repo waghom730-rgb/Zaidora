@@ -58,9 +58,9 @@ describe('the commanders of chapters 1 to 3', () => {
     }
   });
 
-  it('of the masters, only a weapon duel has any', () => {
+  it('of the masters, only those who have been given their own way of fighting have any', () => {
     const others = REGIONS.flatMap((r) => [...r.masters, r.boss]).filter((f) => !BOSSES.includes(f.id));
-    expect(others.some((f) => !f.duel && f.phases?.some((p) => p.patterns))).toBe(false);
+    expect(others.filter((f) => f.patterns || f.phases?.some((p) => p.patterns)).map((f) => f.id)).toEqual(['japan', 'china', 'korea', 'india']);
   });
 });
 

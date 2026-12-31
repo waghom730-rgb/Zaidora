@@ -150,6 +150,9 @@ export interface Foe {
   duel?: { theirs: Armed; ours: Armed };
   hp: number;
   rules: readonly Rule[];
+  /** How they fight, and what they announce, from start to end. With phases, each phase has its own instead. */
+  habits?: Habits;
+  patterns?: readonly Pattern[];
   phases?: readonly Phase[];
   /** Said before the fight, and shouted at its start. */
   before: readonly Line[];

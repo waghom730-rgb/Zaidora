@@ -78,7 +78,8 @@ export class Trial {
   private gateTimer = 0;
   private quiet = 0;
   private streak: { style: StyleId | null; hits: number } = { style: null, hits: 0 };
-  private repeat: { move: string; hits: number } = { move: '', hits: 0 };
+  /** The attack used last, how many times running, and which one of them landed last. */
+  private repeat: { move: string; times: number; attack: Fighter['striking'] } = { move: '', times: 0, attack: null };
   private readonly landed = new Map<StyleId, number>();
   private shifting = false;
   private readonly strength: number;
@@ -151,14 +152,14 @@ export class Trial {
     this.quiet = 0;
     this.warded = null;
     this.streak = { style: null, hits: 0 };
-    this.repeat = { move: '', hits: 0 };
+    this.repeat = { move: '', times: 0, attack: null };
     this.sealed = this.rules.has('seal') ? this.favourite() : null;
     this.raging = false;
     this.him.mods.damageMult = this.strength;
     this.him.mods.counterDamageMult = this.rule('punish')?.damage ?? 1;
     this.him.mods.energyGainMult = this.rule('charged')?.rate ?? 1;
-    this.piece.use(phase?.patterns);
-    this.him.habits = phase?.habits ?? null;
+    this.piece.use(phase ? phase.patterns : this.foe.patterns);
+    this.him.habits = (phase ? phase.habits : this.foe.habits) ?? null;
   }
 
   /** Back to the beginning, after the lesson before a duel. */
@@ -202,7 +203,7 @@ export class Trial {
       if (this.gateClosed) return 0;
       if (style) this.landed.set(style, (this.landed.get(style) ?? 0) + 1);
       if (this.rules.has('ward')) k *= this.ward(style);
-      if (this.rules.has('seen')) k *= this.repeated(move);
+      if (this.rules.has('seen')) k *= this.repeated(move, from.striking);
       if (this.sealed && style === this.sealed) k *= 0.2;
       const bound = this.rule('bound');
       if (bound && (bound.by === 'dragonTempest' ? isTempestMove(move.id) : move.id === RECIPES[bound.by].move)) this.breakOpen(bound.open);
@@ -244,9 +245,12 @@ export class Trial {
     return 1;
   }
 
-  private repeated(move: MoveData): number {
-    this.repeat = this.repeat.move === move.id ? { move: move.id, hits: this.repeat.hits + 1 } : { move: move.id, hits: 1 };
-    if (this.repeat.hits < SEEN_AT) return 1;
+  /** An attack of several hits is still one attack: all of it counts, or none of it. */
+  private repeated(move: MoveData, attack: Fighter['striking']): number {
+    const { repeat } = this;
+    if (repeat.move === move.id && attack !== null && repeat.attack === attack) return repeat.times < SEEN_AT ? 1 : 0;
+    this.repeat = { move: move.id, times: repeat.move === move.id ? repeat.times + 1 : 1, attack };
+    if (this.repeat.times < SEEN_AT) return 1;
     this.events.push({ k: 'seen' });
     return 0;
   }

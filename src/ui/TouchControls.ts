@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import type { FightScene } from '../scenes/FightScene';
+import { activeFight } from '../systems/activeFight';
 import { ABILITY_ACTIONS, ACTIONS, ACTION_LABEL, SLOT_ACTIONS, type Action } from '../systems/bindings';
 import { firstPad } from '../systems/gamepad';
 import { pressKey } from '../systems/pressKey';
 import { ICON, abilityIcon } from '../systems/touchIcons';
-import { TOUCH_NAMES, buttonSize, isTouch, setTouch, stickDirections, touchPad, type TouchKey, type TouchScene } from '../systems/touch';
+import { BASH, TOUCH_NAMES, buttonSize, isTouch, setTouch, stickDirections, touchPad, type FightControls, type TouchKey, type TouchScene } from '../systems/touch';
 
 /** Fight buttons by column (from the right edge) and row (from the bottom). The thumb rests on P and K. */
 const LAYOUT: Array<{ action: Action; col: number; row: number; tint: string }> = [
@@ -24,6 +24,7 @@ const LAYOUT: Array<{ action: Action; col: number; row: number; tint: string }> 
   { action: 'ability2', col: 2, row: 3, tint: '#ffffff' },
   { action: 'ability3', col: 1, row: 3, tint: '#ffffff' },
   { action: 'ability4', col: 0, row: 3, tint: '#ffffff' },
+  { action: 'swap', col: 4, row: 0, tint: '#ffffff' },
 ];
 const SCALE = { small: 0.86, normal: 1, large: 1.14 } as const;
 
@@ -52,7 +53,7 @@ class TouchControls {
   private readonly fingers = new Map<number, Action>();
   private stick: { id: number; x: number; y: number } | null = null;
   private shown = '';
-  private readonly abilityShown = ['', '', '', ''];
+  private readonly abilityShown = ['', '', '', '', ''];
   private hadPad = false;
 
   constructor(private readonly game: Phaser.Game) {
@@ -100,14 +101,14 @@ class TouchControls {
     this.pause.style.top = `${r.top + r.height * 0.19}px`;
   }
 
-  private get fight(): FightScene | null {
-    return this.game.scene.isActive('FightScene') ? (this.game.scene.getScene('FightScene') as FightScene) : null;
+  private get fight(): FightControls | null {
+    return activeFight(this.game);
   }
 
   private interrupt(): void {
     this.letGo();
     const f = this.fight;
-    if (isTouch() && f?.takesPad) pressKey('Escape');
+    if (isTouch() && f?.takesPad && !f.goesOn) pressKey('Escape');
   }
 
   // ------------------------------------------------------------------ thumbs
@@ -226,22 +227,25 @@ class TouchControls {
       b.style.setProperty('--tint', color);
       b.classList.toggle('current', on);
     });
+    const grab = this.buttons.get('throw');
+    const does = fighting && fight.bashes ? BASH : TOUCH_NAMES.throw;
+    if (grab && grab.textContent !== does) grab.textContent = does;
     if (fighting) this.showAbilities(fight);
     for (const a of ['special', 'ultimate'] as const) this.buttons.get(a)?.classList.toggle('dim', !!ready && !ready[a]);
   }
 
   /** Each ability button: a shade that runs off while it recovers, dim without the energy, faint and with a lock while locked. */
-  private showAbilities(fight: FightScene): void {
-    for (let i = 0; i < 4; i++) {
-      const slot = fight.abilitySlot(i);
-      const b = this.buttons.get(ABILITY_ACTIONS[i]);
+  private showAbilities(fight: FightControls): void {
+    for (let i = 0; i < 5; i++) {
+      const slot = i < 4 ? fight.abilitySlot(i) : fight.swapSlot;
+      const b = this.buttons.get(i < 4 ? ABILITY_ACTIONS[i] : 'swap');
       if (!slot || !b) continue;
       const wait = Math.ceil(slot.wait * 24) / 24;
       const now = `${slot.name} ${slot.state} ${wait}`;
       if (this.abilityShown[i] === now) continue;
       this.abilityShown[i] = now;
       const locked = slot.state === 'locked';
-      const icon = abilityIcon(slot.name);
+      const icon = i < 4 ? abilityIcon(slot.name) : ICON.swap; // under the swap sign: who comes in
       b.textContent = locked ? ICON.lock : (icon ?? slot.name);
       b.dataset.caption = !locked && icon ? slot.name : ''; // the name, small, under the sign
       b.dataset.state = slot.state;
@@ -258,6 +262,7 @@ class TouchControls {
     body.toggle('is-touch', isTouch());
     body.toggle('is-account', account);
     this.root.classList.toggle('fighting', fighting);
+    this.root.classList.toggle('tag', actions.includes('swap'));
     this.root.style.setProperty('--size', String(SCALE[buttonSize()]));
     if (wasFighting && !(fighting && isTouch())) this.letGo();
     for (const [a, b] of this.buttons) b.hidden = !actions.includes(a);

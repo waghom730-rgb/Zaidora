@@ -4,12 +4,13 @@ import { LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import type { StageId } from '../arena/Arena';
 import { CombatManager, type HitEvent, type ThrowEvent } from '../combat/CombatManager';
 import { ENERGY_RULES, EnergyManager } from '../combat/EnergyManager';
+import { COUNT_AT, FIGHT_AT, INTRO_FRAMES, LIVE_AT, MAX_SEPARATION, ROUND_END_FRAMES, START_X, ZOOM, hitFreeze, throwFreeze } from '../combat/flow';
 import { MOVES } from '../combat/moves';
 import { moveData } from '../combat/weapons';
 import { RECIPES } from '../combat/fusion';
 import { STYLES, SWITCH, type StyleId } from '../combat/styles';
 import type { Projectile } from '../combat/Projectile';
-import { ABILITIES, HERO_LIGHT, KITS, kitOwner, type AbilityId, type AbilityState } from '../combat/abilities';
+import { HERO_LIGHT, KITS } from '../combat/abilities';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import {
   DEPTH,
@@ -25,6 +26,7 @@ import {
 import { flash, shake } from '../effects/screen';
 import { AbilityView } from '../effects/AbilityView';
 import { Effects } from '../effects/Effects';
+import { FightShow } from '../effects/FightShow';
 import { ShotView } from '../effects/ProjectileView';
 import { UltimateView } from '../effects/UltimateView';
 import { BASE_MODS, LADDER, abilitiesOpen, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains, tempestOpen } from '../../shared/progression.js';
@@ -46,15 +48,13 @@ import type { StoryData } from './StoryScene';
 import { FIGHTERS, HEROES, STORY_KAI, STRANGER, opponentOf, withOutfit, type FighterDef, type FighterId, type HeroId } from '../entities/fighterDefs';
 import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
-import { contactAt, strikesOf } from '../render/ultimateShow';
 import { TEMPEST, isTempestMove } from '../combat/tempest';
 import { audio } from '../systems/AudioManager';
-import { abilitySfx, hurtSfx, impactSfx, swingSfx, switchSfx, throwSfx, ultimateSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
 import { reducedEffects } from '../systems/effectsSetting';
-import { ABILITY_ACTIONS, SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
+import { armedKeyFor, ABILITY_ACTIONS, SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
 import { InputManager, onKeyPress } from '../systems/InputManager';
-import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
+import { isTouch, type AbilitySlot, type FightControls, type TouchKey, type TouchScene } from '../systems/touch';
 import { DUMMY_LABEL, DUMMY_MODES, FrameMeter, TrialStore, TrialTracker, dummyInput, type DummyMode, type Trial } from '../systems/Training';
 import { profile } from '../services/profile';
 import { AudioPanel } from '../ui/AudioPanel';
@@ -64,7 +64,7 @@ import { MasteryTracker } from '../systems/Mastery';
 import { LoadoutRow, SLOT_CODES } from '../ui/LoadoutRow';
 import { STYLE_ROUTES, routeKeys } from '../systems/styleRoutes';
 import { HUD } from '../ui/HUD';
-import { AbilityBar, unlockText } from '../ui/AbilityBar';
+import { AbilityBar } from '../ui/AbilityBar';
 import { TrainingPanel } from '../ui/TrainingPanel';
 import { textStyle } from '../ui/textStyles';
 import type { ResultData } from './ResultScene';
@@ -145,23 +145,9 @@ const newTelemetry = (): Telemetry => ({
 
 type Phase = 'intro' | 'lesson' | 'fight' | 'roundEnd' | 'matchOver';
 
-const START_X: [number, number] = [440, GAME_WIDTH - 440];
-/** Fight camera zoom; the HUD is drawn by a separate, unzoomed camera. */
-const ZOOM = 1.2;
-const MAX_SEPARATION = GAME_WIDTH / ZOOM - 150;
-/** Length of the round-1 character intros before "ROUND 1" is called. */
-const INTRO_FRAMES = 96;
-/**
- * Round start, in frames after the intros: ROUND N, then 3-2-1 on a steady half-second beat,
- * then FIGHT! — control is handed over a few frames later, as the banner lands.
- */
-const COUNT_AT = [56, 86, 116] as const;
-const FIGHT_AT = 146;
-const LIVE_AT = FIGHT_AT + 10;
-
 const specialCost = (f: Fighter): number => moveData(f.moves.special).special?.energyCost ?? Infinity;
 
-export class FightScene extends Phaser.Scene implements TouchScene {
+export class FightScene extends Phaser.Scene implements TouchScene, FightControls {
   private difficulty: Difficulty = 'normal';
   private playerId: FighterId = 'kaen';
   private world!: Phaser.GameObjects.Layer;
@@ -189,8 +175,8 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   /** The light of the heroes' abilities, when anyone here has them. */
   private abilityFx: AbilityView | null = null;
   private abilityBar: AbilityBar | null = null;
-  /** Health when the last ability began, to show how much a heal has given back. */
-  private readonly healFrom: [number, number] = [0, 0];
+  /** What hits, throws and abilities look and sound like. */
+  private show!: FightShow;
   private ultimateReady = false;
   private pauseLayer!: Phaser.GameObjects.Container;
   private pausePanel!: AudioPanel;
@@ -363,6 +349,13 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     if (this.p1.kit.length || this.p2.kit.length) this.abilityFx = new AbilityView(this, this.world);
     // By touch the buttons themselves show all this.
     if (this.p1.kit.length && !isTouch()) this.abilityBar = new AbilityBar(this, this.ui, this.p1, p1Def.id as HeroId);
+    this.show = new FightShow({
+      cam: this.cameras.main, fx: this.fx, hud: this.hud, mine: 0,
+      pan: (x) => this.panAt(x),
+      seat: (f) => (f === this.p1 ? 0 : 1),
+      bar: () => this.abilityBar,
+      ultimateOf: (f) => this.ultimateOf(f),
+    });
     this.energy.practice = this.wantsTraining;
     if (this.mode === 'ladder') {
       const s = LADDER[this.stage];
@@ -441,9 +434,15 @@ export class FightScene extends Phaser.Scene implements TouchScene {
 
   /** Whether the player's fighter can use this at all: styles and ultimates are not for everyone. */
   hasAction(a: Action): boolean {
+    if (a === 'swap') return false;
     if (a.startsWith('ability')) return this.p1.kit.length > 0;
     if (a === 'ultimate') return !!this.p1.def.ultimate || this.p1.canTempest;
     return a.startsWith('style') ? !!this.p1.def.styles && !this.p1.armed : true;
+  }
+
+  /** In a weapon duel the throw button is the shield bash. */
+  get bashes(): boolean {
+    return !!this.p1.armed;
   }
 
   /** The style slots for the on-screen buttons. */
@@ -456,7 +455,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   }
 
   /** One ability slot for the on-screen buttons: its name, and how much of its wait is left (1 = all of it). */
-  abilitySlot(i: number): { name: string; color: string; wait: number; state: AbilityState } | null {
+  abilitySlot(i: number): AbilitySlot | null {
     const { p1 } = this;
     const a = p1.kit[i];
     if (!a) return null;
@@ -566,7 +565,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.p2.update();
     this.trackPlayerMoves();
     this.combat.stepProjectiles();
-    for (const c of this.combat.clashes) this.onClash(c);
+    for (const c of this.combat.clashes) this.show.clash(c);
     this.combat.separate();
     this.combat.constrainSeparation(MAX_SEPARATION);
     // Once the round is decided nothing more lands: a late hit could knock out the winner.
@@ -610,23 +609,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     this.p2.setInput(starting && this.phase === 'fight' ? this.opponentInput() : EMPTY_INPUT);
     const was = c.shot;
     const landed = this.combat.stepCinematic();
-    const pan = this.panAt(c.defender.x);
-    const reached = (shot: number): boolean => !starting && was < shot && c.shot >= shot;
-    if (reached(1)) {
-      audio.play('punchHeavy', { pan });
-      audio.duckMusic(0.2, 2.3);
-    }
-    const list = strikesOf(c.attacker);
-    const strike = starting ? -1 : contactAt(c.shot, list);
-    const theme = this.ultimateOf(c.attacker)?.theme;
-    if (strike >= 0) {
-      audio.play('ultFlurry', { pan, variant: strike });
-      this.fx.ultimateStrike(c.defender.x - c.attacker.facing * 14, c.defender.y - (strike % 2 ? 112 : 142), theme?.main, theme?.pale);
-      if (strike === list.length - 1) shake(this.cameras.main, 120, 0.005);
-    }
-    const storm = c.attacker.move?.id === 'dragonTempest';
-    if (storm ? reached(90) : c.full && reached(95)) audio.play(ultimateSfx(c.attacker.move?.id), { pan });
-    if (storm && !starting && strike >= 0 && strike < 3) audio.play('tpWind', { pan });
+    this.show.strike(c, was);
     for (const hit of landed) this.onHit(hit);
     this.r1.tick();
     this.r2.tick();
@@ -720,12 +703,14 @@ export class FightScene extends Phaser.Scene implements TouchScene {
   // ------------------------------------------------------------------ combat feedback
 
   private onHit(h: HitEvent): void {
-    const attackerIndex = h.attacker === this.p1 ? 0 : 1;
-    const defenderIndex = attackerIndex === 0 ? 1 : 0;
-    this.lastDefender = h.defender;
     if (this.phase === 'lesson') this.lesson?.onHit(h);
     else this.countHit(h);
-    this.showHit(h, attackerIndex, defenderIndex);
+    this.lastDefender = h.parried && !h.projectile ? h.attacker : h.defender;
+    this.hitstop = Math.max(this.hitstop, hitFreeze(h));
+    this.show.hit(h);
+    if (h.attacker !== this.p1 || h.blocked) return;
+    this.stats.damageDealt += h.damage;
+    this.stats.maxCombo = Math.max(this.stats.maxCombo, h.combo);
   }
 
   /** Energy, rules, mastery and the match's totals. */
@@ -743,244 +728,35 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     else if (h.defender === this.p1) this.stats.damageTaken += h.damage;
   }
 
-  private showHit(h: HitEvent, attackerIndex: 0 | 1, defenderIndex: 0 | 1): void {
-    const steel = h.move.blade === 'sword';
-    if (h.parried) {
-      // A longer freeze than any hit: the moment the attack is turned aside should register.
-      this.hitstop = Math.max(this.hitstop, 14);
-      this.lastDefender = h.projectile ? h.defender : h.attacker;
-      this.fx.parry(h.x, h.y);
-      audio.play('parry', { pan: this.panAt(h.x) });
-      if (steel) this.fx.steel(h.x, h.y);
-      flash(this.cameras.main, 90, 255, 236, 160);
-      const back = h.projectile && !!h.move.ability;
-      if (back) {
-        audio.play('deflect', { pan: this.panAt(h.x) });
-        this.fx.shotLaunch(h.move.id, h.x, h.y, h.dir);
-      }
-      this.hud.callout(defenderIndex, back ? 'SENT BACK!' : steel ? 'TWIN GUARD!' : 'PARRY!', '#ffe066');
-      return;
-    }
-
-    if (h.guardBreak) {
-      this.hitstop = Math.max(this.hitstop, 16);
-      this.fx.guardBreak(h.x, h.y);
-      audio.play('guardBreak', { pan: this.panAt(h.x) });
-      shake(this.cameras.main, 180, 0.008);
-      this.hud.callout(attackerIndex, 'GUARD BREAK!', '#ff8a5a');
-      return;
-    }
-
-    if (h.blocked) {
-      this.hitstop = Math.max(this.hitstop, h.move.hitstop - 2);
-      if (h.projectile) this.fx.shotBlocked(h.x, h.y, h.dir, h.move.heavy);
-      else this.fx.block(h.x, h.y);
-      audio.play(h.projectile ? 'shotBlock' : h.move.blade ? 'shieldBlock' : 'block', { pan: this.panAt(h.x) });
-      // What came through the shield.
-      if (steel) this.hud.setHealth(defenderIndex, h.defender.hp / h.defender.mods.maxHp);
-      return;
-    }
-
-    if (h.move.ultimate) {
-      this.landUltimate(h);
-      return;
-    }
-
-    const heavy = h.move.heavy || h.ko || h.counter;
-    this.hitstop = Math.max(this.hitstop, h.move.hitstop + (h.ko ? 16 : 0) + (h.counter ? PHYS.counterHitstop : 0));
-    const owner = h.move.ability && kitOwner(h.move.id);
-    if (h.projectile) this.fx.shotHit(h.move.id, h.x, h.y, h.dir, h.ko || h.counter);
-    else if (owner) this.fx.abilityHit(h.x, h.y, h.dir, heavy ? 'medium' : h.move.ability?.multi ? 'small' : 'light', owner); // one of many stays small: the fighter must be seen
-    else if (steel) this.fx.cut(h.x, h.y, heavy, h.attacker.armed?.look.trail ?? 0xffffff);
-    else if (h.move.blade) this.fx.block(h.x, h.y); // the shield itself
-    else this.fx.hit(h.x, h.y, heavy, h.attacker.def.fx);
-    const pan = this.panAt(h.x);
-    audio.play(impactSfx(h.move, heavy, h.projectile), { pan });
-    // The fighter's own reaction on the hits that matter (its sound also has a minimum gap, so combos don't chatter).
-    if (heavy || h.combo <= 1) audio.play(hurtSfx(h.defender.def.id), { pan });
-    shake(this.cameras.main, heavy ? 200 : 70, heavy ? 0.009 : 0.003);
-    if (h.counter) {
-      audio.play('counter', { pan });
-      this.hud.callout(attackerIndex, 'COUNTER', '#ff6a4d');
-    }
-
-    if (h.launched) {
-      audio.play('launch', { pan });
-      this.fx.launch(h.defender.x, h.y, GROUND_Y);
-    }
-
-    this.showDamage(h);
-  }
-
-  /** The bars, the combo counter and the player's totals after a hit that did damage. */
-  private showDamage(h: HitEvent): void {
-    const attackerIndex = h.attacker === this.p1 ? 0 : 1;
-    this.hud.setHealth(attackerIndex === 0 ? 1 : 0, h.defender.hp / h.defender.mods.maxHp);
-    if (h.combo >= 2) this.hud.showCombo(attackerIndex, h.combo);
-
-    if (h.attacker === this.p1) {
-      this.stats.damageDealt += h.damage;
-      this.stats.maxCombo = Math.max(this.stats.maxCombo, h.combo);
-    }
-  }
-
-  /** The cinematic's last hit. It holds the picture itself, so there is no freeze to add. */
-  private landUltimate(h: HitEvent): void {
-    const pan = this.panAt(h.x);
-    audio.play('ultImpact', { pan });
-    audio.play(hurtSfx(h.defender.def.id), { pan });
-    const theme = this.ultimateOf(h.attacker)?.theme;
-    this.fx.ultimateHit(h.x, h.y, GROUND_Y, h.dir, h.move.id === 'flowBlossom' ? 'mira' : h.move.id === 'trueNorth' ? 'ren' : 'kai', theme?.pale);
-    shake(this.cameras.main, 320, 0.014);
-    this.showDamage(h);
-  }
-
   private onThrow(t: ThrowEvent): void {
-    const attacker = t.attacker === this.p1 ? 0 : 1;
-    const defender = attacker === 0 ? 1 : 0;
-    const pan = this.panAt(t.x);
     this.energy.onThrow(t);
     if (this.training) this.trainingThrow(this.training, t);
     this.duel?.onThrow(t);
     this.road?.trial.onThrow(t);
     if (this.log) this.mastery?.onThrow(t);
     // No freeze on the grab or the escape: the escape is timed in real frames.
-    switch (t.kind) {
-      case 'grab':
-        audio.play('throwGrab', { pan });
-        break;
-      case 'escape':
-        audio.play('throwEscape', { pan });
-        this.fx.throwEscape(t.x, t.y);
-        this.hud.callout(defender, 'ESCAPED!', '#7dffb0');
-        break;
-      case 'slam':
-        this.lastDefender = t.defender;
-        this.hitstop = Math.max(this.hitstop, 10 + (t.ko ? 16 : 0));
-        audio.play('throwSlam', { pan });
-        audio.play(hurtSfx(t.defender.def.id), { pan });
-        this.fx.dust(t.defender.x, GROUND_Y, 14);
-        shake(this.cameras.main, 200, 0.009);
-        this.hud.callout(attacker, 'THROW', '#ffb35a');
-        this.hud.setHealth(defender, t.defender.hp / t.defender.mods.maxHp);
-        if (t.attacker === this.p1) this.stats.damageDealt += t.damage;
-        else this.stats.damageTaken += t.damage;
-        break;
+    if (t.kind === 'slam') {
+      this.lastDefender = t.defender;
+      this.hitstop = Math.max(this.hitstop, throwFreeze(t));
+      if (t.attacker === this.p1) this.stats.damageDealt += t.damage;
+      else this.stats.damageTaken += t.damage;
     }
-  }
-
-  /** Energy gathers in the hand of whoever is about to throw some. */
-  private showGather(f: Fighter): void {
-    const m = f.move;
-    if (m?.special?.projectile) this.fx.shotGather(m.id, f.x, f.y, f.facing, m.startup * STEP_MS, () => f.move === m && f.movePhase === 'startup');
+    this.show.thrown(t);
   }
 
   private drainEvents(f: Fighter): void {
     const pan = this.panAt(f.x);
     for (const e of f.events) {
       switch (e) {
-        case 'whoosh':
-          audio.play(f.move ? swingSfx(f.move) : 'punchSwing', { pan });
-          break;
-        case 'specialStart':
-          // Readable tell: a short aura flare and power-up sound during startup, under the fighter's theme.
-          audio.play('powerup', { pan });
-          audio.specialTheme(f.def.id === 'yoru' ? 'yoru' : 'kaen');
-          this.fx.aura(f.x, GROUND_Y, f.def.fx, 10);
-          this.showGather(f);
-          this.hud.portraitShout(f === this.p1 ? 0 : 1);
-          for (const r of Object.values(RECIPES)) {
-            if (r.move !== f.move?.id) continue;
-            // Both styles at once: their two colours, and its name.
-            for (const id of Object.keys(r.blend) as StyleId[]) this.fx.switchFlash(f.x, GROUND_Y, STYLES[id].color);
-            this.hud.callout(f === this.p1 ? 0 : 1, r.name.toUpperCase(), '#ffd23f');
-          }
-          break;
-        case 'projectile':
-          if (this.phase !== 'fight') break;
-          {
-            const p = this.combat.spawnProjectile(f);
-            if (p) this.fx.shotLaunch(p.move.id, p.x - f.facing * 26, p.y, f.facing);
-          }
-          audio.play(throwSfx(f.move?.id ?? ''), { pan });
-          break;
-        case 'noEnergy':
-          if (f === this.p1) {
-            this.hud.denyEnergy(0);
-            audio.play('denied');
-          }
-          break;
-        case 'ability':
-          this.showAbility(f, pan);
-          break;
-        case 'abilityRefused':
-          if (f === this.p1) this.showRefusal(f);
-          break;
-        case 'heal': {
-          const i = f === this.p1 ? 0 : 1;
-          this.hud.setHealth(i, f.hp / f.mods.maxHp);
-          this.hud.callout(i, `+${f.hp - this.healFrom[i]}`, '#7dffb0');
-          this.fx.healTick(f.x, GROUND_Y, HERO_LIGHT[kitOwner(f.move?.id ?? '') ?? 'kai']);
-          audio.play('healTick', { pan });
+        case 'projectile': {
+          if (this.phase !== 'fight') continue;
+          const p = this.combat.spawnProjectile(f);
+          if (p) this.show.shot(p, f);
           break;
         }
-        case 'ward':
-          this.fx.dust(f.x, GROUND_Y, 8);
-          shake(this.cameras.main, 90, 0.003);
-          break;
-        case 'slip':
-          audio.play('abSlip', { pan });
-          this.hud.callout(f === this.p1 ? 0 : 1, 'SLIPPED!', HERO_LIGHT.mira.css);
-          break;
-        case 'disarm':
-          audio.play('swordDrop', { pan });
-          this.hud.callout(f === this.p1 ? 1 : 0, 'DISARMED!', '#ffd23f');
-          break;
-        case 'rearm':
-          audio.play('step', { pan });
-          break;
-        case 'shrug':
-          audio.play('shrug', { pan });
-          this.hud.callout(f === this.p1 ? 0 : 1, 'HELD!', HERO_LIGHT.kai.css);
-          break;
-        case 'jump':
-          audio.play('jump', { pan });
-          this.fx.dust(f.x, GROUND_Y, 4);
-          break;
-        case 'dash':
-          audio.play('step', { pan });
-          this.fx.dust(f.x - f.facing * 30, GROUND_Y, 6);
-          break;
-        case 'evade':
-          audio.play('step', { pan });
-          this.fx.dust(f.x + f.facing * 20, GROUND_Y, 5);
-          break;
-        case 'land':
-          audio.play('land', { pan });
-          this.fx.dust(f.x, GROUND_Y, 5);
-          break;
-        case 'groundImpact':
-          audio.play('thud', { pan });
-          this.fx.dust(f.x - f.facing * 40, GROUND_Y, 14);
-          shake(this.cameras.main, 140, 0.005);
-          break;
-        case 'switch':
-          if (!f.style) break;
-          audio.play(switchSfx(f.style.id), { pan });
-          this.fx.switchFlash(f.x, GROUND_Y, f.style.color);
-          if (f !== this.p1) break;
-          this.hud.setStyle(f);
-          this.showMastery();
-          break;
-        case 'getUp':
-          audio.play('getUp', { pan });
-          break;
         case 'ultimate':
-          if (this.phase !== 'fight') break;
+          if (this.phase !== 'fight') continue;
           this.combat.startUltimate(f);
-          audio.play('ultStart', { pan });
-          audio.duckMusic(0.35, 0.8);
-          this.hud.portraitShout(f === this.p1 ? 0 : 1);
           this.hud.setStyle(this.p1);
           break;
         case 'tempest':
@@ -997,40 +773,12 @@ export class FightScene extends Phaser.Scene implements TouchScene {
           this.hud.setStyle(f);
           break;
       }
+      this.show.event(e, f);
+      if (e !== 'switch' || !f.style || f !== this.p1) continue;
+      this.hud.setStyle(f);
+      this.showMastery();
     }
     f.events.length = 0;
-  }
-
-  /** An ability starts: its name, its sound and the fighter's shout. What it looks like is AbilityView's. */
-  private showAbility(f: Fighter, pan: number): void {
-    const a = ABILITIES.get(f.move?.id as AbilityId);
-    const owner = a && kitOwner(a.id);
-    if (!a || !owner) return;
-    const i = f === this.p1 ? 0 : 1;
-    this.healFrom[i] = f.hp;
-    this.showGather(f);
-    const sound = abilitySfx(a.id);
-    if (sound) audio.play(sound, { pan });
-    this.hud.callout(i, a.name.toUpperCase(), HERO_LIGHT[owner].css);
-    if (a.category === 'heavy') this.hud.portraitShout(i);
-  }
-
-  /** The player asked for an ability that can't start: say why, at the slot and beside the bars. */
-  private showRefusal(f: Fighter): void {
-    if (!f.refused) return;
-    const { slot, why } = f.refused;
-    audio.play('denied');
-    this.abilityBar?.deny(slot);
-    if (why === 'energy') this.hud.denyEnergy(0);
-    const text = { locked: `LOCKED  ·  ${unlockText(slot)}`, cooling: 'NOT READY YET', energy: 'NEED ENERGY', healthy: 'FULL HEALTH', spent: 'NO MORE HEALS THIS ROUND' }[why];
-    this.hud.callout(0, text, '#ff9a8a');
-  }
-
-  /** Two projectiles met. */
-  private onClash({ x, y }: { x: number; y: number }): void {
-    this.fx.clash(x, y);
-    audio.play('clash', { pan: this.panAt(x) });
-    shake(this.cameras.main, 120, 0.005);
   }
 
   /** Two swords met: both thrown back, nobody hurt. */
@@ -1169,7 +917,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
           else if (w.hp === w.mods.maxHp) this.hud.announce('PERFECT', { color: '#ffd23f', hold: 900 });
           else this.hud.announce(w === this.p1 ? 'YOU WIN' : 'YOU LOSE', { color: w === this.p1 ? '#ffd23f' : '#c8b6ff', hold: 900 });
         }
-        if (t >= 230) this.nextRound();
+        if (t >= ROUND_END_FRAMES) this.nextRound();
         break;
       }
       case 'matchOver':
@@ -1190,7 +938,7 @@ export class FightScene extends Phaser.Scene implements TouchScene {
 
   private showLesson(): void {
     const { part, index, progress } = this.lesson!;
-    this.hud.setGoal(`${index + 1} / ${LESSON.length}  ·  ${part.title}`, `${part.about(keyFor)}${isTouch() ? '' : '\nENTER  skip the lesson'}`, progress, part.need, 'LESSON');
+    this.hud.setGoal(`${index + 1} / ${LESSON.length}  ·  ${part.title}`, `${part.about(armedKeyFor)}${isTouch() ? '' : '\nENTER  skip the lesson'}`, progress, part.need, 'LESSON');
   }
 
   private stepLesson(): void {

@@ -65,9 +65,16 @@ export class CombatManager {
   private readonly finished = new Set<Fighter>();
 
   constructor(
-    private readonly a: Fighter,
-    private readonly b: Fighter,
+    private a: Fighter,
+    private b: Fighter,
   ) {}
+
+  /** Tag teams: `next` fights in place of `old`, whose shots go with them. */
+  replace(old: Fighter, next: Fighter): void {
+    if (this.a === old) this.a = next;
+    else this.b = next;
+    for (const p of this.projectiles) if (p.owner === old) p.alive = false;
+  }
 
   /** Launches the projectile of `owner`'s current special move. */
   spawnProjectile(owner: Fighter): Projectile | null {
@@ -244,6 +251,7 @@ export class CombatManager {
   private land(att: Fighter, def: Fighter, move: MoveData, at: { x: number; y: number }, hitNumber: number, projectile?: Projectile): HitEvent {
     if (!projectile) att.registerContact();
     const hpBefore = def.hp;
+    att.striking = projectile ?? att.moveSerial;
     const outcome = def.receiveHit(move, att, projectile ? Math.sign(projectile.vx) : undefined, hitNumber, !projectile && att.launching);
     const blocked = outcome.kind !== 'hit';
     const parried = outcome.kind === 'parry';

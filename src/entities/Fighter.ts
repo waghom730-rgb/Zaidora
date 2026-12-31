@@ -12,6 +12,7 @@ import type { FusionId } from '../../shared/progression.js';
 import { LAUNCH, THROW } from '../combat/throwRules';
 import { ULTIMATE } from '../combat/ultimate';
 import { TEMPEST, TEMPEST_MOVES, tempestPair } from '../combat/tempest';
+import { DASH_EASE, EVADE_EASE, wholePower } from '../combat/exact';
 import { FLOW_COUNTER, HEALS_PER_ROUND, finishOf, type AbilityDef, type AbilityRefusal, type AbilityState } from '../combat/abilities';
 import type { FighterDef } from './fighterDefs';
 
@@ -182,6 +183,8 @@ export class Fighter {
   gainEnergy: (amount: number) => void = () => undefined;
   /** A rule of this fight that changes the damage taken from a move, or from a throw (null). */
   damageRule: ((damage: number, move: MoveData | null, from: Fighter) => number) | null = null;
+  /** Which attack of theirs the hit now landing belongs to: every hit of one attack, or of one shot, has the same. */
+  striking: object | number | null = null;
   /** A rule of this fight that lets this move hurt without staggering. */
   armourRule: ((move: MoveData) => boolean) | null = null;
 
@@ -592,15 +595,14 @@ export class Fighter {
         const u = Math.min(1, this.stateTime / PHYS.dashFrames);
         const holding = fwd && !back && !inp.block && !inp.down;
         const end = holding ? PHYS.runSpeed : 0;
-        this.vx = (end + ((this.way?.dashSpeed ?? PHYS.dashSpeed) - end) * Math.pow(1 - u, 0.7)) * this.facing;
+        this.vx = (end + ((this.way?.dashSpeed ?? PHYS.dashSpeed) - end) * DASH_EASE[Math.min(PHYS.dashFrames, this.stateTime)]) * this.facing;
         if (this.stateTime >= PHYS.dashAttackFrom && (this.tryUltimate() || this.tryThrow() || this.tryAbility() || this.tryStartAttack())) break;
         if (u >= 1) this.setState(holding ? 'run' : 'idle');
         break;
       }
 
       case 'backdash': {
-        const u = Math.min(1, this.stateTime / BACKDASH_TRAVEL);
-        this.vx = -PHYS.backdashSpeed * Math.pow(1 - u, 0.8) * this.facing;
+        this.vx = -PHYS.backdashSpeed * EVADE_EASE[Math.min(BACKDASH_TRAVEL, this.stateTime)] * this.facing;
         if (this.stateTime >= PHYS.backdashFrames) this.setState('idle');
         break;
       }
@@ -1249,7 +1251,7 @@ export class Fighter {
     this.dropPlans();
     this.setState('throwBreak');
     this.stun = THROW.breakFrames;
-    this.vx = (dir * distance * (1 - PHYS.friction)) / (1 - Math.pow(PHYS.friction, THROW.breakFrames));
+    this.vx = (dir * distance * (1 - PHYS.friction)) / (1 - wholePower(PHYS.friction, THROW.breakFrames));
     this.grabSafeUntil = this.clock + THROW.breakFrames + THROW.stunGrace;
   }
 

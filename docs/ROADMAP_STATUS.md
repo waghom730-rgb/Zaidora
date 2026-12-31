@@ -28,7 +28,8 @@ of Chapters 1 to 3, one more side quest, safer guest saves, and the campaign rea
 story questions ([STORY_DECISIONS](STORY_DECISIONS.md)) and a measured comparison of the masters ([MASTER_VARIETY](MASTER_VARIETY.md)).
 
 **After the owner's answers:** the story mended, three masters renamed and redrawn, and Ravi Varma's fight made a sword-and-shield duel
-([WEAPON_DUEL](WEAPON_DUEL.md)). Next: fighting habits for the other eight masters of Chapters 1 to 3, one at a time.
+([WEAPON_DUEL](WEAPON_DUEL.md)). All three masters of Chapter 1 fight in their own way too
+([MASTER_VARIETY](MASTER_VARIETY.md)). Next: online multiplayer (1 vs 1, and tag teams of two and three), decided by the owner on 2026-12-30; then the other five masters of Chapters 1 to 3, one at a time.
 
 ## For the owner to decide
 

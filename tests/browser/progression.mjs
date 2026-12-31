@@ -136,7 +136,7 @@ export async function run(browser, url, server) {
   t.check('Play session recorded', (await db.collection('playSessions').countDocuments({ playerId: player._id })) >= 1);
 
   await page.reload();
-  await page.waitForFunction(() => window.game?.scene.isActive('MenuScene'), null, { timeout: 30000 });
+  await page.waitForFunction(() => window.game?.scene?.isActive('MenuScene'), null, { timeout: 30000 });
   s = await save(page);
   t.check('Reloading keeps you logged in with your progress', s.ladder.stage === 1 && (await page.evaluate(() => window.zaikora.profile.online)));
 

@@ -7,17 +7,24 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc",
+    "typecheck": "tsc && tsc -p match-server",
     "test": "vitest run",
     "test:browser": "node tests/browser/run.mjs",
     "server": "node --env-file-if-exists=.env server/index.mjs",
-    "start": "vite build && node --env-file-if-exists=.env server/index.mjs --serve-game"
+    "start": "vite build && node --env-file-if-exists=.env server/index.mjs --serve-game",
+    "match-server:build": "vite build -c match-server/vite.config.ts",
+    "online-tools": "vite build -c tests/online/tools/vite.config.ts",
+    "balance": "npm run online-tools --silent && node dist-match/tools/balance.mjs",
+    "load-test": "npm run match-server:build --silent && npm run online-tools --silent && node dist-match/tools/load.mjs",
+    "match-server": "npm run match-server:build && node --env-file-if-exists=.env.match dist-match/server.mjs"
   },
   "dependencies": {
     "mongodb": "^7.9.0",
-    "phaser": "^3.90.0"
+    "phaser": "^3.90.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@types/ws": "^8.18.2",
     "playwright-core": "^1.65.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",

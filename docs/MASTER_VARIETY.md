@@ -4,7 +4,7 @@
 The remedy below was tried in a separate copy only.
 
 **Since then:** the owner approved habits for the nine masters of Chapters 1 to 3, one at a time. **Ravi Varma is done**, as a weapon duel
-([WEAPON_DUEL](WEAPON_DUEL.md), with his difficulty beside the other eight). The other eight still fight as described here. The figures on this page were taken before that.
+([WEAPON_DUEL](WEAPON_DUEL.md), with his difficulty beside the other eight). **The three masters of Chapter 1, Hideo Arakawa, Lin Zhaoyu and Han Seo-yeon, are done too** (below). The other five still fight as described here. The figures on this page were taken before that.
 
 ## Why they feel alike
 
@@ -31,6 +31,63 @@ The same master measured twice differs by about 0.3; two masters picked at rando
 | Israel, Nigeria | 0.82 | 38 | Named, but Nigeria hits much harder. Israel is closer to Iran (0.55) |
 
 A second run moved single values by up to 0.3, but the first two pairs came first both times.
+
+## Done: Hideo Arakawa, the one who waits
+
+*"I will stand here. I will not chase you. Show me one attack you truly mean."* His lines said it; now his fight does.
+
+- **Holds his ground.** Two times in three, when he would walk in, he stands instead. He comes forward if cornered, or if he is losing with 15 seconds left.
+- **Few blows, nearly all alone.** 0.4 a second (the others 0.55 to 0.9), about half of them heavy (the others 9 to 23%).
+- **One True Blow**, announced: 52 steps of warning, one lunge punch, 56 steps open if it misses. *Let it miss, then answer.* It can be guarded, and a kick or heavy during the warning stops it. A jab passes over him.
+- The name is the game's own. Health, damage and his rule (*The Answer*) are unchanged; his skill went from 0.43 to 0.90 to make up for the waiting.
+
+Seeded fights won by the stand-in player, 1,000 before, 500 after; the other eight for comparison, 500 each:
+
+| | Easy, beginner | Normal, beginner | Normal, average | Hard, average |
+|---|---|---|---|---|
+| Hideo before | 98 | 80 | 93 | 72 |
+| **Hideo now** | 95 | 80 | 93 | 80 |
+| The other eight | 88–97 | 59–79 | 81–94 | 40–70 |
+
+He is the first master, so he may stay the kindest on Hard. 39 other opponents were compared fight by fight and are exactly as before.
+A karate practitioner should still see him. Measured by `tests/identity.ts`; tests in `tests/masters.test.ts` and `tests/browser/masters.mjs`.
+
+## Done: Lin Zhaoyu, never one thing alone
+
+*"Kick, catch, throw, breathe. If you need a moment between them, somebody will take it from you."*
+
+- **Strikes lead somewhere.** Fewer openings than before, but each goes on more often: 71% of attacks stand alone (the others 76 to 90%).
+- **The throw follows the strike.** Half of the time that a strike touches, landed or guarded, Lin steps in at once to throw: 18% of attacks are throws (the others 0 to 2%). A strike, a jump or a step away in between ends it.
+- **Kick, Step, Throw**, announced: 40 steps of warning, the kick, a gap, the throw, 50 steps open if nothing lands. *Strike between the two, or jump.* Only guarding means being thrown.
+- Health, damage and the rule (*Gathering Power*) are unchanged. Skill 0.00 to 0.15, eagerness to attack 1.25 to 0.70: with the old eagerness a beginner on Easy won only 60%.
+
+Seeded fights won by the stand-in player, 1,000 before, 500 after:
+
+| | Easy, beginner | Normal, beginner | Normal, average | Hard, average |
+|---|---|---|---|---|
+| Lin before | 91 | 79 | 93 | 61 |
+| **Lin now** | 92 | 71 | 91 | 77 |
+
+A beginner on Normal finds Lin harder than before, an average player on Hard finds Lin easier. The name of the attack is plain description; a Sanda practitioner should still see it.
+
+## Done: Han Seo-yeon, gone before the answer
+
+*"I threw it ten thousand more times, and then I never threw it twice in a row again."*
+
+- **In, one kick, out.** Seven times in ten Han steps straight back out after an attack: about 15 times a minute (the others 1 to 4). In the corner there is no out.
+- **Never the same beginning twice running**, and always a kick, mostly quick ones from far outside.
+- **The Ten Thousandth Kick**, announced: 42 steps of warning, a flying kick, a step out, another flying kick, 48 steps open if neither lands. *Guard one, meet the next.*
+- Health, damage and the rule (*Already Seen*) are unchanged. Skill 0.01 to 0.30, eagerness to attack 1.10 to 1.60.
+
+| | Easy, beginner | Normal, beginner | Normal, average | Hard, average |
+|---|---|---|---|---|
+| Han before (1,000 fights) | 93 | 78 | 95 | 71 |
+| **Han now** (500) | 92 | 70 | 94 | 80 |
+
+Mashing buttons wins 12% of fights against Han (2% before; 0 to 3% against the others), because it sometimes catches the way in.
+A Taekwondo practitioner should still see it. The name of the attack is the game's own.
+
+**Chapter 1 now asks three different questions:** Hideo, can you wait? Lin, can you act in between? Han, can you follow?
 
 ## The remedy
 

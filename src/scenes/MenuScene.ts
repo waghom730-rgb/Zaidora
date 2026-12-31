@@ -3,6 +3,7 @@ import { DIFFICULTIES, LADDER, TITLES, bandOf, missions, type Difficulty } from 
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { FOES } from '../road';
 import { profile } from '../services/profile';
+import { online } from '../services/online';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
@@ -18,16 +19,20 @@ import { textStyle } from '../ui/textStyles';
 const CX = GAME_WIDTH / 2;
 /** Where the painted sun sits on screen: the First Pulse, at the heart of the seal ring. */
 const SUN_Y = 158;
-/** The first six are the ways to play. The rest sit in a quiet row along the bottom. */
-const MAIN = 6;
+type ItemId = 'story' | 'ladder' | 'versus' | 'online' | 'training' | 'lab' | 'dojo' | 'journey' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
+/** Online play is offered only where there is a match server to play on. */
+const ITEMS: ItemId[] = ['story', 'ladder', 'versus', ...(online ? (['online'] as const) : []), 'training', 'lab', 'dojo', 'journey', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
 
-type ItemId = 'story' | 'ladder' | 'versus' | 'training' | 'lab' | 'dojo' | 'journey' | 'profile' | 'difficulty' | 'sound' | 'controls' | 'logout';
-const ITEMS: ItemId[] = ['story', 'ladder', 'versus', 'training', 'lab', 'dojo', 'journey', 'profile', 'difficulty', 'sound', 'controls', 'logout'];
+/** The first ones are the ways to play. The rest sit in a quiet row along the bottom. */
+const MAIN = ITEMS.indexOf('journey');
+/** By keyboard: a little closer together when there are seven. */
+const LINE = MAIN > 6 ? 26 : 30;
 
 /** By touch: one big button in the middle, three down each side where the thumbs rest, and the settings along the bottom. */
 const SIDE = { w: 330, h: 104, size: 29 }, FOOT = { w: 238, h: 84, size: 24, color: 0xb7a4e8 };
 const TOUCH: Record<ItemId, { x: number; y: number; look: ButtonLook }> = {
-  story: { x: CX, y: 486, look: { w: 460, h: 118, size: 46, color: 0xffd23f, main: true } },
+  story: { x: CX, y: online ? 470 : 486, look: { w: 460, h: online ? 100 : 118, size: 46, color: 0xffd23f, main: true } },
+  online: { x: CX, y: 566, look: { w: 330, h: 72, size: 28, color: 0x7dffd8 } },
   ladder: { x: 191, y: 214, look: { ...SIDE, color: 0xffc04a, icon: 'ladder' } },
   versus: { x: 191, y: 336, look: { ...SIDE, color: 0xff6a4e, icon: 'versus' } },
   dojo: { x: 191, y: 458, look: { ...SIDE, color: 0xff9ac0, icon: 'dojo' } },
@@ -70,6 +75,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   }
 
   create(): void {
+    // The page was loaded again in the middle of a match: straight back to it.
+    if (online?.canResume) return void this.scene.start('OnlineScene');
     this.selected = 0;
     this.starting = false;
     this.items = [];
@@ -139,7 +146,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     const step = (GAME_WIDTH - 40) / (ITEMS.length - MAIN);
     this.items = ITEMS.map((_, i) => {
       const main = i < MAIN;
-      const [x, y, w, h] = main ? [CX, 430 + i * 30, 480, 30] : [20 + step * (i - MAIN + 0.5), 678, step - 8, 34];
+      const [x, y, w, h] = main ? [CX, 430 + i * LINE, 480, LINE] : [20 + step * (i - MAIN + 0.5), 678, step - 8, 34];
       tapZone(this, x, y, w, h, () => this.tapItem(i));
       return this.add.text(x, y, '', textStyle(main ? 25 : 15, '#ffffff', main ? {} : { italic: false, strokeRatio: 0.25 })).setOrigin(0.5).setDepth(DEPTH.hud);
     });
@@ -154,6 +161,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   }
 
   touchKeys(): TouchKey[] {
+    // On the way back to a match the menu is never built.
+    if (!this.soundLayer) return [];
     if (this.soundLayer.visible || this.controlsPanel.visible) return [{ label: 'BACK', code: 'Escape' }];
     return canGoFullScreen() ? [{ label: 'FULL SCREEN', code: FULL_SCREEN }] : [];
   }
@@ -185,6 +194,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         return `ARCADE LADDER  ·  STAGE ${L.stage + 1}/${LADDER.length}`;
       case 'versus':
         return 'VERSUS CPU';
+      case 'online':
+        return 'ONLINE';
       case 'training':
         return 'TRAINING';
       case 'lab':
@@ -217,6 +228,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         return `10 fights, harder each stage. Lose and you restart from your checkpoint (stage ${L.checkpoint + 1}).${L.clears ? `  Cleared ${L.clears}×.` : ''}`;
       case 'versus':
         return 'Free fight against the CPU at the chosen difficulty — earns coins and XP.';
+      case 'online':
+        return 'Fight a friend anywhere: 1v1, or tag teams of two or three. A room code brings you together.';
       case 'training':
         return 'Practise every move and combo on a dummy, with live frame data. No timer, no knockouts.';
       case 'lab':
@@ -260,7 +273,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     // The keys are listed only when asked for.
     const keys = ITEMS[this.selected] === 'controls' && !isTouch();
     this.help.setVisible(keys);
-    this.hint.setVisible(!keys);
+    this.hint.setVisible(!keys && !(isTouch() && !!online)); // by touch, ONLINE has its place
     this.ring.refresh();
   }
 
@@ -326,6 +339,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
         return this.go('CharacterSelectScene', { mode: 'ladder' });
       case 'versus':
         return this.go('CharacterSelectScene', { mode: 'versus', difficulty: this.difficulty });
+      case 'online':
+        return this.go('OnlineScene', {});
       case 'training':
         return this.go('CharacterSelectScene', { mode: 'versus', training: true });
       case 'lab':

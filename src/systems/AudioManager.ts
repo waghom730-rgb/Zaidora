@@ -105,7 +105,12 @@ export function sceneMusic(scene: string, data?: unknown): TrackName | null | un
     case 'EncounterScene':
     case 'HeroSelectScene':
     case 'CharacterSelectScene':
+    case 'OnlineScene':
+    case 'OnlineResultScene':
       return 'select';
+    case 'OnlineFightScene':
+      return 'battle';
+    case 'OnlineVersusScene':
     case 'VersusScene':
       return null;
     case 'FightScene':
@@ -189,6 +194,9 @@ class AudioManager {
     return this.settings;
   }
 
+  /** True while a screen takes letters without a text field (a room code): then M is a letter like any other. */
+  typing: () => boolean = () => false;
+
   /** Browser hooks: unlock on the first gesture, M to mute anywhere, pause with the tab. Call once. */
   install(onMuteToggled?: (muted: boolean) => void): void {
     if (this.installed || typeof window === 'undefined') return;
@@ -199,7 +207,7 @@ class AudioManager {
       window.addEventListener(type, gesture, { capture: true, passive: true });
     }
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'KeyM' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.code !== 'KeyM' || this.typing() || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
       this.toggleMute();
