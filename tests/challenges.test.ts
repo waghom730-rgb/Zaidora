@@ -42,7 +42,7 @@ describe('when they open', () => {
     expect(open(road(done(), 3))).toEqual(['lesson1']);
     expect(open(road(done(), 4))).toEqual(['lesson1', 'survival', 'cup1']);
     expect(open(road(done(), 12))).toEqual(['lesson1', 'survival', 'bossRush', 'cup1', 'cup2', 'cup3']);
-    expect(open(road(done(), 40))).toHaveLength(CHALLENGES.length - 7);
+    expect(open(road(done(), 40))).toHaveLength(CHALLENGES.length - 8);
   });
 
   it('a closed one, an unknown one and an impossible run are refused', () => {
@@ -88,7 +88,7 @@ describe('what they pay', () => {
   it('every title of theirs can be won', () => {
     let s = road(done(), 40);
     for (const id of ['lesson1', 'lesson2', 'lesson3', 'shrine']) s = win(s, id, 1).save;
-    for (const c of CHALLENGES.filter((x) => x.activity === 'tournament')) s = win(s, c.id, 3).save;
+    for (const c of CHALLENGES.filter((x) => x.activity === 'tournament' && x.id !== 'echoTrial')) s = win(s, c.id, 3).save;
     s = win(win(s, 'survival', 15).save, 'bossRush', 10).save;
     const own = titles(s).filter((t) => t.owned).map((t) => t.id);
     for (const id of ['shrine', 'unbroken', 'tenfold', 'cups']) expect(own).toContain(id);

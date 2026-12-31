@@ -105,8 +105,8 @@ describe('arenas', () => {
 describe('achievements', () => {
   it('a new save has none, with unique ids', () => {
     const list = achievements(newSave());
-    expect(list).toHaveLength(14);
-    expect(new Set(list.map((a) => a.id)).size).toBe(14);
+    expect(list).toHaveLength(15);
+    expect(new Set(list.map((a) => a.id)).size).toBe(15);
     expect(list.filter((a) => a.done)).toEqual([]);
   });
 

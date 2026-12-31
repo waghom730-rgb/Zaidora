@@ -1,6 +1,6 @@
 // Chapter 1 as a whole: its people, its side quests, what they save and pay, and its end.
 import { describe, expect, it } from 'vitest';
-import { CHAPTERS, QUESTS, ROAD, advanceQuest, clearRoad, finishFight, newSave, quests, sanitizeSave, type FightReport, type Result, type SaveData } from '../shared/progression.js';
+import { AETHERA_REGION, CHAPTERS, QUESTS, ROAD, advanceQuest, clearRoad, finishFight, newSave, quests, sanitizeSave, type FightReport, type Result, type SaveData } from '../shared/progression.js';
 import { STAGE_LEFT, STAGE_RIGHT } from '../src/config';
 import { PEOPLE } from '../src/road/people';
 import { mainGoal, markOver, peopleAt, questsOf, talkWith } from '../src/road/quests';
@@ -46,7 +46,8 @@ describe('the people of the road', () => {
   });
 
   it('every talk of every quest has its words, spoken by someone of that region', () => {
-    for (const q of QUESTS) {
+    // Those of Aethera are checked in aethera.test.ts.
+    for (const q of QUESTS.filter((x) => x.region !== AETHERA_REGION)) {
       q.steps.forEach((step, i) => {
         if (!step.talk) return;
         const p = person(step.talk);

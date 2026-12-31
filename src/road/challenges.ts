@@ -1,5 +1,5 @@
 // Who is fought in each challenge. When one opens, how long it is and what it pays are in shared/activities.js.
-import { CHALLENGES, ROAD, challenges, type Challenge, type SaveData } from '../../shared/progression.js';
+import { AETHERA_MASTERS, CHALLENGES, ROAD, challenges, type Challenge, type SaveData } from '../../shared/progression.js';
 
 /** A challenge on its way: carried from fight to fight. */
 export interface Run {
@@ -14,7 +14,7 @@ export interface Run {
   second?: boolean;
 }
 
-const FIXED: Record<string, readonly string[]> = { lesson1: ['devranChange'], lesson2: ['devranHold'], lesson3: ['devranAnswer'], shrine: ['echo'], dragonTrial: ['echoDragon'], wheelTrial: ['echoWheel'], tempestTrial: ['echoTempest'] };
+const FIXED: Record<string, readonly string[]> = { lesson1: ['devranChange'], lesson2: ['devranHold'], lesson3: ['devranAnswer'], shrine: ['echo'], dragonTrial: ['echoDragon'], wheelTrial: ['echoWheel'], tempestTrial: ['echoTempest'], echoTrial: AETHERA_MASTERS };
 
 export const challengeOf = (save: SaveData, id: string): Challenge => {
   const c = challenges(save).find((x) => x.id === id);

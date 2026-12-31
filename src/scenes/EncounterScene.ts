@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
-import { STONES, bandOf, beaten, type EndingId, type RoadRewards } from '../../shared/progression.js';
+import { AETHERA_REGION, STONES, bandOf, beaten, type EndingId, type RoadRewards } from '../../shared/progression.js';
 import { Arena, loadArenas } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { HEROES, INSTRUCTOR, STRANGER, type FighterDef } from '../entities/fighterDefs';
 import { forgetCharacter, paintCharacter } from '../render/CharacterArt';
 import { dressed } from '../render/sashes';
 import type { Posture } from '../render/postures';
-import { ENDINGS, FAREWELL, REGIONS, foe as roadFoe, foeDef, heroFor, isBoss, metAs, placeOf, rankOf, regionIndex, taleOf } from '../road';
+import { AETHERA_INTRO, AETHERA_TITLE, inAethera, isEchoMaster } from '../road/aethera';
+import { AETHERA_FOES, ENDINGS, FAREWELL, REGIONS, foe as roadFoe, foeDef, heroFor, isBoss, metAs, placeOf, rankOf, regionIndex, taleOf } from '../road';
 import { forgetRoad } from '../road/memory';
 import { travel } from '../road/travel';
 import { greeting, onSecond, wonNow } from '../road/second';
@@ -31,7 +32,8 @@ import { Showcase } from './showcase';
 export interface EncounterData {
   /** Who the player meets. */
   id: string;
-  at: 'before' | 'after' | 'lost';
+  /** 'end': the story of Aethera has been heard to its end. */
+  at: 'before' | 'after' | 'lost' | 'end';
 }
 
 const CX = GAME_WIDTH / 2;
@@ -41,12 +43,12 @@ const SPOTS = { hero: 400, friend: 180, guest: GAME_WIDTH - 390 } as const;
 const LISTENING = 0xb9b3c8;
 const NOTE = textStyle(19, '#ffffff', { italic: false, strokeRatio: 0.2 });
 
-type Role = Exclude<Speaker, 'narrator' | 'messenger'>;
+type Role = Exclude<Speaker, 'narrator' | 'messenger' | 'record'>;
 const POSTURE: Record<Role, Posture | null> = { kai: 'easy', mira: 'easy', ren: 'easy', devran: 'handsBehind', stranger: 'armsFolded', sovereign: 'handsBehind', foe: 'easy' };
 const NAMES: Record<Role, string> = { kai: 'KAI', mira: 'MIRA', ren: 'REN', devran: 'MASTER DEVRAN', stranger: 'STRANGER', sovereign: 'SOVEREIGN', foe: '' };
 
 /** How those sound who are only heard, in the pictures between chapters. */
-const VOICES: Partial<Record<Speaker, readonly [string, string]>> = { kai: ['KAI', '#ffd98a'], mira: ['MIRA', '#f7b9d3'], ren: ['REN', '#7fe3d8'], sovereign: ['SOVEREIGN', '#ff5a4a'], messenger: ['GREY HERALD', '#ff9a8a'] };
+const VOICES: Partial<Record<Speaker, readonly [string, string]>> = { kai: ['KAI', '#ffd98a'], mira: ['MIRA', '#f7b9d3'], ren: ['REN', '#7fe3d8'], sovereign: ['SOVEREIGN', '#ff5a4a'], messenger: ['GREY HERALD', '#ff9a8a'], record: ['A VOICE IN THE METAL', '#9ff0e0'] };
 
 interface Actor {
   layer: Phaser.GameObjects.Layer;
@@ -64,11 +66,13 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   private foe!: Foe;
   /** Set when this is Mira's or Ren's own story. */
   private tale: Tale | undefined;
+  /** In the Kingdom of Forgotten Echoes, where the player can be any of the three. */
+  private aethera = false;
   private hero: 'kai' | 'mira' | 'ren' = 'kai';
   private at: EncounterData['at'] = 'before';
   /** On the Second Road. Mira's and Ren's stories are never part of it. */
   private get again(): boolean {
-    return !this.tale && onSecond(profile.save);
+    return !this.tale && !this.aethera && onSecond(profile.save);
   }
   private dialogue!: DialogueBox;
   private lines: readonly Line[] = [];
@@ -98,7 +102,8 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   init(data: EncounterData): void {
     this.foe = roadFoe(data.id);
     this.tale = taleOf(data.id);
-    this.hero = this.tale?.id ?? 'kai';
+    this.aethera = inAethera(data.id);
+    this.hero = this.tale?.id ?? (this.aethera ? profile.save.settings.walker : 'kai');
     this.at = data.at;
     this.lines = [];
     this.index = -1;
@@ -139,7 +144,8 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
 
   private begin(): void {
     const { foe } = this;
-    const chapter = this.tale ?? REGIONS[regionIndex(foe.id)];
+    if (this.at === 'end') return this.echoesEnd();
+    const chapter = this.aethera ? { title: AETHERA_TITLE, intro: AETHERA_INTRO, parts: AETHERA_FOES } : (this.tale ?? REGIONS[regionIndex(foe.id)]);
     const place = this.tale ? `${rankOf(foe)}  ·  ${foe.place}` : `${foe.from}  ·  ${foe.place}`;
     if (this.at === 'before') {
       const again = this.again;
@@ -221,7 +227,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
 
   private next(): void {
     const [who, text] = this.lines[++this.index];
-    if (this.picture || who === 'messenger') {
+    if (this.picture || who === 'messenger' || who === 'record') {
       const [name, color] = VOICES[who] ?? ['', '#ffd23f'];
       return this.dialogue.say(name, color, text);
     }
@@ -270,6 +276,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   private toRoad(): void {
     const data: RoadData & TalesData = this.at === 'after' && !this.tale ? {} : { at: this.foe.id };
     if (this.tale) return this.go('TalesScene', data);
+    if (this.aethera) return this.go('WalkScene', { at: this.foe.id });
     if (travel.walking) return this.go('WalkScene', { at: this.foe.id });
     this.go('RoadScene', data);
   }
@@ -345,7 +352,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
         },
       });
     }
-    this.menu([...again, { label: this.tale ? 'BACK TO THE STORIES' : 'BACK TO THE ROAD', run: () => this.toRoad() }], isTouch() ? 350 : 360);
+    this.menu([...again, { label: this.tale ? 'BACK TO THE STORIES' : this.aethera ? 'BACK TO AETHERA' : 'BACK TO THE ROAD', run: () => this.toRoad() }], isTouch() ? 350 : 360);
   }
 
   /** Says that something is being saved, then how it went. Nobody has to wait for it. */
@@ -373,7 +380,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     const boss = isBoss(foe);
     const r = this.won?.rewards;
     if (this.again) this.title.setText(`THE SECOND ROAD  ·  ${wonNow(profile.save).length} OF 40`);
-    this.card(this.tale ? `${rankOf(foe)} COMPLETE` : boss ? 'COMMANDER DEFEATED' : `THE SEAL OF ${foe.from}`, foe.ui, 150, 400);
+    this.card(this.aethera ? this.echoTitle() : this.tale ? `${rankOf(foe)} COMPLETE` : boss ? 'COMMANDER DEFEATED' : `THE SEAL OF ${foe.from}`, foe.ui, 150, 400);
     audio.play('roundWin');
     this.put(this.add.text(CX, 262, `"${foe.lesson}"`, { ...textStyle(24, '#ffffff', { strokeRatio: 0.15 }), align: 'center', wordWrap: { width: 700 } }).setOrigin(0.5));
     const lines: Array<[string, string]> = [];
@@ -385,6 +392,34 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     lines.forEach(([t, color], i) => this.put(this.add.text(CX, 342 + i * gap, t, textStyle(19, color, { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));
     if (this.won) this.saveNote(342 + lines.length * gap, this.won.saved);
     this.menu([{ label: 'CONTINUE', run: () => this.outro() }], 506);
+  }
+
+  /** What a victory in Aethera is called. The fragments are counted in whatever order they are won. */
+  private echoTitle(): string {
+    if (!isEchoMaster(this.foe.id)) return this.foe.phases ? 'THE GUARDIAN STANDS ASIDE' : 'THE PASS IS OPEN';
+    return `ECHO FRAGMENT  ${AETHERA_FOES.filter((f) => isEchoMaster(f.id) && beaten(profile.save, f.id)).length} OF 3`;
+  }
+
+  /** The story is told: what was done, and that there is more to find. */
+  private echoesEnd(): void {
+    const { save } = profile;
+    this.card('THE LAST RECORD, HEARD', '#9ff0e0', 130, 440);
+    audio.play('powerup');
+    this.put(this.add.text(CX, 236, AETHERA_TITLE, textStyle(26, '#ffffff')).setOrigin(0.5));
+    const side = questsOf(save, AETHERA_REGION).filter((q) => !q.main);
+    const done = side.filter((q) => q.done).length;
+    const lines: Array<[string, boolean]> = [
+      ['Three Echo Fragments and the guardian of the record', true],
+      [`Side quests  ${done}/${side.length}`, done === side.length],
+      ['New title:  Keeper of Echoes', true],
+      ['New challenge:  Three Echoes', true],
+      ['A sash is folded in the Chamber of Echoes', save.settings.sash === 'echo'],
+    ];
+    lines.forEach(([t, ok], i) => this.put(this.add.text(CX, 284 + i * 30, `${ok ? '✓' : '·'}  ${t}`, textStyle(19, ok ? '#7dffb0' : '#ffcf9a', { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));
+    this.menu([
+      { label: 'STAY AND LOOK AROUND', run: () => this.go('WalkScene', { at: 'veyr' }) },
+      { label: 'BACK TO THE ROAD', run: () => this.go('RoadScene', {}) },
+    ], isTouch() ? 460 : 470);
   }
 
   private outro(): void {

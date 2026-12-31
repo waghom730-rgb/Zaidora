@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
-import { DIFFICULTIES, ROAD } from '../../shared/progression.js';
+import { AETHERA_REGION, DIFFICULTIES, ROAD } from '../../shared/progression.js';
 import { arenaImage } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { ART_RES, headKey, paintFace } from '../render/CharacterArt';
 import { ENDINGS, FOES, REGIONS, commandersBeaten, foeDef, foesOf, isBoss, nextFoe, placeOf, regionIndex } from '../road';
+import { aetheraReached } from '../road/grounds';
 import { RULE_TEXT } from '../road/rules';
 import { forgetRoad } from '../road/memory';
 import { travel } from '../road/travel';
@@ -77,7 +78,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     for (let i = 0; i < 4; i++) tapZone(this, cardX(i), CARD.y + CARD.h / 2, CARD.w, CARD.h, () => this.tapCard(i));
     this.hint = this.add.text(CX, isTouch() ? 613 : 628, '', textStyle(17, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud);
     this.difficultyText = this.add.text(GAME_WIDTH - 24, 20, '', textStyle(15, '#ffffff', plain)).setOrigin(1, 0).setDepth(DEPTH.hud).setVisible(!isTouch());
-    if (!isTouch()) this.add.text(CX, 690, `A / D  choose      W / S  region      ENTER  go      E  walk there      ${ending ? `R  ${second ? 'first' : 'second'} road      ` : ''}F  difficulty      C  prologue      T  Mira & Ren      ESC  menu`, textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8).setDepth(DEPTH.hud);
+    if (!isTouch()) this.add.text(CX, 690, `A / D  choose      W / S  region      ENTER  go      E  walk there      ${ending ? `R  ${second ? 'first' : 'second'} road      ` : ''}F  difficulty      C  prologue      T  Mira & Ren      ${aetheraReached(save) ? 'G  Aethera      ' : ''}ESC  menu`, textStyle(14, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8).setDepth(DEPTH.hud);
     onKeyPress(this, (e) => this.onKey(e));
     this.input.on('pointerdown', () => audio.unlock());
     this.build();
@@ -211,6 +212,12 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
     this.go('WalkScene', { at: this.foe.id });
   }
 
+  /** The kingdom beside the road. */
+  private toAethera(): void {
+    if (this.leaving || !aetheraReached(profile.save)) return;
+    this.go('WalkScene', { at: AETHERA_REGION });
+  }
+
   private cycleDifficulty(): void {
     const { settings } = profile.save;
     settings.difficulty = DIFFICULTIES[(DIFFICULTIES.indexOf(settings.difficulty) + 1) % DIFFICULTIES.length];
@@ -232,6 +239,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
       { label: 'MENU', code: 'Escape' },
       { label: 'PROLOGUE', code: 'KeyC' },
       { label: 'MIRA & REN', code: 'KeyT' },
+      ...(aetheraReached(profile.save) ? [{ label: 'AETHERA', code: 'KeyG' }] : []),
       { label: profile.save.settings.difficulty.toUpperCase(), code: 'KeyF' },
       { label: 'WALK', code: 'KeyE' },
       ...(profile.save.campaign.ending ? [{ label: onSecond(profile.save) ? 'FIRST ROAD' : 'SECOND ROAD', code: 'KeyR' }] : []),
@@ -266,6 +274,8 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
         return this.go('RoadScene', {});
       case 'KeyC':
         return this.go('StoryScene', {});
+      case 'KeyG':
+        return this.toAethera();
       case 'KeyT':
         return this.go('TalesScene', {});
       case 'Enter':

@@ -19,6 +19,9 @@ const walk = (save: SaveData, ids: readonly string[]): SaveData =>
     return r.save;
   }, save);
 
+import { AETHERA_FOES } from '../src/road';
+import { AETHERA_SPOTS } from '../src/road/grounds';
+
 describe('the road: content', () => {
   it('has ten regions of three masters and a commander, in the order the save knows', () => {
     expect(REGIONS.map((r) => foesOf(r).map((f) => f.id))).toEqual(ROAD);
@@ -35,7 +38,7 @@ describe('the road: content', () => {
       expect(MOVES[f.kit.special].special, f.id).toBeDefined();
       expect(f.before.length && f.after.length && f.lost.length && f.lesson.length, f.id).toBeGreaterThan(0);
     }
-    expect(Object.keys(PLACES).every((id) => FOES.has(id) || TALE_FOES.has(id))).toBe(true);
+    expect(Object.keys(PLACES).every((id) => FOES.has(id) || TALE_FOES.has(id) || AETHERA_SPOTS.some((s) => s.place === `road:${id}`))).toBe(true);
   });
 
   it('commanders have phases that go down from full health; masters have none, but for a weapon duel', () => {
@@ -50,7 +53,7 @@ describe('the road: content', () => {
   });
 
   it('uses every rule somewhere, and explains each', () => {
-    const used = new Set<RuleId>([...FOES.values(), ...SIDE_FOES].flatMap((f) => [...f.rules, ...(f.phases ?? []).flatMap((p) => p.rules)].map((r) => r.k)));
+    const used = new Set<RuleId>([...FOES.values(), ...SIDE_FOES, ...AETHERA_FOES].flatMap((f) => [...f.rules, ...(f.phases ?? []).flatMap((p) => p.rules)].map((r) => r.k)));
     expect([...used].sort()).toEqual((Object.keys(RULE_TEXT) as RuleId[]).sort());
     for (const f of [...FOES.values(), ...SIDE_FOES]) for (const r of f.rules) expect(RULE_TEXT[r.k].about(() => 'X', r).length).toBeGreaterThan(10);
   });

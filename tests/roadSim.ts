@@ -1,5 +1,5 @@
 // Plays a fight on the road without the screen, with a stand-in for the player.
-import { BASE_MODS, type Difficulty, type SaveData } from '../shared/progression.js';
+import { AETHERA, BASE_MODS, type Difficulty, type SaveData } from '../shared/progression.js';
 import { CombatManager } from '../src/combat/CombatManager';
 import { EnergyManager } from '../src/combat/EnergyManager';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
@@ -33,6 +33,10 @@ export function player(sense: number): Bot {
     const spent = kai.style && (trial.warded === kai.style.id || trial.sealed === kai.style.id);
     if (t % 240 === 0 || (spent && t % 30 === 0)) i.styleNext = true;
     if (trial.glow > 0 && trial.glow < 14) i.up = true;
+    // Off the cracked ground, toward the roomier side.
+    if (trial.crack?.left && Math.abs(kai.x - trial.crack.x) < trial.crack.width / 2 + 10 && Math.random() < sense) i = { ...EMPTY_INPUT, [trial.crack.x > 640 ? 'left' : 'right']: true };
+    // One of three is true: wait near, rather than swing at what may be nothing.
+    if (trial.echoes.length && gap > 140) i = { ...EMPTY_INPUT, [him.x > kai.x ? 'right' : 'left']: true };
     if ((trial.gateClosed || trial.fortified) && gap < 100 && t % 40 === 0) i.throw = true;
     if (trial.gateClosed) {
       i.block = false;
@@ -44,16 +48,18 @@ export function player(sense: number): Bot {
 
 /** Two fighters and the rules between them, as FightScene sets them up. */
 /** `second`: on the Second Road, where Kai is fully grown. */
-export function meet(id: string, difficulty: Difficulty = 'normal', second = false, open: readonly boolean[] = []) {
+export function meet(id: string, difficulty: Difficulty = 'normal', second = false, open: readonly boolean[] = [], walker: HeroId = 'kai') {
   const foe = second ? secondFoe(id) : roadFoe(id);
-  const region = second ? 10 : regionIndex(id);
+  const echo = AETHERA.includes(id);
+  // Aethera opens after three commanders.
+  const region = second ? 10 : echo ? 3 : regionIndex(id);
   const grade = gradeFor(foe, difficulty, second);
   const tale = taleOf(id);
-  const hero = tale ? { ...HEROES[tale.id], ultimate: id === 'miraKai' || id === 'renOrin' ? HEROES[tale.id].ultimate : undefined } : region >= ULTIMATE_AFTER ? KAI : STORY_KAI;
+  const hero = tale ? { ...HEROES[tale.id], ultimate: id === 'miraKai' || id === 'renOrin' ? HEROES[tale.id].ultimate : undefined } : echo && walker !== 'kai' ? { ...HEROES[walker], ultimate: undefined } : region >= ULTIMATE_AFTER ? KAI : STORY_KAI;
   const kai = new Fighter(challenger(hero, foe), 440, 1);
   const him = new Fighter(foeDef(foe), 840, -1);
   // `open`: which of the hero's abilities they have by then.
-  kai.learn(KITS[(tale?.id ?? 'kai') as HeroId], open);
+  kai.learn(KITS[(tale?.id ?? (echo ? walker : 'kai')) as HeroId], open);
   teachFoe(him, foe);
   kai.opponent = him;
   him.opponent = kai;
@@ -102,8 +108,8 @@ export function meet(id: string, difficulty: Difficulty = 'normal', second = fal
   return { foe, kai, him, combat, energy, trial, step };
 }
 
-export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal', health = 1, soft = { health: 1, damage: 1 }, second = false, open: readonly boolean[] = []): { win: boolean; seconds: number; health: number } {
-  const m = meet(id, difficulty, second, open);
+export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal', health = 1, soft = { health: 1, damage: 1 }, second = false, open: readonly boolean[] = [], walker: HeroId = 'kai'): { win: boolean; seconds: number; health: number } {
+  const m = meet(id, difficulty, second, open, walker);
   const { kai, him, trial } = m;
   kai.hp = Math.max(1, Math.round(kai.mods.maxHp * health));
   him.hp = him.mods.maxHp = Math.round(him.mods.maxHp * soft.health);
@@ -119,9 +125,9 @@ export function play(id: string, bot: Bot, level: number, difficulty: Difficulty
   const ahead = !trial.mustBeatClock && kai.hp / kai.mods.maxHp > him.hp / him.mods.maxHp;
   return { win: kai.hp > 0 && (him.hp <= 0 || ahead), seconds: t / 60, health: kai.hp / kai.mods.maxHp };
 }
-export function winRate(id: string, bot: Bot, level: number, games: number, difficulty: Difficulty = 'normal', second = false, open: readonly boolean[] = []): number {
+export function winRate(id: string, bot: Bot, level: number, games: number, difficulty: Difficulty = 'normal', second = false, open: readonly boolean[] = [], walker: HeroId = 'kai'): number {
   let wins = 0;
-  for (let i = 0; i < games; i++) if (play(id, bot, level, difficulty, 1, undefined, second, open).win) wins++;
+  for (let i = 0; i < games; i++) if (play(id, bot, level, difficulty, 1, undefined, second, open, walker).win) wins++;
   return wins / games;
 }
 

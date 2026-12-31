@@ -930,4 +930,123 @@ export const PLACES: Record<string, Place> = {
     ],
     floor: { kind: 'grass', far: '#5c5c5c', near: '#1c2430', line: 'rgba(200, 200, 160, 0.25)' }, dark: 'rgba(6, 8, 26, 0.58)', glows: [[800, 500, 0xff9040, 4.4]], air: 'motes',
   },
+  // ------------------------------------------------------------------ Aethera
+  ashRider: {
+    sky: [[0, '#5c6c84'], [0.6, '#a8b4c4'], [1, '#e4e4e8']], clouds: ['#7c8898', '#b0b8c4', '#e8ecf0'],
+    ridges: [{ peaks: PEAKS, rough: 24, top: '#8492a8', bottom: '#ccd4e0', light: 'rgba(255, 255, 255, 0.5)' }, { peaks: HILLS, rough: 14, top: '#5c687c', bottom: '#a4aebc', trees: '#39465a' }], haze: '232, 236, 244',
+    props: [
+      columns([150, 1130], 300, 52, '#8c929e', '#4c525e', true),
+      (c) => { lineTo(c, [[330, FLOOR], [330, 380]], '#4c3c34', 9); poly(c, [[336, 388], [430, 396], [452, 412], [430, 430], [336, 426]], '#7c6450'); lineTo(c, [[350, 410], [420, 413]], '#c8b89c', 3); },
+      (c, rand) => { for (let i = 0; i < 260; i++) disc(c, rand() * W, rand() * FLOOR, 1 + rand() * 2.4, 1 + rand() * 2.4, `rgba(255, 255, 255, ${0.3 + rand() * 0.6})`); },
+    ],
+    floor: { kind: 'snow', far: '#d8dee8', near: '#8c98ac', line: 'rgba(255, 255, 255, 0.5)' }, dark: 'rgba(24, 32, 52, 0.45)', glows: [], air: 'motes',
+  },
+  aeGate: {
+    sky: [[0, '#3c5470'], [0.6, '#98a8ac'], [1, '#e8d8b4']], sun: [980, 230, 40, '#fff4d8', '255, 232, 180'],
+    ridges: [{ peaks: PEAKS, rough: 20, top: '#5c7084', bottom: '#a8b0ac', light: 'rgba(255, 246, 220, 0.4)' }], haze: '232, 224, 200',
+    props: [
+      wall(330, '#9c9484', '#5c5850', '#b8b09c', 'rgba(40, 36, 32, 0.28)'), towers([[240, 170, 370], [1040, 170, 370]], '#a49c8a', '#6c665a'),
+      (c) => { c.fillStyle = '#1c2028'; c.beginPath(); c.moveTo(500, FLOOR); c.lineTo(500, 330); c.quadraticCurveTo(640, 170, 780, 330); c.lineTo(780, FLOOR); c.fill(); c.strokeStyle = '#c8bea4'; c.lineWidth = 22; c.beginPath(); c.moveTo(500, FLOOR); c.lineTo(500, 330); c.quadraticCurveTo(640, 170, 780, 330); c.lineTo(780, FLOOR); c.stroke(); halo(c, 640, 470, 190, '159, 240, 224', 0.45); },
+      (c) => { for (let i = 0; i < 12; i++) box(c, 512 + i * 22, 262 - Math.sin((i / 11) * Math.PI) * 54, 9, 13, i % 4 === 2 ? 'rgba(60, 54, 46, 0.25)' : 'rgba(60, 54, 46, 0.7)'); },
+      bushes([[110, 536, 90, 30], [1180, 536, 90, 30]], OLIVE), lamps([[440, 460], [840, 460]], '159, 240, 224'),
+    ],
+    floor: { kind: 'stone', far: '#a49c88', near: '#4c4a48', line: 'rgba(40, 34, 30, 0.35)' }, dark: 'rgba(20, 24, 36, 0.5)', glows: [[640, 470, 0x9ff0e0, 3]], air: 'breeze',
+  },
+  aeMarket: {
+    sky: [[0, '#4c6c8c'], [0.6, '#d8b494'], [1, '#ffe4b0']], sun: [300, 220, 38, '#fff0cc', '255, 220, 160'], clouds: ['#a88c94', '#e0bca8', '#fff0d8'],
+    ridges: [{ peaks: PEAKS, rough: 18, top: '#7c84a0', bottom: '#d0b4a4' }],
+    props: [
+      houses([[0, 190, 300, '#c8a884', '#8c4c3c'], [200, 160, 350, '#b89c8c', '#5c6c7c'], [890, 180, 330, '#c4a890', '#7c4c44'], [1085, 200, 290, '#b8a08c', '#5c7064']], '#ffdc90'),
+      (c) => { for (const [x, a, b] of [[400, '#b84c3c', '#f0dcb8'], [640, '#3c7c74', '#f0dcb8'], [860, '#c8903c', '#f4e8cc']] as const) { for (const s of [-1, 1]) block(c, x + s * 88 - 5, 392, 10, FLOOR - 392, '#7c5838', '#4c3420'); for (let i = 0; i < 8; i++) poly(c, [[x - 104 + i * 26, 392], [x - 78 + i * 26, 392], [x - 82 + i * 25, 346], [x - 92 + i * 23, 346]], i % 2 ? a : b); box(c, x - 92, 480, 184, 14, '#94704c'); box(c, x - 92, 494, 184, FLOOR - 494, '#5c4030'); for (let i = 0; i < 7; i++) disc(c, x - 72 + i * 24, 472, 11, 10, ['#d86c3c', '#c8b84c', '#8c4c6c', '#6c9c54'][i % 4]); } },
+      bunting([[40, 270, 420, 320, 40], [820, 320, 1240, 260, 40]], ['#e8c878', '#9ff0e0', '#d8704a']),
+    ],
+    floor: { kind: 'stone', far: '#c8a88c', near: '#5c4848', line: 'rgba(60, 36, 30, 0.3)' }, dark: 'rgba(36, 20, 32, 0.42)', glows: [], air: 'motes',
+  },
+  aePaths: {
+    sky: [[0, '#2c4c5c'], [0.6, '#7ca494'], [1, '#dce4b8']], sun: [640, 190, 36, '#f8fce0', '232, 250, 200'],
+    ridges: [{ peaks: PEAKS, rough: 20, top: '#4c7078', bottom: '#94b4a4', light: 'rgba(230, 250, 220, 0.4)' }, { peaks: LOW, rough: 10, top: '#345c50', bottom: '#6c9474', trees: '#234438' }], haze: '216, 236, 208',
+    props: [
+      (c, rand) => { box(c, 560, 200, 100, FLOOR - 200, gradient(c, 200, FLOOR, [[0, '#e8f8fc'], [1, '#8cc4d4']])); poly(c, [[480, FLOOR], [500, 210], [566, 196], [572, FLOOR]], '#4c5c58'); poly(c, [[650, FLOOR], [656, 196], [730, 214], [748, FLOOR]], '#3c4c48'); for (let i = 0; i < 40; i++) lineTo(c, [[564 + rand() * 92, 206 + rand() * 180], [564 + rand() * 92, 380 + rand() * 160]], 'rgba(255, 255, 255, 0.35)', 2); halo(c, 610, FLOOR - 10, 120, '230, 250, 255', 0.6); },
+      (c) => { for (const [x, tilt] of [[1010, -18], [1030, 0], [1018, 16]] as const) poly(c, [[x - 70, 380 + tilt * 3], [x + 46, 380 + tilt * 3 + tilt * 0.4], [x + 66, 396 + tilt * 3], [x + 46, 412 + tilt * 3], [x - 70, 408 + tilt * 3]], '#8c6c4c'); block(c, 1016, 330, 14, FLOOR - 330, '#6c4c34', '#3c2a1c'); },
+      tree(120, 350, 210, '#4c3c30', GREEN), tree(1200, 320, 190, '#4c3c30', GREEN), bushes([[350, 540, 90, 26], [860, 540, 80, 24]], GREEN),
+    ],
+    floor: { kind: 'grass', far: '#7c9468', near: '#2c4434', line: 'rgba(220, 240, 170, 0.35)' }, dark: 'rgba(10, 28, 30, 0.45)', glows: [], air: 'breeze',
+  },
+  amara: {
+    sky: [[0, '#7c5468'], [0.6, '#e09c74'], [1, '#ffe0a0']], sun: [250, 260, 44, '#fff0c4', '255, 210, 140'], clouds: ['#a06c78', '#e0a08c', '#ffd8b0'],
+    ridges: [{ peaks: HILLS, rough: 14, top: '#8c6478', bottom: '#d09c84' }],
+    props: [
+      wall(390, '#d8b48c', '#94705c', '#a85c40', 'rgba(110, 66, 44, 0.24)'), eaves(1060, 420, 270, '#a8543c', '#6c3226', '#7c4a30', '#3c241c', 12), eaves(190, 360, 300, '#a8543c', '#6c3226', '#7c4a30', '#3c241c', 12),
+      (c) => { for (let i = 0; i < 9; i++) { const x = 440 + i * 50; lineTo(c, [[x, 400], [x + (i % 2 ? 6 : -4), 470 + (i % 3) * 10]], '#a87c4c', 7); lineTo(c, [[x, 400], [x, 414]], '#d8704a', 9); } box(c, 420, 392, 440, 9, '#6c4430'); },
+      (c) => { c.strokeStyle = 'rgba(255, 250, 236, 0.5)'; c.lineWidth = 3; for (let r = 0; r < 2; r++) for (let i = 0; i < 16; i++) { c.beginPath(); c.ellipse(420 + i * 29, 506 + r * 20, 8, 4, i % 2 ? 0.5 : -0.5, 0, Math.PI * 2); c.stroke(); } },
+      tree(660, 250, 150, '#5c3c2c', OLIVE),
+    ],
+    floor: { kind: 'tiles', far: '#d0a07c', near: '#6c443c', line: 'rgba(255, 246, 226, 0.4)', ring: 'rgba(255, 250, 236, 0.55)' }, dark: 'rgba(48, 20, 32, 0.42)', glows: [], air: 'petals',
+  },
+  kiran: {
+    sky: [[0, '#343c54'], [0.6, '#7c7480'], [1, '#c8a88c']], sun: [1000, 190, 30, '#f8ecd4', '240, 220, 190'],
+    ridges: [{ peaks: PEAKS, rough: 20, top: '#4c5468', bottom: '#8c808c' }], haze: '190, 176, 176',
+    props: [
+      houses([[10, 180, 280, '#6c6468', '#3c3a44'], [205, 150, 340, '#746a68', '#443c40'], [905, 170, 320, '#6a6268', '#3c3a44'], [1090, 180, 270, '#70686a', '#443c40']], 'rgba(255, 210, 130, 0.9)'),
+      (c) => { box(c, 420, 300, 440, FLOOR - 300, '#5c5860'); poly(c, [[400, 306], [470, 238], [600, 252], [640, 300], [700, 262], [830, 244], [880, 306]], '#3c3844'); for (const x of [470, 720]) { box(c, x, 370, 86, FLOOR - 370, '#1c1a22'); box(c, x + 60, 376, 22, FLOOR - 376, '#7c5a40'); } box(c, 588, 380, 100, 74, '#24222c'); lineTo(c, [[638, 380], [638, 454]], '#7c7478', 5); },
+      (c) => { block(c, 566, 498, 150, 12, '#8c6a4c', '#5c4430'); for (const x of [580, 696]) box(c, x, 510, 9, FLOOR - 510, '#5c4430'); for (const x of [600, 640, 680]) { box(c, x - 7, 484, 14, 14, '#d8d0c0'); } for (const x of [330, 350, 890, 912]) disc(c, x, FLOOR - 4, 10, 5, '#3c2c28'); },
+    ],
+    floor: { kind: 'stone', far: '#8c8084', near: '#34303c', line: 'rgba(20, 16, 24, 0.4)' }, dark: 'rgba(14, 14, 28, 0.55)', glows: [], air: 'motes',
+  },
+  suriya: {
+    sky: [[0, '#0e2c2c'], [0.6, '#2c5c4c'], [1, '#8cb47c']], sun: [760, 170, 30, '#f0fcd0', '200, 240, 170'],
+    ridges: [{ peaks: LOW, rough: 12, top: '#1c4438', bottom: '#3c6c54', trees: '#122e28' }], haze: '160, 210, 170',
+    props: [
+      (c, rand) => { for (let i = 0; i < 15; i++) { const x = i * 92 + rand() * 40; const w = 20 + rand() * 26; const lean = (rand() - 0.5) * 60; poly(c, [[x - w, FLOOR], [x - w * 0.5 + lean, 0], [x + w * 0.5 + lean, 0], [x + w, FLOOR]], i % 2 ? '#14302a' : '#1c3e34'); } },
+      bushes([[120, 60, 200, 70], [420, 30, 220, 60], [760, 50, 230, 64], [1120, 50, 220, 74]], ['#12302a', '#1e4c3a', '#3a7450', '#6ca45c'], 9),
+      (c, rand) => { for (let i = 0; i < 34; i++) { const x = rand() * W; for (const s of [-1, 0, 1]) lineTo(c, [[x, FLOOR + 4], [x + s * 24 + 6, FLOOR - 34 - rand() * 26]], ['#2c6444', '#4c8c54', '#7cb464'][i % 3], 3); } for (let i = 0; i < 26; i++) { const [x, y] = [rand() * W, 200 + rand() * 330]; halo(c, x, y, 12, '216, 250, 140', 0.7); } },
+    ],
+    floor: { kind: 'grass', far: '#3c6444', near: '#10241e', line: 'rgba(190, 230, 130, 0.3)' }, dark: 'rgba(2, 16, 16, 0.55)', glows: [[300, 360, 0xd8fa8c, 1.6], [980, 300, 0xd8fa8c, 1.6]], air: 'motes',
+  },
+  aePalace: {
+    sky: [[0, '#4c4c68'], [1, '#b0a8b8']],
+    props: [
+      hall({ wall: '#8c8498', low: '#4c485c', beam: '#c8c0c4', window: '#e8ecf4', frame: '#a8a0ac', n: 5, arch: true, top: 150 }),
+      columns([90, 1190], 440, 62, '#e0d8d8', '#8c8494'),
+      (c) => { for (const x of [256, 512, 768, 1024]) { poly(c, [[x - 24, 130], [x + 24, 130], [x + 24, 330], [x, 356], [x - 24, 330]], '#7c2c34'); c.strokeStyle = 'rgba(232, 192, 112, 0.8)'; c.lineWidth = 3; c.beginPath(); c.arc(x, 214, 13, 0, Math.PI * 2); c.stroke(); } box(c, 560, 470, 160, 20, '#d8c890'); box(c, 590, 380, 100, 92, '#5c2028'); box(c, 584, 370, 112, 12, '#d8c890'); },
+    ],
+    floor: { kind: 'tiles', far: '#b8b0bc', near: '#4c4658', line: 'rgba(255, 255, 255, 0.2)' }, dark: 'rgba(20, 16, 36, 0.5)', glows: [], air: 'motes',
+  },
+  aeArchive: {
+    sky: [[0, '#0c1a20'], [1, '#1c3c40']],
+    props: [
+      hall({ wall: '#24444a', low: '#0e1e24', beam: '#4c5c54', n: 4 }), shelves(116, ['#c8b888', '#8c7c5c', '#5c8c84', '#d8ccac', '#4c5c54', '#a87c4c'], '#5c4c34', '#0e1c20', 6),
+      (c) => { halo(c, 640, 320, 260, '159, 240, 224', 0.55); c.fillStyle = '#0a1418'; c.beginPath(); c.arc(640, 320, 104, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#c89a48'; for (const [r, w] of [[104, 12], [74, 5], [44, 5]] as const) { c.lineWidth = w; c.beginPath(); c.arc(640, 320, r, 0, Math.PI * 2); c.stroke(); } for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; poly(c, [[640 + Math.cos(a - 0.09) * 108, 320 + Math.sin(a - 0.09) * 108], [640 + Math.cos(a) * 126, 320 + Math.sin(a) * 126], [640 + Math.cos(a + 0.09) * 108, 320 + Math.sin(a + 0.09) * 108]], '#c89a48'); } disc(c, 640, 320, 13, 13, '#9ff0e0'); box(c, 560, 446, 160, FLOOR - 446, '#1a2c30'); box(c, 548, 436, 184, 12, '#c89a48'); },
+      lamps([[540, 470], [740, 470]], '159, 240, 224'),
+    ],
+    floor: { kind: 'tiles', far: '#3c6464', near: '#0c1a20', line: 'rgba(159, 240, 224, 0.22)' }, dark: 'rgba(2, 10, 16, 0.6)', glows: [[640, 320, 0x9ff0e0, 4]], air: 'motes',
+  },
+  veyr: {
+    sky: [[0, '#04080c'], [1, '#14343a']],
+    props: [
+      (c) => { for (let r = 9; r > 0; r--) disc(c, 640, 330, r * 92, r * 58, r % 2 ? '#0c2026' : '#112c32'); for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2; lineTo(c, [[640 + Math.cos(a) * 150, 330 + Math.sin(a) * 96], [640 + Math.cos(a) * 820, 330 + Math.sin(a) * 520]], 'rgba(159, 240, 224, 0.12)', 2); } },
+      (c, rand) => { for (let r = 0; r < 5; r++) for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2; const k = 210 + r * 88; if (rand() < 0.75) box(c, 640 + Math.cos(a) * k * 1.25, 330 + Math.sin(a) * k * 0.7, 5 + rand() * 12, 3, `rgba(180, 246, 232, ${0.2 + rand() * 0.45})`); } },
+      seal(640, 316, 106, '159, 240, 224'), columns([120, 300, 980, 1160], 420, 46, '#4c6864', '#1a2c2e', true),
+      (c) => { for (const x of [120, 300, 980, 1160]) halo(c, x, 210, 70, '159, 240, 224', 0.4); },
+    ],
+    floor: { kind: 'tiles', far: '#2c5454', near: '#061014', line: 'rgba(159, 240, 224, 0.3)', ring: 'rgba(159, 240, 224, 0.5)' }, dark: 'rgba(0, 6, 12, 0.62)', glows: [[640, 316, 0x9ff0e0, 5]], air: 'motes',
+  },
+  aeWaterfall: {
+    sky: [[0, '#0c2430'], [1, '#2c6474']],
+    props: [
+      (c, rand) => { box(c, 0, 0, W, FLOOR, '#142c34'); halo(c, 250, 300, 420, '190, 236, 250', 0.6); box(c, 120, 0, 250, FLOOR, gradient(c, 0, FLOOR, [[0, '#e4f8fc'], [1, '#7cc0d4']])); for (let i = 0; i < 80; i++) { const x = 124 + rand() * 242; lineTo(c, [[x, rand() * 300], [x, 200 + rand() * 340]], 'rgba(255, 255, 255, 0.35)', 2 + rand() * 3); } for (let i = 0; i < 24; i++) { const x = rand() * W; const h = 40 + rand() * 170; const w = 18 + rand() * 34; if (Math.abs(x - 245) < 150) continue; poly(c, [[x - w, 0], [x + w, 0], [x, h]], i % 2 ? '#1c3c46' : '#234c58'); } },
+      (c, rand) => { for (let i = 0; i < 18; i++) { const x = 430 + rand() * 830; disc(c, x, FLOOR - 4, 30 + rand() * 44, 16 + rand() * 24, i % 2 ? '#1c3a42' : '#28505a'); } for (let i = 0; i < 16; i++) halo(c, 460 + rand() * 780, 180 + rand() * 340, 16, '160, 230, 255', 0.7); },
+    ],
+    floor: { kind: 'stone', far: '#4c7884', near: '#0c2028', line: 'rgba(200, 240, 255, 0.2)' }, dark: 'rgba(2, 14, 22, 0.55)', glows: [[245, 330, 0xc8f0ff, 5]], air: 'motes',
+  },
+  aeShrine: {
+    sky: [[0, '#1c1c3c'], [0.6, '#4c4474'], [1, '#a88cac']], sun: [880, 160, 34, '#f4ecfc', '220, 200, 250'], stars: true,
+    ridges: [{ peaks: LOW, rough: 12, top: '#2c2c50', bottom: '#5c5480', trees: '#1a1a38' }], haze: '180, 160, 210',
+    props: [
+      (c) => { halo(c, 640, 380, 260, '216, 208, 255', 0.45); }, eaves(640, 400, 300, '#5c5474', '#302a44', '#6c4c54', '#1e1828', 24),
+      (c) => { for (const x of [430, 850]) { block(c, x - 14, 430, 28, FLOOR - 430, '#7c7894', '#4c4862'); poly(c, [[x - 34, 432], [x, 402], [x + 34, 432]], '#5c5874'); halo(c, x, 456, 60, '255, 210, 130', 0.7); box(c, x - 8, 446, 16, 20, '#ffd890'); } },
+      tree(130, 340, 200, '#3c3048', ['#4c3c74', '#7c5c9c', '#b48cc4', '#e8c8ec']), tree(1170, 360, 210, '#3c3048', ['#4c3c74', '#7c5c9c', '#b48cc4', '#e8c8ec']), bushes([[330, 542, 80, 22], [960, 542, 80, 22]], NIGHT),
+    ],
+    floor: { kind: 'grass', far: '#5c5c7c', near: '#1c1c34', line: 'rgba(220, 200, 250, 0.3)' }, dark: 'rgba(10, 8, 30, 0.52)', glows: [[430, 456, 0xffd890, 1.8], [850, 456, 0xffd890, 1.8]], air: 'petals',
+  },
 };

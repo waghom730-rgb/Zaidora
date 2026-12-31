@@ -6,7 +6,9 @@ import {
   ACTIVITIES, BANDS, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, TEMPEST_RANKS, ONCE, PAID_LOSSES, PERFORMANCE, POINT_XP, QUESTS,
   REMATCH_SHARE, STONES, STONE_REWARD, TITLES, WEEKLY, dailiesOf, dayNumber, gradeOf, weekNumber,
 } from './activities.js';
+import { AETHERA, AETHERA_AFTER, AETHERA_REGION, ECHOES, WALKERS, aetheraOpen } from './aethera.js';
 export * from './activities.js';
+export * from './aethera.js';
 
 export const SAVE_VERSION = 1;
 export const FIGHTER_IDS = ['kaen', 'yoru'];
@@ -131,7 +133,7 @@ export const TALES = {
 export const TALE_GATES = { miraKai: 'sovereign', renOrin: 'marshal' };
 const taleWith = (id) => Object.values(TALES).find((t) => t.includes(id));
 /** Whether this fighter, of the road or of a story, has been beaten. */
-export const beaten = (save, id) => save.campaign.cleared.includes(id) || save.tales.includes(id);
+export const beaten = (save, id) => save.campaign.cleared.includes(id) || save.tales.includes(id) || save.aethera.includes(id);
 
 /** A region opens when the commander before it is beaten; its own commander waits for all three masters. */
 const openIn = (won, id) => {
@@ -141,6 +143,7 @@ const openIn = (won, id) => {
   return id !== ROAD[i][3] || ROAD[i].slice(0, 3).every(done);
 };
 export function roadOpen(save, id) {
+  if (AETHERA.includes(id)) return aetheraOpen(save, id, (k) => beaten(save, k));
   const tale = taleWith(id);
   if (!tale) return openIn(save.campaign.cleared, id);
   return tale.slice(0, tale.indexOf(id)).every((k) => beaten(save, k)) && (!TALE_GATES[id] || beaten(save, TALE_GATES[id]));
@@ -206,6 +209,8 @@ export function newSave(now = Date.now()) {
     story: { step: 'new' },
     campaign: { cleared: [], ending: null, second: [] },
     tales: [],
+    /** Who is beaten in Aethera. How far its story is told is the quest 'echoes'. */
+    aethera: [],
     shards: 0,
     title: null,
     missions: newMissions(now),
@@ -217,12 +222,33 @@ export function newSave(now = Date.now()) {
     /** Steps finished of each side quest that was begun, by id. */
     quests: {},
     styles: { loadout: [...STYLE_IDS], routes: [], fusions: [], clues: [], fusionHits: Object.fromEntries(Object.keys(FUSIONS).map((id) => [id, 0])), tempestHits: 0, mastery: Object.fromEntries(STYLE_IDS.map((id) => [id, newMastery()])) },
-    settings: { difficulty: 'normal', muted: false, sash: null },
+    settings: { difficulty: 'normal', muted: false, sash: null, walker: 'kai' },
     stats: newStats(),
     createdAt: now,
     updatedAt: now,
   };
 }
+
+/** Aethera's story and its fights open each other, so both are walked again from the start, stopping where they could not have gone on. */
+function mendAethera(s, raw) {
+  const won = Array.isArray(raw.aethera) ? raw.aethera : [];
+  const told = clampInt(raw.quests?.[ECHOES.id], 0, ECHOES.steps.length, 0);
+  for (let more = true; more; ) {
+    more = false;
+    for (const id of AETHERA) {
+      if (!won.includes(id) || s.aethera.includes(id) || !roadOpen(s, id)) continue;
+      s.aethera.push(id);
+      more = true;
+    }
+    const step = s.quests[ECHOES.id] ?? 0;
+    if (step < told && aetheraReached(s) && (ECHOES.steps[step].needs?.(s) ?? true)) {
+      s.quests[ECHOES.id] = step + 1;
+      more = true;
+    }
+  }
+  if (!aetheraReached(s)) for (const q of QUESTS) if (q.region === AETHERA_REGION) delete s.quests[q.id];
+}
+const aetheraReached = (save) => beaten(save, AETHERA_AFTER);
 
 /**
  * Rebuilds a save from untrusted JSON (localStorage, database, older versions): every field is
@@ -285,8 +311,9 @@ export function sanitizeSave(raw, now = Date.now()) {
   if (Array.isArray(raw.stones)) s.stones = STONES.filter((id) => raw.stones.includes(id));
   for (const q of QUESTS) {
     const at = clampInt(raw.quests?.[q.id], 0, q.steps.length, 0);
-    if (at) s.quests[q.id] = at;
+    if (at && q.id !== ECHOES.id) s.quests[q.id] = at;
   }
+  mendAethera(s, raw);
   for (const c of CHALLENGES) {
     const best = clampInt(raw.challenges?.[c.id], 0, c.most, 0);
     if (best) s.challenges[c.id] = best;
@@ -309,6 +336,7 @@ export function sanitizeSave(raw, now = Date.now()) {
 
   if (DIFFICULTIES.includes(raw.settings?.difficulty)) s.settings.difficulty = raw.settings.difficulty;
   s.settings.muted = raw.settings?.muted === true;
+  if (WALKERS.includes(raw.settings?.walker)) s.settings.walker = raw.settings.walker;
   if (sashOpen(s, raw.settings?.sash)) s.settings.sash = raw.settings.sash;
 
   const st = raw.stats ?? {};
@@ -443,6 +471,9 @@ export function viewOf(save) {
     mastered: ranks.filter((r) => r >= MASTERY_GOALS.length).length,
     second: save.campaign.second.length,
     stones: save.stones.length,
+    aethera: save.aethera,
+    echoes: (save.quests[ECHOES.id] ?? 0) >= ECHOES.steps.length,
+    aetheraSide: QUESTS.filter((q) => q.region === AETHERA_REGION && !q.main && (save.quests[q.id] ?? 0) >= q.steps.length).length,
     regions: ROAD.map((r) => cleared.includes(r[3])),
     challenges: Object.fromEntries(CHALLENGES.map((c) => [c.id, save.challenges[c.id] ?? 0])),
     fusions: save.styles.fusions.length,
@@ -516,7 +547,7 @@ export function missions(save, now = Date.now()) {
 }
 
 /** Whether the player has reached the band this sash belongs to. */
-export const sashOpen = (save, id) => BANDS.some((b) => b.id === id && b.sash && save.level >= b.from);
+export const sashOpen = (save, id) => BANDS.some((b) => b.id === id && b.sash && save.level >= b.from) || (id === 'echo' && viewOf(save).echoes);
 
 export const titles = (save) => TITLES.map((t) => ({ id: t.id, name: t.name, emblem: t.emblem, color: t.color, how: t.how, owned: t.has(viewOf(save)) }));
 
@@ -600,6 +631,7 @@ export function validateFight(r) {
 
 /** What beating someone on the road is worth the first time. */
 function roadReward(id) {
+  if (AETHERA.includes(id)) return id === 'veyr' ? { coins: 160, xp: 190 } : { coins: 70, xp: 90 };
   const tale = taleWith(id);
   const region = tale ? tale.indexOf(id) : ROAD.findIndex((r) => r.includes(id));
   if (region < 0) return { coins: 40, xp: 60 };
@@ -921,13 +953,14 @@ export function advanceStory(save, step, now = Date.now()) {
  */
 export function clearRoad(save, id, now = Date.now()) {
   const tale = taleWith(id);
-  if (!tale && !ROAD.some((r) => r.includes(id))) return fail('unknown fighter');
+  const echo = AETHERA.includes(id);
+  if (!tale && !echo && !ROAD.some((r) => r.includes(id))) return fail('unknown fighter');
   if (!roadOpen(save, id)) return fail('this part of the story is still closed');
   const s = clone(save);
   const rewards = { coins: 0, xp: 0, levelUps: 0, skillPoints: 0 };
   if (!beaten(s, id)) {
     Object.assign(rewards, roadReward(id));
-    (tale ? s.tales : s.campaign.cleared).push(id);
+    (echo ? s.aethera : tale ? s.tales : s.campaign.cleared).push(id);
     if (ROAD.some((r) => r[3] === id)) s.shards += COMMANDER_SHARDS;
     turnCalendar(s, now);
     s.missions.foes.push(id);
@@ -984,12 +1017,12 @@ export function quests(save) {
     const step = save.quests[q.id] ?? 0;
     const next = q.steps[step];
     return {
-      id: q.id, region: q.region, name: q.name, step, total: q.steps.length, done: !next, text: next?.text ?? '', who: next?.talk ?? null, reward: q.reward,
+      id: q.id, region: q.region, main: !!q.main, name: q.name, step, total: q.steps.length, done: !next, text: next?.text ?? '', who: next?.talk ?? null, reward: q.reward,
       ready: !!next?.talk && questOpen(save, q) && (!next.needs || next.needs(v)),
     };
   });
 }
-const questOpen = (save, q) => save.story.step === 'done' && roadOpen(save, ROAD[q.region][0]);
+const questOpen = (save, q) => q.region === AETHERA_REGION ? beaten(save, 'ashRider') : save.story.step === 'done' && roadOpen(save, ROAD[q.region][0]);
 
 /** Finishes step `step` (counted from 1) of a side quest by talking. The last one pays. Doing it again changes nothing. */
 export function advanceQuest(save, id, step, now = Date.now()) {
@@ -1029,6 +1062,10 @@ export function updateSettings(save, settings, now = Date.now()) {
   if (settings?.sash !== undefined) {
     if (settings.sash !== null && !sashOpen(s, settings.sash)) return fail('that sash is not yours yet');
     s.settings.sash = settings.sash;
+  }
+  if (settings?.walker !== undefined) {
+    if (!WALKERS.includes(settings.walker)) return fail('unknown hero');
+    s.settings.walker = settings.walker;
   }
   if (settings?.muted !== undefined) s.settings.muted = settings.muted === true;
   s.updatedAt = now;
@@ -1092,6 +1129,7 @@ export const ACHIEVEMENTS = [
   { id: 'ladderHalf', name: 'Halfway Up', desc: 'Reach ladder stage 6', goal: 5, value: (s) => (s.ladder.clears ? 5 : s.ladder.best) },
   { id: 'ladderClear', name: 'Master of the Arena', desc: 'Clear the Arcade Ladder', goal: 1, value: (s) => s.ladder.clears },
   { id: 'level', name: 'Black Belt', desc: 'Reach level 10', goal: 10, value: (s) => s.level },
+  { id: 'echoes', name: 'What Was Kept', desc: 'Hear the fourth record in Aethera', goal: 1, value: (s) => (viewOf(s).echoes ? 1 : 0) },
   { id: 'streak', name: 'Daily Discipline', desc: 'Play 5 days in a row', goal: 5, value: stat('bestStreak') },
 ];
 

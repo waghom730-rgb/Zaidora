@@ -5,13 +5,13 @@ import { flash, shake } from '../effects/screen';
 import { STYLES } from '../combat/styles';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
 import type { Fighter } from '../entities/Fighter';
-import type { FighterRig } from '../render/FighterRig';
+import { FighterRig } from '../render/FighterRig';
 import { audio } from '../systems/AudioManager';
 import { keyFor } from '../systems/bindings';
 import type { HUD } from '../ui/HUD';
 import { textStyle } from '../ui/textStyles';
 import { RULE_TEXT, alertFor, byUrgency } from './rules';
-import { PULSE_WARNING, type Trial, type TrialEvent } from './Trial';
+import { CRACK_WARNING, PULSE_WARNING, type Trial, type TrialEvent } from './Trial';
 
 interface Stage {
   p1: Fighter;
@@ -36,6 +36,8 @@ export class RoadFight {
   private explained = 0;
   private clock = 0;
   private line: Phaser.GameObjects.Text | null = null;
+  /** The false copies: each a figure of its own that does whatever the true one does, a little way off. */
+  private readonly copies: Array<{ rig: FighterRig; at: { dx: number } }> = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -68,6 +70,7 @@ export class RoadFight {
     this.clock++;
     this.explained++;
     this.trial.step();
+    for (const c of this.copies) c.rig.tick();
     for (const e of this.trial.events) this.show(e);
     this.trial.events.length = 0;
     hud.setHealth(0, p1.hp / p1.mods.maxHp);
@@ -148,6 +151,28 @@ export class RoadFight {
       case 'spent':
         hud.callout(0, 'OPEN!', '#ffd23f');
         break;
+      case 'crack':
+        audio.play('ready');
+        break;
+      case 'fell':
+        audio.play(e.hit ? 'throwSlam' : 'thud', { pan: this.s.pan(e.x) });
+        shake(cam, 200, e.hit ? 0.012 : 0.005);
+        for (let i = -1; i <= 1; i++) fx.dust(e.x + i * 60, GROUND_Y, 6);
+        if (e.hit) audio.play('hurtKaen', { pan: this.s.pan(p1.x) });
+        break;
+      case 'echoes':
+        this.s.r2.snap();
+        audio.play('powerup', { pan });
+        flash(cam, 160, 150, 230, 220);
+        break;
+      case 'empty':
+        audio.play('denied', { pan: this.s.pan(e.x) });
+        fx.dust(e.x, GROUND_Y - 80, 8);
+        hud.callout(1, 'NOTHING THERE', p2.def.uiColor);
+        break;
+      case 'found':
+        hud.callout(0, 'THE TRUE ONE!', '#ffd23f');
+        break;
       case 'rushed':
         hud.announce('DON\'T RUSH', { color: '#ff9a8a', size: 48, hold: 500 });
         break;
@@ -162,12 +187,49 @@ export class RoadFight {
     this.scene.tweens.add({ targets: line, alpha: 1, duration: 200, hold: 2300, yoyo: true, onComplete: () => line.destroy() });
   }
 
+  private drawCopies(): void {
+    const { echoes } = this.trial;
+    const { p2, r2 } = this.s;
+    while (this.copies.length < echoes.length) {
+      const at = { dx: 0 };
+      // The same fighter seen from elsewhere: only the place is its own, so it can never act or be hurt.
+      const twin = Object.create(p2, { x: { get: () => p2.x + at.dx } }) as Fighter;
+      this.copies.push({ at, rig: new FighterRig(this.scene, twin, { layer: r2.layer }) });
+    }
+    this.copies.forEach(({ rig, at }, i) => {
+      const dx = echoes[i];
+      if (dx === undefined) return rig.setAlpha(0);
+      if (dx !== at.dx) {
+        at.dx = dx;
+        rig.snap();
+      }
+      rig.setDepth(DEPTH.fighter - 0.5);
+      rig.setAlpha(1);
+      rig.draw();
+    });
+  }
+
   draw(): void {
     const { trial: t, under, over } = this;
     const { p2, r2 } = this.s;
     under.clear();
     over.clear();
     r2.setAlpha(t.visible);
+    this.drawCopies();
+
+    if (t.crack) {
+      const { x, width, left } = t.crack;
+      const k = 1 - left / CRACK_WARNING;
+      if (left > 0) {
+        under.fillStyle(0x0a0614, 0.15 + 0.45 * k).fillEllipse(x, GROUND_Y + 8, width, 44);
+        under.lineStyle(2 + 3 * k, 0xff9a5a, 0.5 + 0.5 * k);
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2 + 0.3;
+          const r = (0.35 + 0.65 * k) * (i % 2 ? 0.5 : 0.42);
+          under.lineBetween(x, GROUND_Y + 8, x + Math.cos(a) * width * r, GROUND_Y + 8 + Math.sin(a) * 44 * r);
+        }
+      } else under.fillStyle(0x040208, 0.92).fillEllipse(x, GROUND_Y + 8, width, 44).lineStyle(3, 0xff9a5a, 0.7).strokeEllipse(x, GROUND_Y + 8, width, 44);
+    }
 
     if (t.glow > 0) {
       // Brighter as the blow comes nearer, and white at the end.

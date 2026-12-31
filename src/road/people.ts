@@ -5,7 +5,7 @@ import type { Posture } from '../render/postures';
 import type { Extra } from './extras';
 import type { Body } from './types';
 
-export type Voice = 'me' | 'kai' | 'narrator';
+export type Voice = 'me' | 'kai' | 'narrator' | 'mira' | 'ren' | 'soren';
 export type Words = readonly (readonly [Voice, string])[];
 
 export interface Person {

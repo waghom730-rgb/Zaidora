@@ -88,7 +88,7 @@ export class FighterRig {
   shakeX = 0;
 
   private readonly scene: Phaser.Scene;
-  private readonly layer?: Phaser.GameObjects.Layer;
+  readonly layer?: Phaser.GameObjects.Layer;
   private readonly scale: number;
   private readonly body: Phaser.GameObjects.Container;
   /** The new drawn art, shown instead of the jointed body where there is a drawing (?newart=1 only). */

@@ -15,6 +15,13 @@ export const PHASE_BREAK = 90;
 export const PHASE_HEAL = 15;
 /** The ground glows for this long before it strikes. */
 export const PULSE_WARNING = 60;
+/** The ground cracks for this long before it falls, and the hole is seen for this long after. */
+export const CRACK_WARNING = 66;
+const HOLE_SEEN = 34;
+/** How far in front of the player the three figures stand, how near a blow has to be to touch a copy, and what touching one costs. */
+const ECHO_GAPS = [130, 250, 370] as const;
+const ECHO_REACH = 105;
+const ECHO_COST = 18;
 const WARD_HITS = 3;
 /** The attack that does nothing: the third in a row. */
 const SEEN_AT = 3;
@@ -49,6 +56,13 @@ export type TrialEvent =
   | { k: 'rage' }
   | { k: 'wind'; dir: 1 | -1 }
   | { k: 'rushed' }
+  | { k: 'crack' }
+  | { k: 'fell'; x: number; hit: boolean }
+  | { k: 'echoes' }
+  /** A copy was struck, at x. */
+  | { k: 'empty'; x: number }
+  /** The true one was found. */
+  | { k: 'found' }
   | PieceEvent;
 
 export class Trial {
@@ -70,11 +84,18 @@ export class Trial {
   windDir: 1 | -1 = 1;
   /** Steps until the ground strikes, while it glows. */
   glow = 0;
+  /** The piece of ground that is about to go: `left` steps of warning, then `gone` steps of being a hole. */
+  crack: { x: number; width: number; left: number; gone: number } | null = null;
+  /** Where the false copies stand, measured from the true one. */
+  echoes: number[] = [];
   /** How visible the opponent is. */
   visible = 1;
 
   private rules = new Map<RuleId, Rule>();
   private clock = 0;
+  private echoesFor = 0;
+  private echoTurn = 0;
+  private echoMove = 0;
   private gateTimer = 0;
   private quiet = 0;
   private streak: { style: StyleId | null; hits: number } = { style: null, hits: 0 };
@@ -146,6 +167,9 @@ export class Trial {
     this.rules = new Map([...this.foe.rules, ...(phase?.rules ?? [])].map((r) => [r.k, r]));
     this.clock = 0;
     this.glow = 0;
+    this.crack = null;
+    this.echoes = [];
+    this.echoTurn = 0;
     this.gateTimer = 0;
     this.gateClosed = false;
     this.open = 0;
@@ -191,6 +215,7 @@ export class Trial {
   private taken(damage: number, move: MoveData | null, from: Fighter): number {
     if (this.pause > 0 || this.teaching) return 0;
     this.quiet = 0;
+    this.findTrue();
     const style = from.style?.id ?? null;
     let k = 1;
     if (!move) {
@@ -299,6 +324,11 @@ export class Trial {
     const pulse = this.rule('pulse');
     if (pulse) this.stepPulse(pulse.every, pulse.damage);
 
+    const fall = this.rule('fall');
+    if (fall) this.stepFall(fall);
+    const echoes = this.rule('echoes');
+    if (echoes) this.stepEchoes(echoes);
+
     const gate = this.rule('gate');
     if (gate) this.stepGate(gate.every, gate.hold);
 
@@ -351,6 +381,65 @@ export class Trial {
       this.glow = PULSE_WARNING;
       this.events.push({ k: 'glow' });
     }
+  }
+
+  /** The piece of ground is chosen where the player stands, so standing still is the mistake. */
+  private stepFall(r: Extract<Rule, { k: 'fall' }>): void {
+    const { kai, crack } = this;
+    if (!crack) {
+      if (this.clock % r.every !== 0 || this.piece.busy || this.echoes.length) return;
+      this.crack = { x: Math.max(STAGE_LEFT + r.width / 2, Math.min(STAGE_RIGHT - r.width / 2, kai.x)), width: r.width, left: CRACK_WARNING, gone: HOLE_SEEN };
+      this.events.push({ k: 'crack' });
+      return;
+    }
+    if (crack.left > 0) {
+      if (--crack.left > 0) return;
+      const hit = Math.abs(kai.x - crack.x) < crack.width / 2 && kai.grounded && !kai.invulnerable && !kai.cinematic && kai.state !== 'hitstun';
+      if (hit) kai.receiveHit({ ...QUAKE, name: 'Fall', damage: r.damage }, this.him);
+      this.events.push({ k: 'fell', x: crack.x, hit });
+    } else if (--crack.gone <= 0) this.crack = null;
+  }
+
+  /** The true one changes places with two copies, all on the side they were on. Which place is theirs goes round, and is never left to chance. */
+  private stepEchoes(r: Extract<Rule, { k: 'echoes' }>): void {
+    const { kai, him } = this;
+    if (!this.echoes.length) {
+      if (this.clock % r.every !== 0 || !him.isActionable() || !him.grounded || him.isBeingComboed || !kai.grounded || this.piece.busy || this.glow > 0 || this.crack) return;
+      // Toward the side with room for all three.
+      const far = ECHO_GAPS[2];
+      const side = him.x >= kai.x ? (kai.x + far <= STAGE_RIGHT ? 1 : -1) : kai.x - far >= STAGE_LEFT ? -1 : 1;
+      const mine = [1, 2, 0][this.echoTurn++ % 3];
+      him.x = kai.x + side * ECHO_GAPS[mine];
+      this.echoes = ECHO_GAPS.filter((_, i) => i !== mine).map((g) => side * (g - ECHO_GAPS[mine]));
+      this.echoesFor = r.hold;
+      this.echoMove = kai.moveSerial;
+      this.events.push({ k: 'echoes' });
+      return;
+    }
+    if (--this.echoesFor <= 0) {
+      this.echoes = [];
+      return;
+    }
+    const m = kai.state === 'attack' ? kai.move : null;
+    if (!m || kai.moveSerial === this.echoMove || kai.moveFrame < m.startup) return;
+    this.echoMove = kai.moveSerial;
+    // With the true one within reach the blow is for them, whoever else stands there.
+    if (Math.abs(him.x - kai.x) < ECHO_REACH + 30) return;
+    const i = this.echoes.findIndex((dx) => {
+      const ahead = (him.x + dx - kai.x) * kai.facing;
+      return ahead > -20 && ahead < ECHO_REACH;
+    });
+    if (i < 0) return;
+    this.events.push({ k: 'empty', x: him.x + this.echoes[i] });
+    this.echoes.splice(i, 1);
+    this.addEnergy(kai, -ECHO_COST);
+  }
+
+  /** Any blow or throw that lands on the true one ends it. */
+  private findTrue(): void {
+    if (!this.echoes.length) return;
+    this.echoes = [];
+    this.events.push({ k: 'found' });
   }
 
   private stepGate(every: number, hold: number): void {

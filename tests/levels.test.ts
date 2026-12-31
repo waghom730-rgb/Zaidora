@@ -45,7 +45,7 @@ describe('bands of levels', () => {
 
 describe('sashes', () => {
   it('open with their band and change only colours, on the three heroes', () => {
-    expect(Object.keys(SASHES)).toEqual(BANDS.filter((b) => b.sash).map((b) => b.id));
+    expect(Object.keys(SASHES).filter((id) => id !== 'echo')).toEqual(BANDS.filter((b) => b.sash).map((b) => b.id));
     for (const def of Object.values(HEROES)) {
       const d = withSash(def, 'warrior');
       expect(d.artKey).not.toBe(def.id);

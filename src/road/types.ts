@@ -46,6 +46,10 @@ export type Rule =
   | { k: 'fortress'; open: number }
   /** Hardly hurt until one particular fusion lands, or any blow of the Dragon Tempest. Energy for it comes by itself. */
   | { k: 'bound'; by: FusionId | 'dragonTempest'; open: number; energy: number }
+  /** The ground under the player cracks, and a moment later it is gone: step off it, or be in the air. */
+  | { k: 'fall'; every: number; damage: number; width: number }
+  /** Two false copies move as they do, for a while. Only the true one has a shadow. Striking at a copy costs energy. */
+  | { k: 'echoes'; every: number; hold: number }
   /** Fades from sight at a distance. */
   | { k: 'ghost' };
 export type RuleId = Rule['k'];
@@ -79,7 +83,7 @@ export interface Temper {
 }
 
 /** The messenger is only ever a voice, in the pictures between chapters. */
-export type Speaker = 'narrator' | 'kai' | 'mira' | 'ren' | 'devran' | 'stranger' | 'sovereign' | 'messenger' | 'foe';
+export type Speaker = 'narrator' | 'kai' | 'mira' | 'ren' | 'devran' | 'stranger' | 'sovereign' | 'messenger' | 'record' | 'foe';
 export type Line = readonly [Speaker, string];
 
 /**

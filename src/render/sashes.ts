@@ -10,6 +10,8 @@ export const SASHES: Readonly<Record<string, { belt: string; beltShade: string }
   warrior: { belt: '#f07a2c', beltShade: '#984312' },
   elite: { belt: '#8a5ce0', beltShade: '#4c2c8c' },
   legend: { belt: '#e8eef8', beltShade: '#9aa6bc' },
+  /** From Aethera. */
+  echo: { belt: '#4fb8a4', beltShade: '#256458' },
   master: { belt: '#ffd23f', beltShade: '#b07e10' },
 };
 

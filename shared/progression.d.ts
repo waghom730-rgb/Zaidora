@@ -98,6 +98,8 @@ export interface SaveData {
   quests: Record<string, number>;
   /** The parts of Mira's and Ren's stories that are won. */
   tales: string[];
+  /** Who is beaten in Aethera. */
+  aethera: string[];
   /** `loadout`: the styles in slots 1, 2 and 3. */
   styles: {
     loadout: StyleId[];
@@ -112,7 +114,7 @@ export interface SaveData {
     tempestHits: number;
     mastery: Record<StyleId, Record<MasteryCount, number>>;
   };
-  settings: { difficulty: Difficulty; muted: boolean; /** The band whose sash the heroes wear, or null for their own. */ sash: string | null };
+  settings: { difficulty: Difficulty; muted: boolean; /** The band whose sash the heroes wear, or null for their own. */ sash: string | null; /** Who the player is in Aethera. */ walker: Walker };
   stats: Stats;
   createdAt: number;
   updatedAt: number;
@@ -235,7 +237,17 @@ export function clearRoad(save: SaveData, id: string, now?: number): Result<{ sa
 export function viewOf(save: SaveData): Journey;
 export function masterSeals(save: SaveData): number;
 export function missions(save: SaveData, now?: number): Mission[];
-export interface Quest { id: string; region: number; name: string; step: number; total: number; done: boolean; text: string; who: string | null; reward: Reward; ready: boolean }
+export type Walker = 'kai' | 'mira' | 'ren';
+export const WALKERS: readonly Walker[];
+export const AETHERA: readonly string[];
+export const AETHERA_MASTERS: readonly string[];
+export const AETHERA_AFTER: string;
+export const AETHERA_REGION: 'aethera';
+export const ECHOES: import('./activities.js').QuestDef;
+export const AETHERA_QUESTS: readonly import('./activities.js').QuestDef[];
+export const TRIALS_AT: number;
+export const CHAMBER_AT: number;
+export interface Quest { id: string; region: number | 'aethera'; main: boolean; name: string; step: number; total: number; done: boolean; text: string; who: string | null; reward: Reward; ready: boolean }
 export function quests(save: SaveData): Quest[];
 export function advanceQuest(save: SaveData, id: string, step: number, now?: number): Result<{ save: SaveData; rewards: RoadRewards & { shards: number } }>;
 export function sashOpen(save: SaveData, id: string): boolean;

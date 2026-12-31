@@ -24,6 +24,8 @@ export type Grade = 'S' | 'A' | 'B' | 'C';
 export interface Journey {
   chapter1: boolean; seals: number; commanders: number; ranks: number[]; mastered: number;
   /** Which commanders are beaten, and the best run of each challenge (0 when never won). */
+  /** Who is beaten in Aethera, whether its story is finished, and how many of its side quests are. */
+  aethera: string[]; echoes: boolean; aetheraSide: number;
   fusionsKnown: string[]; second: number; stones: number; regions: boolean[]; challenges: Record<string, number>;
   fusions: number; fusionMastered: string[]; /** Rank of the Dragon Tempest from 1 to 5, or 0 before it opens. */ tempest: number; ladder: number; level: number;
 }
@@ -66,7 +68,9 @@ export const LONG_TERM: LongMission[];
 export const CHAPTERS: LongMission[];
 export const ONCE: Array<LongMission & { band?: true; chapter?: true }>;
 export interface QuestDef {
-  id: string; region: number; name: string; reward: Reward;
+  id: string; region: number | 'aethera'; name: string; reward: Reward;
+  /** The story itself rather than something beside it. */
+  main?: boolean;
   steps: Array<{ text: string; talk?: string; needs?(v: Journey): boolean; fight?(r: FightReport): boolean }>;
 }
 export const QUESTS: QuestDef[];

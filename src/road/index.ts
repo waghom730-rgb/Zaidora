@@ -9,6 +9,7 @@ import { REGIONS_1 } from './regions1';
 import { REGIONS_2 } from './regions2';
 export { ENDINGS, FAREWELL } from './regions2';
 import { TALES } from './tales';
+import { AETHERA_FOES, aetheraFoe, inAethera, isEchoMaster } from './aethera';
 import type { Body, Foe, Region, Tale } from './types';
 export { TALES };
 
@@ -23,7 +24,7 @@ export const TALE_FOES: ReadonlyMap<string, Foe> = new Map(TALES.flatMap((t) => 
 export const taleOf = (id: string): Tale | undefined => TALES.find((t) => t.parts.some((f) => f.id === id));
 
 export function foe(id: string): Foe {
-  const f = FOES.get(id) ?? TALE_FOES.get(id) ?? SIDE_FOES.find((s) => s.id === id);
+  const f = FOES.get(id) ?? TALE_FOES.get(id) ?? aetheraFoe(id) ?? SIDE_FOES.find((s) => s.id === id);
   if (!f) throw new Error(`Unknown fighter on the road: ${id}`);
   return f;
 }
@@ -93,9 +94,16 @@ export const kaiHealth = (save: SaveData): number => 100 + 4 * commandersBeaten(
 export const BLOSSOM_AFTER = 'miraEcho';
 /** And Ren's when he leaves the archive with what he came for. */
 export const NORTH_AFTER = 'renArchive';
+/** Who the player is in Aethera: any of the three, with what they have learned so far. */
+export function walkerFor(save: SaveData): FighterDef {
+  const { walker } = save.settings;
+  if (walker === 'kai') return kaiFor(save);
+  return { ...HEROES[walker], ultimate: beaten(save, walker === 'mira' ? BLOSSOM_AFTER : NORTH_AFTER) ? HEROES[walker].ultimate : undefined };
+}
 /** Who the player is in this fight, as far as their story has come. */
 export function heroFor(save: SaveData, f: Foe): FighterDef {
   const tale = taleOf(f.id);
+  if (!tale && inAethera(f.id)) return walkerFor(save);
   if (!tale) return kaiFor(save);
   const own = beaten(save, tale.id === 'mira' ? BLOSSOM_AFTER : NORTH_AFTER);
   return { ...HEROES[tale.id], ultimate: own ? HEROES[tale.id].ultimate : undefined };
@@ -103,6 +111,7 @@ export function heroFor(save: SaveData, f: Foe): FighterDef {
 export const heroHealth = (save: SaveData, f: Foe): number => (taleOf(f.id) ? 100 : kaiHealth(save));
 /** What the fight is called on screen. */
 export function rankOf(f: Foe): string {
+  if (inAethera(f.id)) return f.phases ? 'GUARDIAN' : isEchoMaster(f.id) ? 'MASTER' : 'RIDER';
   const tale = taleOf(f.id);
   return tale ? `CHAPTER ${tale.parts.indexOf(f) + 1}` : isBoss(f) ? 'COMMANDER' : 'MASTER';
 }
@@ -125,6 +134,7 @@ const LEVELS: Record<string, readonly [skill: number, might: number]> = {
   devranChange: [0.3, 0.6], devranHold: [0.8, 0.7], devranAnswer: [0.5, 0.65], echo: [0.6, 0.75], echoDragon: [0.4, 0.7], echoWheel: [0.4, 0.7], echoTempest: [0.5, 0.64],
   miraDevika: [0.30, 0.70], miraBell: [0.20, 0.70], miraTuner: [0.20, 0.72], miraEcho: [0.20, 0.72], miraKai: [0.20, 0.68],
   renScout: [0.20, 0.70], renFerry: [0.30, 0.70], renCollector: [0.20, 0.72], renArchive: [0.15, 0.69], renOrin: [0.30, 0.75],
+  ashRider: [0.60, 0.95], amara: [0.30, 0.56], kiran: [0.00, 0.54], suriya: [0.70, 0.88], veyr: [0.10, 0.60],
   ethiopia: [0.27, 0.85], nigeria: [0.00, 0.84], brazil: [0.81, 0.85], sovereign: [0.04, 0.85],
 };
 export function skillFor(f: Foe, difficulty: Difficulty): number {
@@ -136,10 +146,11 @@ export function skillFor(f: Foe, difficulty: Difficulty): number {
  * On Easy they also hit more softly, for those already near the bottom of the scale. In a weapon duel both swords weigh the same, whatever the difficulty: only the skill behind them changes.
  */
 export const strengthFor = (f: Foe, difficulty: Difficulty): number => f.duel ? 1 : (LEVELS[f.id]?.[1] ?? 0.7) * { easy: 0.8, normal: 1, hard: 1.1 }[difficulty];
-const patience = (f: Foe): number => (taleOf(f.id) ? ([6, 5, 4][taleOf(f.id)!.parts.indexOf(f)] ?? 3) : ([6, 4, 3][regionIndex(f.id)] ?? 2));
+const patience = (f: Foe): number => (taleOf(f.id) ? ([6, 5, 4][taleOf(f.id)!.parts.indexOf(f)] ?? 3) : inAethera(f.id) ? 3 : ([6, 4, 3][regionIndex(f.id)] ?? 2));
 /** How many attacks in a rush they let through before answering (more on Easy), and how often a combo makes them careful (see Trial). */
 export const patienceFor = (f: Foe, difficulty: Difficulty): number => patience(f) + (difficulty === 'easy' ? 3 : 0);
-export const cautionFor = (f: Foe): number => Math.min(1, 0.7 + 0.04 * Math.max(0, regionIndex(f.id)));
+export const cautionFor = (f: Foe): number => Math.min(1, 0.7 + 0.04 * (inAethera(f.id) ? 3 : Math.max(0, regionIndex(f.id))));
+export { AETHERA_FOES };
 
 /** Where the player is on the road: the first fight that is open and not yet won. */
 export const nextFoe = (save: SaveData): string | null => ROAD.flat().find((id) => !save.campaign.cleared.includes(id) && roadOpen(save, id)) ?? null;

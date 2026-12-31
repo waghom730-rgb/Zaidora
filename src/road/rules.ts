@@ -39,11 +39,13 @@ export const RULE_TEXT: Record<RuleId, RuleText> = {
       return `Only ${RECIPES[by].name} opens the way: land a blow, switch ${styles.map((s) => STYLES[s].name).join(' / ')}, then at once  ${k('special')}`;
     },
   },
+  fall: { name: 'THE GROUND GIVES WAY', about: () => 'Where the ground cracks it falls. Step off the crack before it goes' },
+  echoes: { name: 'BROKEN RECORDS', about: () => 'Three stand there and one is true. Only the true one has a shadow' },
   ghost: { name: 'FADING', about: () => 'Hard to see from far away. Stay close' },
 };
 
 /** Which rule needs saying most, when there are two. */
-const URGENT: readonly RuleId[] = ['gate', 'bound', 'fortress', 'seal', 'ward', 'pulse', 'seen', 'wind', 'grip', 'armour', 'ghost', 'punish', 'drain', 'charged', 'mend', 'shift', 'rage', 'hourglass'];
+const URGENT: readonly RuleId[] = ['gate', 'bound', 'fortress', 'seal', 'ward', 'echoes', 'fall', 'pulse', 'seen', 'wind', 'grip', 'armour', 'ghost', 'punish', 'drain', 'charged', 'mend', 'shift', 'rage', 'hourglass'];
 export const byUrgency = (rules: readonly Rule[]): Rule[] => [...rules].sort((a, b) => URGENT.indexOf(a.k) - URGENT.indexOf(b.k));
 
 /** What the banner says now: null when there is nothing to add to the rule itself. */
@@ -52,6 +54,8 @@ export function alertFor(t: Trial, key: Key): string | null {
   if (now && stage === 'tell') return `${now.name}  ·  ${now.answer}`;
   if (stage === 'rest') return 'OPEN  ·  STRIKE NOW';
   if (t.gateClosed) return `CLOSED  ·  THROW  ${key('throw')}`;
+  if (t.crack?.left) return 'THE GROUND CRACKS  ·  STEP AWAY';
+  if (t.echoes.length) return 'ONE HAS A SHADOW  ·  STRIKE THAT ONE';
   if (t.glow > 0) return `JUMP  ${key('up')}`;
   if (t.warded) return `${STYLES[t.warded].name.toUpperCase()} IS WARDED  ·  SWITCH`;
   if (t.sealed) return `${STYLES[t.sealed].name.toUpperCase()} IS SEALED`;
