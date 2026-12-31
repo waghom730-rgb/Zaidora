@@ -626,8 +626,13 @@ export async function four(browser, url) {
   const speed = await Promise.all(all.map((p) => p.evaluate(() => new Promise((ok) => { const m = window.zaikora.online.lockstep.match; const [f, at] = [m.frame, performance.now()]; setTimeout(() => ok(Math.round(((m.frame - f) * 1000) / (performance.now() - at))), 2000); }))));
   t.check('The four pages move together', Math.max(...speed) - Math.min(...speed) <= 6, `${speed.join(', ')} frames a second`);
   await Promise.all(all.map((p) => until(p, 'c.summary', 240000)));
-  const sums = await Promise.all(all.map((p) => look(p, 'return JSON.stringify([c.summary.finalStateHash, c.summary.winner, c.summary.verified, c.lockstep.match.hash()]);')));
-  t.check('All four pages end in the same state, which the server confirms', new Set(sums).size === 1 && JSON.parse(sums[0])[2] && JSON.parse(sums[0])[0] === JSON.parse(sums[0])[3], sums[0]);
+  const state = () => Promise.all(all.map((p) => look(p, 'const m = c.lockstep.match; return { frame: m.frame, over: m.over, hash: m.hash(), said: c.summary.finalStateHash, winner: c.summary.winner, verified: c.summary.verified };')));
+  // The result can arrive while a page still has the last frames to show.
+  const early = await state();
+  const finished = await Promise.all(all.map((p) => until(p, 'c.lockstep.match.over', 10000).then(() => true, () => false)));
+  const ends = await state();
+  const same = new Set(ends.map((e) => JSON.stringify(e))).size === 1;
+  t.check('All four pages end in the same state, which the server confirms', finished.every(Boolean) && same && ends[0].verified && ends[0].hash === ends[0].said, `at the result: ${early.map((e) => `${e.frame} ${e.over} ${e.hash}`).join(', ')}; finished: ${ends.map((e) => `${e.frame} ${e.over} ${e.hash}`).join(', ')}; server: ${ends[0].said}`);
   t.check('The two games never differed', !server.logs.some((l) => l.msg === 'states differ'));
   await Promise.all(all.map((p) => scene(p, 'OnlineResultScene')));
   await wait(a, 1200);
