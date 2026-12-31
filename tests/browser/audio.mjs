@@ -247,19 +247,18 @@ export async function run(browser, url) {
   t.check('resuming restores the music', d.gains.pause > 0.9 && d.settings.music === 0.7, `pause gain ${d.gains.pause}`);
 
   // ------------------------------------------------------------ scene end cuts the fight's sounds
-  await tap(page, 'Escape', 300);
   const live = await page.evaluate(() => {
     const a = window.zaikora.audio;
     a.play('ko');
     a.play('fireball');
     return a.debug().gameVoices;
   });
-  await tap(page, 'q');
+  await startScene(page, 'MenuScene', {}, 'FightScene');
   await sceneActive(page, 'MenuScene');
   await wait(page, 250);
   d = await dbg(page);
   t.check('and leaves the place where it was', d.place === null && d.room === 'open', `${d.place}, ${d.room}`);
-  t.check('quitting a fight cuts its sounds at once', live >= 2 && d.gameVoices === 0, `${live} playing → ${d.gameVoices}`);
+  t.check('leaving a fight cuts its sounds at once', live >= 2 && d.gameVoices === 0, `${live} playing → ${d.gameVoices}`);
   t.check('…and the menu theme comes back, un-dipped', d.track === 'menu' && d.gains.pause > 0.9, `${d.track}`);
   await wait(page, 2800);
   d = await dbg(page);

@@ -116,7 +116,7 @@ export async function run(browser, url) {
 
   // ---------------------------------------------------------------- reduced effects, chosen while paused
   await tap(page, 'Escape', 200);
-  for (let i = 0; i < 4; i++) await tap(page, 's', 60);
+  for (let i = 0; i < 6; i++) await tap(page, 's', 60);
   await tap(page, 'd', 120);
   await shot(page, '16-setting');
   t.check('The pause screen has the setting, and it is saved', (await page.evaluate(() => localStorage.getItem('zaikora.reducedEffects'))) === '1');

@@ -204,7 +204,7 @@ function loadSettings(): AudioSettings {
 
 /**
  * The one place ZAIKORA makes sound. Owns the Web Audio context and the mix
- * (master → limiter; effects and voice buses, a fight's own sounds passing a gate that closes in a pause; tracks → special dip → music bus → pause dip → K.O. dip), the volume settings,
+ * (master → limiter; effects and voice buses, a fight's own sounds together on the way there, for the echo of the room; tracks → special dip → music bus → pause dip → K.O. dip), the volume settings,
  * duplicate protection, scene music and browser rules (autoplay, hidden tabs, interruptions).
  * Phaser's own sound system stays switched off.
  */
@@ -213,7 +213,7 @@ class AudioManager {
   private master: GainNode | null = null;
   private sfxBus: GainNode | null = null;
   private voiceBus: GainNode | null = null;
-  /** A fight's effects and voices on their way to those buses: closed while the fight is paused. */
+  /** A fight's effects and voices on their way to those buses, where the echo of the room is taken from. */
   private fightSfx: GainNode | null = null;
   private fightVoice: GainNode | null = null;
   private paused = false;
@@ -453,6 +453,9 @@ class AudioManager {
     const ctx = this.ctx;
     if (!ctx || !this.sfxBus || !this.voiceBus || !this.fightSfx || !this.fightVoice || this.settings.muted || ctx.state !== 'running') return;
     const spec = SFX[name];
+    const cat = ui ? 'ui' : spec.cat;
+    // Refused rather than let through a closed gate: a browser may leave a gate as it was while nothing passes it.
+    if (cat === 'game' && this.paused) return;
     const now = ctx.currentTime;
     if (!this.gate.admit(name, now, spec.dur, spec.gapMs, spec.max, priorityOf(name))) {
       this.stats.dropped++;
@@ -464,7 +467,6 @@ class AudioManager {
       tail = panner(ctx, Math.max(-1, Math.min(1, pan)));
       out.connect(tail);
     }
-    const cat = ui ? 'ui' : spec.cat;
     const voiced = busOf(name) === 'voice';
     tail.connect(cat === 'game' ? (voiced ? this.fightVoice : this.fightSfx) : voiced ? this.voiceBus : this.sfxBus);
     const voice: Voice = { id: this.gate.id, cat, end: now + spec.dur, out, tail, done: false };
@@ -851,19 +853,12 @@ class AudioManager {
    */
   setPaused(paused: boolean): void {
     const ctx = this.ctx;
-    if (!ctx || !this.pauseDip || !this.fightSfx || !this.fightVoice) return;
+    if (!ctx || !this.pauseDip) return;
     if (paused && !this.paused) {
       this.cut((v) => v.cat === 'game');
       this.hush();
     }
     this.paused = paused;
-    // Set, not faded: a browser holds a fade back until sound passes, which would soften the first blow after a pause.
-    // The sounds cut above have faded out by the time the gate closes.
-    for (const g of [this.fightSfx, this.fightVoice]) {
-      g.gain.cancelScheduledValues(ctx.currentTime);
-      if (paused) g.gain.setValueAtTime(0, ctx.currentTime + 0.08);
-      else g.gain.setValueAtTime(1, ctx.currentTime);
-    }
     this.pauseDip.gain.setTargetAtTime(paused ? 0.35 : 1, ctx.currentTime, 0.08);
     this.ambienceDip?.gain.setTargetAtTime(paused ? 0.35 : 1, ctx.currentTime, 0.08);
   }
