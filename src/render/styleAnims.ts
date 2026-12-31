@@ -2,7 +2,7 @@
 // silhouette alone: Karate square and still, Capoeira always swaying, Kalaripayattu low and wide.
 import type { StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
-import { K, dashClip, getAnimSet, sharedClips, wave, type AnimSet, type Style } from './animations';
+import { K, dashClip, getAnimSet, sharedClips, wave, type AnimSet, type Key, type Style } from './animations';
 import { gaitClip, standAt, stanceShift } from './gait';
 import { NEUTRAL, withPose, type Pose } from './poses';
 import { getWeaponAnimSet } from './weaponAnims';
@@ -85,22 +85,26 @@ function karate(): AnimSet {
 
 function capoeira(): AnimSet {
   const P = (p: Partial<Pose>) => withPose(NEUTRAL, p);
-  // Ginga: weight forward with one forearm across the face, then the back foot draws in and
-  // the arms change over. The feet really step; see the idle clip.
-  const stance = standAt(P({ lean: 12, head: -6, armF: [70, 100], armB: [-30, 40] }), [23, -61], 78);
-  const other = standAt(P({ lean: 2, bodyX: -14, head: 2, armF: [-10, 60], armB: [86, 88] }), [23, -31], 80);
+  // Ginga: back foot drawn up beside the other in a low, open crouch, then the front foot swings
+  // back and the arms change over, and the same again the other way. The feet really step.
+  const stance = standAt(P({ lean: 14, head: -8, armF: [74, 100], armB: [-44, 34] }), [23, -61], 76);
+  const crossed = standAt(P({ lean: 6, bodyX: -10, head: -4, armF: [34, 62], armB: [8, 70] }), [23, -6], 65);
+  const other = standAt(P({ lean: 16, bodyX: -26, head: -8, armF: [-52, 34], armB: [84, 94] }), [-74, -6], 74);
+  const ginga: Key[] = [];
+  const swing = (from: Pose, to: Pose, frames: number, foot: 'F' | 'B') => {
+    const at = ginga.length ? ginga[ginga.length - 1].t : 0;
+    ginga.push(...stanceShift(from, to, frames, [foot], 12).map((k) => ({ ...k, t: k.t + at })).slice(ginga.length ? 1 : 0));
+  };
+  swing(stance, crossed, 14, 'B');
+  swing(crossed, other, 14, 'F');
+  ginga.push(K(34, other));
+  swing(other, crossed, 14, 'F');
+  swing(crossed, stance, 14, 'B');
+  ginga.push(K(68, stance));
   return {
     ...getAnimSet('kaen'),
     stance,
-    idle: {
-      keys: [
-        ...stanceShift(stance, other, 20, ['B'], 14),
-        K(32, other),
-        ...stanceShift(other, stance, 20, ['B'], 14).map((k) => ({ ...k, t: k.t + 32 })).slice(1),
-        K(64, stance),
-      ],
-      loopFrom: 0,
-    },
+    idle: { keys: ginga, loopFrom: 0 },
     // A loose, rolling walk: the arms keep swapping in front of the face.
     walk: gaitClip(stance, {
       stride: 104,

@@ -302,13 +302,15 @@ export function attackClip(stance: Pose, airRest: Pose, lowRest: Pose, m: MoveDa
   const strike = withPose(base, k.strike);
   // A spin may carry on through the active frames (Capoeira's Whirlwind); it ends facing forward either way.
   const spin = k.follow.turn ?? strike.turn;
+  // So may a cartwheel: once right over (360), it stays there; the rig wraps it like a spin.
+  const over = k.after?.rootRot === 360 ? 360 : base.rootRot;
   const at = (p: Partial<Pose>) => withPose(base, { ...p, turn: p.turn ?? (spin ? spin : 0) });
   const windup = withPose(base, k.windup);
   const coil = withPose(base, { ...k.windup, ...k.coil });
   const follow = at(k.follow);
   const after = at({ ...k.follow, ...k.after });
-  const settle = withPose(base, { ...rec.settle(base), turn: spin });
-  const rest = withPose(base, { turn: spin });
+  const settle = withPose(base, { ...rec.settle(base), turn: spin, rootRot: over });
+  const rest = withPose(base, { turn: spin, rootRot: over });
   const s = m.startup;
   const a = m.active;
   const r = m.recovery;

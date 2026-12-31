@@ -120,8 +120,8 @@ const FRONT_LEG: ReadonlySet<MoveId> = new Set<MoveId>([
   'kaSide',
   'caSweep',
 ]);
-/** Capoeira's spinning kicks: the feet pivot with the body until the kick lands. */
-const SPINS: ReadonlySet<MoveId> = new Set<MoveId>(['caArmada', 'caCompass']);
+/** Capoeira's spinning kicks and sweep: the feet pivot with the body until the kick lands. */
+const SPINS: ReadonlySet<MoveId> = new Set<MoveId>(['caArmada', 'caCompass', 'caSweep']);
 /** A lunge longer than this is a step-in: the feet re-step instead of dragging. */
 const STEP_IN = 24;
 /** Lunging this fast (px/step) is a glide (suri-ashi): the feet slide with the body by design. */
