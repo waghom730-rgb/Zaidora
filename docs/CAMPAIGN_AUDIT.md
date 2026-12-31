@@ -175,7 +175,7 @@ the same report sent twice. The new quest needs no change to the save's shape.
 
 ### Before the save server is updated (not done; nothing was deployed)
 1. Take a backup of the Atlas database and check that it can be restored.
-2. Deploy the **server first**, then the game. Render builds from `main`, so follow the order in [RELEASE_READINESS](RELEASE_READINESS.md). An older server refuses the new quests, stones and runs. They wait on the player's
+2. Deploy the **server first**, then the game. Follow the order in [RELEASE_READINESS](RELEASE_READINESS.md). An older server refuses the new quests, stones and runs. They wait on the player's
    device, but progress made inside a fight for a quest would have to be earned again.
 3. `server/app.mjs`, `shared/progression.js` and `shared/activities.js` must come from the same commit.
 4. Open `/api/health`: it should say `"db":true`.

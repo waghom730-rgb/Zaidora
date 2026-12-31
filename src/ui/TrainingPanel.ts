@@ -66,6 +66,9 @@ export class TrainingPanel {
       const ok = done.has(t.id);
       this.rows[i].keys.setText(t.keys);
       this.rows[i].name.setText(`${ok ? '✓' : '·'}  ${t.name}`).setColor(ok ? '#7dffb0' : '#ffffff');
+      // The longest combos shrink a little rather than run into their name.
+      const { name, keys } = this.rows[i];
+      keys.setScale(Math.min(1, (keys.x - name.x - name.width - 14) / keys.width));
     });
     this.settings.setText(`9  DUMMY: ${DUMMY_LABEL[dummy]}      0  ENERGY: ${fullEnergy ? 'ALWAYS FULL' : 'NORMAL'}      T  RESET      TAB  ${this.lab ? 'COMBOS' : 'MOVE LIST'}`);
   }
@@ -95,5 +98,6 @@ export class TrainingPanel {
 
   toggle(): void {
     this.list.setVisible(!this.list.visible);
+    if (isTouch()) this.mastery.setVisible(!this.list.visible); // by touch the list covers it
   }
 }

@@ -65,9 +65,16 @@ export class CombatManager {
   private readonly finished = new Set<Fighter>();
 
   constructor(
-    private readonly a: Fighter,
-    private readonly b: Fighter,
+    private a: Fighter,
+    private b: Fighter,
   ) {}
+
+  /** Tag teams: `next` fights in place of `old`, whose shots go with them. */
+  replace(old: Fighter, next: Fighter): void {
+    if (this.a === old) this.a = next;
+    else this.b = next;
+    for (const p of this.projectiles) if (p.owner === old) p.alive = false;
+  }
 
   /** Launches the projectile of `owner`'s current special move. */
   spawnProjectile(owner: Fighter): Projectile | null {

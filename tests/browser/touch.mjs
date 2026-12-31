@@ -4,7 +4,7 @@ import { Suite, fightState, installHooks, place, setCpuFn, wait, waitForFight, s
 const SHOTS = process.env.SHOTS;
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/touch-${name}.png` });
 const fight = (page, body) => page.evaluate((b) => new Function('s', b)(window.game.scene.getScene('FightScene')), body);
-const active = (page, key) => page.waitForFunction((k) => window.game?.scene.isActive(k), key, { timeout: 12000 });
+const active = (page, key) => page.waitForFunction((k) => window.game?.scene?.isActive(k), key, { timeout: 12000 });
 const saw = (page, i, value) => fight(page, `return s.__trace.some((r) => r[${i}] === '${value}');`);
 
 export async function openPhone(browser, url, suite, { width = 844, height = 390, seen = true, guest = true } = {}) {
@@ -124,7 +124,7 @@ async function chapter(browser, url, t) {
   await shot(page, 'duel');
   t.check('Duel: the style buttons are there, the ultimate is not', (await page.isVisible('[data-action="style2"]')) && !(await page.isVisible('[data-action="ultimate"]')));
   const goal = await fight(page, 'return s.hud.goalText.text;');
-  t.check('Duel: the goal names the buttons', /P punch/.test(goal), goal);
+  t.check('Duel: the goal shows the sign that is on the button', goal.includes(`${await page.textContent('[data-action="punch"]')} punch`) && /[\ue900-\ue9ff] punch/.test(goal), goal);
 
   // He stands still; every blow, guard, throw and switch below is a finger on a button.
   await fight(page, `
@@ -234,6 +234,30 @@ export async function run(browser, url) {
   t.check('Achievements open with a tap', await page.evaluate(() => window.game.scene.getScene('ProfileScene').awards.visible));
   await tapKey(page, 'Escape');
   await active(page, 'MenuScene');
+  await wait(page, 500);
+
+  // ---------------------------------------------------------------- full screen, in and out, again and again
+  const fullShown = () => page.isVisible('.full-screen');
+  const isFull = (yes) => page.waitForFunction((y) => !!document.fullscreenElement === y && document.querySelector('.full-screen').classList.contains('is-full') === y, yes, { timeout: 5000 }).then(() => true, () => false);
+  const tapFull = async () => { const at = await middle(page, '.full-screen'); await page.touchscreen.tap(at.x, at.y); };
+  await tapFull();
+  const went = await isFull(true);
+  await tapFull();
+  t.check('The full screen button goes in and out', went && (await isFull(false)) && (await fullShown()));
+  await tapFull();
+  await isFull(true);
+  await startScene(page, 'DojoScene', {}, 'MenuScene');
+  await page.evaluate(() => document.exitFullscreen()); // as the phone's own back gesture does
+  const back = (await isFull(false)) && (await fullShown());
+  await tapFull();
+  t.check('Left on another screen, it is there to go back in', back && (await isFull(true)));
+  await page.evaluate(() => document.exitFullscreen());
+  await isFull(false);
+  await page.keyboard.press('Shift');
+  await wait(page, 200);
+  t.check('A real key does not take it away', (await fullShown()) && !(await page.isVisible('.touch')));
+  await page.touchscreen.tap(420, 380);
+  await startScene(page, 'MenuScene', {}, 'DojoScene');
   await wait(page, 500);
 
   // ---------------------------------------------------------------- into a fight, by taps alone
@@ -412,7 +436,7 @@ export async function run(browser, url) {
     await wait(page, 300);
     await shot(page, name.replaceAll(' ', '-'));
     const misfits = () => page.evaluate(() => {
-      const els = [...document.querySelectorAll('.touch-button, .touch-key, .touch-ring, .touch-pause')].filter((e) => e.offsetParent);
+      const els = [...document.querySelectorAll('.touch-button, .touch-key, .touch-ring, .touch-pause, .full-screen')].filter((e) => e.getClientRects().length);
       const box = els.map((e) => ({ n: e.textContent || 'stick', ...e.getBoundingClientRect().toJSON() }));
       const out = box.filter((b) => b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight).map((b) => `${b.n} off screen`);
       box.forEach((a, i) => box.slice(i + 1).forEach((b) => {

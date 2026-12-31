@@ -12,12 +12,17 @@ import { JourneyScene } from './scenes/JourneyScene';
 import { WalkScene } from './scenes/WalkScene';
 import { ChallengeScene } from './scenes/ChallengeScene';
 import { MenuScene } from './scenes/MenuScene';
+import { OnlineFightScene } from './scenes/OnlineFightScene';
+import { OnlineResultScene } from './scenes/OnlineResultScene';
+import { OnlineScene } from './scenes/OnlineScene';
+import { OnlineVersusScene } from './scenes/OnlineVersusScene';
 import { ProfileScene } from './scenes/ProfileScene';
 import { ResultScene } from './scenes/ResultScene';
 import { RoadScene } from './scenes/RoadScene';
 import { TalesScene } from './scenes/TalesScene';
 import { StoryScene } from './scenes/StoryScene';
 import { VersusScene } from './scenes/VersusScene';
+import { online } from './services/online';
 import { profile } from './services/profile';
 import { audio, sceneMusic } from './systems/AudioManager';
 import { installPadMenus } from './systems/padKeys';
@@ -43,7 +48,7 @@ const game = new Phaser.Game({
   fps: { target: 60 },
   // All sound goes through our own AudioManager; Phaser's audio system isn't used.
   audio: { noAudio: true },
-  scene: [BootScene, AccountScene, MenuScene, JourneyScene, ChallengeScene, WalkScene, CharacterSelectScene, VersusScene, FightScene, ResultScene, DojoScene, ProfileScene, HeroSelectScene, StoryScene, RoadScene, TalesScene, EncounterScene],
+  scene: [BootScene, AccountScene, MenuScene, JourneyScene, ChallengeScene, WalkScene, CharacterSelectScene, VersusScene, FightScene, ResultScene, DojoScene, ProfileScene, HeroSelectScene, StoryScene, RoadScene, TalesScene, EncounterScene, OnlineScene, OnlineVersusScene, OnlineFightScene, OnlineResultScene],
 });
 
 // Audio: unlock on the first key/click, M mutes anywhere (saved with the account), quiet when hidden.
@@ -67,6 +72,9 @@ game.scale.on(Phaser.Scale.Events.RESIZE, () => {
   if (Math.abs(displaySize.width - fits) > 1) setTimeout(() => game.scale.refresh());
 });
 
+// The connection to the match server, in every scene: it notices silence and comes back by itself.
+if (online) game.events.on(Phaser.Core.Events.PRE_STEP, () => online!.poll());
+
 // A controller works the menus and the pause screen by standing in for keys.
 installPadMenus(game);
 // On a phone or tablet: a stick, attack buttons, and buttons for each screen.
@@ -77,5 +85,5 @@ if (new URLSearchParams(location.search).has('perf')) void import('./systems/Per
 
 if (import.meta.env.DEV) {
   // Handy for poking at state from the browser console during development.
-  Object.assign(window, { game, zaikora: { profile, audio } });
+  Object.assign(window, { game, zaikora: { profile, audio, online } });
 }

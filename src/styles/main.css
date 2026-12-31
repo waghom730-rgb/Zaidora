@@ -106,7 +106,20 @@ canvas {
   height: calc(69 * var(--u));
 }
 
+.tag .touch-pad {
+  width: calc(env(safe-area-inset-right) + 86 * var(--u));
+}
+
+/* The signs on the buttons (src/systems/touchIcons.ts). */
+@font-face {
+  font-family: 'Zaikora Icons';
+  src: url('../assets/zaikora-icons.woff2') format('woff2');
+  font-weight: 100 900; /* never thickened by the browser */
+}
+
 .touch-button {
+  font-family: 'Zaikora Icons', 'Segoe UI', system-ui, sans-serif;
+  line-height: 1;
   position: absolute;
   right: calc(env(safe-area-inset-right) + (3 + 16.5 * var(--col)) * var(--u));
   bottom: calc((5 + 16.5 * var(--row)) * var(--u));
@@ -125,15 +138,9 @@ canvas {
   color: #ffffff;
   font-weight: 900;
   text-shadow: 0 1px 2px #0a0616, 0 0 3px #0a0616;
-  font-size: calc(6 * var(--u));
-  opacity: 0.88;
+  font-size: calc(7.9 * var(--u));
+  opacity: 0.92;
   pointer-events: none;
-}
-
-.touch-button[data-action='block'],
-.touch-button[data-action='dash'],
-.touch-button[data-action='throw'] {
-  font-size: calc(3.2 * var(--u));
 }
 
 .touch-button[data-action^='style'] {
@@ -145,13 +152,28 @@ canvas {
   right: calc(env(safe-area-inset-right) + (4 + 16.5 * var(--col)) * var(--u));
   width: calc(13 * var(--u));
   height: calc(13 * var(--u));
-  font-size: calc(2.7 * var(--u));
+  flex-direction: column;
+  font-size: calc(5.6 * var(--u));
   background: conic-gradient(rgba(255, 255, 255, 0.28) var(--wait, 0deg), rgba(12, 8, 24, 0.5) 0);
+}
+
+/* The ability's name, small, under its sign. */
+.touch-button[data-caption]:not([data-caption=''])::after {
+  content: attr(data-caption);
+  margin-top: calc(0.3 * var(--u));
+  font-size: calc(2.1 * var(--u));
 }
 
 .touch-button[data-action^='ability'].current,
 .touch-button[data-action^='ability'].on {
   background: var(--tint);
+}
+
+/* Swapping, in an online tag team: the same shade, on a button of the usual size. */
+.touch-button[data-action='swap'] {
+  flex-direction: column;
+  font-size: calc(6 * var(--u));
+  background: conic-gradient(rgba(255, 255, 255, 0.28) var(--wait, 0deg), rgba(12, 8, 24, 0.5) 0);
 }
 
 /* The style in use: filled, so it reads without telling colours apart. */
@@ -205,12 +227,53 @@ canvas {
   max-width: 96vw;
 }
 
-/* On the main screen, whose bottom row is full, FULL SCREEN waits in the free corner. */
-.touch-bar.corner {
-  left: calc(env(safe-area-inset-left) + 8px);
-  top: calc(env(safe-area-inset-top) + 8px);
-  bottom: auto;
-  transform: none;
+/* In or out of full screen: in the free corner of every screen, for a finger or a mouse. */
+.full-screen {
+  position: fixed;
+  z-index: 21; /* above the sign-in form */
+  left: calc(env(safe-area-inset-left) + 6px);
+  top: calc(env(safe-area-inset-top) + 6px);
+  width: 38px;
+  height: 38px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: rgba(28, 20, 48, 0.8);
+  box-shadow: inset 0 0 0 1.5px rgba(200, 182, 255, 0.5);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.full-screen[hidden] {
+  display: none;
+}
+
+.full-screen:hover,
+.full-screen:active {
+  filter: brightness(1.4);
+}
+
+.full-screen.in-fight {
+  left: calc(50% + 28px);
+  top: var(--pause-top);
+  height: 36px;
+}
+
+/* Four corners, pointing out; pointing in while the game fills the screen. */
+.full-screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4'%3E%3Cpath d='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'/%3E%3C/svg%3E");
+  -webkit-mask: var(--sign) center / 20px no-repeat;
+  mask: var(--sign) center / 20px no-repeat;
+}
+
+.full-screen.is-full::before {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4'%3E%3Cpath d='M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6'/%3E%3C/svg%3E");
 }
 
 .fighting .touch-bar {

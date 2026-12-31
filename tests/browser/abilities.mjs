@@ -185,15 +185,15 @@ export async function touch(browser, url) {
     page.on('pageerror', (e) => t.pageErrors.push(e.message));
     await page.addInitScript(() => { Element.prototype.setPointerCapture = () => undefined; localStorage.setItem('zaikora.guest', '1'); ['touch', 'lab', 'controls'].forEach((n) => localStorage.setItem(`zaikora.${n}Seen`, '1')); });
     await page.goto(url);
-    await page.waitForFunction(() => window.game?.scene.isActive('MenuScene'), null, { timeout: 30000 });
+    await page.waitForFunction(() => window.game?.scene?.isActive('MenuScene'), null, { timeout: 30000 });
     await progress(page, 2);
     await open(page, lab('kai'));
     await wait(page, 250);
     const box = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return { a: e.dataset.action ?? e.className, x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2, w: r.width }; }), sel);
     const mine = await box('.touch-button[data-action^="ability"]');
     const all = await box('.touch-button');
-    const label = await page.evaluate(() => [1, 2, 3, 4].map((i) => document.querySelector(`[data-action="ability${i}"]`).textContent).join(' '));
-    t.check(`${name}: four buttons, the locked ones with a lock`, mine.length === 4 && label === 'RISE IRON 🔒 🔒', label);
+    const label = await page.evaluate(() => [1, 2, 3, 4].map((i) => document.querySelector(`[data-action="ability${i}"]`)).map((b) => (b.textContent === '\ue90b' ? 'locked' : /^[\ue900-\ue9ff]$/.test(b.textContent) ? b.dataset.caption : 'no sign')).join(' '));
+    t.check(`${name}: four buttons, the locked ones with a lock`, mine.length === 4 && label === 'RISE IRON locked locked', label);
     t.check(`${name}: none too small, off the screen or on another`, mine.every((b) => b.w >= 38 && b.x - b.r >= 0 && b.x + b.r <= width && b.y - b.r >= 0 && all.every((o) => o.a === b.a || Math.hypot(o.x - b.x, o.y - b.y) > (o.r + b.r) * 0.95)), mine.map((b) => `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.w)}px`).join('  '));
     const middle = await page.evaluate(() => { const r = window.game.canvas.getBoundingClientRect(); return { left: r.left + r.width * 0.2, right: r.left + r.width * 0.6 }; });
     t.check(`${name}: the middle of the fight is clear of them`, mine.every((b) => b.x - b.r > middle.right), `${Math.round(Math.min(...mine.map((b) => b.x - b.r)))} > ${Math.round(middle.right)}`);

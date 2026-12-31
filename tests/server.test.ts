@@ -290,6 +290,12 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect(await login('2.2.2.2', 'nobody_x')).toBe(401);
     for (let i = 0; i < 10; i++) await login(`3.3.3.${i}`, 'target');
     expect(await login('4.4.4.4', 'TARGET')).toBe(429);
+    // Through Vercel and then Coolify, the usual header holds Vercel's address for everyone.
+    const viaVercel = async (player: string, username: string) =>
+      (await fetch(at, { method: 'POST', headers: { 'X-Forwarded-For': '9.9.9.9', 'X-Vercel-Forwarded-For': player }, body: JSON.stringify({ username, password: 'wrong-one' }) })).status;
+    for (let i = 0; i < 10; i++) expect(await viaVercel('5.5.5.5', `someone_${i}`)).toBe(401);
+    expect(await viaVercel('5.5.5.5', 'someone_x')).toBe(429);
+    expect(await viaVercel('6.6.6.6', 'someone_x')).toBe(401);
     await hosted.close();
   });
 

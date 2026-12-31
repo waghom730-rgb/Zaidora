@@ -12,6 +12,8 @@ export interface PadLike {
 const STICK = 0.5;
 const TRIGGER = 0.5;
 const FLICK = 0.7;
+/** The small button left of the middle. It works the menus, and in an online fight it swaps. */
+export const VIEW = 8;
 
 export const buttonDown = (pad: PadLike, i: number): boolean => {
   const b = pad.buttons[i];

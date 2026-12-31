@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
-import type { FightScene } from '../scenes/FightScene';
-import { ABILITY_ACTIONS, ACTIONS, SLOT_ACTIONS, type Action } from '../systems/bindings';
+import { activeFight } from '../systems/activeFight';
+import { ABILITY_ACTIONS, ACTIONS, ACTION_LABEL, SLOT_ACTIONS, type Action } from '../systems/bindings';
 import { firstPad } from '../systems/gamepad';
 import { pressKey } from '../systems/pressKey';
-import { BASH, TOUCH_NAMES, buttonSize, isTouch, setTouch, stickDirections, touchPad, type TouchKey, type TouchScene } from '../systems/touch';
+import { ICON, abilityIcon } from '../systems/touchIcons';
+import { BASH, TOUCH_NAMES, buttonSize, isTouch, setTouch, stickDirections, touchPad, type FightControls, type TouchKey, type TouchScene } from '../systems/touch';
 
 /** Fight buttons by column (from the right edge) and row (from the bottom). The thumb rests on P and K. */
 const LAYOUT: Array<{ action: Action; col: number; row: number; tint: string }> = [
@@ -23,6 +24,7 @@ const LAYOUT: Array<{ action: Action; col: number; row: number; tint: string }> 
   { action: 'ability2', col: 2, row: 3, tint: '#ffffff' },
   { action: 'ability3', col: 1, row: 3, tint: '#ffffff' },
   { action: 'ability4', col: 0, row: 3, tint: '#ffffff' },
+  { action: 'swap', col: 4, row: 0, tint: '#ffffff' },
 ];
 const SCALE = { small: 0.86, normal: 1, large: 1.14 } as const;
 
@@ -47,11 +49,13 @@ class TouchControls {
   private readonly pad = div('touch-pad', this.root);
   private readonly pause = div('touch-pause', this.root, 'II');
   private readonly bar = div('touch-bar', this.root);
+  /** Outside the rest, so it stays for a mouse, and after a real key has hidden the touch buttons. */
+  private readonly full = div('full-screen', document.body);
   private readonly buttons = new Map<Action, HTMLElement>();
   private readonly fingers = new Map<number, Action>();
   private stick: { id: number; x: number; y: number } | null = null;
   private shown = '';
-  private readonly abilityShown = ['', '', '', ''];
+  private readonly abilityShown = ['', '', '', '', ''];
   private hadPad = false;
 
   constructor(private readonly game: Phaser.Game) {
@@ -59,11 +63,15 @@ class TouchControls {
     for (const { action, col, row, tint } of LAYOUT) {
       const b = div('touch-button', this.pad, TOUCH_NAMES[action]);
       b.dataset.action = action;
+      b.setAttribute('aria-label', ACTION_LABEL[action].toLowerCase());
       b.style.setProperty('--col', String(col));
       b.style.setProperty('--row', String(row));
       b.style.setProperty('--tint', tint);
       this.buttons.set(action, b);
     }
+    this.full.setAttribute('role', 'button');
+    // On a click: only the end of a tap may open full screen on every phone.
+    this.full.addEventListener('click', () => void toggleFullScreen());
     this.listenStick();
     this.listenPad();
     this.pause.addEventListener('pointerdown', () => pressKey('Escape'));
@@ -96,16 +104,17 @@ class TouchControls {
   private placePause(): void {
     const r = this.game.canvas.getBoundingClientRect();
     this.pause.style.top = `${r.top + r.height * 0.19}px`;
+    this.full.style.setProperty('--pause-top', this.pause.style.top);
   }
 
-  private get fight(): FightScene | null {
-    return this.game.scene.isActive('FightScene') ? (this.game.scene.getScene('FightScene') as FightScene) : null;
+  private get fight(): FightControls | null {
+    return activeFight(this.game);
   }
 
   private interrupt(): void {
     this.letGo();
     const f = this.fight;
-    if (isTouch() && f?.takesPad) pressKey('Escape');
+    if (isTouch() && f?.takesPad && !f.goesOn) pressKey('Escape');
   }
 
   // ------------------------------------------------------------------ thumbs
@@ -210,8 +219,9 @@ class TouchControls {
     const fight = this.fight;
     const fighting = !!fight?.takesPad && !fight.readingList;
     const keys = scenes.flatMap((s) => (s as Phaser.Scene & Partial<TouchScene>).touchKeys?.() ?? []);
+    const full = isFullScreen();
     const actions = fighting ? ACTIONS.filter((a) => fight.hasAction(a)) : [];
-    const view = JSON.stringify([isTouch(), account, fighting, actions, keys, buttonSize()]);
+    const view = JSON.stringify([isTouch(), account, fighting, actions, keys, buttonSize(), full]);
     if (view !== this.shown) {
       this.shown = view;
       this.show(account, fighting, actions, keys);
@@ -232,17 +242,19 @@ class TouchControls {
   }
 
   /** Each ability button: a shade that runs off while it recovers, dim without the energy, faint and with a lock while locked. */
-  private showAbilities(fight: FightScene): void {
-    for (let i = 0; i < 4; i++) {
-      const slot = fight.abilitySlot(i);
-      const b = this.buttons.get(ABILITY_ACTIONS[i]);
+  private showAbilities(fight: FightControls): void {
+    for (let i = 0; i < 5; i++) {
+      const slot = i < 4 ? fight.abilitySlot(i) : fight.swapSlot;
+      const b = this.buttons.get(i < 4 ? ABILITY_ACTIONS[i] : 'swap');
       if (!slot || !b) continue;
       const wait = Math.ceil(slot.wait * 24) / 24;
       const now = `${slot.name} ${slot.state} ${wait}`;
       if (this.abilityShown[i] === now) continue;
       this.abilityShown[i] = now;
       const locked = slot.state === 'locked';
-      b.textContent = locked ? '🔒' : slot.name;
+      const icon = i < 4 ? abilityIcon(slot.name) : ICON.swap; // under the swap sign: who comes in
+      b.textContent = locked ? ICON.lock : (icon ?? slot.name);
+      b.dataset.caption = !locked && icon ? slot.name : ''; // the name, small, under the sign
       b.dataset.state = slot.state;
       b.style.setProperty('--tint', slot.color);
       b.style.setProperty('--wait', `${wait * 360}deg`);
@@ -257,30 +269,34 @@ class TouchControls {
     body.toggle('is-touch', isTouch());
     body.toggle('is-account', account);
     this.root.classList.toggle('fighting', fighting);
+    // Always there to go in or out, except in the middle of a fight: then only the way back in, beside the pause button.
+    const full = isFullScreen();
+    this.full.hidden = !document.fullscreenEnabled || (fighting && (full || !isTouch()));
+    this.full.classList.toggle('in-fight', fighting);
+    this.full.classList.toggle('is-full', full);
+    this.full.setAttribute('aria-label', full ? 'leave full screen' : 'full screen');
+    this.root.classList.toggle('tag', actions.includes('swap'));
     this.root.style.setProperty('--size', String(SCALE[buttonSize()]));
     if (wasFighting && !(fighting && isTouch())) this.letGo();
     for (const [a, b] of this.buttons) b.hidden = !actions.includes(a);
     this.bar.replaceChildren();
-    this.bar.classList.toggle('corner', keys.length === 1 && keys[0].code === FULL_SCREEN);
     for (const k of keys) {
       const b = div(`touch-key${k.main ? ' main' : ''}`, this.bar, k.label);
       b.dataset.code = k.code;
-      // On release: only the end of a tap may open full screen or start sound on every phone.
-      b.addEventListener('pointerup', () => (k.code === FULL_SCREEN ? void goFullScreen() : pressKey(k.code)));
+      // On release: only the end of a tap may start sound on every phone.
+      b.addEventListener('pointerup', () => pressKey(k.code));
     }
   }
 }
 
 // ------------------------------------------------------------------ full screen
 
-/** The code of the button that opens full screen instead of pressing a key. */
-export const FULL_SCREEN = 'full-screen';
+// iPhones only allow it for videos; there the button stays away, and "Add to Home Screen" does the same.
+const isFullScreen = (): boolean => !!document.fullscreenElement;
 
-/** iPhones only allow it for videos; there, "Add to Home Screen" does the same. */
-export const canGoFullScreen = (): boolean => !!document.fullscreenEnabled && !document.fullscreenElement;
-
-async function goFullScreen(): Promise<void> {
+async function toggleFullScreen(): Promise<void> {
   try {
+    if (isFullScreen()) return await document.exitFullscreen();
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
   } catch {

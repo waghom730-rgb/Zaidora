@@ -123,7 +123,7 @@ export class StoryScene extends Phaser.Scene implements TouchScene {
     this.dialogue = new DialogueBox(this);
     this.hint = text(GAME_WIDTH - 24, GAME_HEIGHT - 10, textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.2 })).setOrigin(1, 1).setAlpha(0.75);
     this.card = text(CX, 230, textStyle(84, '#ffd23f')).setOrigin(0.5);
-    this.actTitle = text(36, 28, textStyle(22, '#ffd23f'));
+    this.actTitle = text(96, 28, textStyle(22, '#ffd23f'));
 
     onKeyPress(this, (e) => this.onKey(e));
     this.input.on('pointerdown', () => {

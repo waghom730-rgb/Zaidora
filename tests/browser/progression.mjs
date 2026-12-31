@@ -23,6 +23,19 @@ async function forceMatch(page, outcome) {
 export async function run(browser, url, server) {
   const t = new Suite('progression');
 
+  // A save server that needs longer than a minute and a half: the sign-in screen keeps asking, and says so when it is back.
+  const late = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  let awake = false;
+  await late.route('**/api/**', (r) => (awake && r.request().url().endsWith('/health') ? r.fulfill({ json: { ok: true, db: true, dbError: null } }) : r.fulfill({ status: 502, body: 'waking' })));
+  await late.goto(url);
+  const says = (re) => late.waitForFunction((x) => new RegExp(x).test(document.querySelector('#acct-srv')?.textContent ?? ''), re, { timeout: 25000 }).then(() => true, () => false);
+  const first = await says('Waking');
+  await late.evaluate(() => { const now = Date.now; Date.now = () => now() + 100_000; });
+  const still = await says('Still trying');
+  awake = true;
+  t.check('A save server that takes very long is still found, without loading the page again', first && still && (await says('online')), `${first} ${still}`);
+  await late.close();
+
   // ---------------------------------------------------------------- guest: ladder
   let page = await openGame(browser, url, t);
   const menuText = await page.evaluate(() => window.game.scene.getScene('MenuScene').items.find((i) => i.text.includes('ARCADE LADDER')).text);
@@ -136,7 +149,7 @@ export async function run(browser, url, server) {
   t.check('Play session recorded', (await db.collection('playSessions').countDocuments({ playerId: player._id })) >= 1);
 
   await page.reload();
-  await page.waitForFunction(() => window.game?.scene.isActive('MenuScene'), null, { timeout: 30000 });
+  await page.waitForFunction(() => window.game?.scene?.isActive('MenuScene'), null, { timeout: 30000 });
   s = await save(page);
   t.check('Reloading keeps you logged in with your progress', s.ladder.stage === 1 && (await page.evaluate(() => window.zaikora.profile.online)));
 

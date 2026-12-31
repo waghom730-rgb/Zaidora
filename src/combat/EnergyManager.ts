@@ -62,10 +62,15 @@ export class EnergyManager {
     this.add(f, amount * f.mods.energyGainMult);
   }
 
-  /** One step of a live fight. */
-  step(): void {
+  /** Everything that matters later, for comparing two copies of the same fight. */
+  get state(): number[] {
+    return [this.calm, ...this.values.values()];
+  }
+
+  /** One step of a live fight. `waits`: someone who isn't in it right now, and gets no slow refill. */
+  step(waits?: (f: Fighter) => boolean): void {
     if (++this.calm < ENERGY_RULES.restAfter) return;
-    for (const [f, now] of this.values) if (f.hasAbilities && now < ENERGY_RULES.restCap) this.values.set(f, Math.min(ENERGY_RULES.restCap, now + ENERGY_RULES.restGain));
+    for (const [f, now] of this.values) if (f.hasAbilities && now < ENERGY_RULES.restCap && !waits?.(f)) this.values.set(f, Math.min(ENERGY_RULES.restCap, now + ENERGY_RULES.restGain));
   }
 
   /** Hitting someone who isn't playing teaches nothing. */

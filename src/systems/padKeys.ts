@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
-import type { FightScene } from '../scenes/FightScene';
+import { activeFight } from './activeFight';
 import { firstPad, padMenus, type PadContext } from './gamepad';
 import { pressKey } from './pressKey';
 
 function contextOf(game: Phaser.Game): PadContext {
   // The sign-in form needs a keyboard and mouse.
   if (game.scene.isActive('AccountScene')) return 'off';
-  if (game.scene.isActive('FightScene')) return (game.scene.getScene('FightScene') as FightScene).takesPad ? 'fight' : 'paused';
+  const fight = activeFight(game);
+  if (fight) return fight.takesPad ? 'fight' : 'paused';
   if (game.scene.isActive('DojoScene')) return 'dojo';
   return game.scene.isActive('ResultScene') ? 'result' : 'menu';
 }

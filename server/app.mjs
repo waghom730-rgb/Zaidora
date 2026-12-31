@@ -62,9 +62,12 @@ export async function createApp({ mongoUri, dbName = 'zaikora', staticDir = null
     return store;
   }
 
-  /** The player's address. Behind a proxy it is the first one forwarded; a caller can fake that, so logins are also limited per account. */
+  /**
+   * The player's address. Behind a proxy it is the first one forwarded; a caller can fake that, so logins are also limited per account.
+   * Coolify's proxy puts Vercel's address there for everyone who comes through the game's site; Vercel's own header still has the player's.
+   */
   function address(req) {
-    const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
+    const forwarded = trustProxy ? String(req.headers['x-vercel-forwarded-for'] ?? req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
     return forwarded || (req.socket.remoteAddress ?? 'unknown');
   }
 
