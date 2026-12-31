@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { KITS } from '../src/combat/abilities';
 import { MOVES } from '../src/combat/moves';
 import { WEAPON_MOVES } from '../src/combat/weapons';
+import { PAINTED_PLACES } from '../src/arena/painted';
+import { AMBIENCE } from '../src/systems/audio/ambience';
 import { REGIONS } from '../src/road';
 import { PLACES } from '../src/road/places';
 import { FIGHTERS } from '../src/entities/fighterDefs';
@@ -149,6 +151,35 @@ describe('who and what is heard', () => {
 
   it('has a footstep for every floor there is', () => {
     for (const p of Object.values(PLACES)) expect(SFX_NAMES, p.floor.kind).toContain(footSfx(p.floor.kind));
+  });
+});
+
+describe('the places', () => {
+  it('every painted arena has something around it, and nothing else is listed', () => {
+    expect(Object.keys(AMBIENCE).sort()).toEqual([...PAINTED_PLACES].sort());
+  });
+
+  it('no two of them are the same', () => {
+    const seen = new Set(Object.values(AMBIENCE).map((a) => JSON.stringify([a.beds, a.now.map(([n]) => n)])));
+    expect(seen.size).toBe(PAINTED_PLACES.length);
+  });
+
+  it('an instrument is heard only where its own martial art is', () => {
+    const home = { berimbau: ['roda'], zarb: ['road:iran'], sarama: ['road:thailand'], sabar: ['road:senegal'], davul: ['road:turkey'], doli: ['road:georgia'], kalangu: ['road:nigeria'], kendang: ['road:indonesia'], gendang: ['road:malaysia'], hsaing: ['road:myanmar'], alphorn: ['road:switzerland'] };
+    for (const [name, where] of Object.entries(home)) {
+      expect(Object.entries(AMBIENCE).filter(([, a]) => a.now.some(([n]) => n === name)).map(([id]) => id), name).toEqual(where);
+    }
+  });
+
+  it('leaves room to breathe between one thing and the next', () => {
+    for (const [id, a] of Object.entries(AMBIENCE)) {
+      expect(a.beds.length, id).toBeGreaterThan(0);
+      expect(a.beds.length, id).toBeLessThanOrEqual(3);
+      for (const [n, least, most] of a.now) {
+        expect(most, `${id} ${n}`).toBeGreaterThan(least);
+        expect(least, `${id} ${n}`).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 });
 

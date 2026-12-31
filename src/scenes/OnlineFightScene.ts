@@ -128,6 +128,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
       this.controls.destroy();
       this.m.watch = {};
     });
+    audio.goTo(arenaOf(ls.setup.seed));
     audio.prepareFight(fightSfx(m.teams.flatMap((t) => t.members.map(({ f }) => f))));
     this.fx = new Effects(this, this.world);
     const mates = m.teams[mine].members.map((t) => t.f);

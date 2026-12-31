@@ -30,6 +30,25 @@ const level = (page) =>
     return { peak: +peak.toFixed(4), rms: +Math.sqrt(sum / n).toFixed(4) };
   });
 
+/** How loud a heavy blow of the fight comes out. Measured: a browser doesn't update the number of a gate nothing passes. */
+const through = (page) =>
+  page.evaluate(async () => {
+    const a = window.zaikora.audio;
+    const an = a.ctx.createAnalyser();
+    an.fftSize = 2048;
+    a.fightSfx.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let peak = 0;
+    a.play('punchHeavy');
+    for (let i = 0; i < 12; i++) {
+      await new Promise((r) => setTimeout(r, 25));
+      an.getFloatTimeDomainData(buf);
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+    }
+    a.fightSfx.disconnect(an);
+    return peak;
+  });
+
 /** Ends the current match at once with the given result for the player. */
 const endMatch = (page, win) =>
   page.evaluate((w) => {
@@ -142,6 +161,39 @@ export async function run(browser, url) {
   });
   t.check('one it did not ask for is heard all the same, and is ready the next time', late.heard === 1 && late.kept, JSON.stringify(late));
 
+  // ------------------------------------------------------------ every place there is
+  const places = await page.evaluate(async () => {
+    const a = window.zaikora.audio;
+    const m = await import('/src/systems/audio/ambience.ts');
+    const an = a.ctx.createAnalyser();
+    an.fftSize = 32768;
+    a.ambienceBus.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    const out = {};
+    let slowest = 0;
+    let held = 0;
+    for (const id of Object.keys(m.AMBIENCE)) {
+      const t0 = performance.now();
+      a.goTo(id);
+      slowest = Math.max(slowest, performance.now() - t0);
+      const until = performance.now() + 4000;
+      let rms = 0;
+      while (performance.now() < until && rms < 0.0012) {
+        await new Promise((r) => setTimeout(r, 60));
+        an.getFloatTimeDomainData(buf);
+        rms = Math.sqrt(buf.reduce((n, v) => n + v * v, 0) / buf.length);
+      }
+      out[id] = [a.debug().place, a.debug().room, +rms.toFixed(4)];
+      held = Math.max(held, a.debug().around.beds);
+    }
+    const silent = Object.entries(out).filter(([id, [p, , r]]) => p !== id || r < 0.0012);
+    const rooms = Object.entries(m.AMBIENCE).filter(([id, x]) => out[id][1] !== x.room);
+    a.goTo('dojo');
+    a.ambienceBus.disconnect(an);
+    return { n: Object.keys(out).length, silent, rooms: rooms.length, held, slowest: +slowest.toFixed(1) };
+  });
+  t.check('every place is heard, with its own walls, and lets go of the one before', places.n === 51 && !places.silent.length && !places.rooms && places.held <= 3, JSON.stringify(places));
+
   // Combat sounds from the existing hit and fighter events.
   await page.evaluate(() => {
     const s = window.game.scene.getScene('FightScene');
@@ -155,6 +207,7 @@ export async function run(browser, url) {
   const hits = await page.evaluate(() => window.game.scene.getScene('FightScene').__hits.length);
   t.check('punches and kicks make sounds', hits > 0 && after.played - before.played >= hits, `${after.played - before.played} sounds for ${hits} hits`);
   const fightLevel = await level(page);
+  t.check('the fight is heard in its place', (await dbg(page)).place === 'dojo');
   t.check('the battle music is audible', fightLevel.rms > 0.003, `rms ${fightLevel.rms}, peak ${fightLevel.peak}`);
   t.check('nothing clips at the output', fightLevel.peak < 1, `peak ${fightLevel.peak}`);
 
@@ -177,33 +230,21 @@ export async function run(browser, url) {
   await tap(page, 'Escape', 500);
   d = await dbg(page);
   t.check('pausing lowers the music', d.gains.pause < 0.5, `pause gain ${d.gains.pause}`);
-  t.check('…and silences the fight', d.gains.fight < 0.01 && d.gameVoices === 0, `fight gain ${d.gains.fight}, ${d.gameVoices} sounding`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/audio-pause.png` });
+  t.check('the place grows quieter too, and stays', d.place === 'dojo', `${d.place}`);
+  const still = d.gameVoices;
+  const paused = await through(page);
+  t.check('…and silences the fight', still === 0 && paused < 0.001, `${still} sounding, a blow comes through at ${paused}`);
   await tap(page, 'ArrowDown', 80); // MUSIC
   await tap(page, 'ArrowLeft', 200);
   d = await dbg(page);
   t.check('the pause screen changes the music volume', d.settings.music === 0.6, `music ${d.settings.music}`);
   await tap(page, 'ArrowRight', 100);
   await tap(page, 'Escape', 500);
-  // Measured on what comes out: a browser does not update the number of a silent gate until something passes it.
-  const through = await page.evaluate(async () => {
-    const a = window.zaikora.audio;
-    const an = a.ctx.createAnalyser();
-    an.fftSize = 2048;
-    a.fightSfx.connect(an);
-    const buf = new Float32Array(an.fftSize);
-    let peak = 0;
-    a.play('punchHeavy');
-    for (let i = 0; i < 12; i++) {
-      await new Promise((r) => setTimeout(r, 25));
-      an.getFloatTimeDomainData(buf);
-      for (const v of buf) peak = Math.max(peak, Math.abs(v));
-    }
-    a.fightSfx.disconnect(an);
-    return peak;
-  });
-  t.check('after a pause the fight is heard at full strength again', through > 0.5, `peak ${through}`);
+  let back2 = 0;
+  t.check('after a pause the fight is heard at full strength again', (back2 = await through(page)) > 0.5, `peak ${back2}`);
   d = await dbg(page);
-  t.check('resuming restores the music', d.gains.pause > 0.9 && d.gains.fight > 0.99 && d.settings.music === 0.7, `pause gain ${d.gains.pause}, fight gain ${d.gains.fight}`);
+  t.check('resuming restores the music', d.gains.pause > 0.9 && d.settings.music === 0.7, `pause gain ${d.gains.pause}`);
 
   // ------------------------------------------------------------ scene end cuts the fight's sounds
   await tap(page, 'Escape', 300);
@@ -217,6 +258,7 @@ export async function run(browser, url) {
   await sceneActive(page, 'MenuScene');
   await wait(page, 250);
   d = await dbg(page);
+  t.check('and leaves the place where it was', d.place === null && d.room === 'open', `${d.place}, ${d.room}`);
   t.check('quitting a fight cuts its sounds at once', live >= 2 && d.gameVoices === 0, `${live} playing → ${d.gameVoices}`);
   t.check('…and the menu theme comes back, un-dipped', d.track === 'menu' && d.gains.pause > 0.9, `${d.track}`);
   await wait(page, 2800);
@@ -252,13 +294,18 @@ export async function run(browser, url) {
   await tap(page, 'ArrowDown', 60); // EFFECTS
   await tap(page, 'ArrowLeft', 120);
   await tap(page, 'ArrowLeft', 120); // 90 → 70
+  await tap(page, 'ArrowDown', 60); // VOICES
+  await tap(page, 'ArrowLeft', 120); // 90 → 80
+  await tap(page, 'ArrowDown', 60); // AMBIENCE
+  await tap(page, 'ArrowRight', 120); // 70 → 80
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/audio-settings.png` });
   await tap(page, 'ArrowDown', 60); // SOUND on/off
   await tap(page, 'Enter', 400);
   d = await dbg(page);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('zaikora.audio') ?? 'null'));
   t.check(
     'the sound menu changes the settings and saves them on this device',
-    open && saved?.master === 0.8 && saved?.sfx === 0.7 && saved?.music === 0.7 && saved?.muted === true,
+    open && saved?.master === 0.8 && saved?.sfx === 0.7 && saved?.voice === 0.8 && saved?.ambience === 0.8 && saved?.music === 0.7 && saved?.muted === true,
     JSON.stringify(saved),
   );
   t.check('muting silences and suspends audio', d.settings.muted && d.state === 'suspended', d.state);

@@ -1,5 +1,7 @@
 import { ROAD } from '../../shared/progression.js';
+import { AMBIENCE, AmbiencePlayer, ROOMS, roomImpulse, type RoomName } from './audio/ambience';
 import { MusicPlayer, SPECIAL_THEMES, panner, renderTheme, themeSeconds, type SpecialTheme, type TrackName } from './audio/music';
+import type { SfxSpec } from './audio/spec';
 import { CORE_SFX, SFX, busOf, priorityOf, type Sfx } from './audio/sfx';
 
 export type { Sfx } from './audio/sfx';
@@ -206,6 +208,13 @@ class AudioManager {
   private fightSfx: GainNode | null = null;
   private fightVoice: GainNode | null = null;
   private paused = false;
+  private ambienceBus: GainNode | null = null;
+  private ambienceDip: GainNode | null = null;
+  private around: AmbiencePlayer | null = null;
+  /** Where the fight is; remembered before the first key press unlocks audio. */
+  private place: string | null = null;
+  /** The echo of the room: the fight's own sounds go through it and back into their bus. */
+  private echo: { room: RoomName; send: GainNode; conv: ConvolverNode } | null = null;
   private musicBus: GainNode | null = null;
   private pauseDip: GainNode | null = null;
   private koDip: GainNode | null = null;
@@ -278,6 +287,7 @@ class AudioManager {
     }
     this.applyRunState();
     this.syncMusic();
+    this.syncPlace();
   }
 
   private buildGraph(ctx: AudioContext): void {
@@ -298,6 +308,11 @@ class AudioManager {
     this.fightSfx.connect(this.sfxBus);
     this.fightVoice = ctx.createGain();
     this.fightVoice.connect(this.voiceBus);
+    this.ambienceBus = ctx.createGain();
+    this.ambienceBus.connect(this.master);
+    this.ambienceDip = ctx.createGain();
+    this.ambienceDip.connect(this.ambienceBus);
+    this.around = new AmbiencePlayer(ctx, this.ambienceDip, (s) => this.renderSpec(s));
     this.koDip = ctx.createGain();
     this.koDip.connect(this.master);
     this.pauseDip = ctx.createGain();
@@ -312,12 +327,14 @@ class AudioManager {
     ctx.onstatechange = () => {
       this.applyRunState();
       this.syncMusic();
+      this.syncPlace();
       this.emit();
     };
     const s = this.settings;
     this.master.gain.value = s.muted ? 0 : volumeToGain(s.master);
     this.sfxBus.gain.value = volumeToGain(s.sfx) * SFX_TRIM;
     this.voiceBus.gain.value = volumeToGain(s.voice) * SFX_TRIM;
+    this.ambienceBus.gain.value = volumeToGain(s.ambience);
     this.musicBus.gain.value = volumeToGain(s.music) * MUSIC_TRIM;
   }
 
@@ -385,6 +402,7 @@ class AudioManager {
       this.master.gain.setTargetAtTime(s.muted ? 0 : volumeToGain(s.master), t, 0.02);
       this.sfxBus.gain.setTargetAtTime(volumeToGain(s.sfx) * SFX_TRIM, t, 0.02);
       this.voiceBus.gain.setTargetAtTime(volumeToGain(s.voice) * SFX_TRIM, t, 0.02);
+      this.ambienceBus?.gain.setTargetAtTime(volumeToGain(s.ambience), t, 0.02);
       this.musicBus.gain.setTargetAtTime(volumeToGain(s.music) * MUSIC_TRIM, t, 0.02);
     }
     this.emit();
@@ -543,10 +561,13 @@ class AudioManager {
     const url = AUDIO_FILES.sfx[name];
     const file = url ? await this.loadFile(url) : null;
     if (file) return [file];
+    return this.renderSpec(SFX[name]);
+  }
+
+  private async renderSpec(spec: SfxSpec): Promise<AudioBuffer[]> {
     const OAC: OACtor | undefined = window.OfflineAudioContext ?? (window as unknown as { webkitOfflineAudioContext?: OACtor }).webkitOfflineAudioContext;
     if (!OAC) throw new Error('OfflineAudioContext is not available');
     const sr = this.ctx!.sampleRate;
-    const spec = SFX[name];
     const list: AudioBuffer[] = [];
     for (let v = 0; v < spec.variants; v++) {
       // One small context per render: a context processes all its nodes for its whole length.
@@ -661,6 +682,53 @@ class AudioManager {
     src.stop(ctx.currentTime + fade * 6);
   }
 
+  // ---------------------------------------------------------------- the place
+
+  /** The fight is here: its weather, its walls. Null leaves it. A place that has no entry is silent and open. */
+  goTo(place: string | null): void {
+    this.place = place;
+    this.syncPlace();
+  }
+
+  private syncPlace(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.around) return;
+    try {
+      // While the clock stands still nothing is queued against it; the place comes when sound does.
+      if (this.place !== null && ctx.state !== 'running') return;
+      this.around.go(this.place);
+      this.setRoom(AMBIENCE[this.place ?? '']?.room ?? 'open');
+    } catch (e) {
+      this.warnOnce(e);
+    }
+  }
+
+  private setRoom(room: RoomName): void {
+    const { ctx, fightSfx, fightVoice, sfxBus } = this;
+    if (!ctx || !fightSfx || !fightVoice || !sfxBus || room === (this.echo?.room ?? 'open')) return;
+    if (this.echo) {
+      const { send, conv } = this.echo;
+      fightSfx.disconnect(send);
+      fightVoice.disconnect(send);
+      // What still rings may finish.
+      setTimeout(() => {
+        send.disconnect();
+        conv.disconnect();
+      }, 2500);
+      this.echo = null;
+    }
+    const spec = ROOMS[room];
+    if (room === 'open' || !spec) return;
+    const send = ctx.createGain();
+    send.gain.value = spec.level;
+    const conv = ctx.createConvolver();
+    conv.buffer = roomImpulse(ctx, room);
+    fightSfx.connect(send);
+    fightVoice.connect(send);
+    send.connect(conv).connect(sfxBus);
+    this.echo = { room, send, conv };
+  }
+
   /** Dips the music for a moment (a K.O.), then brings it back. */
   duckMusic(level: number, seconds: number): void {
     const ctx = this.ctx;
@@ -689,11 +757,13 @@ class AudioManager {
       else g.gain.setValueAtTime(1, ctx.currentTime);
     }
     this.pauseDip.gain.setTargetAtTime(paused ? 0.35 : 1, ctx.currentTime, 0.08);
+    this.ambienceDip?.gain.setTargetAtTime(paused ? 0.35 : 1, ctx.currentTime, 0.08);
   }
 
   /** A scene ended: cut its game sounds and clear any dips it left behind. */
   sceneEnded(): void {
     this.stopGameSfx();
+    this.goTo(null);
     this.setPaused(false);
     this.stopTheme(0.08);
     if (this.ctx && this.specialDip) {
@@ -717,6 +787,9 @@ class AudioManager {
       tracksAlive: this.player?.alive ?? 0,
       loops: this.player?.loops ?? 0,
       theme: this.theme?.name ?? null,
+      place: this.around?.place ?? null,
+      room: this.echo?.room ?? 'open',
+      around: this.around?.held ?? null,
       themes: this.themes.size,
       voices: this.voices.length,
       gameVoices: this.voices.filter((v) => v.cat === 'game' && !v.done && v.end > now).length,
@@ -730,6 +803,7 @@ class AudioManager {
         master: this.master?.gain.value ?? null,
         sfx: this.sfxBus?.gain.value ?? null,
         voice: this.voiceBus?.gain.value ?? null,
+        ambience: this.ambienceBus?.gain.value ?? null,
         fight: this.fightSfx?.gain.value ?? null,
         music: this.musicBus?.gain.value ?? null,
         pause: this.pauseDip?.gain.value ?? null,

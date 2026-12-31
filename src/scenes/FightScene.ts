@@ -333,6 +333,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
     this.p1.opponent = this.p2;
     this.p2.opponent = this.p1;
     audio.prepareFight(fightSfx(this.pair));
+    audio.goTo(this.arenaId);
     this.r1 = new FighterRig(this, this.p1, { layer: this.world });
     this.r2 = new FighterRig(this, this.p2, { layer: this.world });
 
