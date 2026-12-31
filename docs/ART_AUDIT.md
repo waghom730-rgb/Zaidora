@@ -303,3 +303,22 @@ in a fight `kai-seven-moves-fight.jpg`. Shown only with `?newart=1`.
   once in the first run (not explained; the run did not record what the opponent did) and passed three out of three afterwards.
 - Limits: the low kick keeps its arms low instead of in guard and shouts throughout; the guard breaker shares the dragon punch's drawings;
   the dragon wind-up stands taller than the jointed figure's. The sheet is 2029 x 3345 (27 MB in graphics memory); not tried on a real phone.
+
+## Kai's guard, jumps, dashes and hits, and his Capoeira (1 January 2027, waiting for the owner)
+
+104 Karate drawings (67 different) and 36 Capoeira drawings (35 different), filmed in a real fight: `docs/art/kai-karate-states.mp4`,
+`docs/art/kai-capoeira-drawn.mp4` (each move at full speed, then three times slower), key moments in `kai-new-poses-fight.jpg`. Shown
+only with `?newart=1`.
+
+- Every filmed move showed its own drawings and never fell back to the jointed figure. Hitboxes and timing are untouched; the drawing of the
+  blow is on show on the active steps and no others (tested).
+- The game mirrors the drawing while his back is turned and turns the Whirlwind's wheel. The red lock is placed from the scar (`kai-locks.py`).
+- Shared drawings: the second crouch is the low kick's; before a jump, first dash and end of the step back are the crouch; first step back is
+  the landing; third jump and start of the somersault are the first jump; block stun is the block; the end of a heavy hit is that of a high
+  one; compass 3 is compass 5.
+- Repaired by hand: a stray arm or fist on compass 4 and 6 and the high hit; ground shadows on ginga 3, sweep 2 and the landing (also made 10 % smaller).
+- Taller than the jointed figure: first compass, last sweep, first Whirlwind and first long turn (90 to 100 px in the drawing, half of that on
+  screen). Second sweep: no collar or arm band. Boots are a little rounder in ginga 3 and 4.
+- Not drawn: run, throws, knockdown and getting up, abilities, victory; for Capoeira also walk, guard, jump and hits; all of Kalari. There the
+  jointed figure shows, so both looks still mix within a fight.
+- The Karate sheet is 2550 x 3322 and the Capoeira sheet 2479 x 2060: together 54 MB in graphics memory. Not tried on a real phone.
