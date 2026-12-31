@@ -79,7 +79,7 @@ describe('the same buttons give the same fight', () => {
     expect(replayProblem({ ...r, finalStateHash: '0'.repeat(16) })).toBe('ends in another state');
     expect(replayProblem({ ...r, finalFrame: r.finalFrame - 1 })).toBe('inputs are missing');
     expect(replayProblem({ ...r, simulationVersion: '0' })).toMatch('another version');
-    const cut = unpack(r.playerAInputs);
+    const cut = unpack(r.inputs[0]);
     // Just after FIGHT, when a step to the left can only be a step to the left.
     for (let i = 262; i < 275; i++) cut[i] = press({ left: true });
     expect(replayProblem(record('m1', ['a', 'b'], match, [cut, inputs[1]], r.result))).not.toBeNull();

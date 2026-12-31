@@ -31,7 +31,7 @@ describe('rooms', () => {
     await until('teams', () => b.client.room?.state === 'TEAM_SELECT');
     a.client.chooseTeam(['kai', 'mira']);
     await until('locked', () => !!b.client.room?.players[0].locked);
-    expect(b.client.room!.players[0].team).toBeNull();
+    expect(b.client.room!.players[0]!.team).toBeNull();
     for (const bad of [['kai'], ['kai', 'kai'], ['kai', 'devran']]) {
       b.client.clearError();
       b.raw({ t: 'team', team: bad });
@@ -48,7 +48,7 @@ describe('rooms', () => {
     // Changing a team takes everyone's "ready" back.
     b.client.unlock();
     await until('open again', () => a.client.room?.state === 'TEAM_SELECT');
-    expect(a.client.room!.players[0].ready).toBe(false);
+    expect(a.client.room!.players[0]!.ready).toBe(false);
     a.done();
     b.done();
   });

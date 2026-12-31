@@ -156,7 +156,7 @@ export class Portrait {
 }
 
 /** The same help, where Esc can't stop the fight. */
-const onlineLines = (styles: boolean, teams: boolean): string => `${controlLines(styles).join('\n').replace('ESC pause', 'ESC leave')}${teams ? `    ${keyFor('swap')} swap fighter` : ''}`;
+const onlineLines = (styles: boolean, swap: string): string => `${controlLines(styles).join('\n').replace('ESC pause', 'ESC leave')}${swap ? `    ${keyFor('swap')} ${swap}` : ''}`;
 const readyLabel = (special: string): string => `${special.toUpperCase()} READY  ·  ${keyFor('special')}`;
 
 /** An online fight: who is who, and which side is the player's own. */
@@ -165,8 +165,8 @@ export interface OnlineHud {
   mine: 0 | 1;
   /** Someone in the player's own team has styles. */
   chips: boolean;
-  /** More than one fighter each, so there is someone to swap with. */
-  teams: boolean;
+  /** What the swap key does here, if anything. */
+  swap: string;
 }
 
 /** Everything drawn over the fight: health, timer, round wins, combo counters, announcer. */
@@ -295,7 +295,7 @@ export class HUD {
     text(
       CX,
       706,
-      online ? onlineLines(!!this.chips, online.teams) : controlLines(!!this.chips, p1.ultimate !== undefined, false, !!p1.weapon).join('\n'),
+      online ? onlineLines(!!this.chips, online.swap) : controlLines(!!this.chips, p1.ultimate !== undefined, false, !!p1.weapon).join('\n'),
       textStyle(12, '#ffffff', { italic: false, strokeRatio: 0.3 }),
     )
       .setAlign('center')

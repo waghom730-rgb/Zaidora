@@ -134,7 +134,7 @@ export class Player {
     if (!this.awake) return;
     const { client } = this;
     client.poll();
-    if (client.match === 'loading' && client.lockstep && !client.loaded[client.lockstep.side]) client.imLoaded();
+    if (client.match === 'loading' && client.lockstep && !client.loaded[client.lockstep.seat]) client.imLoaded();
     for (let i = 0; i < steps; i++) if (!client.lockstep?.tick(() => this.sample())) break;
     client.poll();
   }
@@ -143,7 +143,7 @@ export class Player {
     const { lockstep } = this.client;
     if (!lockstep) return 0;
     if (this.press) return this.press(lockstep.match.frame);
-    if (this.bot?.m !== lockstep.match) this.bot = new Bot(lockstep.match, lockstep.side, this.level, seeded(this.seed));
+    if (this.bot?.m !== lockstep.match) this.bot = new Bot(lockstep.match, lockstep.seat, this.level, seeded(this.seed));
     return this.bot.buttons();
   }
 
@@ -195,3 +195,36 @@ export async function choose(a: Player, b: Player, mode: OnlineMode, teams: [Onl
 }
 
 export const bothDone = (a: Player, b: Player, ms = 40_000): Promise<void> => until('both have the result', () => !!a.client.summary && !!b.client.summary, ms);
+
+/** Four people in one room, fighting two against two. `picks` by seat. */
+export async function foursome(w: World, picks: OnlineFighterId[] = ['kai', 'kaen', 'mira', 'yoru'], prepare: (all: Player[]) => void = () => undefined, seed = 1): Promise<Player[]> {
+  const all = ['Asha', 'Bo', 'Cy', 'Dee'].map((n, i) => new Player(w, n, seed + i));
+  prepare(all);
+  await gather(all);
+  await begin(all, picks);
+  return all;
+}
+
+export async function gather(all: Player[]): Promise<void> {
+  const [host, ...others] = all;
+  host.client.create(host.name);
+  await until('a room is made', () => host.client.room?.state === 'WAITING');
+  host.client.setMode('4p');
+  await until('four places', () => host.client.room?.players.length === 4);
+  for (const p of others) {
+    p.client.join(p.name, host.client.room!.code);
+    await until(`${p.name} is in`, () => !!p.client.room);
+  }
+  await until('all see all', () => all.every((p) => p.client.room?.players.every((x) => x?.connected)));
+}
+
+export async function begin(all: Player[], picks: OnlineFighterId[]): Promise<void> {
+  all[0].client.next();
+  await until('fighters can be chosen', () => all.every((p) => p.client.room?.state === 'TEAM_SELECT'));
+  for (const p of all) p.client.chooseTeam([picks[p.client.seat]]);
+  await until('all are chosen', () => all.every((p) => !!p.client.room?.config));
+  for (const p of all) p.client.ready();
+  await until('the match is set up', () => all.every((p) => p.client.match !== 'none'));
+  for (const p of all) p.play();
+  await until('the match starts', () => all.every((p) => (p.client.lockstep?.match.frame ?? 0) > 5));
+}

@@ -4,8 +4,8 @@ import { EnemyAI } from '../../src/systems/EnemyAI';
 import type { Difficulty } from '../../src/config';
 import type { Fighter } from '../../src/entities/Fighter';
 import { encode } from '../../src/online/buttons';
-import { OnlineMatch, other, type Side } from '../../src/online/OnlineMatch';
-import type { MatchSetup } from '../../src/online/rules';
+import { OnlineMatch, seatsOf, sideOfSeat, type Seat } from '../../src/online/OnlineMatch';
+import { MODES, type MatchSetup } from '../../src/online/rules';
 
 /** The same "chance" every time for the same seed (mulberry32). */
 export function seeded(seed: number): () => number {
@@ -34,12 +34,14 @@ export class Bot {
   private ai: EnemyAI | null = null;
   private pair: [Fighter, Fighter] | null = null;
 
-  constructor(readonly m: OnlineMatch, readonly side: Side, readonly level: Difficulty | number = 'hard', private readonly random: () => number = Math.random, private readonly swaps = true) {}
+  constructor(readonly m: OnlineMatch, readonly seat: Seat, readonly level: Difficulty | number = 'hard', private readonly random: () => number = Math.random, private readonly swaps = true) {}
 
   buttons(): number {
-    const { m, side } = this;
+    const { m, seat } = this;
+    const side = sideOfSeat(seat);
     if (!m.live || m.teams[side].entering > 0) return 0;
-    const [me, foe] = [m.fighter(side), m.fighter(other(side))];
+    const me = m.member(seat).f;
+    const foe = me.opponent!;
     if (!this.ai || this.pair?.[0] !== me || this.pair[1] !== foe) {
       this.pair = [me, foe];
       this.ai = withChance(this.random, () => new EnemyAI(me, foe, this.level, { energy: (f) => m.energy.get(f), projectiles: () => m.combat.projectiles, timeLeft: () => m.seconds }));
@@ -49,8 +51,9 @@ export class Bot {
 
   /** Hurt, with someone healthier waiting and a little room: usually swap. */
   private wantsSwap(): boolean {
-    const { m, side } = this;
-    if (m.swapProblem(side)) return false;
+    const { m } = this;
+    const side = sideOfSeat(this.seat);
+    if (m.rules.together || m.swapProblem(side)) return false;
     const t = m.teams[side];
     const next = t.members[t.nextAt].f;
     const room = Math.abs(m.a.x - m.b.x) > 260;
@@ -60,19 +63,18 @@ export class Bot {
 
 export interface Played {
   match: OnlineMatch;
-  inputs: [number[], number[]];
+  inputs: number[][];
 }
 
 /** A whole match between two bots. */
-export function play(setup: MatchSetup, seed: number, levels: [Difficulty | number, Difficulty | number] = ['hard', 'hard'], swaps = true): Played {
+export function play(setup: MatchSetup, seed: number, levels: Array<Difficulty | number> = ['hard', 'hard', 'hard', 'hard'], swaps = true): Played {
   const match = new OnlineMatch(setup);
-  const bots = [0, 1].map((s) => new Bot(match, s as Side, levels[s], seeded(seed * 2 + s), swaps));
-  const inputs: [number[], number[]] = [[], []];
+  const bots = seatsOf(MODES[setup.mode].people).map((s) => new Bot(match, s, levels[s], seeded(seed * 2 + s), swaps));
+  const inputs: number[][] = bots.map(() => []);
   while (!match.over && match.frame < 60000) {
-    const [a, b] = [bots[0].buttons(), bots[1].buttons()];
-    inputs[0].push(a);
-    inputs[1].push(b);
-    match.step(a, b);
+    const now = bots.map((b) => b.buttons());
+    now.forEach((b, i) => inputs[i].push(b));
+    match.step(...now);
   }
   return { match, inputs };
 }

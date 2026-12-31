@@ -41,7 +41,7 @@ describe('two players through the server', () => {
     await until('the wish shows', () => !!b.client.room?.players[0].again);
     b.client.rematch();
     await until('teams again', () => a.client.room?.state === 'TEAM_SELECT');
-    expect(a.client.room!.players[0].team).toBeNull();
+    expect(a.client.room!.players[0]!.team).toBeNull();
     await choose2(a, b);
     a.done();
     b.done();

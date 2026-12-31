@@ -31,6 +31,8 @@ export interface ShowParts {
   seat(f: Fighter): Seat;
   /** Whose refusals ("need energy") are told: this player's. */
   mine: Seat;
+  /** Four at once: whether the big bar and portrait of their side are this fighter's. Otherwise they always are. */
+  leads?(f: Fighter): boolean;
   bar(): AbilityBar | null;
   ultimateOf(f: Fighter): UltimateView | null;
 }
@@ -45,8 +47,17 @@ export class FightShow {
     return this.p.cam;
   }
 
+  private leads(f: Fighter): boolean {
+    return this.p.leads?.(f) ?? true;
+  }
+
+  private shout(f: Fighter): void {
+    if (this.leads(f)) this.p.hud.portraitShout(this.p.seat(f));
+  }
+
   /** The bar of whoever this is, as full as they are. */
   health(f: Fighter): void {
+    if (!this.leads(f)) return;
     this.p.hud.setHealth(this.p.seat(f), f.hp / f.mods.maxHp);
   }
 
@@ -209,7 +220,7 @@ export class FightShow {
         audio.specialTheme(f.def.id === 'yoru' ? 'yoru' : 'kaen');
         fx.aura(f.x, GROUND_Y, f.def.fx, 10);
         this.gather(f);
-        hud.portraitShout(seat);
+        this.shout(f);
         for (const r of Object.values(RECIPES)) {
           if (r.move !== f.move?.id) continue;
           // Both styles at once: their two colours, and its name.
@@ -221,7 +232,7 @@ export class FightShow {
         audio.play(throwSfx(f.move?.id ?? ''), { pan });
         break;
       case 'noEnergy':
-        if (seat !== this.p.mine) break;
+        if (seat !== this.p.mine || !this.leads(f)) break;
         hud.denyEnergy(seat);
         audio.play('denied');
         break;
@@ -229,7 +240,7 @@ export class FightShow {
         this.ability(f, pan);
         break;
       case 'abilityRefused':
-        if (seat === this.p.mine) this.refusal(f);
+        if (seat === this.p.mine && this.leads(f)) this.refusal(f);
         break;
       case 'heal':
         this.health(f);
@@ -288,7 +299,7 @@ export class FightShow {
       case 'ultimate':
         audio.play('ultStart', { pan });
         audio.duckMusic(0.35, 0.8);
-        hud.portraitShout(seat);
+        this.shout(f);
         break;
     }
   }
@@ -304,7 +315,7 @@ export class FightShow {
     const sound = abilitySfx(a.id);
     if (sound) audio.play(sound, { pan });
     this.p.hud.callout(seat, a.name.toUpperCase(), HERO_LIGHT[owner].css);
-    if (a.category === 'heavy') this.p.hud.portraitShout(seat);
+    if (a.category === 'heavy') this.shout(f);
   }
 
   /** The player asked for an ability that can't start: say why, at the slot and beside the bars. */

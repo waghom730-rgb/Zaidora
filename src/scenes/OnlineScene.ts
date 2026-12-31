@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
 import { MOVES } from '../combat/moves';
+import { sideOfSeat, type Seat } from '../online/OnlineMatch';
 import { sendInvite, takeInvite } from '../services/invite';
 import { online, playerName } from '../services/online';
 import { CODE_LENGTH, CODE_LETTERS, type PlayerView, type RoomView } from '../online/protocol';
@@ -120,7 +121,7 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
     const c = online!;
     if (c.lockstep && c.match !== 'none' && c.match !== 'over') return this.go(c.match === 'loading' && c.lockstep.have === 0 && !this.returning && !c.again ? 'OnlineVersusScene' : 'OnlineFightScene');
     if (c.match === 'over' && c.summary) return this.go('OnlineResultScene');
-    const mine = c.room?.players[c.side];
+    const mine = c.room?.players[c.seat];
     // A new choice of teams starts empty, or with the one the server already has.
     if (c.room?.state !== 'TEAM_SELECT') this.picks = mine?.team ? [...mine.team] : [];
     const now = JSON.stringify([this.stage, c.link, c.error, c.room && { ...c.room, players: c.room.players.map((p) => p && { ...p, ping: 0 }) }, this.code, this.picks, isTouch()]);
@@ -171,7 +172,7 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
         break;
       case 'leave':
         this.title('LEAVE THE ROOM?');
-        this.text(CX, 300, room?.you === 0 ? 'You made this room. It closes for both of you.' : 'You can come back with the same code while the room is open.', 22);
+        this.text(CX, 300, room && room.you === room.host ? (room.players.length > 2 && room.players.filter(Boolean).length > 1 ? 'The others keep the room without you.' : 'You made this room. It closes for both of you.') : 'You can come back with the same code while the room is open.', 22);
         this.grid.set([
           { x: CX - 160, y: 430, w: 290, h: 70, label: 'STAY', main: true, onPick: () => this.turn('home') },
           { x: CX + 160, y: 430, w: 290, h: 70, label: 'LEAVE', onPick: () => this.leaveRoom() },
@@ -188,7 +189,7 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
 
   private home(): void {
     this.title('ONLINE', 130);
-    this.text(CX, 196, 'Play a friend: 1v1, or tag teams of two or three. Make a room and invite them.', 20, '#ffe0b8');
+    this.text(CX, 196, 'Play with friends: one against one, tag teams, or four people two against two.', 20, '#ffe0b8');
     this.text(CX, 236, `You play as ${playerName()}. Online matches change nothing in your story, level or coins.`, 17, '#cfc6e0');
     this.grid.set([
       { x: CX, y: 330, w: 460, h: 86, label: 'MAKE A ROOM', size: 34, main: true, onPick: () => this.ask(() => online!.create(playerName())) },
@@ -233,12 +234,19 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
     g.fillStyle(0x0c0a12, 0.92).fillRoundedRect(CX - 260, 216, 520, 130, 18).lineStyle(3, 0xffd23f, 0.9).strokeRoundedRect(CX - 260, 216, 520, 130, 18);
     this.things.push(g);
     this.text(CX, 282, [...room.code].join(' '), 84, '#ffd23f');
-    this.text(CX, 384, 'Waiting for the other player…', 24);
-    this.text(CX, 420, 'An unused room closes after ten minutes', 16, '#cfc6e0');
+    const four = room.players.length === 4;
+    this.text(CX, 368, four ? 'Waiting for three friends…' : 'Waiting for the other player…', 22);
+    this.text(CX, 618, 'An unused room closes after ten minutes', 15, '#cfc6e0');
+    const places = (n: number, x: number): GridButton => ({
+      x, y: 412, w: 224, h: 46, label: `${n} PLAYERS`, size: 19, on: four === (n === 4),
+      onPick: () => this.send(() => online!.setMode(n === 4 ? '4p' : '1v1')),
+    });
     this.grid.set([
-      { x: CX, y: 484, w: 460, h: 76, label: 'INVITE A FRIEND', size: 30, main: true, onPick: () => this.invite(room.code) },
+      { x: CX, y: 484, w: 460, h: 76, label: four ? 'INVITE FRIENDS' : 'INVITE A FRIEND', size: 30, main: true, onPick: () => this.invite(room.code) },
       { x: CX - 118, y: 572, w: 224, h: 60, label: 'COPY THE CODE', size: 19, onPick: () => this.copy(room.code) },
       { x: CX + 118, y: 572, w: 224, h: 60, label: 'LEAVE', size: 19, onPick: () => this.turn('leave') },
+      places(2, CX - 118),
+      places(4, CX + 118),
     ]);
   }
 
@@ -259,13 +267,31 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
 
   /** One line under the buttons of the waiting room. */
   private note(s: string, ok: boolean): void {
-    if (!this.sys.isActive() || this.stage !== 'waiting') return;
+    if (!this.sys.isActive() || (this.stage !== 'waiting' && this.stage !== 'mode')) return;
     this.noted?.destroy();
-    this.noted = this.text(CX, 640, s, 18, ok ? '#7dffb0' : '#ff9a8a');
+    this.noted = this.text(CX, 654, s, 18, ok ? '#7dffb0' : '#ff9a8a');
+  }
+
+  /** Four places: each side's two under each other. */
+  private fourSlots(room: RoomView, y: number, line: (p: PlayerView, i: number) => string): void {
+    const g = this.add.graphics().setDepth(DEPTH.hud - 1);
+    this.things.push(g);
+    room.players.forEach((p, i) => {
+      const x = CX + (sideOfSeat(i as Seat) === 0 ? -290 : 290);
+      const at = y + (i < 2 ? -31 : 31);
+      const me = i === room.you;
+      g.fillStyle(0x0c0a12, 0.88).fillRoundedRect(x - 260, at - 27, 520, 54, 12);
+      g.lineStyle(2, p?.connected === false ? 0xff5a4a : me ? 0xffd23f : 0xc8b6ff, p ? 0.85 : 0.35).strokeRoundedRect(x - 260, at - 27, 520, 54, 12);
+      this.text(x - 240, at, p ? `${p.name}${me ? '  ·  YOU' : ''}` : 'FREE PLACE', 21, me ? '#ffd23f' : p ? '#ffffff' : '#9a90b0').setOrigin(0, 0.5);
+      if (p) this.text(x + 240, at, p.connected ? line(p, i) : 'Lost the connection', 14, p.connected ? '#cfc6e0' : '#ff9a8a').setOrigin(1, 0.5);
+    });
+    this.text(CX, y - 14, 'VS', 26, '#ffd23f', false);
+    this.pings = this.text(CX, y + 22, '', 13, '#9fd8ff');
   }
 
   /** Both places, side by side: who is there, and how good the connection is. */
   private slots(room: RoomView, y: number, line: (p: PlayerView, i: number) => string): void {
+    if (room.players.length === 4) return this.fourSlots(room, y, line);
     const g = this.add.graphics().setDepth(DEPTH.hud - 1);
     this.things.push(g);
     room.players.forEach((p, i) => {
@@ -285,22 +311,28 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
   }
 
   private mode(room: RoomView): void {
-    const host = room.you === 0;
+    const host = room.you === room.host;
+    const four = room.players.length === 4;
+    const here = room.players.filter(Boolean).length;
+    const full = here === room.players.length;
     this.title(`ROOM ${room.code}`, 66);
-    this.slots(room, 160, (_, i) => (i === 0 ? 'Made the room and chooses the mode' : 'Joined'));
-    this.text(CX, 252, host ? 'Choose the mode' : 'The other player chooses the mode', 22, '#ffe0b8');
+    this.slots(room, 160, (_, i) => (i === room.host ? (four ? 'Runs the room' : 'Made the room and chooses the mode') : 'Joined'));
+    this.text(CX, 252, host ? 'Choose the mode' : `${room.players[room.host]?.name ?? 'The other player'} chooses the mode`, 22, '#ffe0b8');
     const modes: GridButton[] = MODE_IDS.map((m, i) => ({
-      x: CX + (i - 1) * 300, y: 340, w: 270, h: 110, label: m.toUpperCase(), size: 48, on: room.mode === m, off: !host && room.mode !== m,
+      x: CX + (i - 1.5) * 288, y: 336, w: 272, h: 100, label: MODES[m].name, size: MODES[m].size > 1 ? 30 : 40, on: room.mode === m, off: room.mode !== m && (!host || here > MODES[m].people),
       onPick: () => {
         if (!host) return audio.play('denied');
         audio.play('select');
         online!.setMode(m);
       },
     }));
-    this.text(CX, 432, MODES[room.mode].about, 20);
+    this.text(CX, 420, MODES[room.mode].about, 20);
+    if (four) this.text(CX, 450, full ? 'The two on the left play together, against the two on the right' : `${here} of 4 are here. Invite the others`, 17, '#ffe0b8');
     this.grid.set([
       ...modes,
-      { x: CX - 160, y: 520, w: 290, h: 72, label: host ? 'CHOOSE TEAMS' : 'WAITING…', size: 24, main: host, off: !host, onPick: () => this.send(online!.next) },
+      { x: CX - 160, y: 520, w: 290, h: 72, label: !host ? 'WAITING…' : !four ? 'CHOOSE TEAMS' : full ? 'CHOOSE FIGHTERS' : `${here} OF 4 ARE HERE`, size: 24, main: host, off: !host || !full, onPick: () => this.send(online!.next) },
+      ...(four && !full ? [{ x: CX - (host ? 160 : 0), y: 604, w: 290, h: 60, label: 'INVITE FRIENDS', size: 20, main: true, onPick: () => this.invite(room.code) }] : []),
+      ...(four && host ? [{ x: CX + (full ? 0 : 160), y: 604, w: 290, h: 60, label: 'CHANGE PARTNERS', size: 20, onPick: () => this.send(online!.partners) }] : []),
       { x: CX + 160, y: 520, w: 290, h: 72, label: 'LEAVE', size: 22, onPick: () => this.turn('leave') },
     ]);
   }
@@ -313,11 +345,13 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
   private teams(room: RoomView): void {
     const { size } = MODES[room.mode];
     const me = room.players[room.you]!;
-    const foe = room.players[room.you === 0 ? 1 : 0];
+    const others = room.players.filter((_, i) => i !== room.you);
+    const foe = others[0];
+    const four = room.players.length === 4;
     const { picks } = this;
     this.title(size === 1 ? 'CHOOSE YOUR FIGHTER' : `CHOOSE YOUR TEAM OF ${size}`, 48);
-    const theirs = !foe ? 'The other player left' : !foe.connected ? `${foe.name} lost the connection` : foe.locked ? `${foe.name} has chosen` : `${foe.name} is choosing…`;
-    this.text(CX, 94, me.locked ? `Your team is set.  ${theirs}` : `${size > 1 ? 'The first one starts, then this is the order they come in.  ' : ''}${theirs}`, 18, '#ffe0b8');
+    const theirs = four ? `${room.players.filter((p) => p?.locked).length} of 4 have chosen. You all may choose the same` : !foe ? 'The other player left' : !foe.connected ? `${foe.name} lost the connection` : foe.locked ? `${foe.name} has chosen` : `${foe.name} is choosing…`;
+    this.text(CX, 94, me.locked ? `${size > 1 ? 'Your team is' : 'You are'} set.  ${theirs}` : `${size > 1 ? 'The first one starts, then this is the order they come in.  ' : ''}${theirs}`, 18, '#ffe0b8');
     this.about = this.text(CX, 172, '', 17, '#ffffff').setLineSpacing(5);
     ONLINE_FIGHTERS.forEach((id, i) => {
       const def = onlineDef(id);
@@ -338,7 +372,7 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
       me.locked
         ? { x: CX - 140, y: 667, w: 260, h: 44, label: 'CHANGE', size: 20, onPick: () => this.send(online!.unlock) }
         : { x: CX - 140, y: 667, w: 260, h: 44, label: done ? 'CONFIRM' : `${picks.length} OF ${size}`, size: 20, main: done, off: !done, onPick: () => this.confirm() },
-      room.you === 0
+      room.you === room.host
         ? { x: CX + 140, y: 667, w: 260, h: 44, label: 'CHANGE MODE', size: 18, onPick: () => this.send(online!.back) }
         : { x: CX + 140, y: 667, w: 260, h: 44, label: 'LEAVE', size: 18, onPick: () => this.turn('leave') },
     ], done && !me.locked ? cards.length : this.grid.labels.length === cards.length + 2 ? Math.min(this.grid.focused, cards.length) : 0);
@@ -374,21 +408,24 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
 
   private ready(room: RoomView): void {
     const me = room.players[room.you]!;
-    this.title(`${room.mode.toUpperCase()}  ·  ALL SET?`, 66);
+    this.title(`${MODES[room.mode].name}  ·  ALL SET?`, 66);
     this.slots(room, 156, (p) => (p.ready ? 'READY' : 'Not ready yet'));
-    room.players.forEach((p, side) => {
+    const four = room.players.length === 4;
+    room.players.forEach((p, seat) => {
       const team = p?.team ?? [];
-      const mid = CX + (side === 0 ? -290 : 290);
+      const side = sideOfSeat(seat as Seat);
+      const mid = CX + (side === 0 ? -1 : 1) * (four ? 410 - (seat >> 1) * 230 : 290);
       team.forEach((id, i) => {
         const x = mid + (i - (team.length - 1) / 2) * 168;
         const def = onlineDef(id);
         this.things.push(this.add.image(x, 300, headKey(def.artKey ?? def.id, 'normal')).setScale(1.9 / ART_RES).setFlipX(side === 1).setDepth(DEPTH.hud));
         this.text(x, 384, `${team.length > 1 ? `${i + 1}  ` : ''}${def.name}`, 24, def.uiColor, false);
+        if (four) this.text(x, 410, p!.name, 15, seat === room.you ? '#ffd23f' : '#cfc6e0');
       });
     });
     this.text(CX, 300, 'VS', 54, '#ffd23f', false);
     this.text(CX, 440, MODES[room.mode].about, 19);
-    const swap = room.mode === '1v1' ? '' : `${keyFor('swap')} swaps. Whoever waits slowly gets back half of what they lost. `;
+    const swap = four ? `You can't hurt your partner. ${isTouch() ? 'The turn button' : keyFor('swap')} turns you to the other opponent. ` : room.mode === '1v1' ? '' : `${keyFor('swap')} swaps. Whoever waits slowly gets back half of what they lost. `;
     this.text(CX, 470, `${swap}If time runs out, the most health left wins.`, 17, '#cfc6e0');
     this.grid.set([
       { x: CX - 160, y: 540, w: 290, h: 74, label: me.ready ? 'WAITING…' : 'READY', size: 28, main: true, off: me.ready, onPick: () => this.send(() => online!.ready()) },
