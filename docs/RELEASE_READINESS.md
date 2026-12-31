@@ -102,17 +102,14 @@ Looked at in pictures from the game and measured. They are **drawn by a program,
 
 ## The order of a release
 
-The planned order (update the server, then push, then merge) **cannot work as it stands**. Render builds the save server from `main`
-(`render.yaml`), so a Manual Deploy before the merge puts the *old* server up again. And by [DEPLOY](DEPLOY.md), a push to `main` deploys the game and
-the server together, with nothing to make sure that the server is first. A working order, each step only with your approval:
+The save server runs on Coolify and the game on Vercel ([DEPLOY](DEPLOY.md)). Vercel updates by itself on every push to `main`, so a
+change to the save rules needs care. Each step only with your approval:
 
 1. Back up the live database, and check that the backup can be restored.
-2. **Push `release/chapter3-candidate`** (not `main`). Vercel may build a preview of it, and a preview uses the **live** save server: don't sign in there yet.
-3. In Render, set the service's branch to `release/chapter3-candidate` and deploy.
-4. `/api/health` says `"db":true`. With a throwaway account: sign in, win a road fight, read a stone, finish a quest, reload. Open an old account too.
-5. Merge into `main`. Vercel puts the game up.
-6. Set Render's branch back to `main`, and check account saves again.
-7. **Never go back to the older server afterwards.** It erases progress that it does not know. To go back, restore the backup.
+2. Push the release branch, not `main`. In Coolify, set the game app's branch to it and redeploy.
+3. `/api/health` says `"db":true`. With a throwaway account: sign in, win a road fight, read a stone, finish a quest, reload. Open an old account too.
+4. Merge into `main`. Vercel puts the game up.
+5. Set Coolify's branch back to `main`, redeploy, and check account saves again.
+6. **Never go back to an older server afterwards.** It erases progress that it does not know. To go back, restore the backup.
 
-This was read from the repository's files. The settings in the two dashboards were not looked at, so compare them first.
 More: [CAMPAIGN_AUDIT](CAMPAIGN_AUDIT.md) §8.
