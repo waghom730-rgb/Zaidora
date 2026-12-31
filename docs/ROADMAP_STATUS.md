@@ -4,7 +4,7 @@
 
 | Stage | State | Where |
 |---|---|---|
-| 0 Save server | Moved to Coolify on 2026-12-31; the old one on Render must stay suspended | [DEPLOY.md](DEPLOY.md) |
+| 0 Save server | On Coolify since 2026-12-31 | [DEPLOY.md](DEPLOY.md) |
 | 1–2 Mastery on the road, XP, rewards, missions | Built | `feature/progression`, [STAGE9](STAGE9_PROGRESSION.md) |
 | 3 Chapter 1's side activities | Built: three lessons, the hidden shrine | `feature/challenges`, [STAGE11](STAGE11_CHALLENGES.md) |
 | 4 Capoeira fusion, fusion mastery, trials | Built: Monsoon Wheel, two trials | `feature/capoeira-fusion`, `feature/fusion-trials`, [STAGE8](STAGE8_FUSION.md) |

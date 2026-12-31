@@ -5,7 +5,6 @@ talks to Vercel, which passes `/api` on to Coolify (`vercel.json`). Vercel deplo
 so only if its automatic deployment is switched on. **When the save rules change, update the save server first, then the game.**
 
 **Only one version of the save server may use the database.** An older one erases progress it does not know with its next save.
-Until 31 December 2026 the save server was on Render; that one must stay suspended.
 
 ## 1. MongoDB Atlas
 
