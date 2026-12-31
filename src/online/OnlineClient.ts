@@ -34,11 +34,15 @@ export interface ClientOptions {
   now?: () => number;
   /** Keeps the session through a reload of the page. */
   store?: { get(): string | null; set(token: string | null): void };
+  /** The last place this browser had, in any window: opening an invitation again leads back to it. */
+  lastSeat?: { get(): string | null; set(token: string): void };
 }
 
 const RETRY = [0, 400, 800, 1500, 2500];
 /** Without a word from the server for this long, the connection counts as lost. It sends one every second. */
 const SILENCE = 5000;
+/** No picture for this long: the page was in the background. */
+const ASLEEP = 3000;
 const OPEN = 1;
 
 export class OnlineClient {
@@ -55,6 +59,8 @@ export class OnlineClient {
   /** Whose connection is poor right now. */
   readonly poor: [boolean, boolean] = [false, false];
   summary: MatchSummary | null = null;
+  /** The room was joined again, at the place this player had before. */
+  again = false;
 
   private readonly listeners = new Set<() => void>();
   private socket: Socket | null = null;
@@ -66,6 +72,7 @@ export class OnlineClient {
   private giveUpAt = 0;
   private heardAt = 0;
   private resumeAt = 0;
+  private polledAt = 0;
   private acked = -1;
   private readonly now: () => number;
 
@@ -100,7 +107,8 @@ export class OnlineClient {
   }
 
   join(name: string, code: string): void {
-    this.begin(name, { t: 'join', code });
+    const seat = this.o.lastSeat?.get();
+    this.begin(name, { t: 'join', code, ...(seat ? { seat } : {}) });
   }
 
   /** Back into the room this browser was in. */
@@ -147,6 +155,7 @@ export class OnlineClient {
     this.paused = null;
     this.wanted = null;
     this.giveUpAt = 0;
+    this.again = false;
   }
 
   private keep(token: string | null): void {
@@ -241,6 +250,13 @@ export class OnlineClient {
   /** Call on every picture, in every scene: it notices silence, tries again, and starts the fight again on time. */
   poll(): void {
     const now = this.now();
+    // The page was asleep (a phone showing another app): the time to come back starts when it wakes.
+    const slept = this.polledAt > 0 && now - this.polledAt > ASLEEP;
+    this.polledAt = now;
+    if (slept && this.link === 'lost') {
+      this.giveUpAt = now + 20_000;
+      this.retryAt = now;
+    }
     if (this.socket && this.link !== 'offline' && now - this.heardAt > SILENCE) {
       const s = this.socket;
       this.drop();
@@ -279,6 +295,8 @@ export class OnlineClient {
         return this.send({ t: 'pong', id: m.id });
       case 'session':
         this.keep(m.token);
+        this.o.lastSeat?.set(m.token);
+        this.again = !!m.again;
         return;
       case 'room':
         this.link = 'online';

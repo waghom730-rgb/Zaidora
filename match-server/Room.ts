@@ -46,6 +46,8 @@ export class Room {
   host: MatchHost | null = null;
   last: MatchSummary | null = null;
   private touched: number;
+  /** When the second player came in. */
+  private joinedAt = 0;
   private readonly made: number;
 
   constructor(
@@ -69,6 +71,7 @@ export class Room {
     this.touched = this.now();
     if (side === 0) this.go('WAITING');
     else {
+      this.joinedAt = this.now();
       this.go('CONNECTED');
       this.go('MODE_SELECT');
     }
@@ -244,7 +247,10 @@ export class Room {
     }
     for (const s of [1, 0] as const) {
       const p = this.players[s];
-      if (p && !p.line && now - p.lostAt > this.cfg.lobbyGrace) this.leave(s);
+      if (!p || p.line) continue;
+      // Alone in the room, its maker may be away as long as the room is open: sending an invitation from a phone means leaving the page.
+      if (s === 0 && !this.players[1]) continue;
+      if (now - Math.max(p.lostAt, s === 0 ? this.joinedAt : 0) > (s === 0 ? this.cfg.hostGrace : this.cfg.lobbyGrace)) this.leave(s);
     }
     if (this.state === 'WAITING' && now - Math.max(this.made, this.touched) > this.cfg.waitExpiry) this.close('Nobody joined in time. Make a new room');
     else if (now - this.touched > this.cfg.idleExpiry) this.close('The room was closed because nothing happened in it');

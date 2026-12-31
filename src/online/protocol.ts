@@ -29,7 +29,8 @@ export interface Versions {
 export type ClientMessage =
   | { t: 'hello'; versions: Versions; name: string }
   | { t: 'create' }
-  | { t: 'join'; code: string }
+  /** `seat`: the session this browser last had. If it belongs to this room, the place is still theirs. */
+  | { t: 'join'; code: string; seat?: string }
   /** Back after a lost connection. `have`: canonical frames already here; `at` and `hash`: the last check that was made. */
   | { t: 'resume'; token: string; have: number; at: number; hash: string }
   /** The creator only. */
@@ -100,7 +101,8 @@ export type ErrorCode = 'outdated' | 'noRoom' | 'full' | 'notHost' | 'badTeam' |
 export type ServerMessage =
   | { t: 'welcome'; versions: Versions }
   | { t: 'error'; code: ErrorCode; message: string }
-  | { t: 'session'; token: string }
+  /** `again`: the place they had before, not a new one. */
+  | { t: 'session'; token: string; again?: true }
   | { t: 'room'; room: RoomView }
   | { t: 'start'; matchId: string; playerId: string; side: Side; setup: MatchSetup; names: [string, string]; delay: number }
   | { t: 'loading'; ready: [boolean, boolean] }
@@ -134,7 +136,7 @@ const isInput = (v: unknown): v is MultiplayerInput =>
 const CHECK: Record<ClientMessage['t'], (m: Raw) => boolean> = {
   hello: (m) => only(m, 'versions', 'name') && text(m.name, 64) && plain(m.versions) && whole(m.versions.protocol) && ['simulation', 'ruleset', 'data'].every((k) => text((m.versions as Raw)[k], 32)),
   create: (m) => only(m),
-  join: (m) => only(m, 'code') && text(m.code, 16),
+  join: (m) => only(m, 'code', 'seat') && text(m.code, 16) && (m.seat === undefined || text(m.seat, 400)),
   resume: (m) => only(m, 'token', 'have', 'at', 'hash') && text(m.token, 400) && whole(m.have) && whole(m.at) && (m.hash === '' || hash(m.hash)),
   mode: (m) => only(m, 'mode') && isMode(m.mode),
   next: (m) => only(m),

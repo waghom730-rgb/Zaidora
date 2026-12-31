@@ -454,3 +454,81 @@ export async function pad(browser, url) {
   await server.close();
   return t;
 }
+
+/** An invitation from a computer to a new player's phone, and from a phone whose own page goes to sleep meanwhile. */
+export async function invite(browser, url) {
+  const t = new Suite('online-invite');
+  const server = await matchServer();
+  const a = await openGame(browser, at(url, server), t);
+  await a.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (s) => ((window.__copied = s), Promise.resolve()) } }));
+  await a.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('OnlineScene'));
+  await scene(a, 'OnlineScene');
+  await pick(a, 'MAKE A ROOM');
+  await until(a, `c.room?.state === 'WAITING'`);
+  await pick(a, 'INVITE A FRIEND');
+  await wait(a, 200);
+  await shot(a, 'invite');
+  const code = await look(a, 'return c.room.code;');
+  const link = await a.evaluate(() => window.__copied);
+  t.check('INVITE A FRIEND copies a link to this room', new URL(link).searchParams.get('room') === code && (await said(a, 'OnlineScene')).some((s) => /Link copied/.test(s)), link);
+
+  // Somebody who has never played opens it on a phone.
+  const b = await openPhone(browser, link, t, { guest: false });
+  t.check('A new player is told about the invitation', /friend invited you/.test(await b.evaluate(() => document.getElementById('acct-msg').textContent)));
+  await shot(b, 'invited-new');
+  await b.locator('#acct-guest').tap();
+  await until(b, `c.room?.state === 'MODE_SELECT'`, 20000);
+  t.check('One tap on guest, and they are in the room', (await look(b, 'return c.room.code;')) === code);
+  await wait(b, 500);
+  await shot(b, 'invited-in');
+  await until(a, `c.room?.state === 'MODE_SELECT'`);
+  t.check('The address no longer leads there a second time', !b.url().includes('room='), b.url());
+  await b.reload();
+  await until(b, `c?.room?.state === 'MODE_SELECT'`, 25000);
+  t.check('Loading the page again comes back to the room', (await look(b, 'return c.room.you;')) === 1);
+  // The messenger opens the link once more, in a new tab.
+  const again = await b.context().newPage();
+  again.on('pageerror', (e) => t.pageErrors.push(e.message));
+  await again.goto(link);
+  await until(again, `c?.room?.state === 'MODE_SELECT'`, 30000);
+  t.check('The link opened again leads back to the same place, not to a full room', (await look(again, 'return c.room.you;')) === 1 && (await look(a, 'return c.room.players[1].connected;')));
+  await b.context().close();
+  await a.close();
+
+  // From a phone: its own sharing gets the link.
+  const p = await openPhone(browser, at(url, server), t);
+  await p.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: (d) => ((window.__shared = d), Promise.resolve()) }));
+  await p.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('OnlineScene'));
+  await scene(p, 'OnlineScene');
+  await wait(p, 400);
+  await tapGame(p, 640, 330);
+  await until(p, `c.room?.state === 'WAITING'`);
+  await wait(p, 300);
+  await tapGame(p, 640, 484);
+  await p.waitForFunction(() => window.__shared, null, { timeout: 5000 });
+  await wait(p, 200);
+  await shot(p, 'phone-invite');
+  const sent = await p.evaluate(() => window.__shared);
+  t.check('On a phone it opens the sharing of the phone', sent.url.includes('room=') && sent.text.includes('ZAIKORA'), sent.text);
+  await p.context().close();
+
+  // An invitation to a room that is gone says so, and the way back is open.
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const late = await context.newPage();
+  late.on('pageerror', (e) => t.pageErrors.push(e.message));
+  await late.addInitScript(() => localStorage.setItem('zaikora.guest', '1'));
+  await late.goto(sent.url.replace(/room=\w+/, 'room=ACDEF'));
+  await until(late, `c?.error`, 30000);
+  await wait(late, 400);
+  await shot(late, 'invite-gone');
+  t.check('An old invitation says that the room is gone', (await said(late, 'OnlineScene')).some((s) => /no room with this code/.test(s)));
+  await tap(late, 'Escape', 300);
+  await tap(late, 'Escape', 100);
+  await scene(late, 'MenuScene');
+  await wait(late, 500);
+  t.check('and the way back to the menu is open', await look(late, `return g.scene.isActive('MenuScene');`));
+  await context.close();
+  await server.close();
+  t.pageErrors = t.pageErrors.filter((e) => !(e.includes(server.url) && /ERR_CONNECTION_REFUSED/.test(e)));
+  return t;
+}

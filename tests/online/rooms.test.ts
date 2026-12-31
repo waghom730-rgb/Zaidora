@@ -4,7 +4,9 @@ import WebSocket from 'ws';
 import { readConfig } from '../../match-server/config';
 import { Sessions } from '../../match-server/session';
 import { encode } from '../../src/online/buttons';
-import { parseClient } from '../../src/online/protocol';
+import { OnlineClient, type Socket } from '../../src/online/OnlineClient';
+import { CODE_LETTERS, parseClient } from '../../src/online/protocol';
+import { inviteLink, roomIn } from '../../src/services/invite';
 import { PROTOCOL_VERSION } from '../../src/online/rules';
 import { EMPTY_INPUT } from '../../src/combat/types';
 import { fight, meet, pause, Player, until, world, type World } from './net';
@@ -102,6 +104,135 @@ describe('rooms', () => {
     expect(new Set(list.map((p) => p.client.room!.code)).size).toBe(20);
     await until('all gone', () => list.every((p) => !p.client.room) && short.server.rooms.size === 0);
     await short.server.close();
+  });
+});
+
+describe('inviting a friend', () => {
+  it('a link holds the room and nothing else of the page; what is no code leads nowhere', () => {
+    const at = { origin: 'https://game.example', pathname: '/', search: '?perf&match=ws://x/play' };
+    const code = [...CODE_LETTERS].slice(3, 8).join('');
+    expect(inviteLink(code, at, false)).toBe(`https://game.example/?room=${code}`);
+    expect(inviteLink(code, at, true)).toContain('match=');
+    expect(roomIn(new URL(inviteLink(code, at, false)).search)).toBe(code);
+    expect(roomIn(`?room=${code.toLowerCase()}.`)).toBe(code);
+    for (const s of ['', '?room=', '?room=AC', '?room=ACDEFGH', '?room=<b>', '?code=ACDEF']) expect(roomIn(s), s).toBeNull();
+  });
+
+  it('whoever made the room may be away sending the link; the friend gets in, and both meet', async () => {
+    const [a, b] = [1, 2].map((n) => new Player(w, `P${n}`, n));
+    a.client.create('P1');
+    await until('made', () => a.client.room?.state === 'WAITING');
+    const { code } = a.client.room!;
+    a.reachable = false;
+    a.cut();
+    await pause(1300); // longer than any other place is kept
+    b.client.join('P2', code);
+    await until('the friend is in', () => b.client.room?.state === 'MODE_SELECT');
+    expect(b.client.room!.players[0]!.connected).toBe(false);
+    await pause(500);
+    a.reachable = true;
+    a.play();
+    await until('both are there', () => !!b.client.room?.players[0]?.connected && a.client.room?.state === 'MODE_SELECT');
+    a.done();
+    b.done();
+  });
+
+  it('the link opened again leads back to the same place, and only there', async () => {
+    const [a, b, c, d] = [1, 2, 3, 4].map((n) => new Player(w, `P${n}`, n));
+    await meet(a, b);
+    const { code } = a.client.room!;
+    const link = (p: Player, seat: string | null): void => {
+      (p.client as unknown as { o: { lastSeat: object } }).o.lastSeat = { get: () => seat, set: () => undefined };
+      p.client.join('X', code);
+    };
+    const seatOfB = b.token;
+    // A stranger, and somebody with a place in another room or a made-up one, stay outside.
+    for (const seat of [null, 'x.y', `${seatOfB}A`]) {
+      c.client.error = null;
+      link(c, seat);
+      await until('full', () => c.client.error?.code === 'full');
+    }
+    // The guest's other window takes over; the old one is told.
+    link(d, seatOfB);
+    await until('back in', () => d.client.room?.you === 1 && d.client.again);
+    await until('the old window stops', () => b.client.error?.code === 'closed');
+    expect(a.client.room!.players[1]!.connected).toBe(true);
+    for (const p of [a, b, c, d]) p.done();
+  });
+
+  it('the maker opening their own link gets their own place once the old window is gone, and otherwise plays against it', async () => {
+    const [a, b, c] = [1, 2, 3].map((n) => new Player(w, `P${n}`, n));
+    a.client.create('P1');
+    await until('made', () => a.client.room?.state === 'WAITING');
+    const { code } = a.client.room!;
+    const seat = a.token;
+    for (const p of [b, c]) (p.client as unknown as { o: { lastSeat: object } }).o.lastSeat = { get: () => seat, set: () => undefined };
+    b.client.join('P2', code);
+    await until('second place', () => b.client.room?.you === 1);
+    b.client.leave();
+    await until('waiting', () => a.client.room?.state === 'WAITING');
+    a.reachable = false;
+    a.cut();
+    await pause(50);
+    c.client.join('P3', code);
+    await until('own place', () => c.client.room?.you === 0);
+    expect(c.client.room!.state).toBe('WAITING');
+    for (const p of [a, b, c]) p.done();
+  });
+
+  it('but the friend does not wait for ever', async () => {
+    const [a, b] = [1, 2].map((n) => new Player(w, `P${n}`, n));
+    await meet(a, b);
+    a.reachable = false;
+    a.cut();
+    await until('the room is closed', () => b.client.error?.code === 'closed', 4000);
+    a.done();
+    b.done();
+  });
+
+  it('a page that slept longer than it may be away still comes back when it wakes', async () => {
+    let clock = 1000;
+    const socks: Array<Socket & { said: string[] }> = [];
+    let token: string | null = 'T';
+    const c = new OnlineClient({
+      url: 'ws://x', now: () => clock, store: { get: () => token, set: (t) => (token = t) },
+      open: () => {
+        const s = { readyState: 1, onopen: null, onmessage: null, onclose: null, onerror: null, said: [] as string[], send: (d: string) => void s.said.push(d), close: () => undefined };
+        socks.push(s);
+        return s;
+      },
+    });
+    c.comeBack();
+    c.poll();
+    socks[0].onclose!({ code: 1006, reason: '' });
+    clock += 90_000;
+    c.poll();
+    expect(c.link).toBe('connecting');
+    expect(token).toBe('T');
+    expect(socks.length).toBe(2);
+    for (let i = 0; i < 300; i++) {
+      clock += 100;
+      if (i % 20 === 0) socks.at(-1)!.onclose?.({ code: 1006, reason: '' });
+      c.poll();
+    }
+    expect(c.link).toBe('offline');
+  });
+
+  it('nobody can collect rooms', async () => {
+    const few = await world({ maxPerAddress: 3 });
+    const rooms: Player[] = [];
+    for (let n = 0; n < 4; n++) {
+      const p = new Player(few, 'P', n);
+      rooms.push(p);
+      p.client.create('P');
+      await until('answered', () => !!p.client.room || !!p.client.error);
+      p.reachable = false;
+      p.cut();
+      await pause(30);
+    }
+    expect(few.server.rooms.size).toBe(3);
+    expect(rooms[3].client.error).not.toBeNull();
+    await few.server.close();
   });
 });
 

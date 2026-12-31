@@ -49,6 +49,8 @@ class TouchControls {
   private readonly pad = div('touch-pad', this.root);
   private readonly pause = div('touch-pause', this.root, 'II');
   private readonly bar = div('touch-bar', this.root);
+  /** Outside the rest, so it stays for a mouse, and after a real key has hidden the touch buttons. */
+  private readonly full = div('full-screen', document.body);
   private readonly buttons = new Map<Action, HTMLElement>();
   private readonly fingers = new Map<number, Action>();
   private stick: { id: number; x: number; y: number } | null = null;
@@ -67,6 +69,9 @@ class TouchControls {
       b.style.setProperty('--tint', tint);
       this.buttons.set(action, b);
     }
+    this.full.setAttribute('role', 'button');
+    // On a click: only the end of a tap may open full screen on every phone.
+    this.full.addEventListener('click', () => void toggleFullScreen());
     this.listenStick();
     this.listenPad();
     this.pause.addEventListener('pointerdown', () => pressKey('Escape'));
@@ -99,6 +104,7 @@ class TouchControls {
   private placePause(): void {
     const r = this.game.canvas.getBoundingClientRect();
     this.pause.style.top = `${r.top + r.height * 0.19}px`;
+    this.full.style.setProperty('--pause-top', this.pause.style.top);
   }
 
   private get fight(): FightControls | null {
@@ -213,8 +219,9 @@ class TouchControls {
     const fight = this.fight;
     const fighting = !!fight?.takesPad && !fight.readingList;
     const keys = scenes.flatMap((s) => (s as Phaser.Scene & Partial<TouchScene>).touchKeys?.() ?? []);
+    const full = isFullScreen();
     const actions = fighting ? ACTIONS.filter((a) => fight.hasAction(a)) : [];
-    const view = JSON.stringify([isTouch(), account, fighting, actions, keys, buttonSize()]);
+    const view = JSON.stringify([isTouch(), account, fighting, actions, keys, buttonSize(), full]);
     if (view !== this.shown) {
       this.shown = view;
       this.show(account, fighting, actions, keys);
@@ -262,31 +269,34 @@ class TouchControls {
     body.toggle('is-touch', isTouch());
     body.toggle('is-account', account);
     this.root.classList.toggle('fighting', fighting);
+    // Always there to go in or out, except in the middle of a fight: then only the way back in, beside the pause button.
+    const full = isFullScreen();
+    this.full.hidden = !document.fullscreenEnabled || (fighting && (full || !isTouch()));
+    this.full.classList.toggle('in-fight', fighting);
+    this.full.classList.toggle('is-full', full);
+    this.full.setAttribute('aria-label', full ? 'leave full screen' : 'full screen');
     this.root.classList.toggle('tag', actions.includes('swap'));
     this.root.style.setProperty('--size', String(SCALE[buttonSize()]));
     if (wasFighting && !(fighting && isTouch())) this.letGo();
     for (const [a, b] of this.buttons) b.hidden = !actions.includes(a);
     this.bar.replaceChildren();
-    this.bar.classList.toggle('corner', keys.length === 1 && keys[0].code === FULL_SCREEN);
     for (const k of keys) {
       const b = div(`touch-key${k.main ? ' main' : ''}`, this.bar, k.label);
       b.dataset.code = k.code;
-      // On release: only the end of a tap may open full screen or start sound on every phone.
-      b.addEventListener('pointerup', () => (k.code === FULL_SCREEN ? void goFullScreen() : pressKey(k.code)));
+      // On release: only the end of a tap may start sound on every phone.
+      b.addEventListener('pointerup', () => pressKey(k.code));
     }
   }
 }
 
 // ------------------------------------------------------------------ full screen
 
-/** The code of the button that opens full screen instead of pressing a key. */
-export const FULL_SCREEN = 'full-screen';
+// iPhones only allow it for videos; there the button stays away, and "Add to Home Screen" does the same.
+const isFullScreen = (): boolean => !!document.fullscreenElement;
 
-/** iPhones only allow it for videos; there, "Add to Home Screen" does the same. */
-export const canGoFullScreen = (): boolean => !!document.fullscreenEnabled && !document.fullscreenElement;
-
-async function goFullScreen(): Promise<void> {
+async function toggleFullScreen(): Promise<void> {
   try {
+    if (isFullScreen()) return await document.exitFullscreen();
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
   } catch {

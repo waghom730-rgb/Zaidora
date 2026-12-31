@@ -28,7 +28,7 @@ export interface World {
 /** Short waits, so that a test of a fifteen-second rule takes a moment. */
 export async function world(more: Partial<Config> = {}): Promise<World> {
   const logs: World['logs'] = [];
-  const cfg: Config = { ...readConfig({}), port: 0, host: '127.0.0.1', heartbeat: 60, heartbeatDead: 700, unstable: 120, stall: 260, reconnect: 1500, lobbyGrace: 500, rate: 4000, burst: 8000, maxPerAddress: 500, joinsPerMinute: 10000, roomsPerMinute: 10000, ...more };
+  const cfg: Config = { ...readConfig({}), port: 0, host: '127.0.0.1', heartbeat: 60, heartbeatDead: 700, unstable: 120, stall: 260, reconnect: 1500, lobbyGrace: 500, hostGrace: 900, rate: 4000, burst: 8000, maxPerAddress: 500, joinsPerMinute: 10000, roomsPerMinute: 10000, ...more };
   const server = await startMatchServer(cfg, makeLog('info', (l) => logs.push(JSON.parse(l) as Record<string, unknown>)));
   return { server, url: `ws://127.0.0.1:${server.port}/play`, logs };
 }

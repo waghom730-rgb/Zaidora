@@ -3,11 +3,11 @@ import { DIFFICULTIES, LADDER, TITLES, bandOf, missions, type Difficulty } from 
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { FOES } from '../road';
 import { profile } from '../services/profile';
+import { invited } from '../services/invite';
 import { online } from '../services/online';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
-import { FULL_SCREEN, canGoFullScreen } from '../ui/TouchControls';
 import { tapZone } from '../ui/tapZone';
 import { controlLines } from '../systems/bindings';
 import { AudioPanel } from '../ui/AudioPanel';
@@ -75,8 +75,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   }
 
   create(): void {
-    // The page was loaded again in the middle of a match: straight back to it.
-    if (online?.canResume) return void this.scene.start('OnlineScene');
+    // The page was loaded again in the middle of a match, or opened by an invitation: straight there.
+    if (online && (online.canResume || invited())) return void this.scene.start('OnlineScene');
     this.selected = 0;
     this.starting = false;
     this.items = [];
@@ -164,7 +164,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     // On the way back to a match the menu is never built.
     if (!this.soundLayer) return [];
     if (this.soundLayer.visible || this.controlsPanel.visible) return [{ label: 'BACK', code: 'Escape' }];
-    return canGoFullScreen() ? [{ label: 'FULL SCREEN', code: FULL_SCREEN }] : [];
+    return [];
   }
 
   private buildSoundLayer(): void {
