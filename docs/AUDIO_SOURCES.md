@@ -32,3 +32,12 @@ Reed pipes are left out because they can't be made convincingly in code.
 song and horse fiddle need a real voice and a real player. Cambodia, because no source said which
 instruments accompany bokator. Every other place is weather, water, fire, wood and metal seen in its
 picture.
+
+## Aethera
+
+The kingdom is invented, so no real tradition's instrument is heard there. Its glass tones, its places and the
+guardian's music are original and made in code. The three notes of the echoes, A D E, are our own.
+
+## Recorded lines
+
+None yet. For each: the file, who spoke it or which voice model made it, the licence, and that it allows a public game.

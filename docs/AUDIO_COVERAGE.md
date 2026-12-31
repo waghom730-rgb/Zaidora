@@ -182,6 +182,19 @@ Branch `feature/sound-overhaul`, from `main` 1780255. Not pushed.
 The combat rules, fighters, shared rules, server and online code have no changes. Sound only listens to
 the fight.
 
+### For Aethera (the fourth chapter), on `feature/sound-aethera`
+
+The sounds are made ahead of the chapter; nothing in the present game uses them.
+
+| Part | How it is used |
+|---|---|
+| Echo Vision: `echoOn`, `echoOff`, `echoRight` (three notes, one each time), `echoWrong`, `echoWhole` | `audio.play(name)`; `audio.prepare(ECHO_SFX)` before the first one |
+| The 13 places of the kingdom | By themselves in a fight; elsewhere `audio.goTo('road:aeMarket')`, and `audio.goTo(null)` to leave |
+| "The Last Record", the guardian's music | By itself in the fights `veyr` and `veyrUnbroken`; `audio.intensity(0)` to `(3)` for the four phases, back to 0 when the scene ends |
+| Recorded lines | `audio.loadLines(urls)` early, then `audio.say(url, { duck: true })`; a later line replaces an earlier one, a pause ends it, and one that takes longer than half a second to load is left out |
+
+No recording is included. Each one that is added needs its speaker or voice model, and its licence, in AUDIO_SOURCES.md.
+
 ### Still missing
 
 - **Nobody has listened to it.** It was checked by measuring: silence, clipping, loudness, cut-off ends,

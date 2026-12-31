@@ -3,13 +3,14 @@ import { KITS } from '../src/combat/abilities';
 import { MOVES } from '../src/combat/moves';
 import { WEAPON_MOVES } from '../src/combat/weapons';
 import { PAINTED_PLACES } from '../src/arena/painted';
-import { AMBIENCE } from '../src/systems/audio/ambience';
+import { AETHERA } from '../src/systems/audio/aethera';
+import { AMBIENCE, aroundOf } from '../src/systems/audio/ambience';
 import { REGIONS } from '../src/road';
 import { PLACES } from '../src/road/places';
 import { FIGHTERS } from '../src/entities/fighterDefs';
 import { DEFAULT_SETTINGS, VoiceGate, parseSettings, sceneMusic, volumeToGain } from '../src/systems/AudioManager';
 import { LATE, SPECIAL_THEMES, STEPS_PER_BAR, SequenceCursor, TRACKS, themeSeconds, chordNotes, stepSeconds, type Track } from '../src/systems/audio/music';
-import { CORE_SFX, SFX, SFX_NAMES, abilitySfx, busOf, fightSfx, footSfx, guardSfx, hurtSfx, impactSfx, priorityOf, swingRate, swingSfx, throwSfx, wrestles } from '../src/systems/audio/sfx';
+import { CORE_SFX, ECHO_SFX, SFX, SFX_NAMES, abilitySfx, busOf, fightSfx, footSfx, guardSfx, hurtSfx, impactSfx, priorityOf, swingRate, swingSfx, throwSfx, wrestles } from '../src/systems/audio/sfx';
 import { noteToMidi } from '../src/systems/audio/synth';
 
 const ROAD_FOES = REGIONS.flatMap((r) => [...r.masters, r.boss]);
@@ -110,6 +111,11 @@ describe('what a fight needs', () => {
     expect(wrestles(who('kaen', [], null, 'MUAY THAI'))).toBe(false);
   });
 
+  it('does not keep the echoes ready in every fight', () => {
+    expect(ECHO_SFX.length).toBe(5);
+    for (const n of ECHO_SFX) expect(CORE_SFX).not.toContain(n);
+  });
+
   it('has the swords in a weapon duel', () => {
     const ready = new Set(fightSfx([who('kai', [], {}), who('india', [], {})]));
     for (const m of Object.values(WEAPON_MOVES)) for (const n of [swingSfx(m), impactSfx(m, m.heavy, false)]) expect(ready.has(n), `${m.id} ${n}`).toBe(true);
@@ -156,23 +162,26 @@ describe('who and what is heard', () => {
 
 describe('the places', () => {
   it('every painted arena has something around it, and nothing else is listed', () => {
-    expect(Object.keys(AMBIENCE).sort()).toEqual([...PAINTED_PLACES].sort());
+    // Aethera's pictures join the list when its chapter does.
+    expect(Object.keys(AMBIENCE).sort()).toEqual(PAINTED_PLACES.filter((p) => !(p in AETHERA)).sort());
+    for (const p of PAINTED_PLACES) expect(aroundOf(p), p).not.toBeNull();
+    expect(aroundOf('nowhere')).toBeNull();
   });
 
   it('no two of them are the same', () => {
-    const seen = new Set(Object.values(AMBIENCE).map((a) => JSON.stringify([a.beds, a.now.map(([n]) => n)])));
-    expect(seen.size).toBe(PAINTED_PLACES.length);
+    const all = Object.values({ ...AMBIENCE, ...AETHERA });
+    expect(new Set(all.map((a) => JSON.stringify([a.beds, a.now.map(([n]) => n)]))).size).toBe(all.length);
   });
 
   it('an instrument is heard only where its own martial art is', () => {
     const home = { berimbau: ['roda'], zarb: ['road:iran'], sarama: ['road:thailand'], sabar: ['road:senegal'], davul: ['road:turkey'], doli: ['road:georgia'], kalangu: ['road:nigeria'], kendang: ['road:indonesia'], gendang: ['road:malaysia'], hsaing: ['road:myanmar'], alphorn: ['road:switzerland'] };
     for (const [name, where] of Object.entries(home)) {
-      expect(Object.entries(AMBIENCE).filter(([, a]) => a.now.some(([n]) => n === name)).map(([id]) => id), name).toEqual(where);
+      expect(Object.entries({ ...AMBIENCE, ...AETHERA }).filter(([, a]) => a.now.some(([n]) => n === name)).map(([id]) => id), name).toEqual(where);
     }
   });
 
   it('leaves room to breathe between one thing and the next', () => {
-    for (const [id, a] of Object.entries(AMBIENCE)) {
+    for (const [id, a] of Object.entries({ ...AMBIENCE, ...AETHERA })) {
       expect(a.beds.length, id).toBeGreaterThan(0);
       expect(a.beds.length, id).toBeLessThanOrEqual(3);
       for (const [n, least, most] of a.now) {
@@ -191,6 +200,7 @@ describe('scene music', () => {
     expect(sceneMusic('FightScene')).toBe('battle');
     expect(sceneMusic('FightScene', { road: 'japan' })).toBe('battle');
     expect(sceneMusic('FightScene', { road: 'sovereign' })).toBe('commander');
+    for (const road of ['veyr', 'veyrUnbroken']) expect(sceneMusic('FightScene', { road })).toBe('guardian');
     expect(sceneMusic('ResultScene', { outcome: 'win' })).toBe('victory');
     expect(sceneMusic('ResultScene', { outcome: 'lose' })).toBe('defeat');
     expect(sceneMusic('ResultScene', { outcome: 'draw' })).toBe('menu');
@@ -254,6 +264,16 @@ describe('music', () => {
       });
     });
   }
+
+  it("the guardian's music is whole at every step of the fight, and each step adds to it", () => {
+    const { events } = TRACKS.guardian.loop;
+    const heard = [0, 1, 2, 3].map((n) => events.filter((e) => (e.layer ?? 0) <= n));
+    expect(new Set(heard[0].map((e) => e.inst)).size).toBeGreaterThanOrEqual(3);
+    for (const n of [1, 2, 3]) expect(heard[n].length, `${n}`).toBeGreaterThan(heard[n - 1].length + 60);
+    // The theme of the echoes, A D E, is what it opens with.
+    expect(TRACKS.guardian.intro!.events.filter((e) => e.lead).slice(0, 3).map((e) => e.notes[0] % 12)).toEqual([9, 2, 4]);
+    for (const t of Object.values(TRACKS)) if (t.name !== 'guardian') expect(sections(t).flatMap((s) => s.events).every((e) => !e.layer), t.name).toBe(true);
+  });
 
   it('the battle theme is the fastest, the defeat theme the slowest', () => {
     const bpms = Object.values(TRACKS).map((t) => t.bpm);

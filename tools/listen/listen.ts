@@ -1,7 +1,9 @@
 // The listening page: every sound of the game, to be played one by one and judged. Built by build.mjs into one file.
+import { AETHERA } from '../../src/systems/audio/aethera';
 import { AMBIENCE, AmbiencePlayer, DETAILS, ROOMS, roomImpulse } from '../../src/systems/audio/ambience';
 import { FIGHTING } from '../../src/systems/audio/fighting';
-import { SFX, SFX_NAMES, type Sfx } from '../../src/systems/audio/sfx';
+import { MusicPlayer, TRACKS, type TrackName } from '../../src/systems/audio/music';
+import { ECHO_SFX, SFX, SFX_NAMES, type Sfx } from '../../src/systems/audio/sfx';
 import type { SfxSpec } from '../../src/systems/audio/spec';
 import { FOES } from '../../src/road';
 import { ARENAS } from '../../src/arena/arenas';
@@ -17,6 +19,7 @@ const GROUPS: [string, string, Sfx[]][] = [
   ['The masters', 'An older man, and someone behind a mask.', ['hurtElder', 'hurtShade']],
   ["Ravi's duel", 'Drawn, crossed, turned aside, and Agni Vyuha.', ['swordDraw', 'bladeSwing', 'bladeHeavy', 'bladeHit', 'steelClash', 'shieldBlock', 'bashSwing', 'bashHit', 'swordParry', 'agniCharge', 'agniSwing', 'agniHit', 'bladeGround', 'swordDrop']],
   ['Wrestling', 'Cloth and belt, and a heavy body put down.', ['gripCloth', 'slamHeavy', 'throwGrab', 'throwSlam', 'throwEscape']],
+  ['Echo Vision (Aethera)', 'Old glass, far away. “Right” gives another note each time.', [...ECHO_SFX]],
   ['Feet', 'One step on each floor.', ['footWood', 'footSand', 'footGrass', 'footStone', 'footSnow', 'footMat', 'step', 'jump', 'land']],
   ['Guard and blows', '', ['punchLight', 'punchHeavy', 'kickLight', 'kickHeavy', 'block', 'guardHeavy', 'parry', 'counter', 'guardBreak', 'thud', 'ko']],
 ];
@@ -25,6 +28,7 @@ const isNew = (n: string): boolean => n in FIGHTING;
 
 let ctx: AudioContext | null = null;
 let around: AmbiencePlayer | null = null;
+let music: MusicPlayer | null = null;
 const made = new Map<string, Promise<AudioBuffer[]>>();
 async function render(s: SfxSpec): Promise<AudioBuffer[]> {
   const out: AudioBuffer[] = [];
@@ -47,6 +51,11 @@ function start(): AudioContext {
     g.gain.value = 0.6;
     g.connect(ctx.destination);
     around = new AmbiencePlayer(ctx, g, render);
+    // A little under the effects, as in the game.
+    const m = ctx.createGain();
+    m.gain.value = 0.55;
+    m.connect(ctx.destination);
+    music = new MusicPlayer(ctx, m);
   }
   void ctx.resume();
   return ctx;
@@ -146,10 +155,12 @@ for (const n of SFX_NAMES) if (!listed.has(n)) rest.append(row(n, words(n), `${S
 
 let playing: HTMLButtonElement | null = null;
 const roads = section('The 51 places', 'Let each one run for half a minute: some things are heard only now and then. Blows from the lists above echo as they would there.', 'places');
-for (const [id, a] of Object.entries(AMBIENCE)) {
+const kingdom = section('Aethera: 13 places of the fourth chapter', 'Not in the game yet.', 'places');
+const KINGDOM: Record<string, string> = { ashRider: 'The Pass Above Aethera', aeGate: 'The gate', aeMarket: 'The market', aePaths: 'The meeting of the paths', amara: 'The Courtyard of Repeating Steps', kiran: 'The Fallen District', suriya: 'The Forest That Moves', aePalace: 'The palace', aeArchive: 'The archive', veyr: 'The Chamber of Echoes', aeWaterfall: 'Behind the waterfall', aeShrine: 'The night shrine', aeStair: 'The hidden stair' };
+for (const [id, a] of Object.entries({ ...AMBIENCE, ...AETHERA })) {
   const foe = FOES.get(id.slice(5));
-  const name = foe ? `${foe.place}` : (ARENAS as Record<string, { name: string }>)[id]?.name ?? id;
-  roads.append(row(`place:${id}`, name, [foe?.name, ...a.beds.map(([b]) => words(b)), ...a.now.map(([d]) => words(d))].filter(Boolean).join(', '), (b) => {
+  const name = foe ? `${foe.place}` : (ARENAS as Record<string, { name: string }>)[id]?.name ?? KINGDOM[id.slice(5)] ?? id;
+  (id in AETHERA ? kingdom : roads).append(row(`place:${id}`, name, [foe?.name, ...a.beds.map(([b]) => words(b)), ...a.now.map(([d]) => words(d))].filter(Boolean).join(', '), (b) => {
     const c = start();
     const again = playing === b;
     if (playing) playing.textContent = '▶';
@@ -165,6 +176,23 @@ for (const [id, a] of Object.entries(AMBIENCE)) {
       echoLevel = r.level;
     }
     if (!again) b.textContent = '■';
+  }));
+}
+const tunes = section('Music', "Each piece from its beginning. The guardian's grows with the fight: press the next phase while it plays.", 'places');
+let tune: HTMLButtonElement | null = null;
+const TUNES: [TrackName, number, string][] = Object.values(TRACKS).flatMap((t): [TrackName, number, string][] => (t.name === 'guardian' ? [0, 1, 2, 3].map((n) => [t.name, n, `${t.title}, phase ${n + 1}`]) : [[t.name, 0, t.title]]));
+for (const [name, phase, title] of TUNES) {
+  tunes.append(row(`music:${name}${phase || ''}`, title, name, (b) => {
+    start();
+    const again = tune === b;
+    if (tune) tune.textContent = '▶';
+    tune = again ? null : b;
+    music!.intensity = phase;
+    if (again) music!.stop(0.4);
+    else {
+      music!.play(name, 0.4);
+      b.textContent = '■';
+    }
   }));
 }
 const inst = section('Instruments and details by themselves', 'So that nobody has to wait for them.', 'places');

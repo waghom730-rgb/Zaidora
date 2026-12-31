@@ -5,6 +5,7 @@
 import { kitOwner } from '../../combat/abilities';
 import type { MoveData } from '../../combat/moves';
 import type { StyleId } from '../../combat/styles';
+import { ECHO, type EchoSfx } from './aethera';
 import { FIGHTING, type FightingSfx } from './fighting';
 import { performed, spec, vary, type SfxSpec } from './spec';
 import { bell, grunt, noise, pluck, tone } from './synth';
@@ -14,6 +15,8 @@ export type { SfxSpec } from './spec';
 export type Sfx =
   // The arts, the heroes, the floors and the swords (fighting.ts)
   | FightingSfx
+  // Echo Vision (aethera.ts)
+  | EchoSfx
   // Combat
   | 'punchSwing'
   | 'kickSwing'
@@ -110,6 +113,7 @@ const D6 = 86;
 
 const RECIPES: Record<Sfx, SfxSpec> = {
   ...FIGHTING,
+  ...ECHO,
   // ---------------------------------------------------------------- swings (attack startup → active)
   punchSwing: spec(
     'game',
@@ -919,8 +923,11 @@ const SETS = {
   yoru: ['hitYoru'],
   kai: ['hitKai', 'chargeKai', 'tempestStep', 'abRise', 'abIron', 'abGather', 'abWave', 'abBreath', 'waveImpact', 'ultRoar', 'tpCharge', 'tpWind', 'tpRise', 'tpLow', 'tpEnd', 'shrug'],
   mira: ['hitMira', 'chargeMira', 'abMoon', 'abFlow', 'abSlip', 'abLotus', 'abHarmony', 'moonImpact', 'ultBloom'],
+  echo: ['echoOn', 'echoOff', 'echoRight', 'echoWrong', 'echoWhole'],
   ren: ['hitRen', 'chargeRen', 'abShift', 'abDisc', 'abTrace', 'abStill', 'windImpact', 'ultNorth'],
 } as const satisfies Record<string, readonly Sfx[]>;
+/** For audio.prepare() in a scene that has Echo Vision. */
+export const ECHO_SFX: readonly Sfx[] = SETS.echo;
 const SPECIFIC = new Set<Sfx>(Object.values(SETS).flat());
 export const CORE_SFX: readonly Sfx[] = SFX_NAMES.filter((n) => !SPECIFIC.has(n));
 

@@ -638,3 +638,155 @@ export async function specialMusic(browser, url) {
   await page.close();
   return t;
 }
+
+// ---------------------------------------------------------------- Aethera, and spoken lines
+/** The echoes, the kingdom's places, the guardian's music as it grows, and the announcer's call. */
+export async function aethera(browser, url) {
+  const t = new Suite('audio-aethera');
+  const page = await openGame(browser, url, t);
+  await tap(page, 'ArrowDown', 60); // unlock audio
+  await page.waitForFunction(() => window.zaikora.audio.debug().prerender === 'done', null, { timeout: 30000 });
+
+  const places = await page.evaluate(async () => {
+    const a = window.zaikora.audio;
+    const { AETHERA } = await import('/src/systems/audio/aethera.ts');
+    const an = a.ctx.createAnalyser();
+    an.fftSize = 32768;
+    a.ambienceBus.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    const bad = [];
+    for (const [id, x] of Object.entries(AETHERA)) {
+      a.goTo(id);
+      const until = performance.now() + 4000;
+      let rms = 0;
+      while (performance.now() < until && rms < 0.0012) {
+        await new Promise((r) => setTimeout(r, 60));
+        an.getFloatTimeDomainData(buf);
+        rms = Math.sqrt(buf.reduce((n, v) => n + v * v, 0) / buf.length);
+      }
+      const d = a.debug();
+      if (d.place !== id || d.room !== x.room || rms < 0.0012) bad.push([id, d.place, d.room, rms]);
+    }
+    a.goTo(null);
+    a.ambienceBus.disconnect(an);
+    return { n: Object.keys(AETHERA).length, bad };
+  });
+  t.check('all thirteen places of Aethera are heard, each with its own walls', places.n === 13 && !places.bad.length, JSON.stringify(places));
+
+  await page.evaluate(async () => {
+    const { ECHO_SFX } = await import('/src/systems/audio/sfx.ts');
+    window.zaikora.audio.prepare(ECHO_SFX);
+  });
+  const ready = await page.waitForFunction(() => ['echoOn', 'echoOff', 'echoRight', 'echoWrong', 'echoWhole'].every((n) => window.zaikora.audio.buffers.has(n)), null, { timeout: 10000 }).then(() => true, () => false);
+  const heard = await page.evaluate(async () => {
+    const a = window.zaikora.audio;
+    const before = a.debug().played;
+    for (const n of ['echoOn', 'echoRight', 'echoWrong', 'echoWhole', 'echoOff']) a.play(n);
+    return a.debug().played - before;
+  });
+  t.check('the five echoes can be made ready, and are heard', ready && heard === 5, `${ready}, ${heard}`);
+
+  // Lines: a spoken line is stood in for by a tone of a known length.
+  await page.evaluate(() => {
+    const line = (seconds, f) => {
+      const rate = 22050;
+      const n = Math.round(seconds * rate);
+      const v = new DataView(new ArrayBuffer(44 + n * 2));
+      const text = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+      text(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); text(8, 'WAVEfmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      text(36, 'data'); v.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin((i / rate) * f * 2 * Math.PI) * 9000, true);
+      return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
+    };
+    window.__lines = { long: line(1.6, 300), short: line(0.5, 500), other: line(1.6, 400) };
+    window.zaikora.audio.loadLines(Object.values(window.__lines));
+  });
+  await wait(page, 400);
+  const say = (which, duck = true) => page.evaluate(([w, d]) => window.zaikora.audio.say(window.__lines[w], { duck: d }), [which, duck]);
+  const which = async () => {
+    const [d, l] = await page.evaluate(() => [window.zaikora.audio.debug(), window.__lines]);
+    return { line: Object.keys(l).find((k) => l[k] === d.line) ?? d.line, dip: d.gains.say, lines: d.lines };
+  };
+  await say('long');
+  await wait(page, 350);
+  let d = await which();
+  t.check('a line is spoken, and the music goes down under it', d.line === 'long' && d.dip < 0.5 && d.lines === 3, JSON.stringify(d));
+  const loud = await page.evaluate(async () => {
+    const a = window.zaikora.audio;
+    const an = a.ctx.createAnalyser();
+    a.voiceBus.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    await new Promise((r) => setTimeout(r, 80));
+    an.getFloatTimeDomainData(buf);
+    a.voiceBus.disconnect(an);
+    return buf.reduce((p, v) => Math.max(p, Math.abs(v)), 0);
+  });
+  t.check('it comes out at the volume of the voices, whatever its recording was', loud > 0.6 && loud < 0.95, `${loud.toFixed(2)}`);
+  await say('other');
+  await wait(page, 150);
+  d = await which();
+  t.check('a new line replaces the one being spoken', d.line === 'other', JSON.stringify(d));
+  await wait(page, 2900);
+  d = await which();
+  t.check('when it ends the music comes back', d.line === null && d.dip > 0.95, JSON.stringify(d));
+  await say('short', false);
+  await wait(page, 200);
+  d = await which();
+  t.check('a line can be spoken without touching the music', d.line === 'short' && d.dip > 0.95, JSON.stringify(d));
+  await page.evaluate(() => window.zaikora.audio.setMuted(true));
+  await wait(page, 300);
+  await say('long');
+  await wait(page, 200);
+  await page.evaluate(() => window.zaikora.audio.setMuted(false));
+  await wait(page, 700);
+  d = await which();
+  t.check('nothing is said while muted, nor made up for afterwards', d.line === null, JSON.stringify(d));
+
+  // Two asked for at once, neither loaded: only the second may be heard.
+  const race = await page.evaluate(async () => {
+    const a = window.zaikora.audio;
+    const { long, other } = window.__lines;
+    a.lines.clear();
+    a.say(long);
+    a.say(other);
+    await new Promise((r) => setTimeout(r, 350));
+    return a.debug().line === other;
+  });
+  t.check('of two lines asked for at once the later is spoken', race);
+
+  // The guardian.
+  await page.evaluate(() => {
+    const a = window.zaikora.audio;
+    a.music('guardian', 0.1);
+    a.intensity(3);
+  });
+  await wait(page, 600);
+  let g = await dbg(page);
+  t.check("the guardian's music plays, as far along as it is told", g.track === 'guardian' && g.intensity === 3, `${g.track} ${g.intensity}`);
+  await page.evaluate(() => window.zaikora.audio.intensity(99));
+  g = await dbg(page);
+  t.check('and no further than there is music for', g.intensity === 3, `${g.intensity}`);
+
+  // A pause and the end of a fight stop a line.
+  await startFight(page);
+  g = await dbg(page);
+  t.check('another scene begins again from the quiet beginning', g.intensity === 0, `${g.intensity}`);
+  await say('long');
+  await wait(page, 120);
+  const spoken = (await which()).line;
+  await page.evaluate(() => window.zaikora.audio.setPaused(true));
+  await wait(page, 150);
+  d = await which();
+  t.check('a pause stops the line', spoken === 'long' && d.line === null, `${spoken}, ${JSON.stringify(d)}`);
+  await page.evaluate(() => window.zaikora.audio.setPaused(false));
+  await say('long');
+  await wait(page, 120);
+  await startScene(page, 'MenuScene', {}, 'FightScene');
+  await sceneActive(page, 'MenuScene');
+  await wait(page, 500);
+  d = await which();
+  t.check('leaving the fight stops it too, and gives the music back', d.line === null && d.dip > 0.9, JSON.stringify(d));
+  await page.close();
+  return t;
+}

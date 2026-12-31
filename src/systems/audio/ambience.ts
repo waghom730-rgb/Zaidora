@@ -3,6 +3,7 @@
 // that very martial art (docs/AUDIO_SOURCES.md); everywhere else there is weather, water, fire and wood.
 // The phrases are short ones written for the game, not transcriptions. Pitched ones stay on D and A, which suit the
 // battle music's key.
+import { AETHERA } from './aethera';
 import { makeBed, type BedName } from './beds';
 import { performed, spec, type Recipe, type SfxSpec } from './spec';
 import { bell, noise, prng, tone, type Ctx } from './synth';
@@ -116,6 +117,13 @@ const DETAILS = {
     tone(c, o, t, { f0: 74, f1: 46, dur: 0.24, vol: 1 });
     tone(c, o, t + 0.34, { f0: 66, f1: 42, dur: 0.24, vol: 0.7 });
   }, 1),
+  // Aethera: something said long ago in the next room, in glass. Never quite the theme.
+  echoes: one(4, 0.14, (c, o, t) => {
+    for (const [at, f, vol] of [[0, 880, 0.5], [0.5, 1318.5, 0.4], [1.3, 880, 0.22], [1.8, 1318.5, 0.16]] as const) {
+      tone(c, o, t + at, { f0: f, f1: f, dur: 0.5, vol: vol * 0.4, attack: 0.3 });
+      bell(c, o, t + at + 0.2, f, [1, 2.32], 1.3, vol);
+    }
+  }),
   // ---------------------------------------------------------------- instruments that belong to the art itself
   // Bahia: the berimbau's Angola call, two buzzed strokes, the low open string, the high one with the coin pressed.
   berimbau: one(4.4, 0.2, (c, o, t) => pattern('xxL.H... xxL.H...', 0.25, t, (ch, at) => {
@@ -254,6 +262,9 @@ export const AMBIENCE: Readonly<Record<string, Around>> = {
   'road:renOrin': at('open', [['fire', 0.7], ['insects', 0.35], ['highWind', 0.3]], ['gust', 15, 28]),
 };
 
+/** What is around a place: null where nothing is written down for it. */
+export const aroundOf = (id: string | null): Around | null => (id ? AMBIENCE[id] ?? AETHERA[id] ?? null : null);
+
 // ------------------------------------------------------------------ what plays it
 
 interface Playing {
@@ -294,7 +305,7 @@ export class AmbiencePlayer {
   go(id: string | null, fade = 1.6): void {
     if (id === this.place) return;
     this.leave(id ? 0.6 : 0.25);
-    const a = id ? AMBIENCE[id] : undefined;
+    const a = aroundOf(id);
     if (!id || !a) return;
     for (const n of this.beds.keys()) if (!a.beds.some(([b]) => b === n)) this.beds.delete(n);
     for (const n of this.details.keys()) if (!a.now.some(([d]) => d === n)) this.details.delete(n);
@@ -330,7 +341,7 @@ export class AmbiencePlayer {
   private tick(): void {
     const { now, ctx } = this;
     if (!now || ctx.state !== 'running') return;
-    AMBIENCE[now.id].now.forEach(([name, least, most], i) => {
+    aroundOf(now.id)!.now.forEach(([name, least, most], i) => {
       // Made ahead of the moment it is wanted.
       if (!this.details.has(name)) {
         this.details.set(name, []);

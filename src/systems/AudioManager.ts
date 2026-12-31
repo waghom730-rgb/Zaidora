@@ -1,5 +1,5 @@
 import { ROAD } from '../../shared/progression.js';
-import { AMBIENCE, AmbiencePlayer, ROOMS, roomImpulse, type RoomName } from './audio/ambience';
+import { AmbiencePlayer, ROOMS, aroundOf, roomImpulse, type RoomName } from './audio/ambience';
 import { MusicPlayer, SPECIAL_THEMES, panner, renderTheme, themeSeconds, type SpecialTheme, type TrackName } from './audio/music';
 import type { SfxSpec } from './audio/spec';
 import { CORE_SFX, SFX, busOf, priorityOf, type Sfx } from './audio/sfx';
@@ -63,6 +63,11 @@ const LIVE_TRIM = 0.6;
 /** Peak level of a special-move theme, and how far the battle music drops underneath it. */
 const THEME_LEVEL = 0.85;
 const THEME_DIP = 0.2;
+/** Peak level of a spoken line, how far the music drops under it, how late it may still come, and how many are kept. */
+const LINE_LEVEL = 0.9;
+const LINE_DIP = 0.4;
+const LINE_LATE_MS = 500;
+const LINES_KEPT = 24;
 
 // ------------------------------------------------------------------ duplicate protection
 
@@ -113,6 +118,8 @@ export class VoiceGate {
 
 // ------------------------------------------------------------------ scenes → music
 
+/** The guardian of Aethera, both times. */
+const GUARDIANS = new Set(['veyr', 'veyrUnbroken']);
 const isCommander = (id?: string): boolean => !!id && ROAD.some((r) => r[3] === id);
 
 /**
@@ -140,8 +147,10 @@ export function sceneMusic(scene: string, data?: unknown): TrackName | null | un
     case 'OnlineVersusScene':
     case 'VersusScene':
       return null;
-    case 'FightScene':
-      return isCommander((data as { road?: string } | undefined)?.road) ? 'commander' : 'battle';
+    case 'FightScene': {
+      const road = (data as { road?: string } | undefined)?.road;
+      return GUARDIANS.has(road ?? '') ? 'guardian' : isCommander(road) ? 'commander' : 'battle';
+    }
     case 'ResultScene': {
       const outcome = (data as { outcome?: string } | undefined)?.outcome;
       return outcome === 'win' ? 'victory' : outcome === 'lose' ? 'defeat' : 'menu';
@@ -218,6 +227,14 @@ class AudioManager {
   private musicBus: GainNode | null = null;
   private pauseDip: GainNode | null = null;
   private koDip: GainNode | null = null;
+  /** Lowers the music while a line is spoken. */
+  private sayDip: GainNode | null = null;
+  /** Recorded lines by address, oldest first: read once, and null when one could not be. */
+  private readonly lines = new Map<string, Promise<AudioBuffer | null>>();
+  private line: { url: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** Counts what was asked to be said, so that a line that loads slowly never speaks over a later one. */
+  private sayings = 0;
+  private phase = 0;
   /** Lowers the looping track (not the theme) while a special-move theme plays. */
   private specialDip: GainNode | null = null;
   private player: MusicPlayer | null = null;
@@ -314,7 +331,9 @@ class AudioManager {
     this.ambienceDip.connect(this.ambienceBus);
     this.around = new AmbiencePlayer(ctx, this.ambienceDip, (s) => this.renderSpec(s));
     this.koDip = ctx.createGain();
-    this.koDip.connect(this.master);
+    this.sayDip = ctx.createGain();
+    this.sayDip.connect(this.master);
+    this.koDip.connect(this.sayDip);
     this.pauseDip = ctx.createGain();
     this.pauseDip.connect(this.koDip);
     this.musicBus = ctx.createGain();
@@ -322,6 +341,11 @@ class AudioManager {
     this.specialDip = ctx.createGain();
     this.specialDip.connect(this.musicBus);
     this.player = new MusicPlayer(ctx, this.specialDip);
+    this.player.intensity = this.phase;
+    // Asked for before the first key press.
+    const early = [...this.lines.keys()];
+    this.lines.clear();
+    this.loadLines(early);
     // Settle any suspend/resume that raced a later change (M pressed twice quickly, a quick tab
     // switch), then start the wanted music once the clock runs.
     ctx.onstatechange = () => {
@@ -578,7 +602,7 @@ class AudioManager {
     return list;
   }
 
-  private async loadFile(url: string): Promise<AudioBuffer | null> {
+  private async loadFile(url: string, otherwise = 'using the generated version'): Promise<AudioBuffer | null> {
     const ctx = this.ctx;
     if (!ctx) return null;
     try {
@@ -586,7 +610,7 @@ class AudioManager {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await ctx.decodeAudioData(await res.arrayBuffer());
     } catch (e) {
-      console.warn(`ZAIKORA audio: couldn't load ${url}; using the generated version.`, e);
+      console.warn(`ZAIKORA audio: couldn't load ${url}; ${otherwise}.`, e);
       return null;
     }
   }
@@ -682,6 +706,87 @@ class AudioManager {
     src.stop(ctx.currentTime + fade * 6);
   }
 
+  /** How far along the fight is, from 0 to 3: a track written in layers grows with it. The scene's end takes it back to 0. */
+  intensity(level: number): void {
+    this.phase = Math.min(3, Math.max(0, Math.floor(level) || 0));
+    if (this.player) this.player.intensity = this.phase;
+  }
+
+  // ---------------------------------------------------------------- spoken lines
+
+  /** Reads recorded lines ahead of the moment they are needed. The newest two dozen are kept. */
+  loadLines(urls: Iterable<string>): void {
+    for (const url of urls) void this.readLine(url);
+  }
+
+  private readLine(url: string): Promise<AudioBuffer | null> {
+    let line = this.lines.get(url);
+    // Used again: the last to be let go of.
+    if (line) this.lines.delete(url);
+    else if (this.ctx) line = this.loadFile(url, 'nothing is said').then((b) => b && normalise(b, LINE_LEVEL));
+    this.lines.set(url, line ?? Promise.resolve(null));
+    if (this.lines.size > LINES_KEPT) this.lines.delete(this.lines.keys().next().value!);
+    return this.lines.get(url)!;
+  }
+
+  /**
+   * Speaks a recorded line, at the volume of the voices. It never has to wait for room among the effects, and it
+   * replaces a line still being spoken. Silent while muted; one that takes too long to load is left unsaid.
+   */
+  say(url: string, { duck = false }: { duck?: boolean } = {}): void {
+    const ctx = this.ctx;
+    if (!ctx || this.settings.muted || ctx.state !== 'running') return;
+    const turn = ++this.sayings;
+    const asked = performance.now();
+    void this.readLine(url).then((buffer) => {
+      if (!buffer || turn !== this.sayings || this.settings.muted || ctx.state !== 'running' || performance.now() - asked > LINE_LATE_MS) return;
+      try {
+        this.speak(ctx, url, buffer, duck);
+      } catch (e) {
+        this.warnOnce(e);
+      }
+    });
+  }
+
+  private speak(ctx: AudioContext, url: string, buffer: AudioBuffer, duck: boolean): void {
+    if (!this.voiceBus || !this.sayDip) return;
+    this.endLine();
+    const gain = ctx.createGain();
+    gain.connect(this.voiceBus);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(gain);
+    const line = { url, src, gain };
+    src.onended = () => {
+      gain.disconnect();
+      if (this.line === line) this.line = null;
+    };
+    src.start();
+    this.line = line;
+    if (!duck) return;
+    const g = this.sayDip.gain;
+    g.cancelScheduledValues(ctx.currentTime);
+    g.setTargetAtTime(LINE_DIP, ctx.currentTime, 0.04);
+    g.setTargetAtTime(1, ctx.currentTime + buffer.duration, 0.25);
+  }
+
+  /** Stops the line being spoken, one still loading, and the dip under it. */
+  private endLine(): void {
+    const { ctx, line } = this;
+    if (!ctx) return;
+    if (line) {
+      this.line = null;
+      line.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+      line.src.stop(ctx.currentTime + 0.1);
+    }
+    this.sayDip?.gain.cancelScheduledValues(ctx.currentTime);
+    this.sayDip?.gain.setTargetAtTime(1, ctx.currentTime, 0.1);
+  }
+  private hush(): void {
+    this.sayings++;
+    this.endLine();
+  }
+
   // ---------------------------------------------------------------- the place
 
   /** The fight is here: its weather, its walls. Null leaves it. A place that has no entry is silent and open. */
@@ -697,7 +802,7 @@ class AudioManager {
       // While the clock stands still nothing is queued against it; the place comes when sound does.
       if (this.place !== null && ctx.state !== 'running') return;
       this.around.go(this.place);
-      this.setRoom(AMBIENCE[this.place ?? '']?.room ?? 'open');
+      this.setRoom(aroundOf(this.place)?.room ?? 'open');
     } catch (e) {
       this.warnOnce(e);
     }
@@ -747,7 +852,10 @@ class AudioManager {
   setPaused(paused: boolean): void {
     const ctx = this.ctx;
     if (!ctx || !this.pauseDip || !this.fightSfx || !this.fightVoice) return;
-    if (paused && !this.paused) this.cut((v) => v.cat === 'game');
+    if (paused && !this.paused) {
+      this.cut((v) => v.cat === 'game');
+      this.hush();
+    }
     this.paused = paused;
     // Set, not faded: a browser holds a fade back until sound passes, which would soften the first blow after a pause.
     // The sounds cut above have faded out by the time the gate closes.
@@ -763,6 +871,8 @@ class AudioManager {
   /** A scene ended: cut its game sounds and clear any dips it left behind. */
   sceneEnded(): void {
     this.stopGameSfx();
+    this.hush();
+    this.intensity(0);
     this.goTo(null);
     this.setPaused(false);
     this.stopTheme(0.08);
@@ -787,6 +897,9 @@ class AudioManager {
       tracksAlive: this.player?.alive ?? 0,
       loops: this.player?.loops ?? 0,
       theme: this.theme?.name ?? null,
+      line: this.line?.url ?? null,
+      lines: this.lines.size,
+      intensity: this.phase,
       place: this.around?.place ?? null,
       room: this.echo?.room ?? 'open',
       around: this.around?.held ?? null,
@@ -809,6 +922,7 @@ class AudioManager {
         pause: this.pauseDip?.gain.value ?? null,
         special: this.specialDip?.gain.value ?? null,
         ko: this.koDip?.gain.value ?? null,
+        say: this.sayDip?.gain.value ?? null,
       },
     };
   }
