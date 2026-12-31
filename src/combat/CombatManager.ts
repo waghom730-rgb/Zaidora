@@ -44,6 +44,10 @@ export interface ThrowEvent {
   y: number;
 }
 
+/** Partners closer than this drift apart, this fast. */
+const PARTNER_GAP = 70;
+const PARTNER_DRIFT = 1.6;
+
 const clampX = (x: number): number => Math.min(STAGE_RIGHT, Math.max(STAGE_LEFT, x));
 
 /**
@@ -64,10 +68,58 @@ export class CombatManager {
   private readonly changed = new Set<Fighter>();
   private readonly finished = new Set<Fighter>();
 
+  // ---- four at once: everything below stays empty in a fight of two
+  /** More than one on each side, all in the arena together. */
+  private readonly crowd: boolean;
+  private readonly sides: readonly [readonly Fighter[], readonly Fighter[]];
+  /** Everyone, in the order their blows are looked at. */
+  private readonly all: readonly Fighter[];
+  /** Who is held by whom. */
+  private readonly held = new Map<Fighter, Fighter>();
+  /** The combo someone is caught in, whoever of the other side lands the hits: how many, and the damage counted so far. */
+  private readonly caught = new Map<Fighter, { hits: number; damage: number }>();
+
   constructor(
     private a: Fighter,
     private b: Fighter,
-  ) {}
+    partners: readonly [readonly Fighter[], readonly Fighter[]] = [[], []],
+  ) {
+    this.crowd = partners.some((p) => p.length > 0);
+    this.sides = [[a, ...partners[0]], [b, ...partners[1]]];
+    this.all = this.sides[0].flatMap((f, i) => [f, this.sides[1][i]]);
+  }
+
+  /** Who `f` can hit: the one they face first. Nobody hits a partner, or someone who is out. */
+  private foesOf(f: Fighter): Fighter[] {
+    if (!this.crowd) return [f === this.a ? this.b : this.a];
+    const foes = this.sides[this.sides[0].includes(f) ? 1 : 0].filter((x) => x.hp > 0);
+    return foes[0] !== f.opponent && f.opponent && foes.includes(f.opponent) ? foes.reverse() : foes;
+  }
+
+  /** The one `f`'s ultimate is meant for. */
+  private foeOf(f: Fighter): Fighter {
+    return this.crowd && f.opponent ? f.opponent : f === this.a ? this.b : this.a;
+  }
+
+  private together(p: Fighter, q: Fighter): boolean {
+    return p === q || (this.crowd && this.sides[0].includes(p) === this.sides[0].includes(q));
+  }
+
+  private get fighters(): readonly Fighter[] {
+    return this.crowd ? this.all : [this.a, this.b];
+  }
+
+  /** What only a fight of four remembers, for comparing two copies of it. */
+  get crowdState(): number[] {
+    const at = (f: Fighter | undefined): number => (f ? this.all.indexOf(f) : -1);
+    return this.all.flatMap((f) => [at(this.held.get(f)), this.caught.get(f)?.hits ?? 0, this.caught.get(f)?.damage ?? 0]);
+  }
+
+  /** A round starts: nobody is caught or held any more. */
+  forget(): void {
+    this.held.clear();
+    this.caught.clear();
+  }
 
   /** Tag teams: `next` fights in place of `old`, whose shots go with them. */
   replace(old: Fighter, next: Fighter): void {
@@ -105,7 +157,7 @@ export class CombatManager {
     for (let i = 0; i < all.length; i++) {
       for (let k = i + 1; k < all.length; k++) {
         const [p, q] = [all[i], all[k]];
-        if (!p.alive || !q.alive || p.owner === q.owner || !boxesOverlap(p.box, q.box)) continue;
+        if (!p.alive || !q.alive || this.together(p.owner, q.owner) || !boxesOverlap(p.box, q.box)) continue;
         this.clashes.push(overlapCenter(p.box, q.box));
         const less = Math.min(p.power, q.power);
         for (const x of [p, q]) {
@@ -127,7 +179,20 @@ export class CombatManager {
 
   /** Keeps the two bodies from overlapping. */
   separate(): void {
-    const { a, b } = this;
+    if (!this.crowd) return this.part(this.a, this.b);
+    for (const f of this.sides[0]) for (const g of this.sides[1]) this.part(f, g);
+    // Partners walk through each other, but don't come to rest in the same place.
+    for (const [f, g] of this.sides) {
+      if (!g || !f.collides || !g.collides || !f.grounded || !g.grounded) continue;
+      const gap = f.x - g.x;
+      if (Math.abs(gap) >= PARTNER_GAP) continue;
+      const dir = Math.sign(gap) || -f.facing;
+      f.x = clampX(f.x + dir * PARTNER_DRIFT);
+      g.x = clampX(g.x - dir * PARTNER_DRIFT);
+    }
+  }
+
+  private part(a: Fighter, b: Fighter): void {
     if (!a.collides || !b.collides) return;
     const pa = a.getPushbox();
     const pb = b.getPushbox();
@@ -179,38 +244,38 @@ export class CombatManager {
 
     this.steel.length = 0;
     if (this.crossSwords()) return [];
-    for (const [att, def] of [
-      [this.a, this.b],
-      [this.b, this.a],
-    ] as const) {
+    for (const att of this.fighters) {
       const hitbox = att.getHitbox();
       if (!hitbox || !att.move) continue;
-      // A raised shield stands in front of the body, and is met first.
-      const shield = att.move.blade ? def.getShield() : null;
-      const hurt = shield && boxesOverlap(hitbox, shield) ? shield : def.getHurtboxes().find((h: Box) => boxesOverlap(hitbox, h));
-      // The ultimate goes under anyone who jumped; only a combo keeps them in reach.
-      if (att.move.ultimate && !def.grounded && !def.isBeingComboed) continue;
-      if (!hurt) continue;
-      if (def.flowing && !att.move.ultimate) {
-        def.slipPast(att);
-        continue;
+      // One blow meets one body.
+      for (const def of this.foesOf(att)) {
+        // A raised shield stands in front of the body, and is met first.
+        const shield = att.move.blade ? def.getShield() : null;
+        const hurt = shield && boxesOverlap(hitbox, shield) ? shield : def.getHurtboxes().find((h: Box) => boxesOverlap(hitbox, h));
+        // The ultimate goes under anyone who jumped; only a combo keeps them in reach.
+        if (att.move.ultimate && !def.grounded && !def.isBeingComboed) continue;
+        if (!hurt) continue;
+        if (def.flowing && !att.move.ultimate) def.slipPast(att);
+        else contacts.push({ att, def, move: att.strikeMove ?? att.move, at: overlapCenter(hitbox, hurt) });
+        break;
       }
-      contacts.push({ att, def, move: att.strikeMove ?? att.move, at: overlapCenter(hitbox, hurt) });
     }
 
     // Each contact uses up one of a projectile's hits (most have one).
     for (const p of this.projectiles) {
       if (!p.alive || p.rest > 0 || p.slipped) continue;
-      const def = p.owner === this.a ? this.b : this.a;
-      const hurt = def.getHurtboxes().find((h: Box) => boxesOverlap(p.box, h));
-      if (!hurt) continue;
-      if (def.flowing) {
-        p.slipped = true;
-        def.events.push('slip');
-        continue;
+      for (const def of this.foesOf(p.owner)) {
+        const hurt = def.getHurtboxes().find((h: Box) => boxesOverlap(p.box, h));
+        if (!hurt) continue;
+        if (def.flowing) {
+          p.slipped = true;
+          def.events.push('slip');
+          break;
+        }
+        p.strike();
+        contacts.push({ att: p.owner, def, move: p.move, at: overlapCenter(p.box, hurt), projectile: p });
+        break;
       }
-      p.strike();
-      contacts.push({ att: p.owner, def, move: p.move, at: overlapCenter(p.box, hurt), projectile: p });
     }
 
     // An ultimate goes last: any strike landing on the same step stops it.
@@ -222,12 +287,14 @@ export class CombatManager {
     for (const { att, def, move, at, projectile } of contacts) {
       if (move.ultimate) {
         if (att.move !== move) continue;
+        // Two at once: the second one's comes out when the first is over, if it still can.
+        if (this.crowd && this.cinematic) continue;
         if (!def.defence()) {
           this.startStrikes(att, def);
           continue;
         }
       }
-      out.push(this.land(att, def, move, at, def.isBeingComboed ? att.combo + 1 : 1, projectile));
+      out.push(this.land(att, def, move, at, this.hitNumber(att, def), projectile));
     }
     return out;
   }
@@ -247,11 +314,19 @@ export class CombatManager {
     return true;
   }
 
+  /** Which hit of the combo the next one is. In a fight of four partners add to the same one. */
+  private hitNumber(att: Fighter, def: Fighter): number {
+    if (!def.isBeingComboed) return 1;
+    return (this.crowd ? (this.caught.get(def)?.hits ?? 0) : att.combo) + 1;
+  }
+
   /** Applies one hit and reports it. */
   private land(att: Fighter, def: Fighter, move: MoveData, at: { x: number; y: number }, hitNumber: number, projectile?: Projectile): HitEvent {
     if (!projectile) att.registerContact();
     const hpBefore = def.hp;
     att.striking = projectile ?? att.moveSerial;
+    // The limit on a combo's damage counts for whoever is caught in it, not for each of the two who hit.
+    if (this.crowd) att.comboDamage = hitNumber === 1 ? 0 : (this.caught.get(def)?.damage ?? 0);
     const outcome = def.receiveHit(move, att, projectile ? Math.sign(projectile.vx) : undefined, hitNumber, !projectile && att.launching);
     const blocked = outcome.kind !== 'hit';
     const parried = outcome.kind === 'parry';
@@ -259,6 +334,7 @@ export class CombatManager {
     // A hero's own shots come back when they are parried.
     if (parried && projectile && move.ability && !projectile.reflected) projectile.sendBack(def);
     att.combo = blocked ? 0 : hitNumber;
+    if (this.crowd && !blocked) this.caught.set(def, { hits: hitNumber, damage: att.comboDamage });
     if (!blocked && !projectile) att.registerHit(hitNumber, !!outcome.launched);
 
     if (parried && !projectile) {
@@ -294,7 +370,7 @@ export class CombatManager {
 
   /** Everything stops as `f`'s ultimate begins. */
   startUltimate(f: Fighter): void {
-    const defender = f === this.a ? this.b : this.a;
+    const defender = this.foeOf(f);
     this.cinematic = { kind: 'activation', attacker: f, defender, t: 0, shot: 0, full: !this.seen(f).has(f), hitNumber: 0, landed: false };
   }
 
@@ -304,7 +380,7 @@ export class CombatManager {
 
   /** Everything stops while `f` takes on the Dragon Tempest. */
   startTransform(f: Fighter): void {
-    const defender = f === this.a ? this.b : this.a;
+    const defender = this.foeOf(f);
     this.cinematic = { kind: 'transform', attacker: f, defender, t: 0, shot: 0, full: !this.changed.has(f), hitNumber: 0, landed: false };
     this.changed.add(f);
   }
@@ -319,7 +395,7 @@ export class CombatManager {
       t: 0,
       shot: 0,
       full: !this.seen(attacker).has(attacker),
-      hitNumber: defender.isBeingComboed ? attacker.combo + 1 : 1,
+      hitNumber: this.hitNumber(attacker, defender),
       landed: false,
     };
     this.seen(attacker).add(attacker);
@@ -361,7 +437,7 @@ export class CombatManager {
 
   /** Back to the fight at once (round over, reset). */
   endCinematic(): void {
-    this.a.cinematic = this.b.cinematic = null;
+    for (const f of this.fighters) f.cinematic = null;
     this.cinematic = null;
   }
 
@@ -379,11 +455,9 @@ export class CombatManager {
     const add = (kind: ThrowEvent['kind'], attacker: Fighter, defender: Fighter, damage = 0): void => {
       out.push({ kind, attacker, defender, damage, ko: defender.hp <= 0, x: (attacker.x + defender.x) / 2, y: defender.y - 110 });
     };
-    for (const [att, def] of [
-      [this.a, this.b],
-      [this.b, this.a],
-    ] as const) {
-      if (att.holding && def.state === 'thrown') {
+    for (const att of this.fighters) {
+      const def = this.crowd ? this.held.get(att) : this.foeOf(att);
+      if (def && att.holding && def.state === 'thrown') {
         if (def.escaping) {
           this.pushApart(att, def);
           add('escape', att, def);
@@ -393,15 +467,24 @@ export class CombatManager {
         } else this.hold(att, def);
         continue;
       }
-      const reach = (def.x - att.x) * att.facing;
-      if (!att.grabbing || reach < 0 || reach > THROW.range || !def.throwable) continue;
-      if (def.reaching) {
-        this.pushApart(att, def);
-        add('escape', att, def);
-      } else {
-        att.startHold();
-        def.startThrown(att);
-        add('grab', att, def);
+      this.held.delete(att);
+      if (!att.grabbing) continue;
+      for (const foe of this.foesOf(att)) {
+        const reach = (foe.x - att.x) * att.facing;
+        if (reach < 0 || reach > THROW.range || !foe.throwable) continue;
+        if (foe.reaching) {
+          this.pushApart(att, foe);
+          add('escape', att, foe);
+        } else {
+          att.startHold();
+          foe.startThrown(att);
+          if (this.crowd) {
+            this.held.set(att, foe);
+            foe.opponent = att;
+          }
+          add('grab', att, foe);
+        }
+        break;
       }
     }
     return out;
@@ -409,7 +492,12 @@ export class CombatManager {
 
   /** The round ended mid-throw: both let go, nobody is hurt. */
   releaseThrows(): void {
-    if (this.a.holding || this.b.holding) this.pushApart(this.a, this.b);
+    if (!this.crowd) {
+      if (this.a.holding || this.b.holding) this.pushApart(this.a, this.b);
+      return;
+    }
+    for (const [att, def] of this.held) if (att.holding && def.state === 'thrown') this.pushApart(att, def);
+    this.held.clear();
   }
 
   /** Draws the grabbed fighter to arm's length; against a wall the thrower gives way instead. */

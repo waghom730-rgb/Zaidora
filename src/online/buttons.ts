@@ -17,6 +17,8 @@ const KEYS = Object.keys(EMPTY_INPUT) as Array<keyof FighterInput>;
 const ALL = (1 << 23) - 1;
 const bit = (k: keyof typeof BITS): number => 1 << BITS[k];
 export const SWAP = bit('swap');
+/** Only the server says this: the player on this seat has left a fight of four. No browser can send it. */
+export const GONE = 1 << 23;
 /** What a held key keeps sending. */
 export const HELD = bit('left') | bit('right') | bit('up') | bit('down') | bit('block');
 const SIDEWAYS = bit('left') | bit('right');

@@ -1,4 +1,4 @@
-// An online match, from the first count to the last blow, computed one step at a time from the two players' buttons and
+// An online match, from the first count to the last blow, computed one step at a time from the players' buttons and
 // nothing else: no clock, no chance, no drawing. Each browser runs one, and so does the match server, which is why nobody has to
 // be believed about who won.
 //
@@ -11,12 +11,16 @@ import type { Projectile } from '../combat/Projectile';
 import { EMPTY_INPUT, type FighterInput } from '../combat/types';
 import { STAGE_LEFT, STAGE_RIGHT } from '../config';
 import { Fighter, type FighterEvent } from '../entities/Fighter';
-import { SWAP, decode } from './buttons';
+import { GONE, SWAP, decode } from './buttons';
 import { StateHash } from './hash';
-import { COMPETITIVE, MATCH_END_FRAMES, MAX_ROUNDS, MODES, OVERTIME, TAG, competitiveMods, kitOf, onlineDef, type MatchSetup, type ModeRules, type OnlineFighterId } from './rules';
+import { COMPETITIVE, FOUR, MATCH_END_FRAMES, MAX_ROUNDS, MODES, OVERTIME, TAG, competitiveMods, kitOf, onlineDef, type MatchSetup, type ModeRules, type OnlineFighterId } from './rules';
 
 export type Side = 0 | 1;
 export const other = (s: Side): Side => (s === 0 ? 1 : 0);
+/** A person's place in the room. Seats 0 and 2 are side 0, seats 1 and 3 side 1; with two people a seat is a side. */
+export type Seat = 0 | 1 | 2 | 3;
+export const sideOfSeat = (s: Seat): Side => (s % 2 === 0 ? 0 : 1);
+export const seatsOf = (people: number): Seat[] => ([0, 1, 2, 3] as const).slice(0, people);
 
 export type OnlinePhase = 'intro' | 'fight' | 'knockout' | 'overtime' | 'roundEnd' | 'matchEnd' | 'over';
 /** How a round or match was decided. */
@@ -80,6 +84,14 @@ export class TeamMember {
   /** Health when they last came in. */
   hpIn: number = COMPETITIVE.health;
   waited = 0;
+  /** Four at once: their player has left, so they stay out for the rest of the match. */
+  gone = false;
+  /** Four at once: steps left in which the opponent they chose stays the one they face. */
+  chosen = 0;
+  /** Four at once: asked to face the other opponent. */
+  turn = false;
+  /** Damage done, for the results. */
+  dealt = 0;
 
   constructor(readonly id: OnlineFighterId, side: Side) {
     this.f = new Fighter(onlineDef(id), START_X[side], side === 0 ? 1 : -1);
@@ -155,7 +167,8 @@ export class OnlineMatch {
     this.rules = MODES[setup.mode];
     this.clock = this.rules.seconds * 60;
     this.teams = [new Team(setup.teams[0], 0), new Team(setup.teams[1], 1)];
-    this.combat = new CombatManager(this.a, this.b);
+    const rest = (t: Team): Fighter[] => (this.rules.together ? t.members.slice(1).map((m) => m.f) : []);
+    this.combat = new CombatManager(this.a, this.b, [rest(this.teams[0]), rest(this.teams[1])]);
     const all = this.teams.flatMap((t) => t.members.map((m) => m.f));
     this.energy = new EnergyManager(all);
     for (const f of all) this.energy.add(f, COMPETITIVE.energy);
@@ -173,6 +186,17 @@ export class OnlineMatch {
 
   fighter(side: Side): Fighter {
     return this.teams[side].now.f;
+  }
+
+  /** Whom the person at this seat plays right now. */
+  member(seat: Seat): TeamMember {
+    const t = this.teams[sideOfSeat(seat)];
+    return this.rules.together ? t.members[seat >> 1] : t.now;
+  }
+
+  /** Everyone in the arena, in the order they act. */
+  get inside(): Fighter[] {
+    return this.rules.together ? seatsOf(4).map((s) => this.member(s).f) : [this.a, this.b];
   }
 
   sideOf(f: Fighter): Side {
@@ -194,16 +218,18 @@ export class OnlineMatch {
 
   team(side: Side): TeamFighterState[] {
     const t = this.teams[side];
-    return t.members.map((m, i) => ({ characterId: m.id, health: m.f.hp, energy: this.energy.get(m.f), alive: m.alive, active: i === t.at, recoveryHealth: m.recovery, swapCooldownFrames: t.cooldown }));
+    return t.members.map((m, i) => ({ characterId: m.id, health: m.f.hp, energy: this.energy.get(m.f), alive: m.alive, active: this.rules.together || i === t.at, recoveryHealth: m.recovery, swapCooldownFrames: t.cooldown }));
   }
 
   // ------------------------------------------------------------------ one step
 
-  step(buttonsA: number, buttonsB: number): void {
+  /** `buttons`: one number per seat. */
+  step(...pressed: number[]): void {
     if (this.over) return;
     this.frame++;
-    for (const t of this.teams) {
-      const buttons = t.side === 0 ? buttonsA : buttonsB;
+    if (this.rules.together) this.take(pressed);
+    else for (const t of this.teams) {
+      const buttons = pressed[t.side];
       const acts = this.live && t.entering === 0;
       // Presses made while the picture holds are kept by the fighter, so the next blow of a combo can be asked for early.
       t.now.f.setInput(acts ? decode(buttons) : t.entering > 0 && this.live ? this.runIn(t) : EMPTY_INPUT);
@@ -218,32 +244,75 @@ export class OnlineMatch {
       this.knockouts();
       return;
     }
-    if (this.live) for (const t of this.teams) this.stepTeam(t);
+    if (this.live && !this.rules.together) for (const t of this.teams) this.stepTeam(t);
+    this.face();
 
-    const { a, b } = this;
-    for (const t of this.teams) {
-      const { f } = t.now;
+    const { a, b, inside } = this;
+    for (const f of inside) {
       const { hp } = f;
       f.update();
       // Only a healing ability adds health here.
-      t.stats.healed += Math.max(0, f.hp - hp);
+      this.teams[this.sideOf(f)].stats.healed += Math.max(0, f.hp - hp);
     }
     this.combat.stepProjectiles();
     for (const c of this.combat.clashes) this.watch.clash?.(c);
     this.combat.separate();
-    this.combat.constrainSeparation(MAX_SEPARATION);
+    // With four the picture shows the whole arena instead.
+    if (!this.rules.together) this.combat.constrainSeparation(MAX_SEPARATION);
     // Once it is decided nothing more lands: a late blow could knock out the winner.
     if (this.live) {
       for (const h of this.combat.resolveAttacks()) this.onHit(h);
       for (const t of this.combat.resolveThrows()) this.onThrow(t);
-      this.energy.step((f) => f !== a && f !== b);
+      this.energy.step(this.rules.together ? (f) => f.hp <= 0 : (f) => f !== a && f !== b);
       this.fought++;
     }
-    this.drain(a, 0);
-    this.drain(b, 1);
+    for (const f of inside) this.drain(f, this.sideOf(f));
     this.combat.pruneProjectiles();
     this.knockouts();
     this.stepPhase();
+  }
+
+  /** Four at once: everyone's buttons. */
+  private take(pressed: readonly number[]): void {
+    for (const s of seatsOf(4)) {
+      const m = this.member(s);
+      const buttons = pressed[s];
+      if (buttons === GONE) m.gone = true;
+      const acts = this.live && m.alive && !m.gone;
+      m.f.setInput(acts ? decode(buttons) : EMPTY_INPUT);
+      if (acts && buttons & SWAP) m.turn = true;
+      // Whoever left lies down where they stand, once nothing is being shown with them in it.
+      if (m.gone && this.live && m.alive && !this.combat.cinematic && m.f.hp > 0) {
+        m.f.hp = 0;
+        m.f.setState('ko');
+      }
+    }
+  }
+
+  /** Four at once: who faces whom. The nearest opponent, unless the player chose; never changed in the middle of something. */
+  private face(): void {
+    if (!this.rules.together) return;
+    for (const s of seatsOf(4)) {
+      const m = this.member(s);
+      const { f } = m;
+      if (m.chosen > 0) m.chosen--;
+      const foes = this.teams[other(sideOfSeat(s))].members.filter((x) => x.f.hp > 0).map((x) => x.f);
+      const now = f.opponent!;
+      if (!foes.length || f.state === 'thrown' || f.holding) continue;
+      if (!foes.includes(now)) {
+        f.opponent = foes[0];
+        if (foes[1] && Math.abs(foes[1].x - f.x) < Math.abs(foes[0].x - f.x)) f.opponent = foes[1];
+        m.chosen = 0;
+        continue;
+      }
+      if (!f.isActionable()) continue;
+      const next = foes.find((x) => x !== now);
+      const { turn } = m;
+      m.turn = false;
+      if (!next) continue;
+      if (turn) m.chosen = FOUR.chosen;
+      if (turn || (m.chosen === 0 && Math.abs(next.x - f.x) + FOUR.nearer < Math.abs(now.x - f.x))) f.opponent = next;
+    }
   }
 
   private drain(f: Fighter, side: Side): void {
@@ -274,11 +343,16 @@ export class OnlineMatch {
     } else {
       mine.hits++;
       mine.damage += h.damage;
+      this.credit(h.attacker, h.damage);
       mine.maxCombo = Math.max(mine.maxCombo, h.combo);
       if (h.combo === 3) mine.combos++;
       this.struck[side] = true;
     }
     this.watch.hit?.(h, side);
+  }
+
+  private credit(f: Fighter, damage: number): void {
+    for (const t of this.teams) for (const m of t.members) if (m.f === f) m.dealt += damage;
   }
 
   private onThrow(t: ThrowEvent): void {
@@ -290,6 +364,7 @@ export class OnlineMatch {
       mine.throws++;
       mine.hits++;
       mine.damage += t.damage;
+      this.credit(t.attacker, t.damage);
       this.struck[side] = true;
     }
     this.watch.thrown?.(t, side);
@@ -303,6 +378,7 @@ export class OnlineMatch {
     const [byA, byB] = this.struck;
     this.struck[0] = this.struck[1] = false;
     if (!this.live) return;
+    if (this.rules.together) return this.knockoutsOfFour(byA, byB);
     const down = this.teams.map((t) => t.now.f.hp <= 0);
     if (this.suddenDeath) {
       // Both on the same step: it goes on. (Unless one of them can't.)
@@ -321,6 +397,21 @@ export class OnlineMatch {
     const [a, b] = this.teams;
     if (a.beaten || b.beaten) this.endRound(a.beaten && b.beaten ? null : a.beaten ? 1 : 0, a.beaten && b.beaten ? 'draw' : 'ko');
     else this.enterPhase('knockout');
+  }
+
+  /** Whoever is out stays out while the partner fights on. A round ends when both of a side are out. */
+  private knockoutsOfFour(byA: boolean, byB: boolean): void {
+    for (const t of this.teams) {
+      for (const m of t.members) {
+        if (!m.alive || m.f.hp > 0) continue;
+        m.alive = false;
+        this.watch.knockout?.(t.side, m.f);
+      }
+    }
+    const [a, b] = this.teams;
+    const by = this.suddenDeath ? 'suddenDeath' : 'ko';
+    if (a.beaten || b.beaten) this.endRound(a.beaten && b.beaten ? null : a.beaten ? 1 : 0, a.beaten && b.beaten ? 'draw' : by);
+    else if (this.suddenDeath && byA !== byB) this.endRound(byA ? 0 : 1, by);
   }
 
   /** Everything still flying or held stops. */
@@ -403,6 +494,11 @@ export class OnlineMatch {
   }
 
   private faceOff(): void {
+    if (this.rules.together) {
+      const [a, b] = this.teams;
+      a.members.forEach((m, i) => ([m.f.opponent, b.members[i].f.opponent] = [b.members[i].f, m.f]));
+      return;
+    }
     this.a.opponent = this.b;
     this.b.opponent = this.a;
   }
@@ -426,18 +522,29 @@ export class OnlineMatch {
     this.phaseTimer = 0;
   }
 
+  /** Where the `i`-th of a side starts. */
+  private markOf(side: Side, i: number): number {
+    return this.rules.together ? FOUR.startX[side][i] : START_X[side];
+  }
+
   private startRound(): void {
     for (const t of this.teams) {
       t.cooldown = t.entering = 0;
       t.asked = false;
-      for (const m of t.members) {
+      t.members.forEach((m, i) => {
         m.alive = true;
-        m.f.resetForRound(START_X[t.side], t.side === 0 ? 1 : -1);
+        m.f.resetForRound(this.markOf(t.side, i), t.side === 0 ? 1 : -1);
         m.hpIn = m.f.hp;
-      }
-      if (this.round === 1) t.now.f.setState('intro');
+        m.chosen = 0;
+        m.turn = false;
+      });
+      if (this.round === 1) for (const m of this.rules.together ? t.members : [t.now]) m.f.setState('intro');
     }
     this.quiet();
+    if (this.rules.together) {
+      this.combat.forget();
+      this.faceOff();
+    }
     this.hitstop = 0;
     this.suddenDeath = false;
     this.roundWinner = null;
@@ -487,14 +594,14 @@ export class OnlineMatch {
 
   private goLive(): void {
     this.enterPhase('fight');
-    for (const f of [this.a, this.b]) if (f.state === 'intro') f.setState('idle');
+    for (const f of this.inside) if (f.state === 'intro') f.setState('idle');
   }
 
   /** The winner celebrates once the loser is down; whoever lost on time hangs their head. */
   private pose(t: number): void {
     if (t <= 50) return;
-    for (const s of [0, 1] as const) {
-      const f = this.fighter(s);
+    for (const f of this.inside) {
+      const s = this.sideOf(f);
       if (!f.isActionable()) continue;
       if (this.roundWinner === s) f.celebrate();
       else if (this.roundWinner !== null) f.slump();
@@ -509,10 +616,11 @@ export class OnlineMatch {
     this.quiet();
     this.suddenDeath = true;
     this.clock = OVERTIME.seconds * 60;
-    for (const s of [0, 1] as const) {
-      const { f } = this.teams[s].now;
+    for (const f of this.inside) {
+      if (f.hp <= 0) continue;
+      const s = this.sideOf(f);
       const kept = { hp: f.hp, heals: f.healsUsed, waits: [...f.cooldowns] };
-      f.resetForRound(START_X[s], s === 0 ? 1 : -1);
+      f.resetForRound(this.markOf(s, this.rules.together ? this.teams[s].members.findIndex((m) => m.f === f) : 0), s === 0 ? 1 : -1);
       f.hp = kept.hp;
       f.healsUsed = kept.heals;
       kept.waits.forEach((n, i) => (f.cooldowns[i] = n));
@@ -548,6 +656,16 @@ export class OnlineMatch {
         const f = m.f as unknown as Record<string, unknown>;
         for (const k of Object.keys(f)) if (!NOT_STATE.has(k) && typeof f[k] !== 'function') h.add(k === 'cinematic' && f[k] ? Object.values(f[k]) : f[k]);
       }
+    }
+    if (this.rules.together) {
+      const { inside } = this;
+      h.add(this.combat.crowdState);
+      for (const s of seatsOf(4)) {
+        const m = this.member(s);
+        h.add([m.gone, m.chosen, m.turn, inside.indexOf(m.f.opponent!)]);
+      }
+      h.add(this.combat.projectiles.map((p) => inside.indexOf(p.owner)));
+      if (this.combat.cinematic) h.add([inside.indexOf(this.combat.cinematic.attacker), inside.indexOf(this.combat.cinematic.defender)]);
     }
     h.add(this.energy.state);
     for (const p of this.combat.projectiles) h.add([this.sideOf(p.owner), p.move.id, p.alive, p.x, p.y, p.vx, p.age, p.hitsLeft, p.power, p.rest, p.reflected, p.slipped, p.returning]);
