@@ -704,5 +704,9 @@ function swoosh(g: Phaser.GameObjects.Graphics, pts: ReadonlyArray<V>, width: nu
     right.push({ x: pts[i].x + ty * w, y: pts[i].y - tx * w });
   }
   g.fillStyle(color, alpha);
-  g.fillPoints(left.concat(right.reverse()), true, true);
+  // Piece by piece: a foot that doubles back makes an outline that crosses itself, and filling that whole covers the body.
+  for (let i = 1; i < n; i++) {
+    g.fillTriangle(left[i - 1].x, left[i - 1].y, right[i - 1].x, right[i - 1].y, left[i].x, left[i].y);
+    g.fillTriangle(right[i - 1].x, right[i - 1].y, right[i].x, right[i].y, left[i].x, left[i].y);
+  }
 }
