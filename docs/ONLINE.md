@@ -1,6 +1,6 @@
 # ZAIKORA Online
 
-Two people, each with one fighter or a team of two or three, meet in a private room: by an invitation link, or by its five-letter code. This page is for
+Two people, each with one fighter or a team of two or three, or four people two against two, meet in a private room: by an invitation link, or by its five-letter code. This page is for
 whoever works on it or runs it: the rules, how it works, how to run and check it, and what to do before and after it goes live.
 
 **State:** built and tested on one computer, and part of the live game's code. Without a match server's address the game shows no ONLINE entry at all,
@@ -8,10 +8,13 @@ so nothing changes for players until `VITE_MATCH_SERVER` is set.
 
 ## Rules
 
-| | 1v1 | 2v2 | 3v3 |
-| --- | --- | --- | --- |
-| Fighters each | 1 | 2 | 3 |
-| Length | best of 3 rounds, 60 s | one round, 120 s | one round, 180 s |
+| | 1 VS 1 | 2 VS 2 | TAG 2 VS 2 | TAG 3 VS 3 |
+| --- | --- | --- | --- | --- |
+| In the code | `1v1` | `4p` | `2v2` | `3v3` |
+| People | 2 | 4 | 2 | 2 |
+| Fighters each | 1 | 1 | 2 | 3 |
+| In the arena at once | 2 | 4 | 2 | 2 |
+| Length | best of 3 rounds, 60 s | best of 3 rounds, 90 s | one round, 120 s | one round, 180 s |
 
 - Kai, Mira, Ren, Kaen and Yoru. No fighter twice in a team; both players may pick the same one.
 - Everyone starts the same: 100 health, no energy, all four abilities, no levels, items, mastery ranks, fusions or Dragon Tempest.
@@ -24,6 +27,16 @@ so nothing changes for players until `VITE_MATCH_SERVER` is set.
   wins. If it was already decided, the result stands.
 - Nothing is earned, and nothing is written to a save.
 
+**2 VS 2, with four people:**
+
+- Partners can't hurt each other and can walk through each other. A blow meets one opponent.
+- Each fighter faces the nearer opponent. The swap key or button turns to the other one, and that choice holds for a while.
+- Partners share one combo, with the same limits as anybody's: 14 hits, then the opponent is let go.
+- Whoever is knocked out stays out until the next round; the partner fights on. The round ends when both of a side are out.
+- **Leaving, or not coming back in time,** takes only that player out of the match. The side loses when both have gone.
+- The room's host can change the partners before the fighters are chosen. If the host leaves, the room passes to somebody else.
+- Nobody can come in during a match. Afterwards a free place can be filled by a new invitation.
+
 **Inviting:** INVITE A FRIEND opens the phone's sharing, or copies a link on a computer. The link (`?room=CODE`) leads straight
 into the room; a new player signs in or plays as a guest first. While nobody has come, the room stays open for ten minutes even
 if its maker is in another app. Once the friend is there, the maker has two minutes to be back.
@@ -33,10 +46,10 @@ All numbers are in [`src/online/rules.ts`](../src/online/rules.ts). Online balan
 ## How it works
 
 Deterministic lockstep. Each browser sends only its buttons, 3 to 12 frames ahead of when they count (more on a slow connection).
-The server puts both players' buttons in order, sends them to both, and computes the fight itself. Both browsers compute the same
+The server puts all players' buttons in order, sends them to everyone, and computes the fight itself. All browsers compute the same
 fight from the same buttons. Every 60 frames each says what its fight looks like (a hash), and the server compares it with its own.
 
-- A missing button stops both at the same frame. Nothing is guessed, so nothing is ever taken back.
+- A missing button stops everyone at the same frame. Nothing is guessed, so nothing is ever taken back.
 - States that differ stop the match; the wrong side computes it again from the first frame. If it still differs, nobody wins.
 - A browser cannot say "I hit" or "I won": there is no such message.
 - The page can be loaded again in the middle of a match: a signed note in the tab brings it back.
@@ -66,16 +79,18 @@ Open the game in two windows. A phone in the same network can join at `http://<t
 | Command | What |
 | --- | --- |
 | `npm test` | The rules, 10,000 frames twice over, two players over real sockets, bad connections, dishonest messages |
-| `node tests/browser/run.mjs online online-team online-lost online-touch online-pad online-invite` | Two real pages: 1v1, teams, reloads and lost connections, a phone, a controller, invitations. They need a free graphics chip |
+| `node tests/browser/run.mjs online online-team online-lost online-touch online-pad online-invite online-four` | Two real pages, and four for 2 VS 2: 1v1, teams, reloads and lost connections, a phone, a controller, invitations. They need a free graphics chip |
 | `node tests/browser/run.mjs engines` | Chrome, Firefox and Safari's engine compute the same fights |
 | `npm run balance -- 300` | Bots on every pairing and on teams |
-| `npm run load-test -- 150` | That many matches at once on one server |
+| `npm run load-test -- 150 4p` | That many matches at once on one server; without a mode, 3v3 |
 
 Measured on 30 December 2026, on an Apple laptop:
 
 - **Load:** 150 matches of 3v3 at once, every one at 60 frames a second: 34% of one core, 131 MB. A small hosted machine is
   several times slower, so run the load test there before raising `MAX_ROOMS`.
-- **Balance:** 7,500 1v1 matches between bots: Kai 50%, Mira 41%, Ren 45%, Kaen 57%, Yoru 57%. Before the online-only
+- **Load with four people,** 31 December 2026, same laptop: 100 matches of 2 VS 2 at once at 60 frames a second: 32% of one core,
+  143 MB. 100 of 3v3 right after: 29%, 132 MB.
+- **Balance** (1v1 only; 2 VS 2 has not been measured): 7,500 1v1 matches between bots: Kai 50%, Mira 41%, Ren 45%, Kaen 57%, Yoru 57%. Before the online-only
   adjustment (Mira deals 12% more, Ren 10% more) they were at 56, 34, 38, 61 and 60. Bots are no people: look again after real matches.
 
 ## Settings of the server

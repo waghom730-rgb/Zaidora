@@ -33,6 +33,7 @@ async function inNode(args) {
 const MATCHES = [
   ['1v1', [['kai'], ['kaen']]], ['1v1', [['mira'], ['yoru']]], ['1v1', [['ren'], ['mira']]],
   ['2v2', [['mira', 'ren'], ['kai', 'yoru']]], ['3v3', [['kai', 'mira', 'ren'], ['ren', 'kaen', 'mira']]], ['3v3', [['yoru', 'kaen', 'kai'], ['mira', 'ren', 'yoru']]],
+  ['4p', [['kai', 'mira'], ['kaen', 'yoru']]], ['4p', [['ren', 'kai'], ['mira', 'ren']]],
 ];
 
 /** In the page: plays the bots' matches, or the given buttons, and returns every check. */
@@ -44,7 +45,7 @@ async function fights({ list, given }) {
     const m = new OnlineMatch(setup);
     const marks = [];
     while (!m.over && m.frame < inputs[0].length) {
-      m.step(inputs[0][m.frame], inputs[1][m.frame]);
+      m.step(...inputs.map((l) => l[m.frame]));
       if (m.frame % 60 === 0) marks.push(m.hash());
     }
     return { frames: m.frame, marks: marks.join(), end: m.hash(), inputs: inputs.map(pack), version: dataVersion() };
