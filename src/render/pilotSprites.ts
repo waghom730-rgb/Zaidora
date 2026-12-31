@@ -12,6 +12,13 @@ export const PILOT = { hero: 'kai', style: 'karate', sheet: 'kai-karate-pilot' }
 export const ATTACK_HOLDS = {
   kaLead: { startup: [2, 3], active: [3], recovery: [2, 3, 2, 3] },
   kaRound: { startup: [4, 4, 4], active: [4], recovery: [6, 8, 9] },
+  kaReverse: { startup: [3, 4], active: [3], recovery: [3, 4, 3, 4] },
+  kaFront: { startup: [2, 3, 3], active: [4], recovery: [3, 4, 4, 4] },
+  lowKick: { startup: [3, 3], active: [3], recovery: [3, 4, 5] },
+  kaLunge: { startup: [5, 5, 4], active: [4], recovery: [5, 6, 6, 6] },
+  kaDragon: { startup: [5, 5, 4], active: [4], recovery: [6, 7, 7, 8] },
+  kaSide: { startup: [4, 4, 3], active: [4], recovery: [5, 7, 7] },
+  kaBreaker: { startup: [6, 6, 6], active: [4], recovery: [6, 7, 7, 8] },
 } as const satisfies Partial<Record<MoveId, { startup: readonly number[]; active: readonly number[]; recovery: readonly number[] }>>;
 /** One breath. */
 export const IDLE_HOLDS = [30, 30, 30, 30, 30, 30] as const;

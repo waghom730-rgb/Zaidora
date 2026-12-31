@@ -8,8 +8,8 @@ src, out = sys.argv[1:3]
 os.makedirs(out, exist_ok=True)
 def load(n):
     im = Image.open(f'{src}/{n}.png').convert('RGB')
-    if n in ('kaRound_04', 'kaRound_05'): im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.06)).enhance(1.22)  # came out duller than the rest
-    if n in ('kaRound_01', 'kaRound_02', 'kaRound_03', 'kaRound_05'):  # hair came out solid black: the usual charcoal inside, ink stays at the edge
+    if n in ('kaRound_04', 'kaRound_05', 'kaSide_04', 'kaFront_04'): im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.06)).enhance(1.22)  # came out duller than the rest
+    if n in ('kaRound_01', 'kaRound_02', 'kaRound_03', 'kaRound_05') or n[:7] in ('kaFront', 'kaSide_') and n != 'kaSide_04':  # hair came out solid black: the usual charcoal inside, ink stays at the edge
         a = np.asarray(im).copy(); dark = Image.fromarray(((a.max(axis=2) < 34) & (np.mgrid[:768, :768][0] < 215)).astype('uint8') * 255)
         inside = np.asarray(dark.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(1)))[..., None] / 255
         im = Image.fromarray((a * (1 - inside) + np.maximum(a, (33, 33, 36)) * inside).astype('uint8'))
@@ -17,7 +17,8 @@ def load(n):
 BASE = load('walk_03')
 BELT = 432  # just above the belt in walk_03
 # How far the game's own pose sits from walk_03 (measured on the exported poses).
-UPPER = {'walk_01': (0, 3), 'walk_02': (0, 2), 'walk_04': (0, 2), 'walk_05': (0, 3), 'walk_06': (0, 3), 'walk_07': (0, 1), 'walk_08': (0, 3), 'idle_01': (-4, -10), 'kaRound_07': (-4, -10)}
+UPPER = {'walk_01': (0, 3), 'walk_02': (0, 2), 'walk_04': (0, 2), 'walk_05': (0, 3), 'walk_06': (0, 3), 'walk_07': (0, 1), 'walk_08': (0, 3), 'idle_01': (-4, -10), 'kaRound_07': (-4, -10),
+         **{n: (-4, -10) for n in ('kaReverse_06', 'kaReverse_07', 'kaFront_07', 'kaFront_08', 'kaLunge_07', 'kaLunge_08', 'kaDragon_07', 'kaDragon_08', 'kaSide_07', 'kaBreaker_07', 'kaBreaker_08')}}
 HEAD = {'kaLead_01': (-10, -10), 'kaLead_02': (-10, -10), 'kaLead_06': (12, -9), 'kaLead_07': (0, -10)}
 # Outline of the head in walk_03, a little outside the ink; then along the jaw, with the back of the neck and the collar's rear tip.
 HEAD_LINE = [(330, 172), (325, 125), (342, 88), (372, 68), (440, 60), (482, 82), (486, 160), (462, 185), (459, 222), (446, 256), (433, 267), (418, 265), (402, 256), (388, 243), (378, 236), (372, 246), (316, 246), (312, 180)]
@@ -25,7 +26,12 @@ HEAD_LINE = [(330, 172), (325, 125), (342, 88), (372, 68), (440, 60), (482, 82),
 LEAF = [(423, 107), (441, 121), (446, 140), (447, 160), (439, 175), (435, 165), (435, 153), (435, 130)]
 FOLD = [(431, 118), (441, 135), (441, 158)]
 # Heads of their own: where the crown and the tip of the same tuft are.
-LOCKS = {'kaLead_03': ((448, 105), (465, 176)), 'kaLead_04': ((448, 105), (465, 176)), 'kaLead_05': ((448, 105), (465, 176)), 'kaRound_01': ((368, 75), (385, 143)), 'kaRound_02': ((357, 75), (374, 143)), 'kaRound_03': ((317, 82), (334, 149)), 'kaRound_04': ((295, 101), (309, 158)), 'kaRound_05': ((346, 76), (364, 142)), 'kaRound_06': ((395, 91), (411, 155))}
+LOCKS = {'kaLead_03': ((448, 105), (465, 176)), 'kaLead_04': ((448, 105), (465, 176)), 'kaLead_05': ((448, 105), (465, 176)), 'kaRound_01': ((368, 75), (385, 143)), 'kaRound_02': ((357, 75), (374, 143)), 'kaRound_03': ((317, 82), (334, 149)), 'kaRound_04': ((295, 101), (309, 158)), 'kaRound_05': ((346, 76), (364, 142)), 'kaRound_06': ((395, 91), (411, 155)),
+         'kaReverse_01': ((396, 105), (413, 176)), 'kaReverse_02': ((395, 104), (412, 175)), 'kaReverse_03': ((459, 97), (476, 168)), 'kaReverse_05': ((459, 97), (476, 168)),
+         'kaFront_01': ((393, 86), (410, 157)), 'kaFront_02': ((393, 86), (410, 157)), 'kaFront_04': ((355, 81), (372, 152)), 'kaFront_05': ((378, 77), (395, 148)), 'kaFront_06': ((395, 95), (412, 166)),
+         'kaSide_01': ((343, 82), (360, 153)), 'kaSide_02': ((343, 82), (360, 153)), 'kaSide_04': ((275, 122), (292, 193)), 'kaSide_05': ((350, 81), (367, 152)), 'kaSide_06': ((394, 100), (411, 171))}
+SAME = {'kaReverse_04': 'kaReverse_03', 'kaFront_03': 'kaFront_02', 'kaSide_03': 'kaSide_02', 'kaLunge_03': 'kaLunge_02', 'kaLunge_05': 'kaLunge_04', **{f'kaBreaker_0{i}': f'kaDragon_0{i}' for i in range(1, 9)}}
+LOCKS.update({n: LOCKS[o] for n, o in SAME.items() if o in LOCKS})
 def curve(p, closed):
     """Smooth line through the points (Catmull-Rom)."""
     n, r = len(p), []
