@@ -29,13 +29,14 @@ import { ShotView } from '../effects/ProjectileView';
 import { UltimateView } from '../effects/UltimateView';
 import { BASE_MODS, LADDER, abilitiesOpen, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains, tempestOpen } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
-import { Duel, EXCHANGES } from '../story/duel';
+import { strangerMight, Duel, EXCHANGES } from '../story/duel';
 import { cautionFor, challenger, foe as roadFoe, foeDef, heroFor, heroHealth, metAs, placeOf, rankOf, taleOf, teachFoe } from '../road';
 import { challengeOf, softness, type Run } from '../road/challenges';
 import { LESSON, WeaponLesson } from '../road/WeaponLesson';
 import { RoadFight } from '../road/RoadFight';
 import { Trial as RoadTrial } from '../road/Trial';
 import { travel } from '../road/travel';
+import { roadGrade } from '../road/ease';
 import { gradeFor, secondFoe } from '../road/second';
 import type { Foe } from '../road/types';
 import { forgetCharacter, paintCharacter } from '../render/CharacterArt';
@@ -331,9 +332,10 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     // (Training uses plain stats, so what you practise matches the listed frame data.)
     this.p1.mods = this.wantsTraining || this.story || this.foe ? { ...BASE_MODS } : profile.mods();
     this.p2.mods = this.mode === 'ladder' ? ladderCpuMods(this.stage) : { ...BASE_MODS };
+    if (this.story) this.p2.mods.damageMult = strangerMight(this.difficulty);
     if (this.foe) {
       this.p1.mods.maxHp = heroHealth(profile.save, this.foe);
-      this.p2.mods.maxHp = this.foe.hp;
+      this.p2.mods.maxHp = Math.round(this.foe.hp * this.grade(this.foe).health);
       this.p2.mods.damageMult = this.grade(this.foe).might;
       if (this.run) {
         const soft = softness(challengeOf(profile.save, this.run.id), this.run.won);
@@ -1278,8 +1280,9 @@ export class FightScene extends Phaser.Scene implements TouchScene {
     return won ? { at: 'chamber' } : { at: 'duel', lost: this.duel?.index ?? 0 };
   }
 
-  private grade(f: Foe): ReturnType<typeof gradeFor> {
-    return gradeFor(f, this.difficulty, this.second);
+  /** Challenges have their own softness instead of the help on the road. */
+  private grade(f: Foe): ReturnType<typeof roadGrade> {
+    return this.run ? { ...gradeFor(f, this.difficulty, this.second), health: 1 } : roadGrade(f, this.difficulty, this.second);
   }
 
   private finishMatch(): void {

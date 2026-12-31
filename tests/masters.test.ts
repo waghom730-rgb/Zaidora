@@ -109,7 +109,8 @@ describe('Hideo Arakawa: the one who waits', () => {
     expect(hard).toBeGreaterThan(0.62);
     expect(hard).toBeLessThan(0.93);
     let blind = 0;
-    for (let i = 0; i < 40; i++) blind += +play('japan', masher, 0).win;
+    // On Easy and Normal the first fight helps beginners (tests/ease.test.ts), so his own answer to blind pressing shows on Hard.
+    for (let i = 0; i < 40; i++) blind += +play('japan', masher, 0, 'hard').win;
     expect(blind / 40).toBeLessThan(0.15);
   }, 60_000);
 });
@@ -227,12 +228,13 @@ describe('Han Seo-yeon: gone before the answer', () => {
     let jumps = 0;
     let was = m.him.state;
     let after = 0;
+    let fallen = 0;
     for (let i = 0; i < 300 && m.piece.stage !== 'none' && m.piece.stage !== 'rest'; i++) {
       if (m.him.state === 'air' && was !== 'air') jumps++;
       was = m.him.state;
       const falling = jumps === 2 && !m.him.grounded && m.him.vy > -4 && Math.abs(m.him.x - m.kai.x) < 165;
       if (jumps === 2 && !after) after = m.him.hp;
-      m.step({ ...none, block: jumps < 2, punch: falling && i % 6 === 0 });
+      m.step({ ...none, block: jumps < 2, punch: falling && fallen++ % 6 === 0 });
       if (jumps === 1) expect(m.kai.hp).toBeGreaterThan(m.kai.mods.maxHp * 0.95);
     }
     expect(jumps).toBe(2);
