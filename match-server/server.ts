@@ -90,6 +90,8 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
   const versions: Versions = { protocol: PROTOCOL_VERSION, simulation: SIMULATION_VERSION, ruleset: RULESET_VERSION, data: dataVersion() };
   const byCode = new Map<string, Room>();
   const byId = new Map<string, Room>();
+  /** From which address each room was made. */
+  const owners = new Map<string, string>();
   const lines = new Set<Connection>();
   const perAddress = new Map<string, number>();
   const limits = new Map<string, Bucket>();
@@ -207,7 +209,7 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
       if (c.room) return no('badState', 'You are already in a room');
       if (m.t === 'create') return create(c, no);
       if (!allowed('join', c.address, cfg.joinsPerMinute)) return no('tooFast', 'Too many tries. Wait a minute');
-      return m.t === 'join' ? join(c, m.code.toUpperCase(), no) : resume(c, m, no);
+      return m.t === 'join' ? join(c, m.code.toUpperCase(), m.seat, no) : resume(c, m, no);
     }
     if (!c.room) return no('badState', 'You are not in a room');
     if (m.t === 'leave') {
@@ -234,6 +236,8 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
 
   function create(c: Connection, no: No): void {
     if (byId.size >= cfg.maxRooms) return no('busy', 'All rooms are taken. Try again in a few minutes');
+    // Rooms wait for their maker, so nobody may collect them.
+    if ([...owners.values()].filter((a) => a === c.address).length >= cfg.maxPerAddress) return no('tooFast', 'Too many rooms are open from here. Close one first');
     if (!allowed('create', c.address, cfg.roomsPerMinute)) return no('tooFast', 'Too many new rooms. Wait a minute');
     let code = '';
     do code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
@@ -249,18 +253,27 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
       closed: (r) => {
         byCode.delete(r.code);
         byId.delete(r.id);
+        owners.delete(r.id);
         for (const l of lines) if (l.room === r) l.room = null;
       },
     }, now);
     totals.rooms++;
     byCode.set(code, room);
     byId.set(room.id, room);
+    owners.set(room.id, c.address);
     seat(c, room, room.enter(c.name, c)!);
   }
 
-  function join(c: Connection, code: string, no: No): void {
+  function join(c: Connection, code: string, seatToken: string | undefined, no: No): void {
     const room = validCode(code) ? byCode.get(code) : undefined;
     if (!room) return no('noRoom', 'There is no room with this code');
+    // The link opened again. Their own place, if nobody sits there now or if there is no other: two windows may still play each other.
+    const mine = seatToken ? sessions.read(seatToken, now()) : null;
+    const side = mine?.room === room.id ? room.sideOf(mine.player) : null;
+    if (side !== null && (!room.players[side]!.line || !room.players.includes(null))) {
+      c.send({ t: 'session', token: seatToken!, again: true });
+      return resume(c, { token: seatToken!, have: 0, at: 0, hash: '' }, no);
+    }
     const id = room.enter(c.name, c);
     if (!id) return no('full', 'This room already has two players');
     seat(c, room, id);

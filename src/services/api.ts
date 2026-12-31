@@ -70,7 +70,7 @@ async function request<T>(method: string, path: string, body?: unknown, timeoutM
 type SaveResponse = { save: SaveData };
 
 export const api = {
-  health: () => request<{ ok: boolean; db: boolean; dbError: string | null }>('GET', '/api/health'),
+  health: () => request<{ ok: boolean; db: boolean; dbError: string | null }>('GET', '/api/health', undefined, 30000),
   register: (username: string, password: string) =>
     request<{ token: string; player: PlayerInfo; save: SaveData }>('POST', '/api/register', { username, password }),
   login: (username: string, password: string) =>

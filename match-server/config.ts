@@ -16,6 +16,8 @@ export interface Config {
   idleExpiry: number;
   /** In the lobby, how long a lost player's place is kept. */
   lobbyGrace: number;
+  /** The same for whoever made the room, once a friend is there: they may still be in the app they sent the invitation with. */
+  hostGrace: number;
   /** In a match. */
   reconnect: number;
   /** All the pauses one player may cause in a match. */
@@ -66,6 +68,7 @@ export function readConfig(env: Env = process.env): Config {
     waitExpiry: n('ROOM_WAIT_MS', 10 * 60_000, 1000),
     idleExpiry: n('ROOM_IDLE_MS', 15 * 60_000, 1000),
     lobbyGrace: n('LOBBY_GRACE_MS', 30_000),
+    hostGrace: n('HOST_GRACE_MS', 120_000),
     reconnect: n('RECONNECT_MS', 15_000),
     pauseBudget: n('PAUSE_BUDGET_MS', 45_000),
     loadTimeout: n('LOAD_TIMEOUT_MS', 45_000, 1000),

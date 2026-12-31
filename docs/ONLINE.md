@@ -1,10 +1,10 @@
 # ZAIKORA Online
 
-Two people, each with one fighter or a team of two or three, meet in a private room with a five-letter code. This page is for
+Two people, each with one fighter or a team of two or three, meet in a private room: by an invitation link, or by its five-letter code. This page is for
 whoever works on it or runs it: the rules, how it works, how to run and check it, and what to do before and after it goes live.
 
-**State:** built and tested on one computer. Not deployed. Without a match server's address the game shows no ONLINE entry at all,
-so merging this changes nothing for players until `VITE_MATCH_SERVER` is set.
+**State:** built and tested on one computer, and part of the live game's code. Without a match server's address the game shows no ONLINE entry at all,
+so nothing changes for players until `VITE_MATCH_SERVER` is set.
 
 ## Rules
 
@@ -23,6 +23,10 @@ so merging this changes nothing for players until `VITE_MATCH_SERVER` is set.
 - **Leaving** loses the match. **Losing the connection** gives 15 s to come back, 45 s in all per match. If both are gone, nobody
   wins. If it was already decided, the result stands.
 - Nothing is earned, and nothing is written to a save.
+
+**Inviting:** INVITE A FRIEND opens the phone's sharing, or copies a link on a computer. The link (`?room=CODE`) leads straight
+into the room; a new player signs in or plays as a guest first. While nobody has come, the room stays open for ten minutes even
+if its maker is in another app. Once the friend is there, the maker has two minutes to be back.
 
 All numbers are in [`src/online/rules.ts`](../src/online/rules.ts). Online balance is changed there, never in the campaign's numbers.
 
@@ -62,7 +66,7 @@ Open the game in two windows. A phone in the same network can join at `http://<t
 | Command | What |
 | --- | --- |
 | `npm test` | The rules, 10,000 frames twice over, two players over real sockets, bad connections, dishonest messages |
-| `node tests/browser/run.mjs online online-team online-lost online-touch online-pad` | Two real pages: 1v1, teams, reloads and lost connections, a phone, a controller. They need a free graphics chip |
+| `node tests/browser/run.mjs online online-team online-lost online-touch online-pad online-invite` | Two real pages: 1v1, teams, reloads and lost connections, a phone, a controller, invitations. They need a free graphics chip |
 | `node tests/browser/run.mjs engines` | Chrome, Firefox and Safari's engine compute the same fights |
 | `npm run balance -- 300` | Bots on every pairing and on teams |
 | `npm run load-test -- 150` | That many matches at once on one server |
@@ -81,6 +85,7 @@ Measured on 30 December 2026, on an Apple laptop:
 | `NODE_ENV` | | `production` when hosted |
 | `ALLOWED_ORIGINS` | none | **Needed in production.** The game's address, e.g. `https://zaidora.vercel.app`; several with commas |
 | `PORT` | 8790 | Most hosts set it |
+| `LOBBY_GRACE_MS`, `HOST_GRACE_MS` | 30000, 120000 | How long a place in the lobby is kept, for the friend and for the room's maker |
 | `TRUST_PROXY` | 0 | `1` behind a host's proxy, or every player seems to come from one address |
 | `SESSION_SECRET` | made at start | Signs the notes for coming back. Any long random text |
 | `METRICS_TOKEN` | none | Without it `/metrics` does not exist |
@@ -106,6 +111,35 @@ Nothing here has been done. Each step needs the owner's approval.
 **Every update of the fight's rules** needs both: first the match server, then the game. In between, pages with the other version
 are told to reload. Restarting the server ends the matches on it without a winner, so do it at a quiet hour.
 
+### On a VPS with Coolify
+
+The repository holds two servers. Coolify's automatic choice starts the save server, so the build has to be named:
+
+| In Coolify | Value |
+| --- | --- |
+| New resource | this repository, branch `main` |
+| Build pack | Dockerfile |
+| Base directory | `/` |
+| Dockerfile location | `/match-server/Dockerfile` |
+| Ports exposes | `8790` |
+| Domain | `https://` and a name of its own, such as `https://match.example.com`, with a DNS A record to the VPS |
+| Health check path | `/health` |
+
+The game's page is on `https`, so browsers refuse a match server without `https`: Coolify gets the certificate once the DNS
+record points to the VPS. If the name goes through Cloudflare, use "DNS only", or all players seem to share an address.
+
+Environment variables, for running only (not for the build):
+
+```
+ALLOWED_ORIGINS=https://zaidora.vercel.app
+TRUST_PROXY=1
+SESSION_SECRET=<long random text, from: openssl rand -hex 32>
+METRICS_TOKEN=<another one>
+```
+
+`NODE_ENV` and `PORT` are already set. One instance only. A deployment ends the matches that are on, so turn automatic
+deployment off or push at a quiet hour. To see that it works: `https://<name>/health` answers `{"ok":true,…}`.
+
 ### Going back
 
 - **Online off, at once:** remove `VITE_MATCH_SERVER` and redeploy the game, or stop the match server (players then read "cannot be
@@ -130,7 +164,7 @@ are told to reload. Restarting the server ends the matches on it without a winne
 | Wrong, repeated or future frames | Refused or dropped, tested one by one |
 | Taking someone's place | Signed token (HMAC-SHA256), never the room code. The other player never receives it |
 | Guessing codes | 9.7 million codes, 20 tries a minute per address, rooms expire |
-| Floods | Limits per connection and per address, 16 KB per message, a cap on rooms |
+| Floods | Limits per connection and per address, at most 8 open rooms per address, 16 KB per message, a cap on rooms |
 | Other websites | `ALLOWED_ORIGINS` is compulsory in production |
 | Private data | Names, codes and addresses are not logged. Records hold buttons and made-up ids. No accounts, no database |
 | One broken match | Closes that room only |
