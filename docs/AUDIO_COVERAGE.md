@@ -1,5 +1,7 @@
 # Audio coverage report
 
+> Sections 1 to 7 describe `main` **before** the work. Section 11 says what has been done since.
+
 What ZAIKORA's sound has today, what is missing and what is overused. Audited on `main` at `1780255`,
 before any new sound was made. The counts come from the game's own move tables and sound rules, not from
 the older `AUDIO_SYSTEM.md`, which still says "about 47 effects".
@@ -109,21 +111,6 @@ Changing style has its own sound for each art. After that, the arts sound alike.
 None of the 51 painted arenas has any ambience, and there is no difference between indoors and outdoors.
 Every ordinary fight has the same battle track.
 
-They fall into nine families, which is a sensible way to build them: a shared bed for each family, then
-one or two details that belong only to that place.
-
-| Family | Places |
-|---|---|
-| Wooden halls | Sunset Dojo, Winter Hall, Birch Hall, Mill Hall, Lantern House, House of Strength |
-| Rings with a crowd | Arena of Lights, Corner Gym, Market Ring, Alpine Ring, Festival Meadow, Broken Stadium |
-| Water | Harbour Roda, Boat Shore, Riverside Camp, Bay of Stone, Night Ferry, Still Water, Empty Lighthouse |
-| Gardens and courtyards | Dawn Kalari, Kalari in Bloom, Moon Gate Courtyard, Rain Courtyard, Hill Terrace, Terraces |
-| Open and high country | Open Steppe, High Plateau, Tower Valley, Baobab Sands, Threshing Floor, Iron Pass, Camp Below the Pass |
-| Ice and steam | Glacier Gate, Steaming Field |
-| Temples and ruins | Root Temple, Thousand Shrines, Blue Portal, Drowned Temple, Forgotten Ground |
-| Town and workshop | Rooftop Salle, Cloud Foundry, Burned School, School at Night, Drum Ground |
-| The Order's halls | Hall of Verdicts, Vault of Links, Gallery of Masks, White Archive, House of Taken Things, Muffled Hall, Eclipse Sanctum |
-
 ## 7. Settings and engine
 
 - Volumes: master, music and effects. **No voice or ambience volume.**
@@ -135,7 +122,17 @@ one or two details that belong only to that place.
 
 ## 8. Speed
 
-To be measured with the finished set, before and after.
+Measured on this Mac, in the same fight, twice each:
+
+| | `main` | Sound branch |
+|---|---|---|
+| Frames a second | 58–59 | 58–60 |
+| Main thread, ms of work a second | 55–61 | 49–62 |
+| Effects ready after the first key | 0.2–0.3 s | 0.3 s |
+| Memory for effects | 11.8 MB | 14.5 MB |
+| Download, compressed | 620.8 kB | 631.9 kB |
+
+The difference in speed is smaller than the difference between two runs. No phone has been measured.
 
 ## 9. What code can and can't make
 
@@ -157,3 +154,40 @@ not filled with placeholders.
 6. **Listening** by the owner, then recordings for whatever code can't do.
 
 None of this may change damage, timing, collisions or balance, and the fight never waits for a sound.
+
+## 11. What has been done
+
+Branch `feature/sound-overhaul`, from `main` 1780255. Not pushed.
+
+| | Before | Now |
+|---|---|---|
+| Effects | 83 | 123 |
+| Versions | 116 | 312 |
+| Most attacks sharing one swing | 16 | 8 |
+| Voices when hit | 2 | 7 |
+| Arenas with a sound of their own | 0 | 51 |
+| Volumes | master, music, effects | also voices and ambience |
+
+- **Arts**: Karate's snap, its heavier great blows and its breath; Capoeira's turning kicks and the feet of
+  the ginga; Kalaripayattu's planted foot and open hand; cloth and heavy falls for twelve wrestling arts.
+- **Heroes**: a sound under the heavy blows of Kai, Mira, Ren, Kaen and Yoru; a charge of their own for
+  Kai, Mira and Ren; Shadow Dash is Yoru's alone again.
+- **Ravi's duel**: everything listed as missing in section 5.
+- **Combat**: heavy blows on a guard, footsteps on six kinds of floor, blade pitch that follows its speed.
+- **Places**: 15 kinds of weather, water, fire and room; 34 details, 11 of them traditional instruments
+  (`AUDIO_SOURCES.md`); the echo of the walls.
+- **Engine**: important sounds first, a pause that silences the fight, only the sounds a fight needs.
+- **A listening page**: `node tools/listen/build.mjs` makes `tools/listen/zaikora-sounds.html`.
+
+The combat rules, fighters, shared rules, server and online code have no changes. Sound only listens to
+the fight.
+
+### Still missing
+
+- **Nobody has listened to it.** It was checked by measuring: silence, clipping, loudness, cut-off ends,
+  loop joins and how far versions differ. That doesn't show that it sounds good.
+- Real recordings: voices, crowds, birds, reed pipes, long song.
+- Themes for Kai, Mira and Ren when a special begins: they still get Kaen's.
+- One battle track for all ordinary fights.
+- Phones, Safari and Firefox by ear.
+- Someone from each tradition to hear its phrase.
