@@ -486,6 +486,12 @@ export async function invite(browser, url) {
   await b.reload();
   await until(b, `c?.room?.state === 'MODE_SELECT'`, 25000);
   t.check('Loading the page again comes back to the room', (await look(b, 'return c.room.you;')) === 1);
+  // The messenger opens the link once more, in a new tab.
+  const again = await b.context().newPage();
+  again.on('pageerror', (e) => t.pageErrors.push(e.message));
+  await again.goto(link);
+  await until(again, `c?.room?.state === 'MODE_SELECT'`, 30000);
+  t.check('The link opened again leads back to the same place, not to a full room', (await look(again, 'return c.room.you;')) === 1 && (await look(a, 'return c.room.players[1].connected;')));
   await b.context().close();
   await a.close();
 

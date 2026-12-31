@@ -118,7 +118,7 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
   private refresh(): void {
     if (this.going) return;
     const c = online!;
-    if (c.lockstep && c.match !== 'none' && c.match !== 'over') return this.go(c.match === 'loading' && c.lockstep.have === 0 && !this.returning ? 'OnlineVersusScene' : 'OnlineFightScene');
+    if (c.lockstep && c.match !== 'none' && c.match !== 'over') return this.go(c.match === 'loading' && c.lockstep.have === 0 && !this.returning && !c.again ? 'OnlineVersusScene' : 'OnlineFightScene');
     if (c.match === 'over' && c.summary) return this.go('OnlineResultScene');
     const mine = c.room?.players[c.side];
     // A new choice of teams starts empty, or with the one the server already has.

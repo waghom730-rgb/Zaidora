@@ -31,8 +31,27 @@ const store = {
   },
 };
 
+/** Kept for every tab: a friend's messenger opens the same link in a new one each time. */
+const SEAT = 'zaikora.seat';
+const lastSeat = {
+  get(): string | null {
+    try {
+      return localStorage.getItem(SEAT);
+    } catch {
+      return null;
+    }
+  },
+  set(token: string): void {
+    try {
+      localStorage.setItem(SEAT, token);
+    } catch {
+      // storage blocked: the link asks for a new place
+    }
+  },
+};
+
 const url = address();
-export const online: OnlineClient | null = url ? new OnlineClient({ url, store }) : null;
+export const online: OnlineClient | null = url ? new OnlineClient({ url, store, lastSeat }) : null;
 
 const guest = `Guest ${100 + Math.floor(Math.random() * 900)}`;
 /** What the other player sees. */

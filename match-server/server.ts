@@ -209,7 +209,7 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
       if (c.room) return no('badState', 'You are already in a room');
       if (m.t === 'create') return create(c, no);
       if (!allowed('join', c.address, cfg.joinsPerMinute)) return no('tooFast', 'Too many tries. Wait a minute');
-      return m.t === 'join' ? join(c, m.code.toUpperCase(), no) : resume(c, m, no);
+      return m.t === 'join' ? join(c, m.code.toUpperCase(), m.seat, no) : resume(c, m, no);
     }
     if (!c.room) return no('badState', 'You are not in a room');
     if (m.t === 'leave') {
@@ -264,9 +264,16 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
     seat(c, room, room.enter(c.name, c)!);
   }
 
-  function join(c: Connection, code: string, no: No): void {
+  function join(c: Connection, code: string, seatToken: string | undefined, no: No): void {
     const room = validCode(code) ? byCode.get(code) : undefined;
     if (!room) return no('noRoom', 'There is no room with this code');
+    // The link opened again. Their own place, if nobody sits there now or if there is no other: two windows may still play each other.
+    const mine = seatToken ? sessions.read(seatToken, now()) : null;
+    const side = mine?.room === room.id ? room.sideOf(mine.player) : null;
+    if (side !== null && (!room.players[side]!.line || !room.players.includes(null))) {
+      c.send({ t: 'session', token: seatToken!, again: true });
+      return resume(c, { token: seatToken!, have: 0, at: 0, hash: '' }, no);
+    }
     const id = room.enter(c.name, c);
     if (!id) return no('full', 'This room already has two players');
     seat(c, room, id);

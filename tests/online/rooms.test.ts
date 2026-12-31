@@ -137,6 +137,49 @@ describe('inviting a friend', () => {
     b.done();
   });
 
+  it('the link opened again leads back to the same place, and only there', async () => {
+    const [a, b, c, d] = [1, 2, 3, 4].map((n) => new Player(w, `P${n}`, n));
+    await meet(a, b);
+    const { code } = a.client.room!;
+    const link = (p: Player, seat: string | null): void => {
+      (p.client as unknown as { o: { lastSeat: object } }).o.lastSeat = { get: () => seat, set: () => undefined };
+      p.client.join('X', code);
+    };
+    const seatOfB = b.token;
+    // A stranger, and somebody with a place in another room or a made-up one, stay outside.
+    for (const seat of [null, 'x.y', `${seatOfB}A`]) {
+      c.client.error = null;
+      link(c, seat);
+      await until('full', () => c.client.error?.code === 'full');
+    }
+    // The guest's other window takes over; the old one is told.
+    link(d, seatOfB);
+    await until('back in', () => d.client.room?.you === 1 && d.client.again);
+    await until('the old window stops', () => b.client.error?.code === 'closed');
+    expect(a.client.room!.players[1]!.connected).toBe(true);
+    for (const p of [a, b, c, d]) p.done();
+  });
+
+  it('the maker opening their own link gets their own place once the old window is gone, and otherwise plays against it', async () => {
+    const [a, b, c] = [1, 2, 3].map((n) => new Player(w, `P${n}`, n));
+    a.client.create('P1');
+    await until('made', () => a.client.room?.state === 'WAITING');
+    const { code } = a.client.room!;
+    const seat = a.token;
+    for (const p of [b, c]) (p.client as unknown as { o: { lastSeat: object } }).o.lastSeat = { get: () => seat, set: () => undefined };
+    b.client.join('P2', code);
+    await until('second place', () => b.client.room?.you === 1);
+    b.client.leave();
+    await until('waiting', () => a.client.room?.state === 'WAITING');
+    a.reachable = false;
+    a.cut();
+    await pause(50);
+    c.client.join('P3', code);
+    await until('own place', () => c.client.room?.you === 0);
+    expect(c.client.room!.state).toBe('WAITING');
+    for (const p of [a, b, c]) p.done();
+  });
+
   it('but the friend does not wait for ever', async () => {
     const [a, b] = [1, 2].map((n) => new Player(w, `P${n}`, n));
     await meet(a, b);
