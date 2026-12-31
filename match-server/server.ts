@@ -90,6 +90,8 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
   const versions: Versions = { protocol: PROTOCOL_VERSION, simulation: SIMULATION_VERSION, ruleset: RULESET_VERSION, data: dataVersion() };
   const byCode = new Map<string, Room>();
   const byId = new Map<string, Room>();
+  /** From which address each room was made. */
+  const owners = new Map<string, string>();
   const lines = new Set<Connection>();
   const perAddress = new Map<string, number>();
   const limits = new Map<string, Bucket>();
@@ -234,6 +236,8 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
 
   function create(c: Connection, no: No): void {
     if (byId.size >= cfg.maxRooms) return no('busy', 'All rooms are taken. Try again in a few minutes');
+    // Rooms wait for their maker, so nobody may collect them.
+    if ([...owners.values()].filter((a) => a === c.address).length >= cfg.maxPerAddress) return no('tooFast', 'Too many rooms are open from here. Close one first');
     if (!allowed('create', c.address, cfg.roomsPerMinute)) return no('tooFast', 'Too many new rooms. Wait a minute');
     let code = '';
     do code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
@@ -249,12 +253,14 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
       closed: (r) => {
         byCode.delete(r.code);
         byId.delete(r.id);
+        owners.delete(r.id);
         for (const l of lines) if (l.room === r) l.room = null;
       },
     }, now);
     totals.rooms++;
     byCode.set(code, room);
     byId.set(room.id, room);
+    owners.set(room.id, c.address);
     seat(c, room, room.enter(c.name, c)!);
   }
 

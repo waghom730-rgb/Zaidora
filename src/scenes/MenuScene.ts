@@ -3,6 +3,7 @@ import { DIFFICULTIES, LADDER, TITLES, bandOf, missions, type Difficulty } from 
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { FOES } from '../road';
 import { profile } from '../services/profile';
+import { invited } from '../services/invite';
 import { online } from '../services/online';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
@@ -75,8 +76,8 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
   }
 
   create(): void {
-    // The page was loaded again in the middle of a match: straight back to it.
-    if (online?.canResume) return void this.scene.start('OnlineScene');
+    // The page was loaded again in the middle of a match, or opened by an invitation: straight there.
+    if (online && (online.canResume || invited())) return void this.scene.start('OnlineScene');
     this.selected = 0;
     this.starting = false;
     this.items = [];

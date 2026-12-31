@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { api, tokenStore } from '../services/api';
+import { invited } from '../services/invite';
+import { online } from '../services/online';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { isTouch } from '../systems/touch';
@@ -78,6 +80,10 @@ export class AccountScene extends Phaser.Scene {
     // Keep typing inside the form: the game's key handlers listen on the window.
     form.addEventListener('keydown', (e) => e.stopPropagation());
     msg.textContent = this.message;
+    if (online && invited() && !this.message) {
+      msg.style.color = '#ffd23f';
+      msg.textContent = 'A friend invited you to a match. Sign in, or play as guest, to join';
+    }
     // Not if they are already typing: on a slow computer this can run late and would move the cursor mid-password.
     setTimeout(() => {
       // On a phone it would throw the keyboard over the form before anything is read.

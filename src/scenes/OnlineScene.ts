@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
 import { MOVES } from '../combat/moves';
+import { sendInvite, takeInvite } from '../services/invite';
 import { online, playerName } from '../services/online';
 import { CODE_LENGTH, CODE_LETTERS, type PlayerView, type RoomView } from '../online/protocol';
 import { MODES, MODE_IDS, ONLINE_FIGHTERS, kitOf, onlineDef, type OnlineFighterId } from '../online/rules';
@@ -36,6 +37,7 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
   private pings: Phaser.GameObjects.Text | null = null;
   private seenFocus = -1;
   private about: Phaser.GameObjects.Text | null = null;
+  private noted: Phaser.GameObjects.Text | null = null;
   private going = false;
   /** Goes back to the match this tab was in before the page was loaded again. */
   private returning = false;
@@ -50,7 +52,7 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
     this.picks = [];
     this.shown = '';
     this.things = [];
-    this.pings = this.about = null;
+    this.pings = this.about = this.noted = null;
     this.going = false;
     this.returning = false;
   }
@@ -70,7 +72,13 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
       off();
       audio.typing = () => false;
     });
-    if (online!.canResume) {
+    const invite = takeInvite();
+    if (invite) {
+      // If it can't be joined, the code stays on the screen together with the reason.
+      this.page = 'join';
+      this.code = invite;
+      online!.join(playerName(), invite);
+    } else if (online!.canResume) {
       this.returning = true;
       online!.comeBack();
     }
@@ -132,7 +140,7 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
   private build(): void {
     for (const t of this.things) t.destroy();
     this.things = [];
-    this.pings = this.about = null;
+    this.pings = this.about = this.noted = null;
     this.seenFocus = -1;
     const { stage } = this;
     this.showFigures(stage === 'teams');
@@ -180,7 +188,7 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
 
   private home(): void {
     this.title('ONLINE', 130);
-    this.text(CX, 196, 'Play a friend: 1v1, or tag teams of two or three. One of you makes a room, the other enters its code.', 20, '#ffe0b8');
+    this.text(CX, 196, 'Play a friend: 1v1, or tag teams of two or three. Make a room and invite them.', 20, '#ffe0b8');
     this.text(CX, 236, `You play as ${playerName()}. Online matches change nothing in your story, level or coins.`, 17, '#cfc6e0');
     this.grid.set([
       { x: CX, y: 330, w: 460, h: 86, label: 'MAKE A ROOM', size: 34, main: true, onPick: () => this.ask(() => online!.create(playerName())) },
@@ -220,7 +228,7 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
 
   private waiting(room: RoomView): void {
     this.title('YOUR ROOM', 110);
-    this.text(CX, 180, 'Tell the other player this code', 22, '#ffe0b8');
+    this.text(CX, 180, 'Send a friend the invitation, or tell them this code', 22, '#ffe0b8');
     const g = this.add.graphics().setDepth(DEPTH.hud - 1);
     g.fillStyle(0x0c0a12, 0.92).fillRoundedRect(CX - 260, 216, 520, 130, 18).lineStyle(3, 0xffd23f, 0.9).strokeRoundedRect(CX - 260, 216, 520, 130, 18);
     this.things.push(g);
@@ -228,18 +236,32 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
     this.text(CX, 384, 'Waiting for the other player…', 24);
     this.text(CX, 420, 'An unused room closes after ten minutes', 16, '#cfc6e0');
     this.grid.set([
-      { x: CX - 160, y: 500, w: 290, h: 68, label: 'COPY THE CODE', size: 22, main: true, onPick: () => this.copy(room.code) },
-      { x: CX + 160, y: 500, w: 290, h: 68, label: 'LEAVE', size: 22, onPick: () => this.turn('leave') },
+      { x: CX, y: 484, w: 460, h: 76, label: 'INVITE A FRIEND', size: 30, main: true, onPick: () => this.invite(room.code) },
+      { x: CX - 118, y: 572, w: 224, h: 60, label: 'COPY THE CODE', size: 19, onPick: () => this.copy(room.code) },
+      { x: CX + 118, y: 572, w: 224, h: 60, label: 'LEAVE', size: 19, onPick: () => this.turn('leave') },
     ]);
+  }
+
+  private invite(code: string): void {
+    audio.play('confirm');
+    void sendInvite(code, isTouch()).then((r) => {
+      if (r === 'shared') this.note('Sent. Stay here or come back: the room waits for you', true);
+      if (r === 'copied') this.note('Link copied. Paste it to your friend', true);
+      if (r === 'failed') this.note('This browser does not allow it. Tell your friend the code', false);
+    });
   }
 
   private copy(code: string): void {
     audio.play('confirm');
-    const said = (ok: boolean): void => {
-      if (this.sys.isActive() && this.stage === 'waiting') this.text(CX, 556, ok ? 'Copied' : 'This browser does not allow copying', 18, ok ? '#7dffb0' : '#ff9a8a');
-    };
-    if (!navigator.clipboard) return said(false);
-    navigator.clipboard.writeText(code).then(() => said(true), () => said(false));
+    if (!navigator.clipboard) return this.note('This browser does not allow copying', false);
+    navigator.clipboard.writeText(code).then(() => this.note('Code copied', true), () => this.note('This browser does not allow copying', false));
+  }
+
+  /** One line under the buttons of the waiting room. */
+  private note(s: string, ok: boolean): void {
+    if (!this.sys.isActive() || this.stage !== 'waiting') return;
+    this.noted?.destroy();
+    this.noted = this.text(CX, 640, s, 18, ok ? '#7dffb0' : '#ff9a8a');
   }
 
   /** Both places, side by side: who is there, and how good the connection is. */
