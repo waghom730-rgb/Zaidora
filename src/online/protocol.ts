@@ -1,7 +1,7 @@
 // Every message between a browser and the match server. A browser only ever asks and presses buttons: there is no message for
 // damage, health, energy, time or a win, and one that carries anything it shouldn't is refused whole.
 import { validButtons } from './buttons';
-import type { Decision, Side, SideStats } from './OnlineMatch';
+import type { Decision, Seat, Side, SideStats } from './OnlineMatch';
 import type { MultiplayerInput } from './replay';
 import { PROTOCOL_VERSION, isMode, type MatchSetup, type OnlineFighterId, type OnlineMode } from './rules';
 
@@ -33,9 +33,11 @@ export type ClientMessage =
   | { t: 'join'; code: string; seat?: string }
   /** Back after a lost connection. `have`: canonical frames already here; `at` and `hash`: the last check that was made. */
   | { t: 'resume'; token: string; have: number; at: number; hash: string }
-  /** The creator only. */
+  /** The one who runs the room only: at first its maker. */
   | { t: 'mode'; mode: OnlineMode }
   | { t: 'next' }
+  /** With four: the others move round by one place, so everyone's partner can be anyone. */
+  | { t: 'partners' }
   | { t: 'back' }
   | { t: 'team'; team: OnlineFighterId[] }
   | { t: 'unlock' }
@@ -58,7 +60,7 @@ export interface PlayerView {
   ready: boolean;
   /** Wants to fight again. */
   again: boolean;
-  /** Your own, or both once both are chosen. */
+  /** Your own, or everyone's once all have chosen. */
   team: OnlineFighterId[] | null;
   /** Round trip in ms, or null before it is known. */
   ping: number | null;
@@ -68,8 +70,11 @@ export interface RoomView {
   code: string;
   state: RoomState;
   mode: OnlineMode;
-  you: Side;
-  players: [PlayerView, PlayerView | null];
+  /** Your place, and that of whoever runs the room. */
+  you: Seat;
+  host: Seat;
+  /** One entry per place: two, or four. */
+  players: Array<PlayerView | null>;
   /** What "ready" agrees to. */
   config: string | null;
 }
@@ -81,11 +86,15 @@ export type EndReason = Decision | 'left' | 'timeout' | 'interrupted' | 'mismatc
 export interface MatchSummary {
   matchId: string;
   mode: OnlineMode;
-  names: [string, string];
+  /** By seat. */
+  names: string[];
   teams: [OnlineFighterId[], OnlineFighterId[]];
   winner: Side | null;
   by: EndReason;
-  /** Who gave the match up, by leaving or not coming back. */
+  /** With four: the seats whose players left on the way, and the damage each did. */
+  gone: Seat[];
+  dealt: number[];
+  /** The side that gave the match up, by leaving or not coming back. */
   forfeit: Side | null;
   seconds: number;
   rounds: [number, number];
@@ -104,14 +113,16 @@ export type ServerMessage =
   /** `again`: the place they had before, not a new one. */
   | { t: 'session'; token: string; again?: true }
   | { t: 'room'; room: RoomView }
-  | { t: 'start'; matchId: string; playerId: string; side: Side; setup: MatchSetup; names: [string, string]; delay: number }
-  | { t: 'loading'; ready: [boolean, boolean] }
+  | { t: 'start'; matchId: string; playerId: string; seat: Seat; setup: MatchSetup; names: string[]; delay: number }
+  | { t: 'loading'; ready: boolean[] }
   | { t: 'go' }
-  /** Canonical frames, the same for both: [A's buttons, B's buttons] from frame `from` on. */
-  | { t: 'f'; from: number; i: Array<[number, number]> }
-  | { t: 'quality'; side: Side; ok: boolean }
-  /** Both stop at `frame`. `left`: ms until the match is given up. */
-  | { t: 'paused'; stop: number; why: PauseReason; frame: number; missing: [boolean, boolean]; left: number }
+  /** Canonical frames, the same for everyone: the buttons of every seat, from frame `from` on. */
+  | { t: 'f'; from: number; i: number[][] }
+  | { t: 'quality'; seat: Seat; ok: boolean }
+  /** This seat's player is out of the match for good. The partner fights on. */
+  | { t: 'gone'; seat: Seat }
+  /** All stop at `frame`. `left`: ms until the match is given up. */
+  | { t: 'paused'; stop: number; why: PauseReason; frame: number; missing: boolean[]; left: number }
   /** Everything needed to carry on. `rebuild`: compute the match again from its first frame. */
   | { t: 'sync'; stop: number; rebuild: boolean; frame: number }
   | { t: 'resume'; delay: number; next: number; wait: number }
@@ -140,6 +151,7 @@ const CHECK: Record<ClientMessage['t'], (m: Raw) => boolean> = {
   resume: (m) => only(m, 'token', 'have', 'at', 'hash') && text(m.token, 400) && whole(m.have) && whole(m.at) && (m.hash === '' || hash(m.hash)),
   mode: (m) => only(m, 'mode') && isMode(m.mode),
   next: (m) => only(m),
+  partners: (m) => only(m),
   back: (m) => only(m),
   team: (m) => only(m, 'team') && Array.isArray(m.team) && m.team.length <= 3 && m.team.every((x) => text(x, 16)),
   unlock: (m) => only(m),

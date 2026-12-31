@@ -1,8 +1,8 @@
-// The record of a match: how it was set up and every button of both players. Playing it again gives the same match, to the
+// The record of a match: how it was set up and every button of every player. Playing it again gives the same match, to the
 // last bit, so a result can be checked long after the players have gone.
-import { validButtons } from './buttons';
-import { OnlineMatch, type Side } from './OnlineMatch';
-import { PROTOCOL_VERSION, RULESET_VERSION, SIMULATION_VERSION, dataVersion, isMode, teamProblem, type MatchSetup } from './rules';
+import { GONE, validButtons } from './buttons';
+import { OnlineMatch, type Seat } from './OnlineMatch';
+import { PROTOCOL_VERSION, RULESET_VERSION, SIMULATION_VERSION, MODES, dataVersion, isMode, setupProblem, type MatchSetup } from './rules';
 
 /** One player's controls on one frame, as sent. */
 export interface MultiplayerInput {
@@ -28,9 +28,9 @@ export interface MatchReplay {
   randomSeed: number;
   fighterDataVersion: string;
   setup: MatchSetup;
-  playerIds: [string, string];
-  playerAInputs: PackedInputs;
-  playerBInputs: PackedInputs;
+  /** By seat, like the inputs. */
+  playerIds: string[];
+  inputs: PackedInputs[];
   finalFrame: number;
   finalStateHash: string;
   /** 'A', 'B', 'draw', 'forfeit:A' (A gave up or left), 'forfeit:B' or 'interrupted'. */
@@ -50,11 +50,11 @@ export function pack(buttons: readonly number[]): PackedInputs {
 export const unpack = (p: PackedInputs): number[] => p.flatMap(([b, n]) => new Array<number>(n).fill(b));
 
 /** A player's side of a replay as the messages it came in. */
-export function messagesOf(r: MatchReplay, side: Side): MultiplayerInput[] {
-  return unpack(side === 0 ? r.playerAInputs : r.playerBInputs).map((buttons, i) => ({ matchId: r.matchId, playerId: r.playerIds[side], frame: i + 1, sequence: i + 1, buttons, previousFrame: i, protocolVersion: r.protocolVersion }));
+export function messagesOf(r: MatchReplay, seat: Seat): MultiplayerInput[] {
+  return unpack(r.inputs[seat]).map((buttons, i) => ({ matchId: r.matchId, playerId: r.playerIds[seat], frame: i + 1, sequence: i + 1, buttons, previousFrame: i, protocolVersion: r.protocolVersion }));
 }
 
-export function record(matchId: string, playerIds: [string, string], match: OnlineMatch, inputs: readonly [readonly number[], readonly number[]], result: string): MatchReplay {
+export function record(matchId: string, playerIds: string[], match: OnlineMatch, inputs: ReadonlyArray<readonly number[]>, result: string): MatchReplay {
   return {
     matchId, playerIds, result,
     protocolVersion: PROTOCOL_VERSION,
@@ -63,8 +63,7 @@ export function record(matchId: string, playerIds: [string, string], match: Onli
     fighterDataVersion: dataVersion(),
     randomSeed: match.setup.seed,
     setup: match.setup,
-    playerAInputs: pack(inputs[0].slice(0, match.frame)),
-    playerBInputs: pack(inputs[1].slice(0, match.frame)),
+    inputs: inputs.map((i) => pack(i.slice(0, match.frame))),
     finalFrame: match.frame,
     finalStateHash: match.hash(),
   };
@@ -75,12 +74,13 @@ export const resultOf = (m: OnlineMatch): string => (!m.result ? 'interrupted' :
 /** Plays a record again and says what is wrong with it, or null. */
 export function replayProblem(r: MatchReplay): string | null {
   if (r.simulationVersion !== SIMULATION_VERSION || r.rulesetVersion !== RULESET_VERSION || r.fighterDataVersion !== dataVersion()) return 'made by another version of the game';
-  if (!isMode(r.setup.mode) || r.setup.teams.some((t) => teamProblem(r.setup.mode, t))) return 'impossible teams';
-  const [a, b] = [unpack(r.playerAInputs), unpack(r.playerBInputs)];
-  if (a.length !== r.finalFrame || b.length !== r.finalFrame) return 'inputs are missing';
-  if (![...a, ...b].every(validButtons)) return 'impossible buttons';
+  if (!isMode(r.setup.mode) || setupProblem(r.setup)) return 'impossible teams';
+  const { people } = MODES[r.setup.mode];
+  const all = r.inputs.map(unpack);
+  if (all.length !== people || all.some((i) => i.length !== r.finalFrame)) return 'inputs are missing';
+  if (!all.every((l) => l.every((b) => validButtons(b) || (people === 4 && b === GONE)))) return 'impossible buttons';
   const m = new OnlineMatch(r.setup);
-  for (let i = 0; i < r.finalFrame; i++) m.step(a[i], b[i]);
+  for (let i = 0; i < r.finalFrame; i++) m.step(...all.map((l) => l[i]));
   if (m.frame !== r.finalFrame) return 'goes on after the match ended';
   if (m.hash() !== r.finalStateHash) return 'ends in another state';
   if (!r.result.startsWith('forfeit') && r.result !== 'interrupted' && resultOf(m) !== r.result) return 'another result';

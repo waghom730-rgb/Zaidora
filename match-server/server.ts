@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { CODE_LENGTH, CODE_LETTERS, parseClient, validCode, type ErrorCode, type ServerMessage, type Versions } from '../src/online/protocol';
-import type { Side } from '../src/online/OnlineMatch';
+import type { Seat } from '../src/online/OnlineMatch';
 import { PROTOCOL_VERSION, RULESET_VERSION, SIMULATION_VERSION, dataVersion } from '../src/online/rules';
 import type { Config } from './config';
 import { makeLog, type Log } from './log';
@@ -43,7 +43,8 @@ class Connection implements Line {
   greeted = false;
   name = 'Guest';
   room: Room | null = null;
-  side: Side = 0;
+  /** Who they are in the room. Their seat can change; this can't. */
+  player = '';
   strikes = 0;
   lastSeen: number;
   private ping = 0;
@@ -148,7 +149,7 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
     if ((req.url ?? '').split('?')[0] !== '/play') return refuse('404 Not Found');
     if (cfg.origins.length && !cfg.origins.includes(String(req.headers.origin ?? ''))) return refuse('403 Forbidden');
     if (stopping) return refuse('503 Service Unavailable');
-    if ((perAddress.get(address) ?? 0) >= cfg.maxPerAddress || lines.size >= cfg.maxRooms * 3) return refuse('429 Too Many Requests');
+    if ((perAddress.get(address) ?? 0) >= cfg.maxPerAddress || lines.size >= cfg.maxRooms * 5) return refuse('429 Too Many Requests');
     wss.handleUpgrade(req, socket, head, (ws) => connected(ws, address));
   });
 
@@ -176,7 +177,7 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
       const left = (perAddress.get(address) ?? 1) - 1;
       if (left > 0) perAddress.set(address, left);
       else perAddress.delete(address);
-      c.room?.lost(c.side, c);
+      if (c.room && seatOf(c) !== null) c.room.lost(seatOf(c)!, c);
       c.room = null;
     });
     c.heartbeat();
@@ -213,20 +214,25 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
     }
     if (!c.room) return no('badState', 'You are not in a room');
     if (m.t === 'leave') {
-      const { room, side } = c;
+      const { room } = c;
+      const seat = seatOf(c);
       c.room = null;
-      room.leave(side);
+      if (seat !== null) room.leave(seat);
       return c.send({ t: 'closed', why: '' });
     }
-    const wrong = c.room.ask(c.side, m);
+    const at = seatOf(c);
+    if (at === null) return no('badState', 'You are not in a room');
+    const wrong = c.room.ask(at, m);
     if (!wrong) return;
     if (wrong.code === 'badMessage') strike(c, wrong);
     else no(wrong.code, wrong.message);
   }
 
+  const seatOf = (c: Connection): Seat | null => c.room?.seatOf(c.player) ?? null;
+
   function seat(c: Connection, room: Room, id: string): void {
     c.room = room;
-    c.side = room.sideOf(id)!;
+    c.player = id;
     // Good for as long as a room could possibly last.
     c.send({ t: 'session', token: sessions.issue({ room: room.id, player: id, until: now() + 6 * 3600_000 }) });
     room.tell();
@@ -269,23 +275,23 @@ export async function startMatchServer(cfg: Config, log: Log = makeLog(cfg.logLe
     if (!room) return no('noRoom', 'There is no room with this code');
     // The link opened again. Their own place, if nobody sits there now or if there is no other: two windows may still play each other.
     const mine = seatToken ? sessions.read(seatToken, now()) : null;
-    const side = mine?.room === room.id ? room.sideOf(mine.player) : null;
+    const side = mine?.room === room.id ? room.seatOf(mine.player) : null;
     if (side !== null && (!room.players[side]!.line || !room.players.includes(null))) {
       c.send({ t: 'session', token: seatToken!, again: true });
       return resume(c, { token: seatToken!, have: 0, at: 0, hash: '' }, no);
     }
     const id = room.enter(c.name, c);
-    if (!id) return no('full', 'This room already has two players');
+    if (!id) return no('full', room.busy ? 'A match is on in this room. Try again when it is over' : room.players.length === 2 ? 'This room already has two players. Four can play when its maker chooses 2 VS 2' : 'This room already has four players');
     seat(c, room, id);
   }
 
   function resume(c: Connection, m: { token: string; have: number; at: number; hash: string }, no: No): void {
     const s = sessions.read(m.token, now());
     const room = s && byId.get(s.room);
-    const side = room && room.sideOf(s.player);
+    const side = room && room.seatOf(s.player);
     if (!room || side === null || side === undefined) return no('session', 'That match is over');
     c.room = room;
-    c.side = side;
+    c.player = s.player;
     const old = room.back(side, c, m.have, m.at, m.hash) as Connection | null;
     if (!old) return;
     old.room = null;

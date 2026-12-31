@@ -1,7 +1,7 @@
 // The browser's connection to the match server: the room it is in, the match that is on, and getting both back after the
 // connection drops. No Phaser and no page: the scenes look at it and listen to it.
 import { Lockstep } from './lockstep';
-import type { MatchWatcher, Side } from './OnlineMatch';
+import { sideOfSeat, type MatchWatcher, type Seat, type Side } from './OnlineMatch';
 import type { ClientMessage, ErrorCode, MatchSummary, PauseReason, RoomView, ServerMessage, Versions } from './protocol';
 import { PROTOCOL_VERSION, RULESET_VERSION, SIMULATION_VERSION, dataVersion, type OnlineFighterId, type OnlineMode } from './rules';
 
@@ -12,7 +12,7 @@ export type MatchState = 'none' | 'loading' | 'CONNECTED' | 'UNSTABLE' | 'PAUSED
 export interface PauseView {
   why: PauseReason;
   /** Who is being waited for. */
-  missing: [boolean, boolean];
+  missing: boolean[];
   /** When it is given up, by this browser's clock. */
   until: number;
 }
@@ -52,12 +52,15 @@ export class OnlineClient {
   ping: number | null = null;
 
   lockstep: Lockstep | null = null;
-  names: [string, string] = ['', ''];
+  /** Everything here is by seat. */
+  names: string[] = ['', ''];
   match: MatchState = 'none';
-  loaded: [boolean, boolean] = [false, false];
+  loaded: boolean[] = [false, false];
+  /** With four: who has left the match. */
+  gone: boolean[] = [false, false];
   paused: PauseView | null = null;
   /** Whose connection is poor right now. */
-  readonly poor: [boolean, boolean] = [false, false];
+  poor: boolean[] = [false, false];
   summary: MatchSummary | null = null;
   /** The room was joined again, at the place this player had before. */
   again = false;
@@ -91,8 +94,12 @@ export class OnlineClient {
     for (const fn of [...this.listeners]) fn();
   }
 
+  get seat(): Seat {
+    return this.room?.you ?? this.lockstep?.seat ?? 0;
+  }
+
   get side(): Side {
-    return this.room?.you ?? this.lockstep?.side ?? 0;
+    return sideOfSeat(this.seat);
   }
 
   /** There is a match or room to go back to. */
@@ -121,6 +128,7 @@ export class OnlineClient {
 
   setMode = (mode: OnlineMode): void => this.send({ t: 'mode', mode });
   next = (): void => this.send({ t: 'next' });
+  partners = (): void => this.send({ t: 'partners' });
   back = (): void => this.send({ t: 'back' });
   chooseTeam = (team: OnlineFighterId[]): void => this.send({ t: 'team', team });
   unlock = (): void => this.send({ t: 'unlock' });
@@ -240,7 +248,8 @@ export class OnlineClient {
     if (this.lockstep && this.match !== 'over') {
       this.lockstep.pause();
       this.match = 'PAUSED';
-      const missing: [boolean, boolean] = [this.side === 0, this.side === 1];
+      const me = this.lockstep.seat;
+      const missing = this.names.map((_, s) => s === me);
       this.paused ??= { why: 'disconnected', missing, until: this.now() + 15_000 };
     }
     this.retryAt = this.now() + RETRY[Math.min(this.tries++, RETRY.length - 1)];
@@ -316,14 +325,15 @@ export class OnlineClient {
         break;
       case 'start':
         this.names = m.names;
-        this.poor[0] = this.poor[1] = false;
+        this.poor = m.names.map(() => false);
         // After a lost connection the match may be the one this page is already in.
         if (this.lockstep?.matchId !== m.matchId) {
-          this.lockstep = new Lockstep(m.matchId, m.playerId, m.side, m.setup, m.delay, {
+          this.lockstep = new Lockstep(m.matchId, m.playerId, m.seat, m.setup, m.delay, {
             inputs: (inputs) => this.send({ t: 'in', inputs }),
             hash: (frame, hash) => this.send({ t: 'hash', frame, hash }),
           });
-          this.loaded = [false, false];
+          this.loaded = m.names.map(() => false);
+          this.gone = m.names.map(() => false);
           this.paused = null;
           this.match = 'loading';
           this.acked = this.stop.id = -1;
@@ -341,15 +351,19 @@ export class OnlineClient {
         this.lockstep?.receive(m.from, m.i);
         return;
       case 'quality':
-        this.poor[m.side] = !m.ok;
+        this.poor[m.seat] = !m.ok;
         if (this.match === 'CONNECTED' || this.match === 'UNSTABLE') this.match = this.poor.some(Boolean) ? 'UNSTABLE' : 'CONNECTED';
+        break;
+      case 'gone':
+        this.gone[m.seat] = true;
+        this.poor[m.seat] = false;
         break;
       case 'paused':
         this.lockstep?.pause();
         this.resumeAt = 0;
         this.paused = { why: m.why, missing: m.missing, until: this.now() + m.left };
         this.stop = { id: m.stop, frame: m.frame };
-        this.match = m.missing[this.lockstep?.side ?? 0] ? 'RESYNCING' : 'PAUSED';
+        this.match = m.missing[this.lockstep?.seat ?? 0] ? 'RESYNCING' : 'PAUSED';
         break;
       case 'sync':
         if (m.rebuild) this.lockstep?.rebuild();
