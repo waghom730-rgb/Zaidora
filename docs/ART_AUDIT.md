@@ -293,7 +293,7 @@ Five commanders, the enemies of Mira's and Ren's stories, their special places a
   added to banners that hung in the air (`tools/art/retouch-places.py`).
 - With these, all 51 backgrounds are drawn and approved. A run of the whole browser regression with them is still to do.
 
-## Kai's seven other Karate moves (2026-12-31, waiting for the owner's approval)
+## Kai's seven other Karate moves (approved by the owner 2026-12-31)
 
 Reverse punch, front kick, low kick, lunge punch, dragon punch, side kick, guard breaker: `docs/art/kai-seven-moves.gif`, `.jpg`, and
 in a fight `kai-seven-moves-fight.jpg`. Shown only with `?newart=1`.
