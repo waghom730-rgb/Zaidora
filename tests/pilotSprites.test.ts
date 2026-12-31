@@ -56,6 +56,7 @@ describe('the drawn Karate pilot', () => {
     const { frames, meta } = JSON.parse(readFileSync(sheet, 'utf8'));
     expect(Object.keys(frames).sort()).toEqual(pilotFrames().sort());
     for (const fr of Object.values<{ sourceSize: unknown }>(frames)) expect(fr.sourceSize).toEqual({ w: SPRITE_CELL.w, h: SPRITE_CELL.h });
-    expect(Math.max(meta.size.w, meta.size.h)).toBeLessThanOrEqual(2048);
+    // 4096 is what phones with WebGL can hold in one picture; ten full moves do not fit in 2048.
+    expect(Math.max(meta.size.w, meta.size.h)).toBeLessThanOrEqual(4096);
   });
 });

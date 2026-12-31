@@ -292,3 +292,14 @@ Five commanders, the enemies of Mira's and Ren's stories, their special places a
   teardrop flames; the guide's flames are now blurred, original in world/before-blur). Archive: floor shaded. Drummer and Colossus: poles
   added to banners that hung in the air (`tools/art/retouch-places.py`).
 - With these, all 51 backgrounds are drawn and approved. A run of the whole browser regression with them is still to do.
+
+## Kai's seven other Karate moves (approved by the owner 2026-12-31)
+
+Reverse punch, front kick, low kick, lunge punch, dragon punch, side kick, guard breaker: `docs/art/kai-seven-moves.gif`, `.jpg`, and
+in a fight `kai-seven-moves-fight.jpg`. Shown only with `?newart=1`.
+
+- Several blows are joined from good drawings because the model drew a third arm or stood up (`tools/art/kai-punches.py`, `kai-lowkick.py`).
+- In a real fight (`tools/art/fight-photos.mjs`) every drawing of all nine moves was shown and every move hit. The dragon punch broke off
+  once in the first run (not explained; the run did not record what the opponent did) and passed three out of three afterwards.
+- Limits: the low kick keeps its arms low instead of in guard and shouts throughout; the guard breaker shares the dragon punch's drawings;
+  the dragon wind-up stands taller than the jointed figure's. The sheet is 2029 x 3345 (27 MB in graphics memory); not tried on a real phone.

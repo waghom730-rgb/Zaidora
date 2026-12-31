@@ -38,6 +38,23 @@ const result = await page.evaluate(async () => {
     rig.destroy();
     shots.push([`${pilot.hero}_${pilot.style}_${name}_${String(i + 1).padStart(2, '0')}`, src]);
   }
+  for (const [name, c] of Object.entries(P.STATE_CLIPS)) {
+    let at = 0;
+    for (const [i, hold] of c.holds.entries()) {
+      const n = at + Math.min(10, Math.max(1, Math.floor(hold / 2)));
+      await shoot(name, i, (f, rig) => {
+        for (let k = 0; k < 30; k++) rig.tick();
+        f.state = c.state;
+        f.lastHitHeavy = name === 'hitHeavy';
+        f.lastHitHigh = name === 'hitHigh';
+        if (c.state === 'air') { f.grounded = false; f.jumpDir = name === 'flip' ? 1 : 0; }
+        for (f.stateTime = 0; f.stateTime < n; f.stateTime++) rig.tick();
+        // The game turns the drawing itself, so the somersault is drawn upright.
+        if (name === 'flip') { rig.drive.pose.rootRot = 0; rig.apply(); }
+      });
+      at += hold;
+    }
+  }
   for (const c of pilot.clips) {
     if (c.name === 'idle') {
       const breath = anims.life.breath;

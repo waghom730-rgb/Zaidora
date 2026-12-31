@@ -128,6 +128,7 @@ export class FighterRig {
   private handB: V = { x: 0, y: 0 };
   private toeF: V = { x: 0, y: 0 };
   private readonly trail: V[] = [];
+  private trailSide = 0;
   private readonly gear: Gear | null = null;
   /** The outer half of the blade, step by step while it cuts. */
   private readonly cut: Array<readonly [V, V]> = [];
@@ -438,6 +439,10 @@ export class FighterRig {
     const inWindow = f.state === 'attack' && m && f.moveFrame >= m.startup - 2 && f.moveFrame <= m.startup + m.active + 1;
     const limb = f.cinematic ? cinematicLimb(f.cinematic.role === 'striker' ? f.cinematic.shot : 0, f) : inWindow && m ? (m.ability ? (ABILITY_LIMB[m.id] ?? null) : STRIKE_LIMB[m.id as MoveId]) : null;
     if (limb) {
+      // Turning round mirrors the body at once: the trail starts again there instead of being dragged across it.
+      const side = Math.sign(this.root.scaleX);
+      if (side !== this.trailSide) this.trail.length = 0;
+      this.trailSide = side;
       this.trail.push(this.toWorld(this[limb]));
       if (this.trail.length > (f.style?.id === 'capoeira' ? 11 : 7)) this.trail.shift();
     } else if (this.trail.length) {
