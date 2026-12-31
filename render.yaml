@@ -1,4 +1,4 @@
-# The save server on Render. The game itself is on Vercel, which passes /api on to this address (vercel.json).
+# NOT IN USE since 2026-12-31: the save server is on Coolify (docs/DEPLOY.md). Keep the one on Render suspended.
 services:
   - type: web
     name: zaikora-server

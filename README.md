@@ -107,7 +107,7 @@ validates it and decides rewards), so editing the browser can't grant coins or s
 the server — it is never sent to the browser or committed. MongoDB Atlas must allow the
 server's IP address (Atlas → Network Access).
 
-**Online:** Vercel for the game, Render for the save server: [docs/DEPLOY.md](docs/DEPLOY.md).
+**Online:** Vercel for the game, a VPS with Coolify for the save server: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## On a phone
 
