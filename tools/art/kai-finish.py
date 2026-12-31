@@ -6,11 +6,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 src, out = sys.argv[1:3]
 os.makedirs(out, exist_ok=True)
+DEEP = [f'{m}_0{i}' for m in ('kaDragon', 'kaBreaker') for i in (4, 5)]  # the head is lower here
 def load(n):
     im = Image.open(f'{src}/{n}.png').convert('RGB')
     if n in ('kaRound_04', 'kaRound_05', 'kaSide_04', 'kaFront_04'): im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.06)).enhance(1.22)  # came out duller than the rest
-    if n in ('kaRound_01', 'kaRound_02', 'kaRound_03', 'kaRound_05') or n[:7] in ('kaFront', 'kaSide_') and n != 'kaSide_04':  # hair came out solid black: the usual charcoal inside, ink stays at the edge
-        a = np.asarray(im).copy(); dark = Image.fromarray(((a.max(axis=2) < 34) & (np.mgrid[:768, :768][0] < 215)).astype('uint8') * 255)
+    if n in ('kaRound_01', 'kaRound_02', 'kaRound_03', 'kaRound_05') or n[:7] in ('kaFront', 'kaSide_') and n != 'kaSide_04' or n in DEEP:  # hair came out solid black: the usual charcoal inside, ink stays at the edge
+        a = np.asarray(im).copy(); dark = Image.fromarray(((a.max(axis=2) < 34) & (np.mgrid[:768, :768][0] < (245 if n in DEEP else 215))).astype('uint8') * 255)
         inside = np.asarray(dark.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(1)))[..., None] / 255
         im = Image.fromarray((a * (1 - inside) + np.maximum(a, (33, 33, 36)) * inside).astype('uint8'))
     return im
@@ -29,8 +30,12 @@ FOLD = [(431, 118), (441, 135), (441, 158)]
 LOCKS = {'kaLead_03': ((448, 105), (465, 176)), 'kaLead_04': ((448, 105), (465, 176)), 'kaLead_05': ((448, 105), (465, 176)), 'kaRound_01': ((368, 75), (385, 143)), 'kaRound_02': ((357, 75), (374, 143)), 'kaRound_03': ((317, 82), (334, 149)), 'kaRound_04': ((295, 101), (309, 158)), 'kaRound_05': ((346, 76), (364, 142)), 'kaRound_06': ((395, 91), (411, 155)),
          'kaReverse_01': ((396, 105), (413, 176)), 'kaReverse_02': ((395, 104), (412, 175)), 'kaReverse_03': ((459, 97), (476, 168)), 'kaReverse_05': ((459, 97), (476, 168)),
          'kaFront_01': ((393, 86), (410, 157)), 'kaFront_02': ((393, 86), (410, 157)), 'kaFront_04': ((355, 81), (372, 152)), 'kaFront_05': ((378, 77), (395, 148)), 'kaFront_06': ((395, 95), (412, 166)),
-         'kaSide_01': ((343, 82), (360, 153)), 'kaSide_02': ((343, 82), (360, 153)), 'kaSide_04': ((275, 122), (292, 193)), 'kaSide_05': ((350, 81), (367, 152)), 'kaSide_06': ((394, 100), (411, 171))}
-SAME = {'kaReverse_04': 'kaReverse_03', 'kaFront_03': 'kaFront_02', 'kaSide_03': 'kaSide_02', 'kaLunge_03': 'kaLunge_02', 'kaLunge_05': 'kaLunge_04', **{f'kaBreaker_0{i}': f'kaDragon_0{i}' for i in range(1, 9)}}
+         'kaSide_01': ((343, 82), (360, 153)), 'kaSide_02': ((343, 82), (360, 153)), 'kaSide_04': ((275, 122), (292, 193)), 'kaSide_05': ((350, 81), (367, 152)), 'kaSide_06': ((394, 100), (411, 171)),
+         **{n: ((396, 105), (413, 176)) for n in ('kaLunge_01', 'kaLunge_02', 'kaDragon_01', 'kaDragon_02', 'kaDragon_03')}, 'kaLunge_04': ((459, 97), (476, 168)), 'kaLunge_06': ((475, 122), (492, 193)),
+         'kaDragon_04': ((571, 178), (588, 247)), 'kaDragon_06': ((459, 97), (476, 168))}
+SAME = {'kaDragon_05': 'kaDragon_04', 'kaReverse_04': 'kaReverse_03', 'kaFront_03': 'kaFront_02', 'kaSide_03': 'kaSide_02', 'kaLunge_03': 'kaLunge_02', 'kaLunge_05': 'kaLunge_04', **{f'kaBreaker_0{i}': f'kaDragon_0{i}' for i in range(1, 9)}}
+LOCKS.update({f'lowKick_0{i}': ((508, 312), (527, 384)) for i in range(1, 7)})
+LOCKS['kaDragon_05'] = LOCKS['kaDragon_04']
 LOCKS.update({n: LOCKS[o] for n, o in SAME.items() if o in LOCKS})
 def curve(p, closed):
     """Smooth line through the points (Catmull-Rom)."""

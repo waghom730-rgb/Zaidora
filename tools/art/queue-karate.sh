@@ -18,12 +18,11 @@ for i in 01 02 05; do pose kaReverse_$i "$calm"; done
 for i in 01 02 05 06; do pose kaFront_$i "$calm"; done; pose kaFront_04 "$shout The front leg is stretched straight forward in a kick."
 up="$T/kai-pilot/kaReverse_01.png" strike="$T/kai-pilot/kaReverse_03.png"
 for m in kaDragon_01 kaDragon_02 kaDragon_03 kaLunge_01 kaLunge_02; do pose $m "$calm" "$up"; done
-for m in kaLunge_04 kaDragon_04 kaDragon_05; do pose $m "$shout" "$strike"; done; for m in kaLunge_06 kaDragon_06; do pose $m "$calm" "$strike"; done
+for m in kaLunge_04; do pose $m "$shout" "$strike"; done; for m in kaLunge_06 kaDragon_06; do pose $m "$calm" "$strike"; done
 for i in 01 02 05 06; do pose kaSide_$i "$calm"; done; pose kaSide_04 "$shout The front leg is stretched straight forward in a side kick."
-low="Crouching very low with folded legs, hips close to the ground, body leaning forward, head in the lower half of the picture."  # without it he stands up
-for i in 01 02 05 06; do pose lowKick_$i "$low $calm"; done; for i in 03 04; do pose lowKick_$i "$low $shout The front leg is stretched forward low above the floor."; done
+# The low kick is not drawn here either: tools/art/kai-lowkick.py joins it from a drawn crouch and the side kick's leg.
 # The end of every standing move is the guard itself (tools/art/kai-finish.py puts the guard's upper body on it).
 for m in kaReverse_06 kaReverse_07 kaFront_07 kaFront_08 kaLunge_07 kaLunge_08 kaDragon_07 kaDragon_08 kaSide_07; do same $m idle_01; done
 # Poses that match to a pixel or two share a drawing, so nothing flickers.
-same kaReverse_04 kaReverse_03; same kaFront_03 kaFront_02; same kaLunge_03 kaLunge_02; same kaLunge_05 kaLunge_04; same kaSide_03 kaSide_02
+same kaReverse_04 kaReverse_03; same kaDragon_05 kaDragon_04; same kaFront_03 kaFront_02; same kaLunge_03 kaLunge_02; same kaLunge_05 kaLunge_04; same kaSide_03 kaSide_02
 for i in 01 02 03 04 05 06 07 08; do same kaBreaker_$i kaDragon_$i; done

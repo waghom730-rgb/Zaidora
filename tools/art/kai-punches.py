@@ -67,3 +67,22 @@ yy, xx = np.mgrid[:768, :768]
 m = np.clip((np.where(xx < 408, 396, 370) - yy) / 4 + 0.5, 0, 1)[..., None]
 Image.fromarray((one * m + two * (1 - m)).astype("uint8")).save(f"{T}/kai-pilot/kaSide_02.png")
 print("saved kaSide_04, kaSide_02")
+
+# Lunge punch, coming back (kai-pilot-rejected/kaLunge_06-arms.png): only the arm behind the back is wrong.
+BEHIND = [(375.5, 248), (377.5, 262), (381, 266), (378.5, 271), (373.5, 281), (368.5, 291), (364.5, 302), (361.8, 312), (360.8, 325), (360.3, 343),
+          (345, 362), (300, 388), (245, 432), (155, 432), (155, 240), (330, 240)]
+back = load("kai-pilot-rejected/kaLunge_06-arms")
+m = region(BEHIND)[..., None]
+back = back * (1 - m) + np.median(back[100:220, 180:320].reshape(-1, 3), 0) * m
+Image.fromarray(back.astype("uint8")).save(f"{T}/kai-pilot/kaLunge_06.png")
+print("saved kaLunge_06")
+
+# Dragon punch, full reach (kai-pilot-rejected/kaDragon_04-good-spare.png): a fine deep lunge whose vest lost its red front.
+PANEL = [(461, 436), (468, 429), (481, 417), (500, 401.5), (514, 389.5), (520.5, 384.5), (541, 395), (536, 402), (520, 420), (505, 432), (501, 447), (478, 446), (466, 441)]
+VEE = [(526, 338), (525, 360), (521, 379), (518, 387), (530, 374), (541, 357), (547, 340)]
+deep = load("kai-pilot-rejected/kaDragon_04-good-spare")
+m = np.maximum(region(PANEL), region(VEE))[..., None]
+light = np.clip((deep.mean(2) - 14) / 38, 0, 1.12)[..., None]  # the ink lines and folds stay
+deep = deep * (1 - m) + np.array([176, 42, 38]) * light * m
+Image.fromarray(np.clip(deep, 0, 255).astype("uint8")).save(f"{T}/kai-pilot/kaDragon_04.png")
+print("saved kaDragon_04")
