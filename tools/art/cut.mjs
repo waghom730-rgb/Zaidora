@@ -1,10 +1,10 @@
 // Cuts redrawn poses out of their grey backdrop, puts them back in the 620 x 560 cell, and measures how well each one
-// covers the game's own pose.   node tools/art/cut.mjs <redrawn folder> <exact poses folder> <output folder>
+// covers the game's own pose.   node tools/art/cut.mjs <redrawn folder> <exact poses folder> <output folder> [karate|capoeira]
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { matte } from './matte.mjs';
-const [from, poses, out] = process.argv.slice(2);
+const [from, poses, out, style = 'karate'] = process.argv.slice(2);
 const data = (f) => `data:image/png;base64,${fs.readFileSync(f).toString('base64')}`;
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
 const page = await browser.newPage();
@@ -12,7 +12,7 @@ await page.addScriptTag({ content: `window.matte = ${matte}` });
 fs.mkdirSync(out, { recursive: true });
 const table = [];
 for (const file of fs.readdirSync(from).filter((f) => f.endsWith('.png')).sort()) {
-  const guide = path.join(poses, `kai_karate_${file}`);
+  const guide = path.join(poses, style === 'karate' ? `kai_karate_${file}` : file);
   if (!fs.existsSync(guide)) continue;
   const r = await page.evaluate(async ({ art, guide }) => {
     const load = (s) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = s; });
@@ -32,7 +32,7 @@ for (const file of fs.readdirSync(from).filter((f) => f.endsWith('.png')).sort()
     return { png: cell.toDataURL(), cover: Math.round((100 * both) / any), floor: A.b - B.b, top: A.t - B.t, front: A.r - B.r, rear: A.l - B.l };
   }, { art: data(path.join(from, file)), guide: data(guide) });
   const { png, ...m } = r;
-  fs.writeFileSync(path.join(out, `kai_karate_${file}`), Buffer.from(png.split(',')[1], 'base64'));
+  fs.writeFileSync(path.join(out, `kai_${style}_${file}`), Buffer.from(png.split(',')[1], 'base64'));
   table.push({ drawing: file.replace('.png', ''), ...m });
 }
 console.table(table);

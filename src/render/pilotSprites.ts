@@ -1,4 +1,4 @@
-// The Karate pilot: 28 drawn pictures of Kai that can stand in for the jointed figure, to judge the new art in real fights.
+// Drawn pictures of Kai's Karate and Capoeira that can stand in for the jointed figure, to judge the new art in real fights.
 // Off unless the page is opened with ?newart=1. Pure (no Phaser), so tests can check it. It only ever reads the fighter:
 // timing and hitboxes stay in moves.ts.
 import { MOVES, type MoveId } from '../combat/moves';
@@ -7,6 +7,9 @@ import type { Fighter, FighterState } from '../entities/Fighter';
 /** Drawings are made at twice fight size, in this cell, with the feet on `floor` and the fighter's position in the middle. */
 export const SPRITE_CELL = { w: 620, h: 560, floor: 470, scale: 0.5 } as const;
 export const PILOT = { hero: 'kai', style: 'karate', sheet: 'kai-karate-pilot' } as const;
+
+/** His Capoeira, on a sheet of its own. */
+export const CAPOEIRA = { style: 'capoeira', sheet: 'kai-capoeira-pilot' } as const;
 
 /** Steps each drawing is held for. An attack's must add up to the move's own startup, active and recovery. */
 export const ATTACK_HOLDS = {
@@ -20,6 +23,18 @@ export const ATTACK_HOLDS = {
   kaSide: { startup: [4, 4, 3], active: [4], recovery: [5, 7, 7] },
   kaBreaker: { startup: [6, 6, 6], active: [4], recovery: [6, 7, 7, 8] },
 } as const satisfies Partial<Record<MoveId, { startup: readonly number[]; active: readonly number[]; recovery: readonly number[] }>>;
+/** The same for Capoeira. For the last `rest` steps of the recovery he is already back in the first drawing of the ginga. */
+export const CAPOEIRA_HOLDS = {
+  caSlap: { startup: [2, 3], active: [3], recovery: [7], rest: 4 },
+  caCrescent: { startup: [7], active: [5], recovery: [8], rest: 5 },
+  caArmada: { startup: [7, 3, 2], active: [5], recovery: [7, 8], rest: 5 },
+  caCompass: { startup: [9, 4, 2], active: [5], recovery: [7, 8], rest: 5 },
+  caSweep: { startup: [6, 4], active: [4], recovery: [8, 7], rest: 5 },
+  caWhirl: { startup: [7, 4], active: [12], recovery: [12], rest: 8 },
+  caLongTurn: { startup: [11], active: [16], recovery: [7], rest: 4 },
+} as const satisfies Partial<Record<MoveId, { startup: readonly number[]; active: readonly number[]; recovery: readonly number[]; rest: number }>>;
+/** The ginga, there and back: [drawing, steps]. */
+export const GINGA = [[0, 4], [1, 7], [2, 7], [3, 8], [4, 11], [3, 8], [2, 7], [1, 7], [0, 9]] as const;
 /** One breath. */
 export const IDLE_HOLDS = [30, 30, 30, 30, 30, 30] as const;
 /** The walk follows the distance covered, so the feet don't slide. */
@@ -36,7 +51,7 @@ export const STATE_CLIPS = {
   crouch: { state: 'crouch', holds: [3, 60] },
   prejump: { state: 'prejump', holds: [4] },
   jump: { state: 'air', holds: [4, 22, 10] },
-  flip: { state: 'air', holds: [33] },
+  flip: { state: 'air', holds: [4, 60] },
   land: { state: 'land', holds: [8] },
   dash: { state: 'dash', holds: [3, 6, 7] },
   backdash: { state: 'backdash', holds: [4, 9, 11] },
@@ -46,7 +61,10 @@ export const STATE_CLIPS = {
 } as const satisfies Record<string, { state: FighterState; holds: readonly number[] }>;
 export type StateClip = keyof typeof STATE_CLIPS;
 
-export const frameName = (clip: string, index: number): string => `${PILOT.hero}_${PILOT.style}_${clip}_${String(index + 1).padStart(2, '0')}`;
+export const frameName = (clip: string, index: number, style: string = PILOT.style): string => `${PILOT.hero}_${style}_${clip}_${String(index + 1).padStart(2, '0')}`;
+const ginga = (index: number): string => frameName('idle', index, CAPOEIRA.style);
+/** The sheet a drawing is on. */
+export const sheetOf = (frame: string): string => (frame.startsWith(`${PILOT.hero}_${CAPOEIRA.style}_`) ? CAPOEIRA.sheet : PILOT.sheet);
 
 /** Which drawing is on show `step` steps into a list of holds (the last one stays). */
 export function heldAt(holds: readonly number[], step: number): number {
@@ -55,17 +73,52 @@ export function heldAt(holds: readonly number[], step: number): number {
   return holds.length - 1;
 }
 
-/** Every drawing the pilot needs. */
+/** Every Karate drawing. */
 export function pilotFrames(): string[] {
   const list = IDLE_HOLDS.map((_, i) => frameName('idle', i));
   for (let i = 0; i < WALK_DRAWINGS; i++) list.push(frameName('walk', i));
+  for (const [clip, c] of Object.entries(STATE_CLIPS)) c.holds.forEach((_, i) => list.push(frameName(clip, i)));
   for (const [move, h] of Object.entries(ATTACK_HOLDS)) [...h.startup, ...h.active, ...h.recovery].forEach((_, i) => list.push(frameName(move, i)));
   return list;
 }
 
+/** Every Capoeira drawing. */
+export function capoeiraFrames(): string[] {
+  const list = [0, 1, 2, 3, 4].map(ginga);
+  for (const [move, h] of Object.entries(CAPOEIRA_HOLDS)) [...h.startup, ...h.active, ...h.recovery].forEach((_, i) => list.push(frameName(move, i, CAPOEIRA.style)));
+  return list;
+}
+
+/** Which of the state drawings a fighter needs now, or null. */
+export function stateClip(f: Fighter): StateClip | null {
+  switch (f.state) {
+    case 'block':
+    case 'blockstun':
+    case 'parry':
+    case 'crouch':
+    case 'prejump':
+    case 'dash':
+    case 'backdash':
+      return f.state;
+    case 'land':
+      return f.vx === 0 ? 'land' : null; // skidding out of a run is not drawn
+    case 'air':
+      return f.jumpDir === 0 ? 'jump' : 'flip';
+    case 'hitstun':
+      return f.lastHitHeavy ? 'hitHeavy' : f.lastHitHigh ? 'hitHigh' : 'hitBody';
+    default:
+      return null;
+  }
+}
+
+/** The somersault and the Whirlwind's wheel are one drawing each that the game turns; everything else is drawn the way it stands. */
+export const drawingTurns = (f: Fighter): boolean => (f.state === 'attack' ? f.move?.id === 'caWhirl' && f.movePhase === 'active' : stateClip(f) === 'flip');
+
 /** The drawing for this moment, or null where the pilot has none and the jointed figure should show. */
 export function pilotFrame(f: Fighter, clip: { time: number; length: number }): string | null {
-  if ((f.def.artKey ?? f.def.id) !== PILOT.hero || f.style?.id !== PILOT.style || f.cinematic) return null;
+  if ((f.def.artKey ?? f.def.id) !== PILOT.hero || f.cinematic) return null;
+  if (f.style?.id === CAPOEIRA.style) return capoeiraFrame(f, clip.time);
+  if (f.style?.id !== PILOT.style) return null;
   switch (f.state) {
     case 'idle':
       return frameName('idle', heldAt(IDLE_HOLDS, clip.time % IDLE_HOLDS.reduce((a, b) => a + b, 0)));
@@ -76,9 +129,21 @@ export function pilotFrame(f: Fighter, clip: { time: number; length: number }): 
       const h = m && ATTACK_HOLDS[m.id as keyof typeof ATTACK_HOLDS];
       return h && m === MOVES[m.id as MoveId] ? frameName(m.id, heldAt([...h.startup, ...h.active, ...h.recovery], f.moveFrame)) : null;
     }
-    default:
-      return null;
+    default: {
+      const clip = stateClip(f);
+      return clip && frameName(clip, heldAt(STATE_CLIPS[clip].holds, f.stateTime));
+    }
   }
+}
+
+/** Only the ginga and the seven moves are drawn; the rest of his Capoeira stays with the jointed figure. */
+function capoeiraFrame(f: Fighter, time: number): string | null {
+  if (f.state === 'idle') return ginga(GINGA[heldAt(GINGA.map(([, steps]) => steps), time % GINGA.reduce((a, [, steps]) => a + steps, 0))][0]);
+  const m = f.state === 'attack' ? f.move : null;
+  const h = m && CAPOEIRA_HOLDS[m.id as keyof typeof CAPOEIRA_HOLDS];
+  if (!m || !h || m !== MOVES[m.id as MoveId]) return null;
+  if (f.moveFrame >= m.startup + m.active + m.recovery - h.rest) return ginga(0);
+  return frameName(m.id, heldAt([...h.startup, ...h.active, ...h.recovery], f.moveFrame), CAPOEIRA.style);
 }
 
 export const newArtOn = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('newart') === '1';

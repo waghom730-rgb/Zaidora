@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Moving preview and picture sheet of Kai's drawn moves, from the packed sheet, with the game's own timing.
+"""Moving preview and picture sheet of Kai's drawn moves, from the packed sheet, with the game's own timing. The Whirlwind's
+wheel is not turned here: judge that one in a real fight (fight-photos.mjs).
   ~/zaikora-art-tools/env/bin/python tools/art/preview.py <docs/art/name> <move> [move...]
 Also: preview.py --compare <out.png> <drawing>...  puts new drawings under the game's poses."""
 import glob, json, os, re, sys
@@ -14,11 +15,14 @@ if sys.argv[1] == '--compare':
         ImageDraw.Draw(w).text((x + 5, y + 5), n, fill='red')
     w.save(sys.argv[2]); sys.exit()
 out, moves = sys.argv[1], sys.argv[2:]
-NAMES = {'kaLead': 'Lead punch', 'kaRound': 'Roundhouse', 'kaReverse': 'Reverse punch', 'kaFront': 'Front kick', 'lowKick': 'Low kick', 'kaLunge': 'Lunge punch', 'kaDragon': 'Dragon punch', 'kaSide': 'Side kick', 'kaBreaker': 'Guard breaker'}
+STYLE = 'capoeira' if moves[0].startswith('ca') else 'karate'
+NAMES = {'kaLead': 'Lead punch', 'kaRound': 'Roundhouse', 'kaReverse': 'Reverse punch', 'kaFront': 'Front kick', 'lowKick': 'Low kick', 'kaLunge': 'Lunge punch', 'kaDragon': 'Dragon punch', 'kaSide': 'Side kick', 'kaBreaker': 'Guard breaker',
+         'caSlap': 'Galopante', 'caCrescent': 'Meia lua de frente', 'caArmada': 'Armada', 'caCompass': 'Meia lua de compasso', 'caSweep': 'Rasteira', 'caWhirl': 'Whirlwind', 'caLongTurn': 'Long turn'}
 HOLDS = {m: [int(x) for x in re.findall(r'\d+', h)] for m, h in re.findall(r'^  (\w+): (\{ startup.*\}),$', open('src/render/pilotSprites.ts').read(), re.M)}
-sheet = Image.open('public/art/kai-karate-pilot.png').convert('RGBA'); J = json.load(open('public/art/kai-karate-pilot.json'))['frames']
+sheet = Image.open(f'public/art/kai-{STYLE}-pilot.png').convert('RGBA'); J = json.load(open(f'public/art/kai-{STYLE}-pilot.json'))['frames']
 def cell(c, i):
-    f = J[f'kai_karate_{c}_{i + 1:02d}']; r, s = f['frame'], f['spriteSourceSize']; im = Image.new('RGBA', (620, 560))
+    if STYLE == 'capoeira' and c != 'idle' and i == len(HOLDS[c]) - 1: c, i = 'idle', 0  # `rest`: already back in the ginga
+    f = J[f'kai_{STYLE}_{c}_{i + 1:02d}']; r, s = f['frame'], f['spriteSourceSize']; im = Image.new('RGBA', (620, 560))
     im.paste(sheet.crop((r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h'])), (s['x'], s['y'])); return im
 def held(h, t):
     for i, x in enumerate(h):

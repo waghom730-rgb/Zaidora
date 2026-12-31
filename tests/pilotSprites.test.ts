@@ -4,7 +4,7 @@ import { MOVES } from '../src/combat/moves';
 import { STYLES } from '../src/combat/styles';
 import { Fighter } from '../src/entities/Fighter';
 import { HEROES } from '../src/entities/fighterDefs';
-import { ATTACK_HOLDS, IDLE_HOLDS, pilotFrame, pilotFrames, PILOT, SPRITE_CELL, WALK_DRAWINGS } from '../src/render/pilotSprites';
+import { ATTACK_HOLDS, CAPOEIRA, CAPOEIRA_HOLDS, capoeiraFrames, drawingTurns, GINGA, IDLE_HOLDS, pilotFrame, pilotFrames, PILOT, SPRITE_CELL, STATE_CLIPS, WALK_DRAWINGS } from '../src/render/pilotSprites';
 import { getStyleAnimSet } from '../src/render/styleAnims';
 
 const sum = (a: readonly number[]) => a.reduce((x, y) => x + y, 0);
@@ -41,14 +41,38 @@ describe('the drawn Karate pilot', () => {
 
   it('leaves everything it has no drawing for to the jointed figure', () => {
     const f = kai();
-    for (const state of ['crouch', 'hitstun', 'air', 'block', 'down'] as const) {
+    for (const state of ['run', 'throw', 'thrown', 'launched', 'knockdown', 'down', 'getup', 'victory'] as const) {
       f.state = state;
-      expect(pilotFrame(f, at)).toBeNull();
+      expect(pilotFrame(f, at), state).toBeNull();
     }
+    f.state = 'land';
+    f.vx = 3; // skidding out of a run
+    expect(pilotFrame(f, at)).toBeNull();
     f.state = 'idle';
-    f.style = STYLES.capoeira;
+    f.style = STYLES.kalaripayattu;
     expect(pilotFrame(f, at)).toBeNull();
     expect(pilotFrame(Object.assign(new Fighter(HEROES.mira, 0, 1), { style: STYLES.karate }), at)).toBeNull();
+  });
+
+  it('has a drawing for every step of guard, crouch, jump, dash and being hit', () => {
+    const shown = (state: Fighter['state'], more: Partial<Fighter> = {}) => {
+      const f = Object.assign(kai(), { state }, more);
+      return [...new Set(Array.from({ length: 80 }, (_, t) => ((f.stateTime = t), pilotFrame(f, at))))];
+    };
+    expect(shown('block')).toEqual(['kai_karate_block_01']);
+    expect(shown('dash')).toEqual(['kai_karate_dash_01', 'kai_karate_dash_02', 'kai_karate_dash_03']);
+    expect(shown('air')).toHaveLength(3);
+    expect(shown('air', { jumpDir: -1 })).toEqual(['kai_karate_flip_01', 'kai_karate_flip_02']);
+    expect(shown('hitstun', { lastHitHeavy: true, lastHitHigh: true })[0]).toBe('kai_karate_hitHeavy_01');
+    expect(shown('hitstun', { lastHitHeavy: false, lastHitHigh: true })[0]).toBe('kai_karate_hitHigh_01');
+    expect(shown('hitstun', { lastHitHeavy: false, lastHitHigh: false })[0]).toBe('kai_karate_hitBody_01');
+    const all = new Set(pilotFrames());
+    for (const [clip, c] of Object.entries(STATE_CLIPS)) c.holds.forEach((_, i) => expect(all.has(`kai_karate_${clip}_0${i + 1}`)).toBe(true));
+  });
+
+  it('turns only the somersault', () => {
+    for (const [jumpDir, turns] of [[0, false], [1, true], [-1, true]] as const) expect(drawingTurns(Object.assign(kai(), { state: 'air' as const, jumpDir }))).toBe(turns);
+    expect(drawingTurns(Object.assign(kai(), { state: 'block' as const, jumpDir: 1 }))).toBe(false);
   });
 
   const sheet = `public/art/${PILOT.sheet}.json`;
@@ -58,5 +82,40 @@ describe('the drawn Karate pilot', () => {
     for (const fr of Object.values<{ sourceSize: unknown }>(frames)) expect(fr.sourceSize).toEqual({ w: SPRITE_CELL.w, h: SPRITE_CELL.h });
     // 4096 is what phones with WebGL can hold in one picture; ten full moves do not fit in 2048.
     expect(Math.max(meta.size.w, meta.size.h)).toBeLessThanOrEqual(4096);
+  });
+});
+
+describe('the drawn Capoeira', () => {
+  const ginga = () => Object.assign(kai(), { style: STYLES.capoeira });
+
+  it('holds each move for exactly as long as it lasts, with the hit drawing on the active steps only', () => {
+    for (const [id, h] of Object.entries(CAPOEIRA_HOLDS)) {
+      const m = MOVES[id as keyof typeof CAPOEIRA_HOLDS];
+      expect([sum(h.startup), sum(h.active), sum(h.recovery) + h.rest], id).toEqual([m.startup, m.active, m.recovery]);
+      const f = Object.assign(ginga(), { state: 'attack' as const, move: m });
+      for (f.moveFrame = 0; f.moveFrame < m.startup + m.active + m.recovery; f.moveFrame++) {
+        expect(pilotFrame(f, at) === `kai_capoeira_${id}_0${h.startup.length + 1}`, `${id} step ${f.moveFrame}`).toBe(f.movePhase === 'active');
+        expect(drawingTurns(f)).toBe(id === 'caWhirl' && f.movePhase === 'active');
+      }
+      expect(pilotFrame(Object.assign(f, { moveFrame: m.startup + m.active + m.recovery - 1 }), at)).toBe('kai_capoeira_idle_01');
+    }
+  });
+
+  it('sways through the whole ginga and ends where it began', () => {
+    const { keys } = getStyleAnimSet('capoeira').idle;
+    const length = keys[keys.length - 1].t;
+    expect(GINGA.reduce((a, [, steps]) => a + steps, 0)).toBe(length);
+    const seen = Array.from({ length }, (_, time) => pilotFrame(ginga(), { time, length }));
+    expect(new Set(seen).size).toBe(5);
+    expect(seen[0]).toBe(seen[length - 1]);
+  });
+
+  it('leaves the rest to the jointed figure', () => {
+    for (const state of ['walk', 'block', 'air', 'hitstun', 'run'] as const) expect(pilotFrame(Object.assign(ginga(), { state }), at), state).toBeNull();
+  });
+
+  const sheet = `public/art/${CAPOEIRA.sheet}.json`;
+  it.runIf(existsSync(sheet))('has every drawing on its sheet', () => {
+    expect(Object.keys(JSON.parse(readFileSync(sheet, 'utf8')).frames).sort()).toEqual(capoeiraFrames().sort());
   });
 });
