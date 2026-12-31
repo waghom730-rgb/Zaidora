@@ -58,19 +58,19 @@ describe('attack clips', () => {
     expect(wrapTurn(poses[poses.length - 1].turn)).toBe(0);
   });
 
-  it("Capoeira's Whirlwind is a cartwheel, right over once; the long turn spins twice instead", () => {
+  it("Capoeira's Whirlwind is a cartwheel, right over once; the long turn spins upright instead", () => {
     const { attacks } = animsOf('capoeira');
     const [whirl, long] = [samples(attacks.caWhirl), samples(attacks.caLongTurn)];
     const over = whirl.map((p) => p.rootRot);
     expect(over.some((r) => r > 150 && r < 210), 'upside down on the way').toBe(true);
     over.slice(1).forEach((r, i) => expect(r, `step ${i + 1}`).toBeGreaterThanOrEqual(over[i]));
     expect(over[over.length - 1]).toBe(360);
-    expect(Math.max(...long.map((p) => p.turn))).toBe(6);
+    expect(Math.max(...long.map((p) => p.turn))).toBe(4);
     expect(Math.max(...long.map((p) => p.rootRot))).toBe(0);
   });
 
-  it('a turning body never goes paper-thin', () => {
-    for (const id of LOOKS) for (const m of movesOf(id)) for (const p of samples(animsOf(id).attacks[m])) expect(Math.abs(poseScaleX(p)), `${id} ${m}`).toBeGreaterThan(0.7);
+  it('a turning body is never squeezed thin', () => {
+    for (const id of LOOKS) for (const m of movesOf(id)) for (const p of samples(animsOf(id).attacks[m])) expect(Math.abs(poseScaleX(p)), `${id} ${m}`).toBeGreaterThan(0.95);
   });
 
   it("kaen's flame strike is a rising uppercut: the fist climbs from the hip, through the hitbox, skyward", () => {

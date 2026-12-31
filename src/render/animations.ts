@@ -180,6 +180,8 @@ export interface AttackKeys {
    * pose would already be touching it).
    */
   approach?: 1 | 2;
+  /** The coil has its back turned (turn 1): come round out of that very picture instead of standing up through the turn. */
+  fromBack?: boolean;
 }
 
 /** Per-character changes to the shared attack keys (merged field by field). */
@@ -283,7 +285,16 @@ function mergeKeys(shared: AttackKeys, over: Partial<AttackKeys> | undefined): A
     follow: { ...shared.follow, ...over.follow },
     after: merge(shared.after, over.after),
     approach: over.approach ?? shared.approach,
+    fromBack: over.fromBack ?? shared.fromBack,
   };
+}
+
+/** The same picture as `p` seen with its back turned, but facing forward (`turn` = an even number of half-turns). */
+function mirrored(p: Pose, turn: number): Pose {
+  const flip = ([a, b]: [number, number]): [number, number] => [-a, -b];
+  // A deeply folded leg stays as it is: turned round, its knee would have to straighten on the way back.
+  const leg = (l: [number, number]): [number, number] => (Math.abs(l[1]) > 90 ? [l[0], l[1]] : flip(l));
+  return { ...p, turn, bodyX: -p.bodyX, lean: -p.lean, head: -p.head, armF: flip(p.armF), armB: flip(p.armB), legF: leg(p.legF), legB: leg(p.legB) };
 }
 
 /**
@@ -318,7 +329,10 @@ export function attackClip(stance: Pose, airRest: Pose, lowRest: Pose, m: MoveDa
   const ready = Math.max(1, Math.min(s - approach, Math.round(s * 0.45)));
   const keys: Key[] = [K(0, windup)];
   if (s - approach > ready) keys.push(K(ready, windup, 'out'));
-  keys.push(K(Math.max(ready, s - approach), coil, 'io'), K(s, strike, 'in'), K(s + a, follow, 'out'));
+  const coiled = Math.max(ready, s - approach);
+  keys.push(K(coiled, coil, 'io'));
+  if (k.fromBack) keys.push(K(coiled + 0.01, mirrored(coil, strike.turn)));
+  keys.push(K(s, strike, 'in'), K(s + a, follow, 'out'));
   const carry = s + a + Math.max(1, Math.round(r * rec.carry));
   const settleT = Math.max(carry + 1, s + a + Math.round(r * rec.settleAt));
   keys.push(K(carry, after, 'out'));

@@ -7,7 +7,7 @@
  *   rootRot: whole-body rotation around the hips (flips, spins). squash: vertical scale.
  *   lift: raises the whole body off the floor (hops, staggers) without changing the simulation.
  *   turn: spin around the vertical axis in half-turns (1 = back to the camera side, 2 = all the
- *     way round). Drawn as a horizontal squash through edge-on; 0 and 2 look identical.
+ *     way round). Drawn mirrored from a quarter turn to three quarters, never squeezed; 0 and 2 look identical.
  */
 export interface Pose {
   bodyX: number;

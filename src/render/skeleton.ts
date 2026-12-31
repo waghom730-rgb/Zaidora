@@ -107,13 +107,11 @@ export function toRoot(q: V, hip: V, rootRotDeg: number): V {
   return add(hip, rot(q, rootRotDeg * DEG));
 }
 
-/** A body seen from the side is still this wide: narrower and a flat drawing looks like paper. */
-const SIDE_ON = 0.75;
-/** Horizontal scale of the drawn body for a spin of `turn` half-turns (1 = mirrored). */
-export const turnScale = (turn: number): number => {
-  const c = Math.cos(turn * Math.PI);
-  return (c < 0 ? -1 : 1) * Math.max(SIDE_ON, Math.abs(c));
-};
+/**
+ * Horizontal scale of the drawn body for a spin of `turn` half-turns (1 = mirrored). Always full
+ * width: squeezing a flat drawing to show it edge-on makes the fighter look like paper.
+ */
+export const turnScale = (turn: number): number => (Math.cos(turn * Math.PI) < 0 ? -1 : 1);
 
 /** Wraps a spin into [-1, 1) half-turns: 2 (all the way round) is the same picture as 0. */
 export const wrapTurn = (turn: number): number => ((((turn + 1) % 2) + 2) % 2) - 1;

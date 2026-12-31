@@ -67,16 +67,18 @@ const KEYS: Record<Exclude<StyleMoveId, 'kaBreaker' | 'klStrike'>, AttackKeys> =
   },
   // Spinning kick: the back turns to the opponent with the head already looking round, then the leg follows high.
   caArmada: {
+    fromBack: true,
     windup: { turn: 0.12, lean: 16, bodyX: -8, head: -6, armF: [96, 30], armB: [58, 60], legF: [40, -62], legB: [-8, -50] },
-    coil: { turn: 1.05, lean: 14, bodyX: -4, head: -26, armF: [112, 24], armB: [-70, 30], legF: [-44, -22], legB: [16, -30] },
+    coil: { turn: 1, lean: 14, bodyX: -4, head: -26, armF: [112, 24], armB: [-70, 30], legF: [-44, -22], legB: [16, -30] },
     strike: { turn: 2, lean: -34, bodyX: 2, head: 16, armF: [-62, 12], armB: [104, 8], legF: [118, -2], legB: [-14, -4] },
     follow: { turn: 2, lean: -42, bodyX: 2, head: 20, armF: [-84, 8], armB: [118, 8], legF: [132, 0], legB: [-14, -4] },
     after: { turn: 2.12, lean: -10, bodyX: 0, head: 6, armF: [-66, 24], armB: [84, 50], legF: [92, -34], legB: [-12, -16] },
   },
   // Compass: turns away and folds to the floor, and the heel draws a circle from the floor over the top.
   caCompass: {
+    fromBack: true,
     windup: { turn: 0.12, lean: 48, bodyX: -10, head: -18, armF: [30, 16], armB: [-46, 20], legF: [44, -78], legB: [-6, -56] },
-    coil: { turn: 1.05, lean: 98, bodyX: 6, head: 14, armF: [6, 4], armB: [-14, 8], legF: [-46, -14], legB: [30, -44] },
+    coil: { turn: 1, lean: 98, bodyX: 6, head: 14, armF: [6, 4], armB: [-14, 8], legF: [-46, -14], legB: [30, -44] },
     strike: { turn: 2, lean: -104, bodyX: -6, head: 24, armF: [-80, 30], armB: [-4, 4], legF: [116, -4], legB: [12, -26] },
     follow: { turn: 2, lean: -112, bodyX: -6, head: 28, armF: [-60, 16], armB: [4, 2], legF: [130, 0], legB: [12, -26] },
     after: { turn: 2.12, lean: -70, bodyX: -6, head: 20, armF: [-40, 20], armB: [-24, 14], legF: [84, -34], legB: [10, -40] },
@@ -89,13 +91,13 @@ const KEYS: Record<Exclude<StyleMoveId, 'kaBreaker' | 'klStrike'>, AttackKeys> =
     follow: { rootRot: 318, lean: 4, bodyX: 4, head: -10, squash: 1, lift: 40, armF: [150, 6], armB: [-154, -6], legF: [66, -10], legB: [-58, -12] },
     after: { rootRot: 360, lean: 22, bodyX: 0, squash: 0.92, lift: 0, armF: [84, 20], armB: [-76, 20], legF: [60, -92], legB: [-10, -58] },
   },
-  // The long turn: flat in the air like a thrown wheel, two whole turns with the leg out.
+  // The long turn: flat in the air like a thrown wheel, one whole turn with the leg out.
   caLongTurn: {
     windup: { turn: 0.12, lean: 40, bodyX: -10, head: -16, squash: 0.93, armF: [-60, 20], armB: [-96, 16], legF: [60, -98], legB: [6, -74] },
     coil: { turn: 1, lean: 48, bodyX: -4, armF: [90, 14], armB: [-90, 14], legF: [40, -80], legB: [-34, -30] },
     strike: { turn: 2, lean: -62, bodyX: 0, head: 22, squash: 1, lift: 40, armF: [62, 8], armB: [-112, 8], legF: [96, -4], legB: [-22, -74] },
-    follow: { turn: 6, lean: -52, bodyX: 0, head: 20, squash: 1, lift: 22, armF: [62, 8], armB: [-112, 8], legF: [104, -4], legB: [-22, -74] },
-    after: { turn: 6, lean: 20, bodyX: 0, head: -6, squash: 0.92, lift: 0, armF: [80, 24], armB: [-70, 24], legF: [58, -88], legB: [-14, -52] },
+    follow: { turn: 4, lean: -52, bodyX: 0, head: 20, squash: 1, lift: 22, armF: [62, 8], armB: [-112, 8], legF: [104, -4], legB: [-22, -74] },
+    after: { turn: 4, lean: 20, bodyX: 0, head: -6, squash: 0.92, lift: 0, armF: [80, 24], armB: [-70, 24], legF: [58, -88], legB: [-14, -52] },
   },
 
   // ---------------------------------------------------------------- Kalaripayattu
@@ -151,8 +153,9 @@ const KEYS: Record<Exclude<StyleMoveId, 'kaBreaker' | 'klStrike'>, AttackKeys> =
   },
   // Rasteira: spins down low, then sits back on one hand as the leg draws a circle on the floor.
   caSweep: {
+    fromBack: true,
     windup: { turn: 0.12, lean: 52, bodyX: -8, head: -22, armF: [34, 20], armB: [-40, 20], legF: [92, -138], legB: [50, -130] },
-    coil: { turn: 1.05, lean: 66, bodyX: 0, head: -20, armF: [20, 6], armB: [-104, 10], legF: [70, -122], legB: [56, -134] },
+    coil: { turn: 1, lean: 66, bodyX: 0, head: -20, armF: [20, 6], armB: [-104, 10], legF: [70, -122], legB: [56, -134] },
     strike: { turn: 2, lean: -46, bodyX: -8, head: 26, armF: [66, 24], armB: [-34, 4], legF: [80, -4], legB: [56, -132] },
     follow: { turn: 2, lean: -54, bodyX: -8, head: 30, armF: [92, 16], armB: [-28, 2], legF: [82, -3], legB: [56, -132] },
     after: { turn: 2.12, lean: -30, bodyX: -8, head: 16, armF: [50, 50], armB: [-44, 8], legF: [84, -30], legB: [56, -132] },

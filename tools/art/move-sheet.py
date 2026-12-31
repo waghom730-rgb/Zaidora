@@ -8,7 +8,7 @@ font = ImageFont.truetype('/System/Library/Fonts/Helvetica.ttc', 20)
 def frames(d, m): return [Image.open(p).convert('RGBA') for p in sorted(glob.glob(f'{d}/{m}_*.png'))]
 def text(im, x, y, t): ImageDraw.Draw(im).text((x, y), t, font=font, fill='white', stroke_width=3, stroke_fill='black')
 if sys.argv[1] == 'sheet':
-    d, out, moves = sys.argv[2], sys.argv[3], sys.argv[4:]; N = 12
+    d, out, moves = sys.argv[2], sys.argv[3], sys.argv[4:]; N = int(os.environ.get("COLS", 12))
     w = Image.new('RGB', (N * 170, len(moves) * 190), (208, 210, 214))
     for r, m in enumerate(moves):
         f = frames(d, m); last = min(len(f) - 1, 33) if m != 'idle' else len(f) - 1

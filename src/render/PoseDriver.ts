@@ -78,7 +78,7 @@ export class PoseDriver {
     if (f.state === 'walk') this.walkDist += f.vx * f.facing;
     if (f.state === 'run') this.runDist += Math.abs(f.vx);
 
-    // Turning around: the body swings through edge-on instead of flipping in one frame.
+    // Turning around: the body follows half-way through the turn, at full width.
     if (f.facing !== this.lastFacing) {
       this.turnFx = this.lastFacing === 0 ? 0 : 1;
       this.lastFacing = f.facing;
