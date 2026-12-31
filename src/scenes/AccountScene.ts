@@ -139,16 +139,18 @@ export class AccountScene extends Phaser.Scene {
     }
 
     // A free host puts the save server to sleep; the first visitor wakes it, which takes about a minute.
-    const giveUpAt = Date.now() + 90000;
+    // One that takes longer is still asked, less often, so the page never has to be loaded again once it is back.
+    const slowAt = Date.now() + 90000;
     let left = false;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => (left = true));
     const check = async (): Promise<void> => {
       const h = await api.health().catch(() => null);
       if (left) return;
-      const waiting = !h?.db && h?.dbError !== 'not set up' && Date.now() < giveUpAt;
-      srv.textContent = h?.db ? '● Save server online' : waiting ? '● Waking the save server, up to a minute. You can play as a guest now' : '● Accounts are offline. You can still play as a guest';
+      const missing = h?.dbError === 'not set up';
+      const slow = Date.now() >= slowAt;
+      srv.textContent = h?.db ? '● Save server online' : missing ? '● Accounts are offline. You can still play as a guest' : slow ? '● The save server does not answer yet. Still trying. You can play as a guest now' : '● Waking the save server, up to a minute. You can play as a guest now';
       srv.style.color = h?.db ? '#7dffb0' : '#ffb27a';
-      if (waiting) setTimeout(() => !left && void check(), 4000);
+      if (!h?.db && !missing) setTimeout(() => !left && void check(), slow ? 10000 : 4000);
       // Still logged in from last time, and only the server was missing: carry on by itself.
       if (!h?.db || this.busy || user.value || pass.value || !tokenStore.get()) return;
       setBusy(true);
