@@ -23,6 +23,7 @@ import { online } from '../services/online';
 import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
 import { audio } from '../systems/AudioManager';
+import { fightSfx } from '../systems/audio/sfx';
 import { keyFor, type Action } from '../systems/bindings';
 import { reducedEffects } from '../systems/effectsSetting';
 import { InputManager, onKeyPress } from '../systems/InputManager';
@@ -127,6 +128,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
       this.controls.destroy();
       this.m.watch = {};
     });
+    audio.prepareFight(fightSfx(m.teams.flatMap((t) => t.members.map(({ f }) => f))));
     this.fx = new Effects(this, this.world);
     const mates = m.teams[mine].members.map((t) => t.f);
     this.hud = new HUD(this, this.ui, m.a.def, m.b.def, 'normal', { names: online!.names, mine, chips: mates.some((f) => f.style), teams: m.rules.size > 1 });

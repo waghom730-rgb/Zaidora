@@ -50,6 +50,7 @@ import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
 import { TEMPEST, isTempestMove } from '../combat/tempest';
 import { audio } from '../systems/AudioManager';
+import { fightSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
 import { reducedEffects } from '../systems/effectsSetting';
 import { armedKeyFor, ABILITY_ACTIONS, SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
@@ -331,6 +332,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
     this.pair = [this.p1, this.p2];
     this.p1.opponent = this.p2;
     this.p2.opponent = this.p1;
+    audio.prepareFight(fightSfx(this.pair));
     this.r1 = new FighterRig(this, this.p1, { layer: this.world });
     this.r2 = new FighterRig(this, this.p2, { layer: this.world });
 

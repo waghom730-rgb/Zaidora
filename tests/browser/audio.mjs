@@ -76,9 +76,9 @@ export async function run(browser, url) {
   await tap(page, 'ArrowUp', 80);
   await page.waitForFunction(() => !['no', 'running'].includes(window.zaikora.audio.debug().prerender), null, { timeout: 30000 });
   d = await dbg(page);
-  const sfxCount = await page.evaluate(async () => (await import('/src/systems/audio/sfx.ts')).SFX_NAMES.length);
+  const sfxCount = await page.evaluate(async () => (await import('/src/systems/audio/sfx.ts')).CORE_SFX.length);
   t.check('the first key press unlocks audio and starts the menu theme', d.state === 'running' && d.track === 'menu', `${d.state}, ${d.track}`);
-  t.check('every effect is pre-rendered to a buffer', d.prerender === 'done' && d.buffers === sfxCount, `${d.prerender}, ${d.buffers}/${sfxCount}`);
+  t.check('the menus\' and the common effects are rendered after the first key press', d.prerender === 'done' && d.buffers === sfxCount, `${d.prerender}, ${d.buffers}/${sfxCount}`);
   const menuLevel = await level(page);
   t.check('the menu music is audible', menuLevel.rms > 0.003, `rms ${menuLevel.rms}, peak ${menuLevel.peak}`);
 
@@ -120,6 +120,28 @@ export async function run(browser, url) {
   d = await dbg(page);
   t.check('the fight plays the battle theme', d.track === 'battle', `${d.track}`);
 
+  const ready = await page
+    .waitForFunction(() => window.zaikora.audio.debug().queued === 0, null, { timeout: 30000 })
+    .then(() => page.evaluate(async () => {
+      const m = await import('/src/systems/audio/sfx.ts');
+      const s = window.game.scene.getScene('FightScene');
+      const have = window.zaikora.audio.buffers;
+      const need = new Set([...m.CORE_SFX, ...m.fightSfx([s.p1, s.p2])]);
+      return { missing: [...need].filter((n) => !have.has(n)), extra: [...have.keys()].filter((n) => !need.has(n)) };
+    }));
+  t.check('a fight has the effects it needs, and no others', !ready.missing.length && !ready.extra.length, JSON.stringify(ready));
+  const late = await page.evaluate(async () => {
+    const m = await import('/src/systems/audio/sfx.ts');
+    const a = window.zaikora.audio;
+    const name = m.SFX_NAMES.find((n) => !a.buffers.has(n));
+    const live = a.debug().liveSynth;
+    a.play(name);
+    const heard = a.debug().liveSynth - live;
+    for (let i = 0; i < 100 && !a.buffers.has(name); i++) await new Promise((r) => setTimeout(r, 50));
+    return { name, heard, kept: a.buffers.has(name) };
+  });
+  t.check('one it did not ask for is heard all the same, and is ready the next time', late.heard === 1 && late.kept, JSON.stringify(late));
+
   // Combat sounds from the existing hit and fighter events.
   await page.evaluate(() => {
     const s = window.game.scene.getScene('FightScene');
@@ -155,14 +177,33 @@ export async function run(browser, url) {
   await tap(page, 'Escape', 500);
   d = await dbg(page);
   t.check('pausing lowers the music', d.gains.pause < 0.5, `pause gain ${d.gains.pause}`);
+  t.check('…and silences the fight', d.gains.fight < 0.01 && d.gameVoices === 0, `fight gain ${d.gains.fight}, ${d.gameVoices} sounding`);
   await tap(page, 'ArrowDown', 80); // MUSIC
   await tap(page, 'ArrowLeft', 200);
   d = await dbg(page);
   t.check('the pause screen changes the music volume', d.settings.music === 0.6, `music ${d.settings.music}`);
   await tap(page, 'ArrowRight', 100);
   await tap(page, 'Escape', 500);
+  // Measured on what comes out: a browser does not update the number of a silent gate until something passes it.
+  const through = await page.evaluate(async () => {
+    const a = window.zaikora.audio;
+    const an = a.ctx.createAnalyser();
+    an.fftSize = 2048;
+    a.fightSfx.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let peak = 0;
+    a.play('punchHeavy');
+    for (let i = 0; i < 12; i++) {
+      await new Promise((r) => setTimeout(r, 25));
+      an.getFloatTimeDomainData(buf);
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+    }
+    a.fightSfx.disconnect(an);
+    return peak;
+  });
+  t.check('after a pause the fight is heard at full strength again', through > 0.5, `peak ${through}`);
   d = await dbg(page);
-  t.check('resuming restores the music', d.gains.pause > 0.9 && d.settings.music === 0.7, `pause gain ${d.gains.pause}`);
+  t.check('resuming restores the music', d.gains.pause > 0.9 && d.gains.fight > 0.99 && d.settings.music === 0.7, `pause gain ${d.gains.pause}, fight gain ${d.gains.fight}`);
 
   // ------------------------------------------------------------ scene end cuts the fight's sounds
   await tap(page, 'Escape', 300);

@@ -2,6 +2,7 @@
 // (and its variants) into a buffer once, after the first key press, and plays the buffers; until
 // then, or if rendering isn't available, it plays the recipe live. Same sound either way.
 
+import { kitOwner } from '../../combat/abilities';
 import type { MoveData } from '../../combat/moves';
 import type { StyleId } from '../../combat/styles';
 import { bell, grunt, noise, pluck, tone, type Ctx } from './synth';
@@ -903,6 +904,40 @@ export const SFX: Record<Sfx, SfxSpec> = {
 };
 
 export const SFX_NAMES = Object.keys(SFX) as Sfx[];
+
+// ------------------------------------------------------------------ which bus, how important, and when it is needed
+
+const VOICES = new Set<Sfx>(['hurtKaen', 'hurtYoru']);
+export const busOf = (name: Sfx): 'sfx' | 'voice' => (VOICES.has(name) ? 'voice' : 'sfx');
+
+/** When too much sounds at once: the first can go, the last must be heard. Everything else is in between. */
+const MINOR = new Set<Sfx>(['step', 'jump', 'land', 'getUp', 'healTick', 'shotFade', 'punchSwing', 'kickSwing', 'bladeSwing', 'select']);
+const MAJOR = new Set<Sfx>([
+  'parry', 'counter', 'guardBreak', 'ko', 'ultStart', 'ultRoar', 'ultBloom', 'ultNorth', 'ultImpact', 'tpCharge',
+  'vs', 'ready', 'round', 'count', 'fight', 'roundWin', 'roundLose', 'timeUp',
+]);
+export const priorityOf = (name: Sfx): 0 | 1 | 2 => (MAJOR.has(name) ? 2 : MINOR.has(name) ? 0 : 1);
+
+/** Sounds that only some fights need. Every other sound is ready from the first key press. */
+const SETS = {
+  duel: ['bladeSwing', 'bladeHeavy', 'bladeHit', 'shieldBlock', 'steelClash', 'swordDrop'],
+  kai: ['abRise', 'abIron', 'abGather', 'abWave', 'abBreath', 'waveImpact', 'ultRoar', 'tpCharge', 'tpWind', 'tpRise', 'tpLow', 'tpEnd', 'shrug'],
+  mira: ['abMoon', 'abFlow', 'abSlip', 'abLotus', 'abHarmony', 'moonImpact', 'ultBloom'],
+  ren: ['abShift', 'abDisc', 'abTrace', 'abStill', 'windImpact', 'ultNorth'],
+} as const satisfies Record<string, readonly Sfx[]>;
+const SPECIFIC = new Set<Sfx>(Object.values(SETS).flat());
+export const CORE_SFX: readonly Sfx[] = SFX_NAMES.filter((n) => !SPECIFIC.has(n));
+
+/** What a fight between these needs beyond the common sounds: the heroes, whoever fights with a hero's abilities, and swords. */
+export function fightSfx(fighters: Iterable<{ def: { id: string }; kit: readonly { id: string }[]; armed: unknown }>): Sfx[] {
+  const out = new Set<Sfx>();
+  for (const f of fighters) {
+    for (const who of [f.def.id, kitOwner(f.kit[0]?.id ?? ''), f.armed ? 'duel' : undefined]) {
+      if (who && who in SETS) for (const n of SETS[who as keyof typeof SETS]) out.add(n);
+    }
+  }
+  return [...out];
+}
 
 // ------------------------------------------------------------------ which sound a move makes
 

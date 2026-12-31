@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { KITS } from '../src/combat/abilities';
 import { MOVES } from '../src/combat/moves';
+import { WEAPON_MOVES } from '../src/combat/weapons';
 import { FIGHTERS } from '../src/entities/fighterDefs';
 import { DEFAULT_SETTINGS, VoiceGate, parseSettings, sceneMusic, volumeToGain } from '../src/systems/AudioManager';
 import { LATE, SPECIAL_THEMES, STEPS_PER_BAR, SequenceCursor, TRACKS, themeSeconds, chordNotes, stepSeconds, type Track } from '../src/systems/audio/music';
-import { SFX, SFX_NAMES, hurtSfx, impactSfx, swingSfx } from '../src/systems/audio/sfx';
+import { CORE_SFX, SFX, SFX_NAMES, abilitySfx, fightSfx, hurtSfx, impactSfx, priorityOf, swingSfx, throwSfx } from '../src/systems/audio/sfx';
 import { noteToMidi } from '../src/systems/audio/synth';
 
 describe('audio settings', () => {
@@ -14,9 +16,9 @@ describe('audio settings', () => {
   });
 
   it('keeps valid values, clamps out-of-range ones and ignores the wrong types', () => {
-    expect(parseSettings(JSON.stringify({ master: 0.5, music: 0, sfx: 1, muted: true }))).toEqual({ master: 0.5, music: 0, sfx: 1, muted: true });
+    expect(parseSettings(JSON.stringify({ master: 0.5, music: 0, sfx: 1, muted: true }))).toEqual({ master: 0.5, music: 0, sfx: 1, voice: 1, ambience: DEFAULT_SETTINGS.ambience, muted: true });
     const s = parseSettings(JSON.stringify({ master: 7, music: -1, sfx: 'loud', muted: 'yes' }));
-    expect(s).toEqual({ master: 1, music: 0, sfx: DEFAULT_SETTINGS.sfx, muted: false });
+    expect(s).toEqual({ master: 1, music: 0, sfx: DEFAULT_SETTINGS.sfx, voice: DEFAULT_SETTINGS.voice, ambience: DEFAULT_SETTINGS.ambience, muted: false });
   });
 
   it('maps slider positions to gain on a squared curve', () => {
@@ -50,6 +52,49 @@ describe('duplicate protection', () => {
     expect(g.active).toBe(4);
     g.clear();
     expect(g.admit('s9', 0, 1, 0, 9)).toBe(true);
+  });
+});
+
+describe('importance', () => {
+  it('stops a footstep to make room for a K.O., and never the other way round', () => {
+    const stopped: number[] = [];
+    const g = new VoiceGate(3, (id) => stopped.push(id));
+    g.admit('hit', 0, 1, 0, 9, 1);
+    g.admit('step', 0, 1, 0, 9, 0);
+    const step = g.id;
+    g.admit('hit2', 0, 1, 0, 9, 1);
+    expect(g.admit('land', 0.1, 1, 0, 9, 0)).toBe(false);
+    expect(stopped).toEqual([]);
+    expect(g.admit('ko', 0.1, 1, 0, 9, 2)).toBe(true);
+    expect(stopped).toEqual([step]);
+    expect(g.active).toBe(3);
+  });
+
+  it('ranks what decides a fight above blows, and blows above feet', () => {
+    for (const n of ['ko', 'parry', 'guardBreak', 'ultImpact'] as const) expect(priorityOf(n), n).toBe(2);
+    for (const n of ['punchHeavy', 'block', 'throwSlam'] as const) expect(priorityOf(n), n).toBe(1);
+    for (const n of ['step', 'land', 'punchSwing'] as const) expect(priorityOf(n), n).toBe(0);
+  });
+});
+
+describe('what a fight needs', () => {
+  const who = (id: string, kit: readonly { id: string }[] = [], armed: unknown = null) => ({ def: { id }, kit, armed });
+
+  it('has every ability, throw, landing and ultimate of the heroes in it', () => {
+    for (const hero of ['kai', 'mira', 'ren'] as const) {
+      const ready = new Set([...CORE_SFX, ...fightSfx([who(hero), who('kaen')])]);
+      for (const a of KITS[hero]) {
+        for (const n of [abilitySfx(a.id), throwSfx(a.id), impactSfx(a.move, a.move.heavy, true), swingSfx(a.move)]) if (n) expect(ready.has(n), `${hero} ${a.id} ${n}`).toBe(true);
+      }
+    }
+    // A master who fights with a hero's abilities.
+    expect(fightSfx([who('road', KITS.ren)])).toContain('ultNorth');
+    expect(fightSfx([who('kaen'), who('yoru')])).toEqual([]);
+  });
+
+  it('has the swords in a weapon duel', () => {
+    const ready = new Set(fightSfx([who('kai', [], {}), who('india', [], {})]));
+    for (const m of Object.values(WEAPON_MOVES)) for (const n of [swingSfx(m), impactSfx(m, m.heavy, false)]) expect(ready.has(n), `${m.id} ${n}`).toBe(true);
   });
 });
 

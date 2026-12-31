@@ -128,7 +128,7 @@ export class AudioPanel {
     if (next === v) return;
     audio.setVolume(kind, next);
     // Let the player hear the new level: a hit for effects, a menu tick otherwise (the music is already playing).
-    audio.play(kind === 'sfx' ? 'punchLight' : 'select');
+    audio.play(kind === 'sfx' ? 'punchLight' : 'select', { ui: true });
   }
 
   private tap(i: number, x: number): void {
@@ -146,7 +146,7 @@ export class AudioPanel {
     if (Math.abs(next - audio.volumes[kind]) < STEP / 2) return;
     this.selected = i;
     audio.setVolume(kind, next);
-    audio.play(kind === 'sfx' ? 'punchLight' : 'select');
+    audio.play(kind === 'sfx' ? 'punchLight' : 'select', { ui: true });
   }
 
   setVisible(visible: boolean): this {
