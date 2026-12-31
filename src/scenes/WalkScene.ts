@@ -127,8 +127,8 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
 
     const g = this.add.graphics().setDepth(DEPTH.hud);
     g.fillStyle(0x07040f, 0.55).fillRect(0, 0, GAME_WIDTH, 78);
-    this.add.text(36, 14, REGIONS[this.region].title, textStyle(26, '#ffd23f')).setDepth(DEPTH.hud + 1);
-    this.add.text(36, 48, `${foe.from}  ·  ${foe.place}`, textStyle(15, '#ffffff', plain)).setDepth(DEPTH.hud + 1);
+    this.add.text(96, 14, REGIONS[this.region].title, textStyle(26, '#ffd23f')).setDepth(DEPTH.hud + 1);
+    this.add.text(96, 48, `${foe.from}  ·  ${foe.place}`, textStyle(15, '#ffffff', plain)).setDepth(DEPTH.hud + 1);
     // The four places, and where Kai is.
     foesOf(REGIONS[this.region]).forEach((f, i) => {
       const px = GAME_WIDTH - 220 + i * 52;
@@ -142,7 +142,7 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
 
     this.prompt = this.add.text(0, 0, '', { ...textStyle(17, '#ffd23f', plain), align: 'center' }).setOrigin(0.5, 1).setDepth(DEPTH.hud);
     this.note = this.add.text(CX, 206, '', textStyle(19, '#ffcf9a', plain)).setOrigin(0.5).setDepth(DEPTH.hud);
-    this.tracker = this.add.text(36, 90, '', textStyle(isTouch() ? 18 : 15, '#ffffff', plain)).setLineSpacing(5).setDepth(DEPTH.hud);
+    this.tracker = this.add.text(96, 90, '', textStyle(isTouch() ? 18 : 15, '#ffffff', plain)).setLineSpacing(5).setDepth(DEPTH.hud);
     this.track();
     this.dialogue = new DialogueBox(this);
     if (!isTouch())

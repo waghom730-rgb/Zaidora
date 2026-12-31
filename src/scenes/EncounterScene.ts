@@ -125,7 +125,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     paintCharacter(this, metAs(foe));
     new Arena(this, this.add.layer().setDepth(1), placeOf(foe));
     this.dialogue = new DialogueBox(this);
-    this.title = this.add.text(36, 28, '', textStyle(22, '#ffd23f')).setDepth(DEPTH.hud);
+    this.title = this.add.text(96, 28, '', textStyle(22, '#ffd23f')).setDepth(DEPTH.hud);
     this.hint = this.add.text(GAME_WIDTH - 24, GAME_HEIGHT - 10, '', textStyle(14, '#ffffff', { italic: false, strokeRatio: 0.2 })).setOrigin(1, 1).setAlpha(0.8).setDepth(DEPTH.hud + 3);
 
     onKeyPress(this, (e) => this.onKey(e));

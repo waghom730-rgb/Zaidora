@@ -236,6 +236,30 @@ export async function run(browser, url) {
   await active(page, 'MenuScene');
   await wait(page, 500);
 
+  // ---------------------------------------------------------------- full screen, in and out, again and again
+  const fullShown = () => page.isVisible('.full-screen');
+  const isFull = (yes) => page.waitForFunction((y) => !!document.fullscreenElement === y && document.querySelector('.full-screen').classList.contains('is-full') === y, yes, { timeout: 5000 }).then(() => true, () => false);
+  const tapFull = async () => { const at = await middle(page, '.full-screen'); await page.touchscreen.tap(at.x, at.y); };
+  await tapFull();
+  const went = await isFull(true);
+  await tapFull();
+  t.check('The full screen button goes in and out', went && (await isFull(false)) && (await fullShown()));
+  await tapFull();
+  await isFull(true);
+  await startScene(page, 'DojoScene', {}, 'MenuScene');
+  await page.evaluate(() => document.exitFullscreen()); // as the phone's own back gesture does
+  const back = (await isFull(false)) && (await fullShown());
+  await tapFull();
+  t.check('Left on another screen, it is there to go back in', back && (await isFull(true)));
+  await page.evaluate(() => document.exitFullscreen());
+  await isFull(false);
+  await page.keyboard.press('Shift');
+  await wait(page, 200);
+  t.check('A real key does not take it away', (await fullShown()) && !(await page.isVisible('.touch')));
+  await page.touchscreen.tap(420, 380);
+  await startScene(page, 'MenuScene', {}, 'DojoScene');
+  await wait(page, 500);
+
   // ---------------------------------------------------------------- into a fight, by taps alone
   await tapItem(page, 'VERSUS');
   await active(page, 'CharacterSelectScene');
@@ -412,7 +436,7 @@ export async function run(browser, url) {
     await wait(page, 300);
     await shot(page, name.replaceAll(' ', '-'));
     const misfits = () => page.evaluate(() => {
-      const els = [...document.querySelectorAll('.touch-button, .touch-key, .touch-ring, .touch-pause')].filter((e) => e.offsetParent);
+      const els = [...document.querySelectorAll('.touch-button, .touch-key, .touch-ring, .touch-pause, .full-screen')].filter((e) => e.getClientRects().length);
       const box = els.map((e) => ({ n: e.textContent || 'stick', ...e.getBoundingClientRect().toJSON() }));
       const out = box.filter((b) => b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight).map((b) => `${b.n} off screen`);
       box.forEach((a, i) => box.slice(i + 1).forEach((b) => {

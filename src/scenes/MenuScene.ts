@@ -8,7 +8,6 @@ import { online } from '../services/online';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
-import { FULL_SCREEN, canGoFullScreen } from '../ui/TouchControls';
 import { tapZone } from '../ui/tapZone';
 import { controlLines } from '../systems/bindings';
 import { AudioPanel } from '../ui/AudioPanel';
@@ -165,7 +164,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     // On the way back to a match the menu is never built.
     if (!this.soundLayer) return [];
     if (this.soundLayer.visible || this.controlsPanel.visible) return [{ label: 'BACK', code: 'Escape' }];
-    return canGoFullScreen() ? [{ label: 'FULL SCREEN', code: FULL_SCREEN }] : [];
+    return [];
   }
 
   private buildSoundLayer(): void {
