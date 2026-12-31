@@ -7,6 +7,7 @@ import { DEPTH, GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
 import type { Fighter } from '../entities/Fighter';
 import { FighterRig } from '../render/FighterRig';
 import { audio } from '../systems/AudioManager';
+import { reducedEffects } from '../systems/effectsSetting';
 import { keyFor } from '../systems/bindings';
 import type { HUD } from '../ui/HUD';
 import { textStyle } from '../ui/textStyles';
@@ -204,7 +205,8 @@ export class RoadFight {
         rig.snap();
       }
       rig.setDepth(DEPTH.fighter - 0.5);
-      rig.setAlpha(1);
+      // Now and then they are not quite there, like a voice played back too often.
+      rig.setAlpha(reducedEffects() ? 0.82 : 0.86 - (Math.sin(this.clock / 5 + i * 2) > 0.92 ? 0.35 : 0));
       rig.draw();
     });
   }
@@ -216,11 +218,20 @@ export class RoadFight {
     over.clear();
     r2.setAlpha(t.visible);
     this.drawCopies();
+    if (t.echoes.length) {
+      // Their shadow falls long toward the player, on ground lit for all three. The copies have only the light.
+      for (const x of [p2.x, ...t.echoes.map((dx) => p2.x + dx)]) under.fillStyle(0x9ff0e0, 0.26).fillEllipse(x, GROUND_Y + 2, 128, 26);
+      const toward = Math.sign(this.s.p1.x - p2.x) || -1;
+      under.fillStyle(0x020608, 0.9).fillEllipse(p2.x + toward * 16, GROUND_Y + 2, 150, 25);
+    }
 
     if (t.crack) {
       const { x, width, left } = t.crack;
       const k = 1 - left / CRACK_WARNING;
       if (left > 0) {
+        // A light that climbs out of the crack, so that it is seen over whatever is in front of the ground.
+        over.fillStyle(0xff8a3a, 0.08 + 0.14 * k).fillRect(x - width / 2, GROUND_Y - 30 - 90 * k, width, 30 + 90 * k);
+        for (const s of [-1, 1]) over.lineStyle(3, 0xffb060, 0.35 + 0.6 * k).lineBetween(x + (s * width) / 2, GROUND_Y, x + (s * width) / 2, GROUND_Y - 30 - 90 * k);
         under.fillStyle(0x0a0614, 0.15 + 0.45 * k).fillEllipse(x, GROUND_Y + 8, width, 44);
         under.lineStyle(2 + 3 * k, 0xff9a5a, 0.5 + 0.5 * k);
         for (let i = 0; i < 9; i++) {

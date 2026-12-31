@@ -3,6 +3,7 @@
 //   BROWSER_GPU=1 node tests/browser/run.mjs flow   (macOS: one suite, drawn on the GPU; safe to run several at once)
 //   BASE_URL=http://localhost:5173 npm run test:browser   (use a server that's already running)
 import { launchBrowser, startServer } from './harness.mjs';
+import * as aethera from './aethera.mjs';
 import * as abilities from './abilities.mjs';
 import * as tempest from './tempest.mjs';
 import * as audio from './audio.mjs';
@@ -35,7 +36,7 @@ import * as ultimate from './ultimate.mjs';
 import * as vfx from './vfx.mjs';
 
 const only = process.argv.slice(2);
-const suites = { flow, vfx, story, tales, 'tales-all': { run: tales.all }, road, 'road-fights': { run: road.fights }, 'road-end': { run: road.end }, 'road-all': { run: road.all }, 'road-walk': { run: road.walk }, controls, specials, stability, progression, audio, cpu, training, touch, lab, mastery, journey, chapter1, chapter2, chapter3, duel, masters, challenges, walk, second, depth, ultimate, blossom: { run: ultimate.blossom }, abilities, 'abilities-touch': { run: abilities.touch }, 'abilities-cpu': { run: abilities.cpu }, tempest, 'tempest-touch': { run: tempest.touch }, 'audio-moves': { run: audio.moveSounds }, online, 'online-team': { run: online.teams }, 'online-lost': { run: online.lost }, 'online-touch': { run: online.touch }, 'online-pad': { run: online.pad }, 'online-invite': { run: online.invite }, 'audio-themes': { run: audio.specialMusic }, engines };
+const suites = { flow, vfx, story, tales, 'tales-all': { run: tales.all }, road, 'road-fights': { run: road.fights }, 'road-end': { run: road.end }, 'road-all': { run: road.all }, 'road-walk': { run: road.walk }, controls, specials, stability, progression, audio, cpu, training, touch, lab, mastery, journey, chapter1, chapter2, chapter3, aethera, 'aethera-fights': { run: aethera.fights }, duel, masters, challenges, walk, second, depth, ultimate, blossom: { run: ultimate.blossom }, abilities, 'abilities-touch': { run: abilities.touch }, 'abilities-cpu': { run: abilities.cpu }, tempest, 'tempest-touch': { run: tempest.touch }, 'audio-moves': { run: audio.moveSounds }, online, 'online-team': { run: online.teams }, 'online-lost': { run: online.lost }, 'online-touch': { run: online.touch }, 'online-pad': { run: online.pad }, 'online-invite': { run: online.invite }, 'audio-themes': { run: audio.specialMusic }, engines };
 
 const server = await startServer();
 const browser = await launchBrowser();

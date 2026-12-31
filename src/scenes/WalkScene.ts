@@ -191,7 +191,8 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
   }
 
   private bring(id: HeroId, x: number, behind: number): (typeof this.friends)[number] {
-    const def = dressed(this, HEROES[id], profile.save);
+    // Upright, whatever art they lead with in a fight.
+    const def = { ...dressed(this, HEROES[id], profile.save), styles: undefined, stance: 'karate' as const };
     const fighter = new Fighter(def, Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, x - this.kai.facing * behind)), this.kai.facing);
     const rig = new FighterRig(this, fighter);
     rig.setPosture('easy');
@@ -330,8 +331,10 @@ export class WalkScene extends Phaser.Scene implements TouchScene {
     const gap = kai.x - fighter.x;
     const dir = Math.abs(gap) > behind + (fighter.state === 'idle' ? 30 : 0) ? Math.sign(gap) : 0;
     fighter.facing = (dir || (Math.abs(gap) > 20 ? Math.sign(gap) : fighter.facing)) as 1 | -1;
-    fighter.setInput({ ...EMPTY_INPUT, left: dir < 0, right: dir > 0, dash: dir !== 0 && Math.abs(gap) > behind + 160 });
+    fighter.setInput({ ...EMPTY_INPUT, left: dir < 0, right: dir > 0 });
     fighter.update();
+    // A longer stride when they have fallen behind, rather than a dash with everything that comes with it.
+    if (dir && Math.abs(gap) > behind + 60) fighter.x += dir * Math.min(4, (Math.abs(gap) - behind - 60) / 40);
     fighter.events.length = 0;
     rig.tick();
   }

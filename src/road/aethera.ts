@@ -147,8 +147,8 @@ const SURIYA: Foe = {
 const VEYR: Foe = {
   id: 'veyr', name: 'VEYR', from: 'GUARDIAN OF THE LAST RECORD', art: 'SENTINEL OF FORGOTTEN TRUTHS', place: 'The Chamber of Echoes', power: 'Last Record',
   signature: { damage: 17 },
-  body: 'stranger', build: 1.3, look: { skin: '#8a948c', skinShade: '#4c564e', gi: '#8a7a4c', giShade: '#4e4428', pants: '#5c5a4c', pantsShade: '#302e26', trim: '#8ff0dc', belt: '#8ff0dc', beltShade: '#3c8c7c', accent: '#6c6444', accentShade: '#3a3624', mask: '#b0a470', iris: '#8ffff0', hands: '#a89a60', handsShade: '#5c5230' },
-  extras: [{ k: 'circlet', color: '#d8c880', gem: '#8ffff0' }],
+  body: 'kaen', build: 1.38, look: { skin: '#b89a5c', skinShade: '#6a5228', gi: '#7c6a40', giShade: '#443818', pants: '#4c5450', pantsShade: '#262c2a', trim: '#8ff0dc', belt: '#8ff0dc', beltShade: '#3c8c7c', accent: '#5c6a64', accentShade: '#303a36', hair: ['#262c2a', '#4c5450', '#7c8a84'], iris: '#8ffff0', hairdo: 'cropped', hands: '#5c6a64', handsShade: '#303a36' },
+  extras: [{ k: 'helm', color: '#a88c50', light: '#8ff0dc' }],
   ui: '#9ff0e0', kit: KITS.straight, temper: { aggression: 0.95, dash: 0.7, evade: 0.2, blockChance: 1.3, retreat: 0.3, jumpiness: 0.1 }, hp: 190,
   rules: [],
   phases: [

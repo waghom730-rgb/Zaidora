@@ -16,6 +16,8 @@ export type Extra =
   | { k: 'luchador'; color: string; trim: string }
   | { k: 'circlet'; color: string; gem: string }
   | { k: 'horns'; color: string }
+  /** A closed metal helm with a crest and one lit slit for eyes: nobody is inside. */
+  | { k: 'helm'; color: string; light: string }
   | { k: 'veil'; color: string }
   | { k: 'scar'; color: string };
 
@@ -103,6 +105,19 @@ export function paintExtra(c: C, x: Extra, e: Expression): void {
       for (const [x0, w] of [[-9, 1], [9, 0.8]]) {
         form(c, curve(x0 - 5 * w, -48, x0 - 12 * w, -62, x0 - 3 * w, -75, x0 - 2 * w, -62, x0 + 5 * w, -50, x0, -47, x0 - 5 * w, -48), x.color, shade(x.color), 2);
       }
+      break;
+    case 'helm':
+      // The crest behind, then the shell over the whole head, then the plate of the face.
+      form(c, curve(-4, -58, -14, -80, -30, -74, -36, -56, -34, -34, -26, -22, -20, -40, -14, -52, -4, -58), x.light, shade(x.light), 3);
+      form(c, curve(20, -34, 21, -56, 4, -66, -14, -64, -26, -44, -23, -22, -18, -4, -4, 4, 10, 4, 19, -2, 21, -16, 20, -34), x.color, shade(x.color), 6, () => {
+        crease(c, -8, -62, -14, -40, -8, 2, 1.2, shade(x.color));
+        crease(c, -22, -30, -10, -28, 0, -30, 1, shade(x.color));
+      });
+      form(c, curve(21, -46, 23, -30, 22, -8, 14, 3, 4, 2, -2, -14, 0, -34, 6, -46, 21, -46), lighter(x.color), x.color, 3, () => {
+        for (const px of [7, 11, 15]) crease(c, px, -13, px + 0.4, -8, px, -3, 1.1, shade(x.color));
+      });
+      solid(c, curve(1, -28, 12, -30, 23, -28, 23, -22.5, 12, -23.5, 2, -22, 1, -28), '#0c1c1c');
+      solid(c, curve(6, -26.6, 14, -27.8, 22, -26.4, 22, -24.2, 14, -25, 7, -24, 6, -26.6), x.light);
       break;
     case 'veil':
       // Cloth over the lower face.
