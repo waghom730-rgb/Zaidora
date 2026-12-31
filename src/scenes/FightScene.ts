@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Arena, loadArenas } from '../arena/Arena';
+import { Arena, floorOf, loadArenas } from '../arena/Arena';
 import { LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import type { StageId } from '../arena/Arena';
 import { CombatManager, type HitEvent, type ThrowEvent } from '../combat/CombatManager';
@@ -352,7 +352,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
     // By touch the buttons themselves show all this.
     if (this.p1.kit.length && !isTouch()) this.abilityBar = new AbilityBar(this, this.ui, this.p1, p1Def.id as HeroId);
     this.show = new FightShow({
-      cam: this.cameras.main, fx: this.fx, hud: this.hud, mine: 0,
+      cam: this.cameras.main, fx: this.fx, hud: this.hud, mine: 0, floor: floorOf(this.arenaId),
       pan: (x) => this.panAt(x),
       seat: (f) => (f === this.p1 ? 0 : 1),
       bar: () => this.abilityBar,
@@ -781,6 +781,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
       this.showMastery();
     }
     f.events.length = 0;
+    this.show.step(f);
   }
 
   /** Two swords met: both thrown back, nobody hurt. */
@@ -860,7 +861,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
           for (const f of [this.p1, this.p2]) {
             if (t === INTRO_CUE[f.def.id]) {
               this.fx.aura(f.x, GROUND_Y, f.def.fx);
-              audio.play('powerup');
+              audio.play(f.armed ? 'swordDraw' : 'powerup');
             }
           }
         }

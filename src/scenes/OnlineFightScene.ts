@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Arena, loadArenas } from '../arena/Arena';
+import { Arena, floorOf, loadArenas } from '../arena/Arena';
 import { HERO_LIGHT } from '../combat/abilities';
 import { ENERGY_RULES } from '../combat/EnergyManager';
 import { START_X, ZOOM } from '../combat/flow';
@@ -149,7 +149,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
     }
     this.abilityFx = new AbilityView(this, this.world);
     this.show = new FightShow({
-      cam, fx: this.fx, hud: this.hud, mine,
+      cam, fx: this.fx, hud: this.hud, mine, floor: floorOf(arenaOf(ls.setup.seed)),
       pan: (x) => Math.max(-0.6, Math.min(0.6, ((x - this.camX) / (GAME_WIDTH / ZOOM / 2)) * 0.5)),
       seat: (f) => this.m.sideOf(f),
       bar: () => this.bars.get(this.me) ?? null,
@@ -246,6 +246,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
 
     if (c) this.show.strike(c, was);
     for (const f of this.both) this.rigs.get(f)!.tick();
+    if (!c) for (const f of this.both) this.show.step(f);
     const attacking = (f: Fighter): boolean => f.state === 'attack' || f.state === 'throw';
     const aFront = c ? c.attacker === m.a : attacking(m.a) || !attacking(m.b);
     this.rigs.get(m.a)!.setDepth(aFront ? DEPTH.fighterFront : DEPTH.fighter);

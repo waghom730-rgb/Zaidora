@@ -1,3 +1,4 @@
+import type { FloorKind } from '../systems/audio/sfx';
 import Phaser from 'phaser';
 import { PAINTED_PLACES, WAITING_PLACES } from './painted';
 import { newArtOn } from '../render/pilotSprites';
@@ -28,6 +29,9 @@ const artKey = (id: StageId): string => `place-${id}`;
 const isPainted = (id: StageId): boolean => PAINTED_PLACES.includes(id) || (WAITING_PLACES.includes(id) && newArtOn());
 
 /** Call from a scene's preload with the arenas it will show, so their painted pictures are there from the first moment. */
+/** What the fighters stand on there. */
+export const floorOf = (id: StageId): FloorKind => roadPlace(id)?.floor.kind ?? ({ dojo: 'boards', kalari: 'sand', roda: 'stone', ruins: 'stone' } as const)[id as ArenaId];
+
 export function loadArenas(scene: Phaser.Scene, ...ids: StageId[]): void {
   for (const id of ids) if (isPainted(id) && !scene.textures.exists(artKey(id))) scene.load.image(artKey(id), `art/places/${id.replace(':', '_')}.webp`);
 }

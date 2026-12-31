@@ -159,6 +159,18 @@ export const AUDIO_FILES: { sfx: Partial<Record<Sfx, string>>; music: Partial<Re
 
 // ------------------------------------------------------------------ the manager
 
+export interface PlayOptions {
+  /** Left (-1) to right (1). */
+  pan?: number;
+  /** One render of the sound; left out, they take turns. */
+  variant?: number;
+  /** Plays a fight's sound as part of a menu, so that it is heard while the fight is paused. */
+  ui?: boolean;
+  /** Softer (below 1), and faster and higher (above 1) than it was made. */
+  gain?: number;
+  rate?: number;
+}
+
 interface Voice {
   id: number;
   cat: 'game' | 'ui';
@@ -380,14 +392,10 @@ class AudioManager {
 
   // ---------------------------------------------------------------- sound effects
 
-  /**
-   * `variant` picks one render of a sound; left out, they take turns. `ui` plays a fight's sound as
-   * part of a menu, so that it is heard while the fight is paused.
-   */
-  play(name: Sfx, opts: { pan?: number; variant?: number; ui?: boolean } = {}): void {
+  play(name: Sfx, opts: PlayOptions = {}): void {
     // Sound must never be able to break the game: any audio error is logged once and ignored.
     try {
-      this.playSfx(name, opts.pan ?? 0, opts.variant, opts.ui);
+      this.playSfx(name, opts);
     } catch (e) {
       this.warnOnce(e);
     }
@@ -399,7 +407,7 @@ class AudioManager {
     console.warn('ZAIKORA audio error (sound continues without it):', e);
   }
 
-  private playSfx(name: Sfx, pan: number, chosen?: number, ui = false): void {
+  private playSfx(name: Sfx, { pan = 0, variant: chosen, ui = false, gain = 1, rate = 1 }: PlayOptions): void {
     const ctx = this.ctx;
     if (!ctx || !this.sfxBus || !this.voiceBus || !this.fightSfx || !this.fightVoice || this.settings.muted || ctx.state !== 'running') return;
     const spec = SFX[name];
@@ -427,6 +435,8 @@ class AudioManager {
     if (bufs?.length) {
       const src = ctx.createBufferSource();
       src.buffer = bufs[variant % bufs.length];
+      src.playbackRate.value = rate;
+      out.gain.value = gain;
       src.connect(out);
       src.onended = () => this.release(voice);
       src.start(now);
@@ -434,7 +444,7 @@ class AudioManager {
       // Not rendered (yet): synthesize it live, and have it ready for the next time.
       this.prepare([name]);
       this.stats.liveSynth++;
-      out.gain.value = spec.level * LIVE_TRIM;
+      out.gain.value = spec.level * LIVE_TRIM * gain;
       spec.render(ctx, out, now, variant % spec.variants);
       setTimeout(() => this.release(voice), spec.dur * 1000 + 100);
     }

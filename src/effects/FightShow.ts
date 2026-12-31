@@ -10,7 +10,10 @@ import { STYLES, type StyleId } from '../combat/styles';
 import { GROUND_Y, STEP_MS } from '../config';
 import type { Fighter, FighterEvent } from '../entities/Fighter';
 import { audio } from '../systems/AudioManager';
-import { abilitySfx, hurtSfx, impactSfx, swingSfx, switchSfx, throwSfx, ultimateSfx } from '../systems/audio/sfx';
+import {
+  abilitySfx, accentSfx, breathes, chargeSfx, footSfx, guardSfx, heroOf, hurtSfx, impactSfx, swingRate, swingSfx, switchSfx, throwSfx, ultimateSfx, wrestles,
+  type FloorKind,
+} from '../systems/audio/sfx';
 import { contactAt, strikesOf } from '../render/ultimateShow';
 import { unlockText, type AbilityBar } from '../ui/AbilityBar';
 import type { HUD } from '../ui/HUD';
@@ -31,11 +34,29 @@ export interface ShowParts {
   seat(f: Fighter): Seat;
   /** Whose refusals ("need energy") are told: this player's. */
   mine: Seat;
+  /** What the feet are on. */
+  floor: FloorKind;
   bar(): AbilityBar | null;
   ultimateOf(f: Fighter): UltimateView | null;
 }
 
+/** Half a stride of the walk, as it is drawn. */
+const STEP_LENGTH = 46;
+/** When the feet land in the drawn ginga: its frames, and the whole of it. */
+const GINGA = { feet: [14, 28, 48, 62], length: 68 };
+
+/** What the ears know of a fighter: how far since the last footstep, and which attack was heard last. */
+interface Heard {
+  x: number;
+  walked: number;
+  move: number;
+  /** This attack has touched somebody. */
+  met: boolean;
+  grounded: boolean;
+}
+
 export class FightShow {
+  private readonly heard = new WeakMap<Fighter, Heard>();
   /** Health when the last ability began, to show how much a heal has given back. */
   private readonly healFrom: [number, number] = [0, 0];
 
@@ -50,6 +71,43 @@ export class FightShow {
     this.p.hud.setHealth(this.p.seat(f), f.hp / f.mods.maxHp);
   }
 
+  // ------------------------------------------------------------------ feet, and what an attack does before and after
+
+  private foot(f: Fighter, gain: number): void {
+    // No two steps fall the same.
+    audio.play(footSfx(this.p.floor), { pan: this.p.pan(f.x), gain: gain * (0.8 + Math.random() * 0.4), rate: 0.92 + Math.random() * 0.16 });
+  }
+
+  /** Called once a step for each fighter in view: the sounds that no event announces. */
+  step(f: Fighter): void {
+    let h = this.heard.get(f);
+    if (!h) this.heard.set(f, (h = { x: f.x, walked: 0, move: f.moveSerial, met: false, grounded: true }));
+    const moved = Math.abs(f.x - h.x);
+    h.x = f.x;
+    if ((f.state === 'walk' || f.state === 'run') && moved < 20) {
+      h.walked += moved;
+      if (h.walked >= STEP_LENGTH) {
+        h.walked -= STEP_LENGTH;
+        this.foot(f, 0.5);
+      }
+    } else h.walked = STEP_LENGTH / 2;
+    if (f.state === 'idle' && f.style?.id === 'capoeira' && GINGA.feet.includes(f.stateTime % GINGA.length)) this.foot(f, 0.3);
+
+    const m = f.state === 'attack' ? f.move : null;
+    if (!m) return;
+    if (f.moveSerial !== h.move) {
+      h.move = f.moveSerial;
+      h.met = false;
+      h.grounded = false;
+      if (m.id === 'vpAgni') audio.play('agniCharge', { pan: this.p.pan(f.x) });
+    }
+    // The great cuts of the sword go on into the ground when nobody is there.
+    if (!h.grounded && f.movePhase === 'recovery') {
+      h.grounded = true;
+      if (!h.met && (m.id === 'vpAgni' || m.id === 'vpFalling')) audio.play('bladeGround', { pan: this.p.pan(f.x + f.facing * 90) });
+    }
+  }
+
   // ------------------------------------------------------------------ hits and throws
 
   hit(h: HitEvent): void {
@@ -58,9 +116,11 @@ export class FightShow {
     const defender = across(attacker);
     const pan = this.p.pan(h.x);
     const steel = h.move.blade === 'sword';
+    const ears = this.heard.get(h.attacker);
+    if (ears && !h.projectile) ears.met = true;
     if (h.parried) {
       fx.parry(h.x, h.y);
-      audio.play('parry', { pan });
+      audio.play(steel && h.defender.armed ? 'swordParry' : 'parry', { pan });
       if (steel) fx.steel(h.x, h.y);
       flash(this.cam, 90, 255, 236, 160);
       const back = h.projectile && !!h.move.ability;
@@ -83,7 +143,7 @@ export class FightShow {
     if (h.blocked) {
       if (h.projectile) fx.shotBlocked(h.x, h.y, h.dir, h.move.heavy);
       else fx.block(h.x, h.y);
-      audio.play(h.projectile ? 'shotBlock' : h.move.blade ? 'shieldBlock' : 'block', { pan });
+      audio.play(guardSfx(h.move, h.projectile), { pan });
       // What came through the shield.
       if (steel) this.health(h.defender);
       return;
@@ -99,6 +159,8 @@ export class FightShow {
     else if (h.move.blade) fx.block(h.x, h.y); // the shield itself
     else fx.hit(h.x, h.y, heavy, h.attacker.def.fx);
     audio.play(impactSfx(h.move, heavy, h.projectile), { pan });
+    const accent = heavy && !h.projectile && !h.move.blade ? accentSfx(heroOf(h.attacker)) : undefined;
+    if (accent) audio.play(accent, { pan });
     // The fighter's own reaction on the hits that matter (its sound also has a minimum gap, so combos don't chatter).
     if (heavy || h.combo <= 1) audio.play(hurtSfx(h.defender.def.id), { pan });
     shake(this.cam, heavy ? 200 : 70, heavy ? 0.009 : 0.003);
@@ -157,7 +219,7 @@ export class FightShow {
     const pan = this.p.pan(t.x);
     switch (t.kind) {
       case 'grab':
-        audio.play('throwGrab', { pan });
+        audio.play(wrestles(t.attacker) ? 'gripCloth' : 'throwGrab', { pan });
         break;
       case 'escape':
         audio.play('throwEscape', { pan });
@@ -165,7 +227,7 @@ export class FightShow {
         hud.callout(across(attacker), 'ESCAPED!', '#7dffb0');
         break;
       case 'slam':
-        audio.play('throwSlam', { pan });
+        audio.play(wrestles(t.attacker) ? 'slamHeavy' : 'throwSlam', { pan });
         audio.play(hurtSfx(t.defender.def.id), { pan });
         fx.dust(t.defender.x, GROUND_Y, 14);
         shake(this.cam, 200, 0.009);
@@ -201,11 +263,12 @@ export class FightShow {
     const pan = this.p.pan(f.x);
     switch (e) {
       case 'whoosh':
-        audio.play(f.move ? swingSfx(f.move) : 'punchSwing', { pan });
+        audio.play(f.move ? swingSfx(f.move) : 'punchSwing', { pan, rate: f.move ? swingRate(f.move) : 1 });
+        if (f.move && breathes(f.move)) audio.play('breathKarate', { pan });
         break;
       case 'specialStart':
         // Readable tell: a short aura flare and power-up sound during startup, under the fighter's theme.
-        audio.play('powerup', { pan });
+        audio.play(chargeSfx(heroOf(f)), { pan });
         audio.specialTheme(f.def.id === 'yoru' ? 'yoru' : 'kaen');
         fx.aura(f.x, GROUND_Y, f.def.fx, 10);
         this.gather(f);
@@ -250,7 +313,7 @@ export class FightShow {
         hud.callout(across(seat), 'DISARMED!', '#ffd23f');
         break;
       case 'rearm':
-        audio.play('step', { pan });
+        audio.play('swordDraw', { pan });
         break;
       case 'shrug':
         audio.play('shrug', { pan });
@@ -262,14 +325,17 @@ export class FightShow {
         break;
       case 'dash':
         audio.play('step', { pan });
+        this.foot(f, 0.9);
         fx.dust(f.x - f.facing * 30, GROUND_Y, 6);
         break;
       case 'evade':
         audio.play('step', { pan });
+        this.foot(f, 0.7);
         fx.dust(f.x + f.facing * 20, GROUND_Y, 5);
         break;
       case 'land':
         audio.play('land', { pan });
+        this.foot(f, 1);
         fx.dust(f.x, GROUND_Y, 5);
         break;
       case 'groundImpact':

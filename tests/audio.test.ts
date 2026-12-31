@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { KITS } from '../src/combat/abilities';
 import { MOVES } from '../src/combat/moves';
 import { WEAPON_MOVES } from '../src/combat/weapons';
+import { REGIONS } from '../src/road';
+import { PLACES } from '../src/road/places';
 import { FIGHTERS } from '../src/entities/fighterDefs';
 import { DEFAULT_SETTINGS, VoiceGate, parseSettings, sceneMusic, volumeToGain } from '../src/systems/AudioManager';
 import { LATE, SPECIAL_THEMES, STEPS_PER_BAR, SequenceCursor, TRACKS, themeSeconds, chordNotes, stepSeconds, type Track } from '../src/systems/audio/music';
-import { CORE_SFX, SFX, SFX_NAMES, abilitySfx, fightSfx, hurtSfx, impactSfx, priorityOf, swingSfx, throwSfx } from '../src/systems/audio/sfx';
+import { CORE_SFX, SFX, SFX_NAMES, abilitySfx, busOf, fightSfx, footSfx, guardSfx, hurtSfx, impactSfx, priorityOf, swingRate, swingSfx, throwSfx, wrestles } from '../src/systems/audio/sfx';
 import { noteToMidi } from '../src/systems/audio/synth';
+
+const ROAD_FOES = REGIONS.flatMap((r) => [...r.masters, r.boss]);
 
 describe('audio settings', () => {
   it('falls back to the defaults when nothing (or garbage) is saved', () => {
@@ -78,7 +82,7 @@ describe('importance', () => {
 });
 
 describe('what a fight needs', () => {
-  const who = (id: string, kit: readonly { id: string }[] = [], armed: unknown = null) => ({ def: { id }, kit, armed });
+  const who = (id: string, kit: readonly { id: string }[] = [], armed: unknown = null, style = '', artKey?: string) => ({ def: { id, style, artKey }, kit, armed });
 
   it('has every ability, throw, landing and ultimate of the heroes in it', () => {
     for (const hero of ['kai', 'mira', 'ren'] as const) {
@@ -89,12 +93,62 @@ describe('what a fight needs', () => {
     }
     // A master who fights with a hero's abilities.
     expect(fightSfx([who('road', KITS.ren)])).toContain('ultNorth');
-    expect(fightSfx([who('kaen'), who('yoru')])).toEqual([]);
+    expect(fightSfx([who('kaen'), who('yoru')])).toEqual(['hitKaen', 'hitYoru']);
+    // A master who only has Kaen's build has none of his fire, and a wrestler has the sounds of the belt.
+    expect(fightSfx([who('kaen', [], null, 'MUAY THAI', 'road:thailand')])).toEqual([]);
+    expect(fightSfx([who('kaen', [], null, 'BÖKH', 'road:mongolia')])).toEqual(['gripCloth', 'slamHeavy']);
+  });
+
+  it('knows every wrestler on the road by the name of their art', () => {
+    const arts = ROAD_FOES.map((f) => f.art);
+    for (const art of ['BÖKH', 'KURASH', 'YAĞLI GÜREŞ', 'SCHWINGEN', 'SAMBO', 'CHIDAOBA', 'GLÍMA', 'CATCH WRESTLING', 'LUCHA LIBRE', 'LAAMB', 'PANKRATION', 'VARZESH-E BASTANI']) {
+      expect(arts, art).toContain(art);
+      expect(wrestles(who('kaen', [], null, art)), art).toBe(true);
+    }
+    expect(wrestles(who('kaen', [], null, 'MUAY THAI'))).toBe(false);
   });
 
   it('has the swords in a weapon duel', () => {
     const ready = new Set(fightSfx([who('kai', [], {}), who('india', [], {})]));
     for (const m of Object.values(WEAPON_MOVES)) for (const n of [swingSfx(m), impactSfx(m, m.heavy, false)]) expect(ready.has(n), `${m.id} ${n}`).toBe(true);
+  });
+});
+
+describe('who and what is heard', () => {
+  it('gives every build its own voice', () => {
+    const voices = ['kaen', 'yoru', 'kai', 'mira', 'ren', 'masterKarate', 'stranger'].map(hurtSfx);
+    expect(new Set(voices).size).toBe(7);
+    for (const v of voices) expect(busOf(v)).toBe('voice');
+  });
+
+  it('keeps Shadow Dash for the one who dashes through shadow', () => {
+    expect(Object.values(MOVES).filter((m) => swingSfx(m) === 'dash').map((m) => m.id)).toEqual(['shadowDash']);
+  });
+
+  it('no longer has one sound for too many attacks', () => {
+    const count = new Map<string, number>();
+    for (const m of [...Object.values(MOVES), ...Object.values(WEAPON_MOVES)]) count.set(swingSfx(m), (count.get(swingSfx(m)) ?? 0) + 1);
+    // The ultimates are among the heavy swings; their pictures have sounds of their own.
+    expect(Math.max(...count.values())).toBeLessThanOrEqual(9);
+  });
+
+  it('tells a heavy blow on the guard from a light one, and a shield that strikes from one that holds', () => {
+    expect(guardSfx(MOVES.jab, false)).toBe('block');
+    expect(guardSfx(MOVES.roundhouse, false)).toBe('guardHeavy');
+    expect(guardSfx(MOVES.fireball, true)).toBe('shotBlock');
+    expect(guardSfx(WEAPON_MOVES.vpBash, false)).toBe('shieldBlock');
+    expect(impactSfx(WEAPON_MOVES.vpBash, false, false)).toBe('bashHit');
+    expect(impactSfx(WEAPON_MOVES.vpAgni, true, false)).toBe('agniHit');
+  });
+
+  it('makes a quick cut sound higher than a slow one', () => {
+    expect(swingRate(WEAPON_MOVES.vpCrescent)).toBeGreaterThan(swingRate(WEAPON_MOVES.vpRising));
+    expect(swingRate(WEAPON_MOVES.vpTurning)).toBeGreaterThan(swingRate(WEAPON_MOVES.vpFalling));
+    expect(swingRate(MOVES.jab)).toBe(1);
+  });
+
+  it('has a footstep for every floor there is', () => {
+    for (const p of Object.values(PLACES)) expect(SFX_NAMES, p.floor.kind).toContain(footSfx(p.floor.kind));
   });
 });
 
