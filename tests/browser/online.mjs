@@ -51,6 +51,7 @@ const pick = async (page, label, key = 'OnlineScene') => {
   await page.evaluate(([k, l]) => { const { grid } = window.game.scene.getScene(k); grid.focus(grid.made.findIndex((m) => m.b.label === l)); }, [key, label]);
   await tap(page, 'Enter', 60);
 };
+const LABEL = { '1v1': '1 VS 1', '4p': '2 VS 2', '2v2': 'TAG 2 VS 2', '3v3': 'TAG 3 VS 3' };
 const FIGHTERS = ['kai', 'mira', 'ren', 'kaen', 'yoru'];
 const choose = async (page, team) => {
   await until(page, `c.room?.state === 'TEAM_SELECT'`);
@@ -61,15 +62,15 @@ const choose = async (page, team) => {
   await pick(page, 'CONFIRM');
 };
 /** A computer player presses the buttons on this page. */
-const pilot = (page, side, seed, level) => page.evaluate(async ([side, seed, level]) => {
+const pilot = (page, seat, seed, level) => page.evaluate(async ([seat, seed, level]) => {
   const { Bot, seeded } = await import('/tests/online/bot.ts');
   const s = window.game.scene.getScene('OnlineFightScene');
   let bot = null;
   s.pilot = () => {
-    if (bot?.m !== s.m) bot = new Bot(s.m, side, level, seeded(seed));
+    if (bot?.m !== s.m) bot = new Bot(s.m, seat, level, seeded(seed));
     return bot.buttons();
   };
-}, [side, seed, level]);
+}, [seat, seed, level]);
 const frame = (page) => look(page, 'return c.lockstep?.match.frame ?? 0;');
 
 async function room(a, b, mode) {
@@ -84,7 +85,7 @@ async function room(a, b, mode) {
   await b.keyboard.type(code.toLowerCase(), { delay: 60 });
   await pick(b, 'JOIN');
   await until(b, `c.room?.state === 'MODE_SELECT'`);
-  if (mode !== '1v1') await pick(a, mode.toUpperCase());
+  if (mode !== '1v1') await pick(a, LABEL[mode]);
   await until(b, `c.room.mode === '${mode}'`);
   await pick(a, 'CHOOSE TEAMS');
   return code;
@@ -334,7 +335,7 @@ export async function touch(browser, url) {
   await shot(b, 'phone-code');
   await press('JOIN');
   await until(b, `c.room?.state === 'MODE_SELECT'`);
-  await pick(a, '2V2');
+  await pick(a, LABEL['2v2']);
   await pick(a, 'CHOOSE TEAMS');
   await until(b, `c.room?.state === 'TEAM_SELECT'`);
   const card = async (i) => {
@@ -420,7 +421,7 @@ export async function pad(browser, url) {
   await b.keyboard.type(code, { delay: 60 });
   await pick(b, 'JOIN');
   await until(b, `c.room?.state === 'MODE_SELECT'`);
-  await go('2V2');
+  await go(LABEL['2v2']);
   await until(b, `c.room.mode === '2v2'`);
   await go('CHOOSE TEAMS');
   await until(a, `c.room?.state === 'TEAM_SELECT'`);
@@ -530,5 +531,114 @@ export async function invite(browser, url) {
   await context.close();
   await server.close();
   t.pageErrors = t.pageErrors.filter((e) => !(e.includes(server.url) && /ERR_CONNECTION_REFUSED/.test(e)));
+  return t;
+}
+
+/** Two against two: four people, each on their own page (two at a keyboard, two on phones), from the invitation to the results. */
+export async function four(browser, url) {
+  const t = new Suite('online-four');
+  const server = await matchServer();
+  const a = await openGame(browser, at(url, server), t);
+  await a.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (s) => ((window.__copied = s), Promise.resolve()) } }));
+  await a.evaluate(() => window.game.scene.getScenes(true)[0].scene.start('OnlineScene'));
+  await scene(a, 'OnlineScene');
+  await pick(a, 'MAKE A ROOM');
+  await until(a, `c.room?.state === 'WAITING'`);
+  await pick(a, '4 PLAYERS');
+  await until(a, 'c.room.players.length === 4');
+  await wait(a, 200);
+  await shot(a, 'four-waiting');
+  await pick(a, 'INVITE FRIENDS');
+  await wait(a, 200);
+  const link = await a.evaluate(() => window.__copied);
+  // Everyone opens the same link, one after the other: one at a keyboard, two on phones.
+  const join = async (options, n) => {
+    const context = await browser.newContext(options);
+    const p = await context.newPage();
+    p.on('pageerror', (e) => t.pageErrors.push(e.message));
+    await p.addInitScript(() => ['guest', 'touchSeen', 'labSeen', 'controlsSeen'].forEach((k) => localStorage.setItem(`zaikora.${k}`, '1')));
+    await p.goto(link);
+    await until(p, `c?.room?.you === ${n}`, 30000);
+    return p;
+  };
+  const PHONE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
+  const b = await join({ viewport: { width: 1280, height: 720 } }, 1);
+  await until(a, `c.room.state === 'MODE_SELECT'`);
+  await wait(a, 200);
+  await shot(a, 'four-two-here');
+  const c = await join(PHONE, 2);
+  const d = await join(PHONE, 3);
+  const all = [a, b, c, d];
+  await until(a, 'c.room.players.every((p) => p?.connected)');
+  await wait(a, 300);
+  await shot(a, 'four-room');
+  await shot(c, 'four-room-phone');
+  t.check('One link brings three friends into the room', (await said(a, 'OnlineScene')).some((s) => /two on the left play together/.test(s)));
+  const mate = () => look(a, 'return c.room.players[2].name;');
+  const first = await mate();
+  await pick(a, 'CHANGE PARTNERS');
+  await until(a, `c.room.players[2].name !== '${first}'`);
+  t.check('Partners can be changed', (await mate()) !== first);
+
+  await pick(a, 'CHOOSE FIGHTERS');
+  await Promise.all(all.map((p) => until(p, `c.room?.state === 'TEAM_SELECT'`)));
+  await wait(a, 200);
+  await shot(a, 'four-choose');
+  const seats = await Promise.all(all.map((p) => look(p, 'return c.seat;')));
+  const picks = ['kai', 'kaen', 'mira', 'yoru'];
+  await Promise.all(all.map((p, i) => p.evaluate((id) => window.zaikora.online.chooseTeam([id]), picks[seats[i]])));
+  await Promise.all(all.map((p) => until(p, `c.room?.state === 'READY_CHECK'`)));
+  await wait(a, 300);
+  await shot(a, 'four-ready');
+  await shot(c, 'four-ready-phone');
+  await Promise.all(all.map((p) => p.evaluate(() => window.zaikora.online.ready())));
+  await Promise.all(all.map((p) => scene(p, 'OnlineVersusScene')));
+  await wait(a, 1500);
+  await shot(a, 'four-versus');
+  await Promise.all(all.map((p) => scene(p, 'OnlineFightScene', 30000)));
+  await Promise.all(all.map((p) => until(p, 'c.lockstep.match.live', 30000)));
+  await shot(a, 'four-start');
+  await shot(c, 'four-start-phone');
+  const alpha = await Promise.all(all.map((p) => p.evaluate(() => [...window.game.scene.getScene('OnlineFightScene').rigs.values()].length)));
+  t.check('All four fighters are on every page', alpha.every((n) => n === 4), alpha.join());
+
+  // The key that swaps elsewhere turns to the other opponent.
+  const facing = () => look(a, 'const m = c.lockstep.match; return m.inside.indexOf(m.member(c.seat).f.opponent);');
+  const was = await facing();
+  await tap(a, 'KeyG', 400);
+  t.check('G turns to the other opponent', (await facing()) !== was, `${was} → ${await facing()}`);
+  const phones = await c.evaluate(() => {
+    const els = [...document.querySelectorAll('.touch-button, .touch-pause, .full-screen')].filter((e) => e.getClientRects().length).map((e) => ({ n: e.dataset.action ?? e.className, ...e.getBoundingClientRect().toJSON() }));
+    return { swap: els.some((e) => e.n === 'swap'), out: els.filter((e) => e.left < 0 || e.top < 0 || e.right > innerWidth || e.bottom > innerHeight).map((e) => e.n) };
+  });
+  t.check('On a phone every button fits, with one to turn', phones.swap && phones.out.length === 0, phones.out.join());
+
+  await Promise.all(all.map((p, i) => pilot(p, seats[i], 60 + i, 'hard')));
+  for (let i = 0; i < 4; i++) {
+    await wait(a, 2200);
+    await shot(a, `four-fight-${i}`);
+    await shot(c, `four-fight-phone-${i}`);
+  }
+  // One is knocked out: the others go on, and the page says so.
+  await until(a, 'c.lockstep.match.inside.some((f) => f.hp <= 0) || c.lockstep.match.round > 1 || c.lockstep.match.over', 120000);
+  await wait(a, 500);
+  await shot(a, 'four-one-out');
+  const speed = await Promise.all(all.map((p) => p.evaluate(() => new Promise((ok) => { const m = window.zaikora.online.lockstep.match; const [f, at] = [m.frame, performance.now()]; setTimeout(() => ok(Math.round(((m.frame - f) * 1000) / (performance.now() - at))), 2000); }))));
+  t.check('The four pages move together', Math.max(...speed) - Math.min(...speed) <= 6, `${speed.join(', ')} frames a second`);
+  await Promise.all(all.map((p) => until(p, 'c.summary', 240000)));
+  const sums = await Promise.all(all.map((p) => look(p, 'return JSON.stringify([c.summary.finalStateHash, c.summary.winner, c.summary.verified, c.lockstep.match.hash()]);')));
+  t.check('All four pages end in the same state, which the server confirms', new Set(sums).size === 1 && JSON.parse(sums[0])[2] && JSON.parse(sums[0])[0] === JSON.parse(sums[0])[3], sums[0]);
+  t.check('The two games never differed', !server.logs.some((l) => l.msg === 'states differ'));
+  await Promise.all(all.map((p) => scene(p, 'OnlineResultScene')));
+  await wait(a, 1200);
+  await shot(a, 'four-result');
+  await shot(c, 'four-result-phone');
+  // One leaves; the other three can invite somebody else.
+  await d.evaluate(() => window.zaikora.online.leave());
+  await until(a, 'c.room.players.filter(Boolean).length === 3');
+  await wait(a, 200);
+  t.check('When one leaves the results say so, and the room stays', (await said(a, 'OnlineResultScene')).some((s) => /3 of 4 are still here/.test(s)));
+  await Promise.all(all.map((p) => p.close()));
+  await server.close();
   return t;
 }

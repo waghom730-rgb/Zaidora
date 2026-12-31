@@ -141,7 +141,7 @@ describe('when the connection fails', () => {
     b.client.lockstep!.match.a.hp = 55.5;
     await until('noticed', () => w.logs.some((l) => l.what === 'states differ'));
     const d = w.logs.find((l) => l.what === 'states differ')!;
-    expect(d).toMatchObject({ side: 1, kind: 'check' });
+    expect(d).toMatchObject({ seat: 1, kind: 'check' });
     expect(d.told).not.toBe(d.ours);
     const at = a.client.lockstep!.match.frame;
     await until('it goes on', () => a.client.lockstep!.match.frame > at + 120);

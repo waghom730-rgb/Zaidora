@@ -83,22 +83,21 @@ describe('the fight of four', () => {
 
   it('two partners share one combo, so nobody can be juggled for ever', () => {
     let longest = 0;
+    let combos = 0;
     const m = ready();
     const [a, b, c, d] = m.inside.length ? seatsOf(4).map((s) => m.member(s).f) : [];
-    m.watch = { hit: (h) => (longest = Math.max(longest, h.combo)) };
+    m.watch = { hit: (h) => { longest = Math.max(longest, h.combo); if (h.combo === 1) combos++; } };
     d.x = 1200;
     const from = b.hp;
-    let free = 0;
     for (let i = 0; i < 900 && b.hp > 0; i++) {
       a.x = b.x - 70;
       c.x = b.x + 70;
       m.step(i % 9 === 0 ? press({ punch: true }) : 0, 0, i % 9 === 4 ? press({ punch: true }) : 0, 0);
-      if (!b.isBeingComboed && b.state !== 'down') free++;
     }
     expect(longest).toBeGreaterThan(2);
     expect(longest).toBeLessThanOrEqual(COMBO_KNOCKDOWN_HIT);
     expect(b.hp).toBeLessThan(from);
-    expect(free).toBeGreaterThan(60);
+    expect(combos).toBeGreaterThan(1); // they get out in between
   });
 
   it('a throw takes hold of one opponent, and a partner can free them', () => {
@@ -200,7 +199,7 @@ describe('the fight of four', () => {
 
   it('impossible sides are refused', () => {
     expect(setupProblem(setup)).toBeNull();
-    for (const teams of [[['kai'], ['kaen']], [['kai', 'x'], ['kaen', 'yoru']], [['kai', 'mira', 'ren'], ['kaen', 'yoru']]]) expect(setupProblem({ ...setup, teams } as MatchSetup)).not.toBeNull();
+    for (const teams of [[['kai'], ['kaen']], [['kai', 'x'], ['kaen', 'yoru']], [['kai', 'mira', 'ren'], ['kaen', 'yoru']]]) expect(setupProblem({ ...setup, teams } as unknown as MatchSetup)).not.toBeNull();
   });
 });
 

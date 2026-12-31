@@ -38,7 +38,7 @@ describe('two players through the server', () => {
     const [a, b] = await fight(w, '1v1', [['kai'], ['yoru']], [5, 6]);
     await bothDone(a, b);
     a.client.rematch();
-    await until('the wish shows', () => !!b.client.room?.players[0].again);
+    await until('the wish shows', () => !!b.client.room?.players[0]!.again);
     b.client.rematch();
     await until('teams again', () => a.client.room?.state === 'TEAM_SELECT');
     expect(a.client.room!.players[0]!.team).toBeNull();
