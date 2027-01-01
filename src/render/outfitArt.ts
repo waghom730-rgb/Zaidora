@@ -3,7 +3,7 @@
 import type { FighterDef } from '../entities/fighterDefs';
 import { type C, crease, curve, darker, form, inside, lighter, limb, line, solid } from './artKit';
 import { bareUpperArm, upperArm, wraps } from './bodyArt';
-import { muayThai, sambo, savate } from './mastersArt';
+import * as masters from './mastersArt';
 import { bareFore, bareLeg, bareThigh, bareTorso, size, stitch, thighShape } from './skinArt';
 
 /**
@@ -11,10 +11,12 @@ import { bareFore, bareLeg, bareThigh, bareTorso, size, stitch, thighShape } fro
  * kispet: the oil wrestler's leather trousers, from a thick waistband to a bound hem under the knee. Nothing else.
  * bokh:   the wrestler's open jacket, sleeves and shoulders only, tied across the stomach; short trunks; tall boots.
  */
-export type OutfitId = 'kalari' | 'kispet' | 'bokh' | 'sambo' | 'muayThai' | 'savate';
+export type OutfitId = 'kalari' | 'kispet' | 'bokh' | keyof typeof masters;
 export interface Outfit {
   upper(c: C, d: FighterDef): void;
   fore(c: C, d: FighterDef): void;
+  /** The far forearm, when it is not the same as the near one. */
+  far?(c: C, d: FighterDef): void;
   thigh(c: C, d: FighterDef): void;
   shin(c: C, d: FighterDef): void;
   torso(c: C, d: FighterDef): void;
@@ -212,4 +214,4 @@ const bokh: Outfit = {
   },
 };
 
-export const OUTFITS: Record<OutfitId, Outfit> = { kalari, kispet, bokh, sambo, muayThai, savate };
+export const OUTFITS: Record<OutfitId, Outfit> = { kalari, kispet, bokh, ...masters };

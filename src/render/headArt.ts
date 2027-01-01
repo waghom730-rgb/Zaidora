@@ -172,12 +172,43 @@ const jagged =
 /** Skull cover from the hairline over the crown to the nape, leaving the ear and face clear. */
 const cap: PathFn = curve(15.2, -37, 16.4, -47, 6, -50.6, -8, -53, -14.6, -42, -19.4, -31, -13, -18, -11, -15, -8.6, -14.6, -8.4, -20, -8.6, -24, -7.4, -30.6, -3.4, -33.6, 5, -39, 15.2, -37);
 
-/** 'ponytail' keeps Mira's hair and only leaves her flower and pins out. */
-const ownsHair = (def: FighterDef): boolean => !!def.look.hairdo && def.look.hairdo !== 'ponytail';
+/** 'ponytail' and 'braid' keep Mira's hair and only leave her flower and pins out. */
+const ownsHair = (def: FighterDef): boolean => !!def.look.hairdo && def.look.hairdo !== 'ponytail' && def.look.hairdo !== 'braid';
+
+/** A closed outline of round curls through the points, clockwise. */
+const curls =
+  (...p: number[]): PathFn =>
+  (k) => {
+    k.moveTo(p[0], p[1]);
+    for (let i = 0; i < p.length; i += 2) {
+      const [x0, y0, x1, y1] = [p[i], p[i + 1], p[(i + 2) % p.length], p[(i + 3) % p.length]];
+      const [nx, ny] = [(y1 - y0) * 0.75, -(x1 - x0) * 0.75];
+      k.bezierCurveTo(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1, y1);
+    }
+    k.closePath();
+  };
 
 /** Cropped short, or long and drawn back into a knot (its tail is a rope: ropeSpecs). */
 function ownHair(c: C, def: FighterDef, front: boolean): void {
   const [dark, , light] = def.look.hair;
+  if (def.look.hairdo === 'none') return;
+  if (def.look.hairdo === 'buzz') {
+    // Barely longer than stubble: it follows the skull, with a sharp edge at the brow and the temple.
+    if (!front) return;
+    return hair(c, def, curve(15, -38, 13.6, -46, 4, -48, -6, -49.6, -12.6, -41, -17, -33, -14, -23, -12, -17.6, -9, -15.6, -8, -18, -8, -24, -7.4, -30, -4.6, -32.6, -3.4, -36, 1, -37.6, 8, -39.6, 15, -38), -50, -14, () =>
+      strands(c, light, 0.45, [10, -44, 1, -46, -7, -42], [5, -41, -4, -42, -11, -33]),
+    );
+  }
+  if (def.look.hairdo === 'curly') {
+    if (!front) return hair(c, def, curls(-4, -28, -8, -18, -14, -18, -18.6, -24, -21, -31, -22, -39, -20, -47, -15, -54, -8, -58.4, 0, -57, 8, -50), -60, -16);
+    hair(c, def, cap, -52, -14);
+    return hair(c, def, curls(-9, -31, -13, -37, -15, -44, -11, -51, -5, -56, 2, -57.6, 9, -56, 15, -51.6, 18, -45, 17, -38.6, 11.6, -37, 6, -38.6, 0.6, -36.6, -4.4, -33), -60, -32, () => {
+      for (const [x, y] of [[-8, -40], [-5, -48], [1, -43], [3, -51], [8, -45], [12, -50], [13.4, -42], [-2, -54], [-10, -46]]) {
+        crease(c, x - 2.4, y + 0.6, x, y - 3.4, x + 2.4, y + 0.4, 0.9, light);
+        crease(c, x - 1.6, y + 2, x + 0.6, y + 3, x + 2.2, y + 1.2, 0.8, dark);
+      }
+    });
+  }
   if (def.look.hairdo === 'short' || def.look.hairdo === 'spiky') {
     const spikes = def.look.hairdo === 'spiky';
     if (!front) {
@@ -212,6 +243,7 @@ function ownHair(c: C, def: FighterDef, front: boolean): void {
       strands(c, light, 0.8, [-8, -46, -17, -38, -14, -14], [-5, -42, -13, -34, -11, -12]);
       strands(c, dark, 1, [-10, -40, -18, -28, -13, -10]);
     });
+    if (def.look.hairdo === 'swept') return;
     // The knot on the crown.
     hair(c, def, curve(-9, -50, -17, -52, -18, -60, -13, -66, -6, -62, -2, -56, -9, -50), -65, -49, () => strands(c, light, 0.7, [-14, -53, -13, -60, -8, -62]));
     return line(c, [-14.6, -51.6, -5, -53.6], def.look.belt, 2.6);
@@ -253,6 +285,7 @@ function backHair(c: C, def: FighterDef): void {
       hair(c, def, curve(10, -44, -2, -55, -13, -53, -19, -44, -19.4, -34, -15, -24, -9, -18, -4, -26, 4, -40, 10, -44), -54, -18, () =>
         strands(c, light, 0.8, [2, -40, -9, -43, -14, -50], [-6, -26, -14, -34, -15, -48]),
       );
+      if (def.look.hairdo === 'braid') break;
       // The arch where the tail leaves its tie.
       hair(c, def, curve(-10, -50, -10, -59, -18, -65, -28, -61, -31, -52, -25, -45, -20, -47, -15, -46, -10, -50), -64, -46, () =>
         strands(c, light, 0.9, [-12, -52, -17, -60, -26, -57], [-13, -49, -19, -54, -26, -50]),
@@ -323,6 +356,7 @@ function frontHair(c: C, def: FighterDef): void {
         solid(c, curve(-11, -8, -5, -13, -4, -4, -9.6, 3, -11, -8), tip);
         solid(c, curve(16, -19, 20.6, -22, 19.6, -11, 17.4, -9, 16, -19), tip);
       });
+      if (def.look.hairdo === 'braid') break;
       if (def.look.hairdo === 'ponytail') {
         // A plain tie.
         form(c, curve(-15.6, -50.6, -12, -54.6, -8, -54, -6.4, -50, -10, -46.4, -14, -46.6, -15.6, -50.6), def.look.belt, def.look.beltShade, 1.8);
