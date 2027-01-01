@@ -29,7 +29,7 @@ story questions ([STORY_DECISIONS](STORY_DECISIONS.md)) and a measured compariso
 
 **After the owner's answers:** the story mended, three masters renamed and redrawn, and Ravi Varma's fight made a sword-and-shield duel
 ([WEAPON_DUEL](WEAPON_DUEL.md)). All three masters of Chapter 1 fight in their own way too
-([MASTER_VARIETY](MASTER_VARIETY.md)). Next: online multiplayer (1 vs 1, and tag teams of two and three), decided by the owner on 2026-12-30; then the other five masters of Chapters 1 to 3, one at a time.
+([MASTER_VARIETY](MASTER_VARIETY.md)). Next: online multiplayer (1 vs 1, and tag teams of two and three), decided by the owner on 2026-12-30; then the other five masters of Chapters 1 to 3 (built on 2027-01-01 on `feature/five-masters`, waiting to be played by the owner).
 
 ## For the owner to decide
 
