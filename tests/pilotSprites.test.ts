@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { MOVES } from '../src/combat/moves';
 import { STYLES } from '../src/combat/styles';
+import { THROW } from '../src/combat/throwRules';
 import { Fighter } from '../src/entities/Fighter';
 import { HEROES } from '../src/entities/fighterDefs';
-import { ATTACK_HOLDS, CAPOEIRA, CAPOEIRA_HOLDS, capoeiraFrames, drawingTurns, GINGA, IDLE_HOLDS, pilotFrame, pilotFrames, PILOT, SHARED, SHARED_CLIPS, sharedFrames, sheetOf, SPRITE_CELL, STATE_CLIPS, WALK_DRAWINGS } from '../src/render/pilotSprites';
+import { ATTACK_HOLDS, CAPOEIRA, CAPOEIRA_HOLDS, capoeiraFrames, drawingTurns, GINGA, IDLE_HOLDS, pilotFrame, pilotFrames, PILOT, RUN_DRAWINGS, SHARED, SHARED_CLIPS, sharedFrames, sheetOf, SPRITE_CELL, STATE_CLIPS, WALK_DRAWINGS } from '../src/render/pilotSprites';
 import { getStyleAnimSet } from '../src/render/styleAnims';
 
 const sum = (a: readonly number[]) => a.reduce((x, y) => x + y, 0);
@@ -41,13 +42,10 @@ describe('the drawn Karate pilot', () => {
 
   it('leaves everything it has no drawing for to the jointed figure', () => {
     const f = kai();
-    for (const state of ['run', 'throw', 'thrown', 'clash'] as const) {
+    for (const state of ['switch', 'throwBreak', 'clash'] as const) {
       f.state = state;
       expect(pilotFrame(f, at), state).toBeNull();
     }
-    f.state = 'land';
-    f.vx = 3; // skidding out of a run
-    expect(pilotFrame(f, at)).toBeNull();
     f.state = 'idle';
     f.style = STYLES.kalaripayattu;
     expect(pilotFrame(f, at)).toBeNull();
@@ -110,8 +108,9 @@ describe('the drawn Capoeira', () => {
     expect(seen[0]).toBe(seen[length - 1]);
   });
 
-  it('leaves the rest to the jointed figure', () => {
-    for (const state of ['walk', 'block', 'blockstun', 'dash', 'run'] as const) expect(pilotFrame(Object.assign(ginga(), { state }), at), state).toBeNull();
+  it('walks, guards and dashes its own way, and leaves the rest to the jointed figure', () => {
+    for (const [state, clip] of [['walk', 'walk'], ['block', 'block'], ['blockstun', 'block'], ['dash', 'dash']] as const) expect(pilotFrame(Object.assign(ginga(), { state }), at), state).toBe(`kai_capoeira_${clip}_01`);
+    for (const state of ['switch', 'clash'] as const) expect(pilotFrame(Object.assign(ginga(), { state }), at), state).toBeNull();
   });
 
   it('is hit, jumps, ducks and lands as in Karate, where the game moves both alike', () => {
@@ -142,7 +141,25 @@ describe('what his three arts share', () => {
   });
 
   it('is turned by the game in the air, and lies still on the ground', () => {
-    for (const state of states) expect(drawingTurns(Object.assign(kai(), { state })), state).toBe(state === 'launched' || state === 'knockdown');
+    for (const state of states) expect(drawingTurns(Object.assign(kai(), { state })), state).toBe(['launched', 'knockdown', 'thrown'].includes(state));
+  });
+
+  it('reaches, heaves and comes back to the stance of the art he is using', () => {
+    for (const [style, stance] of [[STYLES.karate, 'kai_karate_idle_01'], [STYLES.capoeira, 'kai_capoeira_idle_01'], [STYLES.kalaripayattu, null]] as const) {
+      const show = (holding: boolean, stateTime: number) => pilotFrame(Object.assign(kai(), { style, state: 'throw' as const, holding, stateTime }), at);
+      expect([0, 6, 25].map((t) => show(false, t))).toEqual([stance, 'kai_shared_throw_01', stance]);
+      // The slam lands on THROW.slamAt: arms stretched out by then.
+      expect([0, 8, THROW.slamAt, 33].map((t) => show(true, t))).toEqual(['kai_shared_throw_01', 'kai_shared_throwHold_01', 'kai_shared_throwHold_02', stance]);
+    }
+  });
+
+  it('runs by the distance covered and skids to a stop, except in Kalari', () => {
+    for (const style of [STYLES.karate, STYLES.capoeira]) {
+      const f = Object.assign(kai(), { style, state: 'run' as Fighter['state'] });
+      expect(new Set(Array.from({ length: 32 }, (_, time) => pilotFrame(f, { time, length: 32 }))).size).toBe(RUN_DRAWINGS);
+      expect(pilotFrame(Object.assign(f, { state: 'land' as const, vx: 3 }), at)).toBe('kai_shared_skid_01');
+    }
+    expect(pilotFrame(Object.assign(kai(), { style: STYLES.kalaripayattu, state: 'run' as const }), at)).toBeNull();
   });
 
   it('is not used in a weapon duel', () => {

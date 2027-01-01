@@ -363,7 +363,7 @@ export class FighterRig {
   private showDrawing(): boolean {
     if (!this.drawing) return false;
     const wanted = this.drive.posture ? null : pilotFrame(this.f, this.drive.clip);
-    const name = wanted && this.scene.textures.exists(sheetOf(wanted)) ? wanted : null;
+    const name = wanted && this.scene.textures.exists(sheetOf(wanted)) && this.scene.textures.get(sheetOf(wanted)).has(wanted) ? wanted : null;
     if (name) {
       // A somersault turns around the hips.
       const [turn, hip] = [drawingTurns(this.f) ? this.drive.pose.rootRot : 0, this.hipLocal];

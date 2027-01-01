@@ -12,10 +12,10 @@ a=src.index('LEAF = ['); b=src.index('# Heads of their own'); exec(src[a:b],ns)
 a=src.index('def curve'); b=src.index('def mask'); ns['LOCKS']={}; exec(src[a:b],ns)
 TURN={'caSweep_02':(4,.95),'caCompass_05':(-34,.86),'caWhirl_02':(10,1),'caSweep_04':(-4,.93),'flip_02':(6,1),'caWhirl_03':(0,1),'caArmada_04':(-12,.95),'caCrescent_02':(-6,1),'caLongTurn_02':(-22,.95),'caCompass_02':(16,.93),'caCompass_03':(-34,.86),'caCompass_04':(-100,.9),
  'hitHigh_01':(-35,1),'hitHeavy_01':(-42,1),'hitBody_01':(18,1),'hitBody_02':(4,.95),'hitHigh_02':(-6,1),'caSweep_01':(0,.95),'land_01':(0,1.0),'block_01':(0,.93),'dash_02':(4,.95),'caSlap_03':(0,.95),
- 'launched_01':(-30,1),'parried_01':(-25,1),'knockdown_01':(-30,1),'knockdown_02':(-35,1),'down_01':(-80,.9),'lose_01':(15,1),'victory_02':(-8,1),'getup_01':(0,.9)}
+ 'launched_01':(-30,1),'parried_01':(-25,1),'knockdown_01':(-30,1),'knockdown_02':(-35,1),'down_01':(-80,.9),'lose_01':(15,1),'victory_02':(-8,1),'getup_01':(0,.9),'thrown_02':(-30,1),'thrown_01':(8,1),'throwHold_02':(4,1)}
 OWN={'kai-capoeira':'ca/','kai-shared':'sh/'}; SHARED=OUT.replace('capoeira','shared'); os.makedirs(SHARED,exist_ok=True)
 fs=sorted(glob.glob('kai-capoeira/*.png'))+sorted(glob.glob('kai-shared/*.png'))+[f'kai-pilot/{n}.png' for n in ('block_01','parry_01','crouch_01','land_01','hitHigh_01','hitHigh_02','hitBody_01','hitBody_02','hitHeavy_01','backdash_02','dash_02','jump_01','jump_02','flip_02','dash_03') if os.path.exists(f'kai-pilot/{n}.png')]
-SCAR={'down_01':(149,596)}  # too pale to be found
+SCAR={'down_01':(149,596),'dash_01':(547,207),'skid_01':(512,188),'throwHold_01':(470,228)}  # not found by colour
 PLACE={'down_01':((75,592),(123,576)),'launched_01':((143,135),(199,156)),'knockdown_01':((168,190),(219,212)),'knockdown_02':((133,186),(182,216))}  # heads tipped far back: set by eye
 C=230; cols=9; rows=-(-len(fs)//cols); sh=Image.new('RGB',(cols*C,rows*(C+14)),'white'); d=ImageDraw.Draw(sh); out={}
 for i,f in enumerate(fs):

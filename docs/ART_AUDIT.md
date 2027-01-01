@@ -337,4 +337,18 @@ real fight: `docs/art/kai-falls-and-victory.mp4`. Shown only with `?newart=1`, n
   on the floor with both arms up instead of above it; falling bodies fill 29 to 44 % of the jointed pose, since arms and legs hang differently.
 - Browser suites with the new art on: specials 15, controls 37, depth 19, training 17, mastery 30, stability 17, all passed. Specials and controls
   first failed 14 checks while the picture model was loading on the same Mac; repeated with it paused, both passed.
-- Not drawn: run, throws, abilities; Capoeira's walk, guard and dash; all of Kalari's own moves. There the jointed figure shows.
+- Not drawn: see the end of the next section.
+
+## Running, throwing, and Capoeira's own walk, guard and dash (1 January 2027, waiting for the owner)
+
+14 more shared drawings (run 8, skid, reach, hold, heave, held, swept) and 12 for Capoeira (walk 8, guard, dash 3), filmed in a real fight:
+`docs/art/kai-run-throw-capoeira.mp4`. Karate and Capoeira share the run. The shared sheet is now 2379 x 1458 (14 MB in graphics memory), the
+Capoeira sheet 2542 x 2768 (28 MB); with Karate's 34 MB that is 76 MB. Not tried on a real phone. Only with `?newart=1`.
+
+- Run and walk: eight drawn leg positions under two upper bodies, one per half stride (`tools/art/kai-steps.py`), so nothing flickers. In the
+  walk the legs are stretched or shortened by up to 7 % to keep the hips level.
+- Repaired by hand: a third arm on the last dash drawing and a fist left over beside the belt in four steps.
+- Browser suites with the new art on: specials 15, controls 37, depth 19, training 17, mastery 30, stability 17, tempest 27, lab 30, all passed.
+- Limits: in the run the rear foot kicks further back than the game's pose (up to 21 on screen), and at the longest stride both feet are about 20 off the
+  floor; the heave leans less far forward; the skid is drawn and tested but not filmed.
+- Not drawn: abilities, changing art, a broken throw, a clash; all of Kalari's own moves and stance. There the jointed figure shows.

@@ -13,7 +13,9 @@ const LIST = {
   },
   capoeira: { ginga: { frames: 136 }, ...Object.fromEntries(['caSlap', 'caCrescent', 'caArmada', 'caCompass', 'caSweep', 'caWhirl', 'caLongTurn'].map((m) => [m, move(m)])) },
 };
-const shared = { fall: { frames: 170, foe: 'kaRound', fall: true }, staggered: { frames: 60, set: 'parried', stun: 34 }, launched: { frames: 150, set: 'launched', up: true, high: true }, victory: { frames: 90, set: 'victory' }, lose: { frames: 90, set: 'lose' } };
+const shared = { fall: { frames: 170, foe: 'kaRound', fall: true }, staggered: { frames: 60, set: 'parried', stun: 34 }, launched: { frames: 150, set: 'launched', up: true, high: true }, victory: { frames: 90, set: 'victory' }, lose: { frames: 90, set: 'lose' },
+  run: { frames: 100, down: 'KeyD', dash: true, far: true }, throw: { frames: 90, tap: ['KeyF'], near: true }, thrown: { frames: 150, foeSet: 'throw', near: true } };
+Object.assign(LIST.capoeira, { walk: { frames: 110, down: 'KeyD', far: true }, guard: { frames: 110, down: 'Space', foe: 'kaFront' }, dash: { frames: 60, tap: ['KeyD', 'ShiftLeft'], far: true }, hitHigh: { frames: 60, foe: 'kaLead' }, jump: { frames: 75, tap: ['KeyW'], high: true } });
 for (const [style, list] of [['karate', shared], ['capoeira', shared], ['kalaripayattu', shared]]) LIST[style] = { ...LIST[style], ...list };
 const server = await startServer(), browser = await launchBrowser(), t = new Suite('film');
 try {
@@ -37,16 +39,18 @@ try {
   });
   for (const [style, list] of Object.entries(LIST)) for (const [name, a] of Object.entries(list)) {
     if (only.length && !only.includes(name)) continue;
-    await place(page, a.far ? 480 : a.foe || a.start ? 570 : 520, a.far ? 860 : a.foe || a.start ? 690 : 800, 100, 100);
+    await place(page, a.near ? 600 : a.far ? 380 : a.foe || a.start ? 570 : 520, a.near ? 665 : a.far ? 900 : a.foe || a.start ? 690 : 800, 100, 100);
     await page.evaluate(async (style) => { const { STYLES } = await import('/src/combat/styles.ts'); const s = window.game.scene.getScene('FightScene'); s.p1.style = STYLES[style]; s.p2.hp = 100; }, style);
     await wait(page, 400);
     if (a.down) await page.keyboard.down(a.down);
+    if (a.dash) await page.keyboard.press('ShiftLeft', { delay: 60 });
     await page.evaluate(async ([a]) => {
       const { MOVES } = await import('/src/combat/moves.ts');
       const s = window.game.scene.getScene('FightScene');
       window.film = { pics: [], names: [], frames: a.frames, high: a.high };
       if (a.start) s.p1.startMove(MOVES[a.start], false);
       if (a.foe && !a.fall) setTimeout(() => s.p2.startMove(MOVES[a.foe], false), 200);
+      if (a.foeSet) setTimeout(() => s.p2.setState(a.foeSet), 200);
       if (a.fall) setTimeout(() => { s.p2.startMove(MOVES[a.foe], false); }, 200);
       if (a.set) setTimeout(() => { s.p1.setState(a.set); if (a.stun) s.p1.stun = a.stun; if (a.up) { s.p1.grounded = false; s.p1.vy = -13; s.p1.vx = -3; } }, 150);
       if (a.parry) setTimeout(() => s.p1.setState('parry'), 150);
