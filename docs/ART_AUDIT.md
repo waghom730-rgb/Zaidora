@@ -379,3 +379,17 @@ With Karate, Capoeira and the shared sheet that is now 99 MB for Kai alone. Not 
 Everything above that says "waiting for the owner" or "only with `?newart=1`" about Kai is now approved and always shown; `?newart=0` brings the
 jointed figure back for comparing. The sheets are WebP (4 MB to download instead of 21 MB; still 99 MB in graphics memory, not tried on a real
 phone). Places waiting for approval keep using `?newart=1`.
+
+## Kai's abilities, fusion moves, ultimate, greeting and changing art (1 January 2027, waiting for the owner)
+
+13 new drawings on the shared sheet (now 36 drawings, 2559 x 2085, 21 MB in graphics memory) and one large close-up
+(`public/art/kai-closeup.webp`). Filmed in a real fight: `docs/art/kai-abilities.mp4`. On this branch only, not in main.
+
+- Drawn: Rising Pulse, Iron Resolve, Warrior's Recovery, Crimson Dragon Wave, Coiled Dragon, Monsoon Wheel, Inferno Dragon, the greeting and
+  changing art. Breaking a throw shows the guard of his art. None of the filmed moves fell back to the jointed figure. Timing and hitboxes are untouched.
+- Most of these moves are one to three drawings held for a moment, with some borrowed from his other moves.
+- Repaired by hand (`tools/art/kai-gestures.py`): the two open palms of the Dragon Wave come from a Kalari drawing.
+- Limits: the wind-up of the Dragon Wave has closed fists (the open-handed tries were wrong). The third step of the greeting is a guard, not a punch.
+  The close-up is enlarged from the fight drawing and a little soft. Not tried on a real phone.
+- Unit tests 949 passed (28 skipped). All 47 browser suites: 769 checks passed, none failed.
+- Not drawn: Dragon Tempest, weapons, standing at ease in story and walking scenes, and the recoloured second Kai online.
