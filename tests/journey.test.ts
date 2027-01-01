@@ -1,4 +1,5 @@
 // The journey: levels, performance pay, missions, shards, titles, and that nothing pays twice or for nothing.
+import { levelFill, levelText } from '../src/ui/levelBar';
 import { describe, expect, it } from 'vitest';
 import {
   ACTIVITIES, CHAPTERS, CLUE_PRICE, COMMANDER_SHARDS, DAILY, FUSION_RANKS, LEVEL_CAP, LONG_TERM, PAID_LOSSES, PERFORMANCE, ROAD, STYLE_IDS, TITLES, WEEKLY,
@@ -55,9 +56,9 @@ describe('the end of a fight', () => {
   it('pays by how it was fought', () => {
     const plain = ok(finishFight(newSave(T0), fight(), T0)).rewards;
     const fine = ok(finishFight(newSave(T0), fight(best), T0)).rewards;
-    expect([plain.grade, plain.kept, plain.xp]).toEqual(['C', ['won'], 15]);
-    expect([fine.grade, fine.kept.length, fine.xp]).toEqual(['S', PERFORMANCE.length, 40]);
-    expect(gradeLine(fine)).toBe('GRADE S   ·   6 of 6   ·   +40 XP');
+    expect([plain.grade, plain.kept, plain.xp]).toEqual(['C', ['won'], 40]);
+    expect([fine.grade, fine.kept.length, fine.xp]).toEqual(['S', PERFORMANCE.length, 90]);
+    expect(gradeLine(fine)).toBe('GRADE S   ·   6 of 6   ·   +90 XP');
     expect([nextPoint(plain), nextPoint(fine)]).toEqual(['Next time: two different combos', null]);
   });
 
@@ -70,7 +71,29 @@ describe('the end of a fight', () => {
       s = r.save;
       return r.rewards.xp;
     });
-    expect(paid).toEqual([...Array(PAID_LOSSES).fill(10), 0, 0, 0, 0, 0]);
+    expect(paid).toEqual([...Array(PAID_LOSSES).fill(30), 15, 15, 15, 15, 15]);
+  });
+
+  it('a victory always brings XP, but one of a single blow does no quest or mission', () => {
+    const quick = ok(finishFight(newSave(T0), fight({ hits: 1 }), T0));
+    expect([quick.rewards.xp, quick.save.xp, quick.save.missions.today.wins]).toEqual([40, 40, 0]);
+    expect(gradeLine(quick.rewards)).toBe('A quick victory   ·   +40 XP');
+    expect(ok(finishFight(newSave(T0), fight({ hits: 0 }), T0)).rewards.xp).toBe(0);
+  });
+
+  it('keeps levels coming: no level takes more than ten plain victories, at any level', () => {
+    for (const level of [1, 5, 8, 20, 60, 98]) {
+      let s = sanitizeSave({ ...newSave(T0), level }, T0);
+      for (let i = 0; i < 10; i++) s = ok(finishFight(s, fight(), T0)).save;
+      expect(s.level, `from ${level}`).toBeGreaterThan(level);
+    }
+  });
+
+  it('shows the way to the next level', () => {
+    const before = { level: 8, xp: 100 };
+    expect([levelText({ level: 8, xp: 200 }, before), levelFill({ level: 8, xp: 200 }, before)]).toEqual(['LEVEL 8   ·   200 / 400 XP', { old: 0.25, now: 0.5 }]);
+    expect([levelText({ level: 9, xp: 40 }, before), levelFill({ level: 9, xp: 40 }, before)]).toEqual(['LEVEL UP!   LEVEL 9   ·   40 / 400 XP', { old: 0, now: 0.1 }]);
+    expect(levelFill({ level: LEVEL_CAP, xp: 0 })).toEqual({ old: 1, now: 1 });
   });
 
   it('counts the same report once, however often it arrives', () => {
@@ -89,7 +112,7 @@ describe('the end of a fight', () => {
     const other = ok(clearRoad(ok(finishFight(newSave(T0), fight(), T0)).save, 'japan', T0)).save;
     expect([other.coins, other.level, other.xp]).toEqual([first.save.coins, first.save.level, first.save.xp]);
     const again = ok(finishFight(first.save, fight(), T0 + DAY));
-    expect([again.rewards.rematch, again.rewards.coins, again.rewards.xp]).toEqual([true, 16, 39]);
+    expect([again.rewards.rematch, again.rewards.coins, again.rewards.xp]).toEqual([true, 16, 64]);
     expect(ok(finishFight(again.save, fight(), T0 + DAY + 5)).rewards.coins).toBe(0);
     expect(ok(finishFight(again.save, fight({ outcome: 'lose' }), T0 + 2 * DAY)).rewards.coins).toBe(0);
     expect(ok(finishFight(again.save, fight(), T0 + 2 * DAY)).rewards.coins).toBe(16);

@@ -52,6 +52,7 @@ export const POINT_XP: number;
 export const GRADES: Array<[Grade, number]>;
 export function gradeOf(points: number): Grade;
 export const FEWEST_HITS: number;
+export const LATE_LOSS: number;
 export const PAID_LOSSES: number;
 export const REMATCH_SHARE: number;
 export const COMMANDER_SHARDS: number;

@@ -87,6 +87,16 @@ class TouchControls {
       if (e.isTrusted && !typing) setTouch(false);
     });
 
+    // In full screen most browsers keep Esc for leaving it, and the game never hears the key. So leaving it in the middle of
+    // a fight, by any way but our own button, pauses the fight as Esc would.
+    document.addEventListener('fullscreenchange', () => {
+      if (isFullScreen()) return;
+      const ours = leaving;
+      leaving = false;
+      const f = this.fight;
+      if (!ours && f?.takesPad && !f.goesOn) pressKey('Escape');
+    });
+
     // Leaving the game, or holding the phone upright, stops the fight instead of losing it.
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.interrupt();
@@ -294,10 +304,18 @@ class TouchControls {
 // iPhones only allow it for videos; there the button stays away, and "Add to Home Screen" does the same.
 const isFullScreen = (): boolean => !!document.fullscreenElement;
 
+/** Full screen is being left with the game's own button. */
+let leaving = false;
+
 async function toggleFullScreen(): Promise<void> {
   try {
-    if (isFullScreen()) return await document.exitFullscreen();
+    if (isFullScreen()) {
+      leaving = true;
+      return await document.exitFullscreen();
+    }
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    // Chrome and Edge can give Esc to the game; holding it down still leaves full screen.
+    await (navigator as Navigator & { keyboard?: { lock?: (keys: string[]) => Promise<void> } }).keyboard?.lock?.(['Escape']).catch(() => {});
     await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
   } catch {
     // refused, or this device can't lock the screen: the game still works

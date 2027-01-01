@@ -10,6 +10,7 @@ import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { finishedSince, missionLines } from '../ui/rewardText';
+import { levelBar } from '../ui/levelBar';
 import { textStyle } from '../ui/textStyles';
 import { Showcase } from './showcase';
 
@@ -130,6 +131,7 @@ export class ResultScene extends Phaser.Scene implements TouchScene {
       else if (l === 'advance') this.ladderLine.setText(`NEXT: STAGE ${ladder.stage + 1} · ${LADDER[ladder.stage].name.toUpperCase()}`);
       else this.ladderLine.setText(`BACK TO CHECKPOINT · STAGE ${ladder.checkpoint + 1}`).setColor('#ffb27a');
     }
+    if (res.ok) levelBar(this, CX, 510, profile.save, then).forEach((o) => o.setDepth(DEPTH.hud));
     this.prompt.setText(this.promptText(res.rewards?.ladder ?? null));
     this.tweens.add({ targets: this.prompt, alpha: 0.45, duration: 600, yoyo: true, repeat: -1 });
   }

@@ -20,6 +20,7 @@ import { keyFor } from '../systems/bindings';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { DialogueBox } from '../ui/DialogueBox';
+import { levelBar } from '../ui/levelBar';
 import { finishedSince, gradeLine, missionLines, nextPoint } from '../ui/rewardText';
 import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
@@ -84,6 +85,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   private panel: Phaser.GameObjects.GameObject[] = [];
   private choices: Choice[] = [];
   private choice = 0;
+  private escape = -1;
   private choiceTexts: Phaser.GameObjects.Text[] = [];
   /** The picture shown instead of the stage, while a chapter ends. */
   private picture: Phaser.GameObjects.Image | null = null;
@@ -296,7 +298,9 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     if (t.width > 740) t.setScale(740 / t.width);
   }
 
-  private menu(choices: Choice[], top: number): void {
+  /** `escape`: the choice Esc takes, where there is more than one. */
+  private menu(choices: Choice[], top: number, escape = -1): void {
+    this.escape = escape;
     const gap = isTouch() ? 78 : choices.some((c) => c.about) ? 72 : 52;
     this.choices = choices;
     this.choice = 0;
@@ -311,7 +315,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
       if (c.about) this.put(this.add.text(CX, y + 19, c.about, textStyle(16, '#ffcf9a', { italic: false, strokeRatio: 0.2 })).setOrigin(0.5));
       return this.put(this.add.text(CX, y - (c.about ? 9 : 0), c.label, textStyle(26)).setOrigin(0.5));
     });
-    this.hint.setText(isTouch() ? '' : choices.length > 1 ? 'W / S  choose      ENTER  confirm' : 'ENTER  continue').setColor('#ffffff');
+    this.hint.setText(isTouch() ? '' : choices.length > 1 ? 'W / S  choose      ENTER  confirm' : 'ENTER or ESC  continue').setColor('#ffffff');
     this.refreshMenu();
   }
 
@@ -331,6 +335,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   private lostMenu(): void {
     const { difficulty } = profile.save.settings;
     this.card('NOT YET', '#c8b6ff', 170, isTouch() ? 430 : 372);
+    if (profile.lastFight) this.showLevel(isTouch() ? 614 : 562);
     const tip = profile.lastFight && nextPoint(profile.lastFight);
     [...this.fightLines(1), ...(tip ? [[tip, '#ffcf9a']] : [])].slice(0, 2).forEach(([t, color], i) => this.put(this.add.text(CX, (isTouch() ? 558 : 498) + i * 24, t, { ...NOTE, fontSize: '16px', color }).setOrigin(0.5)));
     this.put(this.add.text(CX, 278, `"${this.foe.lost}"`, { ...textStyle(18, '#ffffff', { strokeRatio: 0.15 }), align: 'center', wordWrap: { width: 720 } }).setOrigin(0.5));
@@ -367,6 +372,11 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     return [[gradeLine(lastFight), '#c8b6ff'], ...missionLines(finishedSince(beforeFight, profile.save), most).map((l): [string, string] => [l, '#7dffb0'])];
   }
 
+  /** The way to the next level, with what this fight added to it. */
+  private showLevel(y: number): void {
+    levelBar(this, CX, y, profile.save, profile.beforeFight).forEach((o) => this.put(o));
+  }
+
   /** What the victory brought. The saving may still be under way. */
   private reward(): void {
     const { foe } = this;
@@ -384,6 +394,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     const gap = lines.length > 3 ? 27 : 34;
     lines.forEach(([t, color], i) => this.put(this.add.text(CX, 342 + i * gap, t, textStyle(19, color, { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));
     if (this.won) this.saveNote(342 + lines.length * gap, this.won.saved);
+    this.showLevel(566);
     this.menu([{ label: 'CONTINUE', run: () => this.outro() }], 506);
   }
 
@@ -434,7 +445,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     this.menu([
       { label: `CHAPTER ${n + 2}:  ${REGIONS[n + 1].title}`, run: () => this.go(travel.walking ? 'WalkScene' : 'RoadScene', { at: REGIONS[n + 1].masters[0].id, ...(travel.walking && { from: 'left' }) }) },
       { label: 'STAY AND LOOK AROUND', run: () => this.go('WalkScene', { at: this.foe.id }) },
-    ], isTouch() ? 452 : 464);
+    ], isTouch() ? 452 : 464, 1);
   }
 
   private chooseEnding(): void {
@@ -487,6 +498,11 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
       audio.play('select');
       this.refreshMenu();
     } else if (yes) this.pick(this.choice);
-    else if (e.code === 'Escape' && this.at === 'lost') this.toRoad();
+    else if (e.code === 'Escape') {
+      if (this.at === 'lost') this.toRoad();
+      // With one way on, that is it. A real question, such as the ending, waits for an answer.
+      else if (this.choices.length === 1) this.pick(0);
+      else if (this.escape >= 0) this.pick(this.escape);
+    }
   }
 }

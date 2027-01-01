@@ -12,6 +12,7 @@ import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch } from '../systems/touch';
+import { levelBar } from '../ui/levelBar';
 import { finishedSince, gradeLine, missionLines, nextPoint, rewardText } from '../ui/rewardText';
 import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
@@ -78,6 +79,7 @@ export class ChallengeScene extends Phaser.Scene {
       ? [{ label: outcome === 'win' && now.foes.length === 1 ? 'CONTINUE' : 'AGAIN', run: () => (outcome === 'win' && now.foes.length === 1 ? this.leave() : this.fight(startRun(profile.save, run.id))) }, ...(outcome === 'win' && now.foes.length === 1 ? [] : [{ label: 'LEAVE', run: () => this.leave() }])]
       : [{ label: 'FIGHT', run: () => this.fight(now) }, { label: now.won ? 'STOP HERE' : 'BACK', run: () => this.leave() }]);
 
+    if (outcome) levelBar(this, CX, 572, profile.save, profile.beforeFight).forEach((o) => o.setDepth(DEPTH.hud + 2));
     if (!isTouch()) this.write(694, 'W / S  choose      ENTER  confirm      ESC  leave', 14, '#ffffff').setAlpha(0.8);
     onKeyPress(this, (e) => this.onKey(e));
     this.input.on('pointerdown', () => audio.unlock());
