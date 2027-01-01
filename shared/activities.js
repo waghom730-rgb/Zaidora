@@ -23,18 +23,19 @@ export const bandOf = (level) => BANDS.filter((b) => level >= b.from).pop();
 /**
  * Everything that can be done. `reports`: its fights are reported with finishFight and pay by performance.
  * `open: false` is planned: it is refused by the rules and not shown to players.
+ * `xp` is for taking part; most of a fight's pay is how it was fought (POINT_XP). A level takes at most 400, so five to ten fights.
  */
 export const ACTIVITIES = {
   arcade: { name: 'Arcade fights', open: true },
   lab: { name: 'Style Lab', open: true, mastery: true },
-  story: { name: 'Story duel', open: true, mastery: true, reports: true, xp: 10 },
-  road: { name: 'Road fight', open: true, mastery: true, reports: true, xp: 10 },
-  lesson: { name: 'Lesson with Devran', open: true, mastery: true, reports: true, xp: 10 },
-  tournament: { name: 'Regional tournament', open: true, mastery: true, reports: true, xp: 15 },
-  survival: { name: 'Survival', open: true, mastery: true, reports: true, xp: 10 },
-  bossRush: { name: 'Boss rush', open: true, mastery: true, reports: true, xp: 20 },
-  shrine: { name: 'Hidden shrine', open: true, mastery: true, reports: true, xp: 15 },
-  fusionTrial: { name: 'Fusion trial', open: true, mastery: true, reports: true, xp: 15 },
+  story: { name: 'Story duel', open: true, mastery: true, reports: true, xp: 30 },
+  road: { name: 'Road fight', open: true, mastery: true, reports: true, xp: 30 },
+  lesson: { name: 'Lesson with Devran', open: true, mastery: true, reports: true, xp: 30 },
+  tournament: { name: 'Regional tournament', open: true, mastery: true, reports: true, xp: 40 },
+  survival: { name: 'Survival', open: true, mastery: true, reports: true, xp: 30 },
+  bossRush: { name: 'Boss rush', open: true, mastery: true, reports: true, xp: 50 },
+  shrine: { name: 'Hidden shrine', open: true, mastery: true, reports: true, xp: 40 },
+  fusionTrial: { name: 'Fusion trial', open: true, mastery: true, reports: true, xp: 40 },
 };
 
 /** How well a fight was fought. Each one kept is a point; points make the grade and pay XP. */
@@ -46,14 +47,15 @@ export const PERFORMANCE = [
   { id: 'switch', name: 'Switch inside a combo', test: (r) => r.switches >= 1 },
   { id: 'healthy', name: 'Lose under 40% health', test: (r) => r.taken < 0.4 },
 ];
-export const POINT_XP = 5;
+export const POINT_XP = 10;
 /** Fewest points for each grade, best first. */
 export const GRADES = [['S', 6], ['A', 4], ['B', 2], ['C', 0]];
 export const gradeOf = (points) => GRADES.find(([, least]) => points >= least)[0];
-/** A fight with fewer landed hits than this pays nothing: standing still is not training. */
+/** A lost fight with fewer landed hits than this pays nothing: standing still is not training. A victory with fewer still pays its XP. */
 export const FEWEST_HITS = 5;
-/** Lost or drawn fights that still pay XP, in one day. */
+/** Lost or drawn fights that pay their full XP, in one day. After that they pay LATE_LOSS of it, never nothing. */
 export const PAID_LOSSES = 10;
+export const LATE_LOSS = 0.5;
 /** Share of the first victory's reward that beating someone again pays, once per opponent and day. */
 export const REMATCH_SHARE = 0.4;
 /** Pulse Shards for a commander's first defeat. */

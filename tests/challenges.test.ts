@@ -81,7 +81,7 @@ describe('what they pay', () => {
 
   it('its fights are graded like any other, and planned activities are still refused', () => {
     const report = { receipt: receipt(), id: 'devranChange', outcome: 'win', difficulty: 'normal', hits: 20, combos: 2, parries: 2, counters: 0, switches: 1, styles: ['karate', 'capoeira'], taken: 0.1 } as const;
-    expect(ok(finishFight(done(), { ...report, styles: [...report.styles], activity: 'lesson' }, T0)).rewards).toMatchObject({ grade: 'S', xp: 40 });
+    expect(ok(finishFight(done(), { ...report, styles: [...report.styles], activity: 'lesson' }, T0)).rewards).toMatchObject({ grade: 'S', xp: 90 });
     expect(finishFight(done(), { ...report, styles: [], activity: 'arcade' }, T0).ok).toBe(false);
   });
 

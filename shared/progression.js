@@ -3,7 +3,7 @@
 // Everything here is a pure function over plain JSON, so it is easy to test and to trust.
 
 import {
-  ACTIVITIES, BANDS, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, TEMPEST_RANKS, ONCE, PAID_LOSSES, PERFORMANCE, POINT_XP, QUESTS,
+  ACTIVITIES, BANDS, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LATE_LOSS, LEVEL_CAP, TEMPEST_RANKS, ONCE, PAID_LOSSES, PERFORMANCE, POINT_XP, QUESTS,
   REMATCH_SHARE, STONES, STONE_REWARD, TITLES, WEEKLY, dailiesOf, dayNumber, gradeOf, weekNumber,
 } from './activities.js';
 export * from './activities.js';
@@ -622,8 +622,14 @@ export function finishFight(save, raw, now = Date.now()) {
   turnCalendar(s, now);
   const m = s.missions;
   const win = r.outcome === 'win';
+  const full = ACTIVITIES[r.activity].xp + POINT_XP * kept.length;
+  // Won with a throw or two, or an ultimate: that is a victory, but there is too little in it for quests and missions.
+  if (win && !rewards.effort && r.hits > 0) {
+    rewards.xp = full;
+    pay(s, rewards, rewards);
+  }
   if (rewards.effort) {
-    if (win || m.losses < PAID_LOSSES) rewards.xp = ACTIVITIES[r.activity].xp + POINT_XP * kept.length;
+    rewards.xp = win || m.losses < PAID_LOSSES ? full : Math.round(full * LATE_LOSS);
     if (!win) m.losses++;
     // Beating someone again pays once a day.
     if (win && r.activity === 'road' && beaten(s, r.id) && !m.foes.includes(r.id)) {
@@ -667,10 +673,10 @@ export function applyMatchReport(save, report, now = Date.now()) {
   let xp;
   if (r.mode === 'ladder') {
     coins = win ? 30 + 15 * r.stage : r.outcome === 'draw' ? 10 : 5;
-    xp = win ? 50 + 10 * r.stage : r.outcome === 'draw' ? 20 : 15;
+    xp = win ? 60 + 10 * r.stage : r.outcome === 'draw' ? 30 : 25;
   } else {
     coins = win ? [20, 35, 55][dIdx] : r.outcome === 'draw' ? 10 : 5;
-    xp = win ? 30 + 15 * dIdx : r.outcome === 'draw' ? 20 : 15;
+    xp = win ? 40 + 20 * dIdx : r.outcome === 'draw' ? 30 : 25;
   }
   coins += 10 * r.perfectRounds;
   xp += 5 * r.perfectRounds;
