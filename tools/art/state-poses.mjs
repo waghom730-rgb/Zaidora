@@ -20,6 +20,7 @@ const POSES = [
   ['shared', 'iron_01', 'attack', 9, { ability: 1 }], ['shared', 'iron_02', 'attack', 18, { ability: 1 }],
   ['shared', 'heal_01', 'attack', 24, { ability: 2 }], ['shared', 'heal_02', 'attack', 36, { ability: 2 }],
   ['shared', 'wave_01', 'attack', 22, { ability: 3 }], ['shared', 'wave_02', 'attack', 30, { ability: 3 }],
+  ['shared', 'coil_01', 'attack', 15, { move: 'coiledDragon' }], ['shared', 'wheel_01', 'attack', 10, { move: 'monsoonWheel' }], ['shared', 'wheel_02', 'attack', 15, { move: 'monsoonWheel' }],
   ['shared', 'switch_01', 'switch', 3],
   ['shared', 'intro_01', 'intro', 12], ['shared', 'intro_02', 'intro', 34], ['shared', 'intro_03', 'intro', 60],
 ].filter(([style]) => !process.argv[3] || style === process.argv[3]);

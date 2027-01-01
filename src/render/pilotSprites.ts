@@ -1,6 +1,7 @@
 // Drawn pictures of Kai's Karate and Capoeira that can stand in for the jointed figure, to judge the new art in real fights.
 // Off unless the page is opened with ?newart=1. Pure (no Phaser), so tests can check it. It only ever reads the fighter:
 // timing and hitboxes stay in moves.ts.
+import { CONTACT, STRIKES, strikeAt, strikesOf } from './ultimateShow';
 import { MOVES, type MoveId } from '../combat/moves';
 import type { Fighter, FighterState } from '../entities/Fighter';
 
@@ -116,10 +117,27 @@ export const SHARED_CLIPS: Partial<Record<FighterState, readonly (readonly [stri
 /** Reaching for a grab, and the throw itself once he holds on: [drawing, steps]; null is his own stance. */
 const REACH = [[null, 3], [own('throw'), 18], [null, 60]] as const;
 const HEAVE = [[own('throw'), 3], [own('throwHold'), 11], [own('throwHold', 1), 13], [null, 60]] as const;
+/** Changing art and the greeting before a fight: [drawing, steps]; null is his own stance. */
+const CHANGE = [[own('switch'), 6], [null, 60]] as const;
+const GREETING = [[own('intro'), 26], [own('intro', 1), 20], [own('intro', 2), 32], [null, 60]] as const;
+/** His energy abilities, the same in every art: [drawing, steps]. */
+export const ABILITY_DRAWINGS: Partial<Record<string, readonly (readonly [string | null, number])[]>> = {
+  risingPulse: [[`${PILOT.hero}_${KALARI.style}_klRise_01`, 7], [own('pulse', 1), 15], [frameName('crouch', 0), 8], [null, 9]],
+  ironResolve: [[own('iron'), 14], [own('iron', 1), 12], [null, 4]],
+  warriorsRecovery: [[frameName('crouch', 0), 10], [own('heal'), 18], [own('heal', 1), 10], [own('heal'), 8], [own('heal', 1), 12], [frameName('crouch', 0), 6], [null, 4]],
+  crimsonWave: [[own('wave'), 26], [own('wave', 1), 25], [null, 9]],
+};
+const low = (name: string): string => `${PILOT.hero}_${KALARI.style}_${name}`;
+/** The fusion moves and the ultimate's opening blow: [drawing, steps]. */
+export const FUSION_DRAWINGS: Partial<Record<string, readonly (readonly [string | null, number])[]>> = {
+  coiledDragon: [[low('klSerpent_01'), 13], [own('coil'), 24], [null, 12]],
+  monsoonWheel: [[low('klSerpent_01'), 6], [low('klLeap_02'), 6], [own('wheel', 1), 16], [frameName('crouch', 0), 8], [null, 6]],
+  infernoDragon: [[own('wave'), 10], [own('coil'), 28], [null, 16]],
+};
 /** The run follows the distance covered, like the walk. */
 export const RUN_DRAWINGS = 8;
 export const sharedFrames = (): string[] =>
-  [...new Set([...Object.values(SHARED_CLIPS).flatMap((c) => c.map(([name]) => name)), ...[...REACH, ...HEAVE].flatMap(([name]) => name ?? []), own('skid'), ...Array.from({ length: RUN_DRAWINGS }, (_, i) => own('run', i))])].filter((n) => sheetOf(n) === SHARED.sheet);
+  [...new Set([...Object.values(SHARED_CLIPS).flatMap((c) => c.map(([name]) => name)), ...[...REACH, ...HEAVE, ...CHANGE, ...GREETING, ...[...Object.values(ABILITY_DRAWINGS), ...Object.values(FUSION_DRAWINGS)].flatMap((l) => l ?? [])].flatMap(([name]) => name ?? []), own('skid'), ...Array.from({ length: RUN_DRAWINGS }, (_, i) => own('run', i))])].filter((n) => sheetOf(n) === SHARED.sheet);
 
 /** Every Karate drawing. */
 export function pilotFrames(): string[] {
@@ -176,13 +194,14 @@ export const drawingTurns = (f: Fighter): boolean =>
 
 /** The drawing for this moment, or null where the pilot has none and the jointed figure should show. */
 export function pilotFrame(f: Fighter, clip: { time: number; length: number }): string | null {
-  if ((f.def.artKey ?? f.def.id) !== PILOT.hero || f.cinematic || !f.style || f.weapon) return null;
+  if ((f.def.artKey ?? f.def.id) !== PILOT.hero || !f.style || f.weapon) return null;
+  if (f.cinematic) return cinematicFrame(f);
   const shared = SHARED_CLIPS[f.state];
   if (shared) return shared[heldAt(shared.map(([, steps]) => steps), f.stateTime)][0];
-  if (f.state === 'throw') {
-    const list = f.holding ? HEAVE : REACH;
-    return list[heldAt(list.map(([, steps]) => steps), f.stateTime)][0] ?? stanceFrame(f);
-  }
+  if (f.state === 'throw') return during(f, f.holding ? HEAVE : REACH);
+  if (f.state === 'switch') return during(f, CHANGE);
+  if (f.state === 'intro') return during(f, GREETING);
+  if (f.state === 'throwBreak') return frameName('block', 0, f.style.id);
   if (f.state === 'run') return own('run', byDistance(clip, RUN_DRAWINGS));
   if (f.state === 'land' && f.vx !== 0) return own('skid');
   switch (f.state) {
@@ -192,8 +211,11 @@ export function pilotFrame(f: Fighter, clip: { time: number; length: number }): 
       return frameName('idle', heldAt(IDLE_HOLDS, clip.time % IDLE_HOLDS.reduce((a, b) => a + b, 0)));
     case 'walk':
       return frameName('walk', byDistance(clip, WALK_DRAWINGS), f.style.id);
-    case 'attack':
+    case 'attack': {
+      const ability = f.move?.ability && ABILITY_DRAWINGS[f.move.id];
+      if (ability) return during(f, ability, f.moveFrame);
       return f.move && f.move === MOVES[f.move.id as MoveId] ? attackFrame(f, f.move) : null;
+    }
     default: {
       const alike = stateClip(f);
       if (!alike) return null;
@@ -203,22 +225,46 @@ export function pilotFrame(f: Fighter, clip: { time: number; length: number }): 
   }
 }
 
-/** The moves of all three arts; the low kick is the same in each. */
-function attackFrame(f: Fighter, m: NonNullable<Fighter['move']>): string | null {
+/** The ultimate, his own and being hit by one: the same beats as the jointed figure (ultimateShow.ts). Changing form is not drawn. */
+function cinematicFrame(f: Fighter): string | null {
+  const { role, shot } = f.cinematic!;
+  if (role === 'target') {
+    const hits = (f.opponent ? strikesOf(f.opponent) : STRIKES).filter((s) => s.move !== 'dive'), hit = strikeAt(shot - CONTACT, hits);
+    const clip = hit < 0 ? 'hitHeavy' : hit % 2 === 0 ? 'hitHigh' : 'hitBody';
+    return frameName(clip, heldAt(STATE_CLIPS[clip].holds, hit < 0 ? shot : shot - CONTACT - hits[hit].at));
+  }
+  if (role === 'transform' || (f.ultimateId ?? 'infernoDragon') !== 'infernoDragon') return null;
+  if (role === 'charge') return own('wave');
+  const i = strikeAt(shot);
+  if (i < 0) return own('coil');
+  const { at, move } = STRIKES[i], since = shot - at;
+  if (move === 'uppercut') return since < CONTACT ? low('klRise_01') : own('pulse', 1);
+  const m = MOVES[move as MoveId];
+  return attackFrame(f, m, Math.min(m.startup + m.active, m.startup - CONTACT + since));
+}
+
+/** The moves of all three arts; the low kick, the fusion moves and the ultimate are the same in each. */
+function attackFrame(f: Fighter, m: NonNullable<Fighter['move']>, step = f.moveFrame): string | null {
+  const fusion = FUSION_DRAWINGS[m.id];
+  if (fusion) return during(f, fusion, step);
   const karate = ATTACK_HOLDS[m.id as keyof typeof ATTACK_HOLDS];
-  if (karate) return frameName(m.id, heldAt([...karate.startup, ...karate.active, ...karate.recovery], f.moveFrame));
+  if (karate) return frameName(m.id, heldAt([...karate.startup, ...karate.active, ...karate.recovery], step));
   const kalari = KALARI_MOVES[m.id as keyof typeof KALARI_MOVES];
   if (kalari) {
-    const name = kalari[heldAt(kalari.map(([, steps]) => steps), f.moveFrame)][0];
+    const name = kalari[heldAt(kalari.map(([, steps]) => steps), step)][0];
     return `${PILOT.hero}_${KALARI.style}_${name ?? 'idle_01'}`;
   }
   const capoeira = CAPOEIRA_HOLDS[m.id as keyof typeof CAPOEIRA_HOLDS];
   if (!capoeira) return null;
-  if (f.moveFrame >= m.startup + m.active + m.recovery - capoeira.rest) return ginga(0);
-  return frameName(m.id, heldAt([...capoeira.startup, ...capoeira.active, ...capoeira.recovery], f.moveFrame), CAPOEIRA.style);
+  if (step >= m.startup + m.active + m.recovery - capoeira.rest) return ginga(0);
+  return frameName(m.id, heldAt([...capoeira.startup, ...capoeira.active, ...capoeira.recovery], step), CAPOEIRA.style);
 }
 
 const byDistance = (clip: { time: number; length: number }, drawings: number): number => Math.round((clip.time / clip.length) * drawings) % drawings;
+/** The drawing of a list of holds at this moment; where it has none he stands in his art. */
+function during(f: Fighter, list: readonly (readonly [string | null, number])[], step = f.stateTime): string {
+  return list[heldAt(list.map(([, steps]) => steps), step)][0] ?? stanceFrame(f);
+}
 /** How he stands in the art he is using. */
 const stanceFrame = (f: Fighter): string => frameName('idle', 0, f.style?.id);
 

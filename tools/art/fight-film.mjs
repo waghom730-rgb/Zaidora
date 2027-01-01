@@ -17,6 +17,8 @@ const shared = { fall: { frames: 170, foe: 'kaRound', fall: true }, staggered: {
   run: { frames: 100, down: 'KeyD', dash: true, far: true }, throw: { frames: 90, tap: ['KeyF'], near: true }, thrown: { frames: 150, foeSet: 'throw', near: true } };
 Object.assign(LIST.capoeira, { walk: { frames: 110, down: 'KeyD', far: true }, guard: { frames: 110, down: 'Space', foe: 'kaFront' }, dash: { frames: 60, tap: ['KeyD', 'ShiftLeft'], far: true }, hitHigh: { frames: 60, foe: 'kaLead' }, jump: { frames: 75, tap: ['KeyW'], high: true } });
 LIST.kalaripayattu = { breath: { frames: 160 }, walk: LIST.capoeira.walk, guard: LIST.capoeira.guard, dash: LIST.capoeira.dash, ...Object.fromEntries(['klPalm', 'klDouble', 'klHigh', 'klLunge', 'klLeap', 'klSerpent', 'klStrike', 'klRise'].map((m) => [m, move(m)])) };
+for (const [name, i, frames] of [['pulse', 0, 70], ['iron', 1, 60], ['heal', 2, 100], ['wave', 3, 100]]) shared[name] = { ability: i, frames, high: i === 0, near: false };
+Object.assign(shared, { intro: { frames: 110, set: 'intro' }, switch: { frames: 50, set: 'switch' }, throwBreak: { frames: 50, set: 'throwBreak' } });
 for (const [style, list] of [['karate', shared], ['capoeira', shared], ['kalaripayattu', shared]]) LIST[style] = { ...LIST[style], ...list };
 const server = await startServer(), browser = await launchBrowser(), t = new Suite('film');
 try {
@@ -50,6 +52,7 @@ try {
       const s = window.game.scene.getScene('FightScene');
       window.film = { pics: [], names: [], frames: a.frames, high: a.high };
       if (a.start) s.p1.startMove(MOVES[a.start], false);
+      if (a.ability !== undefined) { const { KITS } = await import('/src/combat/abilities.ts'); s.p1.startMove(KITS.kai[a.ability].move, false); }
       if (a.foe && !a.fall) setTimeout(() => s.p2.startMove(MOVES[a.foe], false), 200);
       if (a.foeSet) setTimeout(() => s.p2.setState(a.foeSet), 200);
       if (a.fall) setTimeout(() => { s.p2.startMove(MOVES[a.foe], false); }, 200);

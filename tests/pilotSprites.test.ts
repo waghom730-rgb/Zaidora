@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
+import { KITS } from '../src/combat/abilities';
 import { MOVES } from '../src/combat/moves';
 import { STYLES } from '../src/combat/styles';
 import { THROW } from '../src/combat/throwRules';
 import { Fighter } from '../src/entities/Fighter';
 import { HEROES } from '../src/entities/fighterDefs';
-import { ATTACK_HOLDS, CAPOEIRA, CAPOEIRA_HOLDS, capoeiraFrames, drawingTurns, GINGA, IDLE_HOLDS, KALARI, KALARI_MOVES, kalariFrames, pilotFrame, pilotFrames, PILOT, RUN_DRAWINGS, SHARED, SHARED_CLIPS, sharedFrames, sheetOf, SPRITE_CELL, STATE_CLIPS, WALK_DRAWINGS } from '../src/render/pilotSprites';
+import { ABILITY_DRAWINGS, FUSION_DRAWINGS, ATTACK_HOLDS, CAPOEIRA, CAPOEIRA_HOLDS, capoeiraFrames, drawingTurns, GINGA, IDLE_HOLDS, KALARI, KALARI_MOVES, kalariFrames, pilotFrame, pilotFrames, PILOT, RUN_DRAWINGS, SHARED, SHARED_CLIPS, sharedFrames, sheetOf, SPRITE_CELL, STATE_CLIPS, WALK_DRAWINGS } from '../src/render/pilotSprites';
+import { CONTACT, STRIKES } from '../src/render/ultimateShow';
+import { ULTIMATE } from '../src/combat/ultimate';
 import { getStyleAnimSet } from '../src/render/styleAnims';
 
 const sum = (a: readonly number[]) => a.reduce((x, y) => x + y, 0);
@@ -42,10 +45,8 @@ describe('the drawn Karate pilot', () => {
 
   it('leaves everything it has no drawing for to the jointed figure', () => {
     const f = kai();
-    for (const state of ['switch', 'throwBreak', 'clash'] as const) {
-      f.state = state;
-      expect(pilotFrame(f, at), state).toBeNull();
-    }
+    f.state = 'clash';
+    expect(pilotFrame(f, at)).toBeNull();
     f.state = 'idle';
     expect(pilotFrame(Object.assign(new Fighter(HEROES.mira, 0, 1), { style: STYLES.karate }), at)).toBeNull();
   });
@@ -108,7 +109,7 @@ describe('the drawn Capoeira', () => {
 
   it('walks, guards and dashes its own way, and leaves the rest to the jointed figure', () => {
     for (const [state, clip] of [['walk', 'walk'], ['block', 'block'], ['blockstun', 'block'], ['dash', 'dash']] as const) expect(pilotFrame(Object.assign(ginga(), { state }), at), state).toBe(`kai_capoeira_${clip}_01`);
-    for (const state of ['switch', 'clash'] as const) expect(pilotFrame(Object.assign(ginga(), { state }), at), state).toBeNull();
+    expect(pilotFrame(Object.assign(ginga(), { state: 'clash' as const }), at)).toBeNull();
   });
 
   it('is hit, jumps, ducks and lands as in Karate, where the game moves both alike', () => {
@@ -187,6 +188,48 @@ describe('what his three arts share', () => {
       const f = Object.assign(kai(), { style, state: 'run' as Fighter['state'] });
       expect(new Set(Array.from({ length: 32 }, (_, time) => pilotFrame(f, { time, length: 32 }))).size).toBe(RUN_DRAWINGS);
       expect(pilotFrame(Object.assign(f, { state: 'land' as const, vx: 3 }), at)).toBe('kai_shared_skid_01');
+    }
+  });
+
+  it('shows each ability to the last step, with the blow from the first active step and never before', () => {
+    const blow: Partial<Record<string, string>> = { risingPulse: 'kai_shared_pulse_02', crimsonWave: 'kai_shared_wave_02', ironResolve: 'kai_shared_iron_02' };
+    for (const { move: m } of KITS.kai) {
+      const list = ABILITY_DRAWINGS[m.id]!;
+      expect(sum(list.map(([, steps]) => steps)), m.id).toBe(m.startup + m.active + m.recovery);
+      for (const style of [STYLES.karate, STYLES.capoeira, STYLES.kalaripayattu]) {
+        const show = (moveFrame: number) => pilotFrame(Object.assign(kai(), { style, state: 'attack' as const, move: m, moveFrame }), at);
+        expect(show(m.startup + m.active + m.recovery - 1)).toBe(`kai_${style.id}_idle_01`);
+        if (!blow[m.id]) continue;
+        for (let t = 0; t < m.startup; t++) expect(show(t), `${m.id} ${t}`).not.toBe(blow[m.id]);
+        for (let t = m.startup; t < m.startup + m.active; t++) expect(show(t), `${m.id} ${t}`).toBe(blow[m.id]);
+      }
+    }
+  });
+
+  it('shows the fusion moves and the opening of the ultimate, with the blow on the active steps only', () => {
+    for (const [id, blow] of [['coiledDragon', 'kai_shared_coil_01'], ['monsoonWheel', 'kai_shared_wheel_02'], ['infernoDragon', 'kai_shared_coil_01']] as const) {
+      const m = MOVES[id];
+      expect(sum(FUSION_DRAWINGS[id]!.map(([, steps]) => steps)), id).toBe(m.startup + m.active + m.recovery);
+      const show = (moveFrame: number) => pilotFrame(Object.assign(kai(), { state: 'attack' as const, move: m, moveFrame }), at);
+      for (let t = 0; t < m.startup; t++) expect(show(t), `${id} ${t}`).not.toBe(blow);
+      for (let t = m.startup; t < m.startup + m.active; t++) expect(show(t), `${id} ${t}`).toBe(blow);
+    }
+  });
+
+  it('has a drawing for every picture of the ultimate, for the one who strikes and the one who is hit', () => {
+    const all = new Set([...pilotFrames(), ...capoeiraFrames(), ...kalariFrames(), ...sharedFrames()]);
+    for (const role of ['charge', 'striker', 'target'] as const) for (let shot = 0; shot <= ULTIMATE.length; shot++) expect(all.has(pilotFrame(Object.assign(kai(), { cinematic: { role, shot } }), at)!), `${role} ${shot}`).toBe(true);
+    const blow = (shot: number) => pilotFrame(Object.assign(kai(), { cinematic: { role: 'striker' as const, shot } }), at);
+    for (const s of STRIKES) expect(blow(s.at + CONTACT), s.move).not.toBe(blow(s.at));
+    expect(blow(STRIKES[4].at + CONTACT)).toBe('kai_shared_pulse_02');
+  });
+
+  it('changes art, greets and breaks a throw, and ends in the stance of his art', () => {
+    for (const style of [STYLES.karate, STYLES.capoeira, STYLES.kalaripayattu]) {
+      const show = (state: Fighter['state'], stateTime: number) => pilotFrame(Object.assign(kai(), { style, state, stateTime }), at);
+      expect([0, 6].map((t) => show('switch', t))).toEqual(['kai_shared_switch_01', `kai_${style.id}_idle_01`]);
+      expect([0, 30, 50, 90].map((t) => show('intro', t))).toEqual(['kai_shared_intro_01', 'kai_shared_intro_02', 'kai_shared_intro_03', `kai_${style.id}_idle_01`]);
+      expect(show('throwBreak', 5)).toBe(`kai_${style.id}_block_01`);
     }
   });
 
