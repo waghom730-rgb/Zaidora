@@ -4,6 +4,7 @@ import type { Cinematic } from '../combat/ultimate';
 import { Fighter } from '../entities/Fighter';
 import type { FighterDef } from '../entities/fighterDefs';
 import { FighterRig } from '../render/FighterRig';
+import { CLOSE_UP_ART, kaiDrawn, PILOT } from '../render/pilotSprites';
 import { reducedEffects } from '../systems/effectsSetting';
 import { MOVES, type MoveId } from '../combat/moves';
 import { TEMPEST } from '../combat/tempest';
@@ -59,6 +60,8 @@ export class UltimateView {
   private readonly closeG: Phaser.GameObjects.Graphics;
   private readonly actor: Fighter;
   private readonly actorRig: FighterRig;
+  /** Kai's close-up is one large drawing. */
+  private readonly drawn: Phaser.GameObjects.Image | null = null;
   private readonly shout: Phaser.GameObjects.Text;
   private clock = 0;
   private dim = 0;
@@ -90,6 +93,11 @@ export class UltimateView {
     this.actor.y = 1275;
     this.actor.cinematic = { role: 'striker', shot: 20 };
     this.actorRig = new FighterRig(scene, this.actor, { layer: this.close, scale: 5.6 });
+    if (this.id === 'infernoDragon' && (def.artKey ?? def.id) === PILOT.hero && kaiDrawn() && scene.textures.exists(CLOSE_UP_ART)) {
+      this.drawn = scene.add.image(0, GAME_HEIGHT + 170, CLOSE_UP_ART).setOrigin(0, 1).setDepth(10);
+      this.close.add(this.drawn);
+      this.actorRig.root.setVisible(false);
+    }
     this.shout = scene.add.text(GAME_WIDTH / 2, 612, `${MOVES[this.id].name.toUpperCase()}!`, textStyle(92, this.theme.shout)).setOrigin(0.5).setDepth(50);
     this.close.add(this.shout);
     this.close.setVisible(false);
@@ -214,7 +222,8 @@ export class UltimateView {
     }
     // A slow push in from the left, and the call.
     this.actor.x = 300 + (1 - (1 - clamp01(t / 7)) ** 3) * 70 + u * 26;
-    this.actorRig.draw();
+    if (this.drawn) this.drawn.x = this.actor.x - 396;
+    else this.actorRig.draw();
     this.shout.setAlpha(clamp01((t - 5) / 4)).setScale(1 + 0.25 * (1 - clamp01((t - 5) / 6)));
   }
 

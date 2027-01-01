@@ -157,7 +157,8 @@ export class FighterRig {
       this.parts[name] = img;
       this.body.add(img);
     }
-    if (kaiDrawn() && this.art === PILOT.hero && scene.textures.exists(PILOT.sheet)) {
+    // Not in the ultimate's close-up: there the drawings would be blown up far beyond their size.
+    if (kaiDrawn() && this.scale < 3 && this.art === PILOT.hero && scene.textures.exists(PILOT.sheet)) {
       const c = SPRITE_CELL;
       this.drawing = scene.add.image(0, 0, PILOT.sheet).setOrigin(0.5, c.floor / c.h).setScale(c.scale).setVisible(false);
       this.root.add(this.drawing);

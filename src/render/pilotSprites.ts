@@ -268,6 +268,9 @@ function during(f: Fighter, list: readonly (readonly [string | null, number])[],
 /** How he stands in the art he is using. */
 const stanceFrame = (f: Fighter): string => frameName('idle', 0, f.style?.id);
 
+/** Kai in the ultimate's close-up (tools/art/closeup.sh). */
+export const CLOSE_UP_ART = 'kai-closeup';
+
 const asked = (name: string): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(name));
 /** Pictures of places that still wait for approval (arena/painted.ts). */
 export const newArtOn = (): boolean => asked('newart') === '1';
