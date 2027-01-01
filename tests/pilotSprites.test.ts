@@ -4,7 +4,7 @@ import { MOVES } from '../src/combat/moves';
 import { STYLES } from '../src/combat/styles';
 import { Fighter } from '../src/entities/Fighter';
 import { HEROES } from '../src/entities/fighterDefs';
-import { ATTACK_HOLDS, CAPOEIRA, CAPOEIRA_HOLDS, capoeiraFrames, drawingTurns, GINGA, IDLE_HOLDS, pilotFrame, pilotFrames, PILOT, SPRITE_CELL, STATE_CLIPS, WALK_DRAWINGS } from '../src/render/pilotSprites';
+import { ATTACK_HOLDS, CAPOEIRA, CAPOEIRA_HOLDS, capoeiraFrames, drawingTurns, GINGA, IDLE_HOLDS, pilotFrame, pilotFrames, PILOT, SHARED, SHARED_CLIPS, sharedFrames, sheetOf, SPRITE_CELL, STATE_CLIPS, WALK_DRAWINGS } from '../src/render/pilotSprites';
 import { getStyleAnimSet } from '../src/render/styleAnims';
 
 const sum = (a: readonly number[]) => a.reduce((x, y) => x + y, 0);
@@ -41,7 +41,7 @@ describe('the drawn Karate pilot', () => {
 
   it('leaves everything it has no drawing for to the jointed figure', () => {
     const f = kai();
-    for (const state of ['run', 'throw', 'thrown', 'launched', 'knockdown', 'down', 'getup', 'victory'] as const) {
+    for (const state of ['run', 'throw', 'thrown', 'clash'] as const) {
       f.state = state;
       expect(pilotFrame(f, at), state).toBeNull();
     }
@@ -111,11 +111,46 @@ describe('the drawn Capoeira', () => {
   });
 
   it('leaves the rest to the jointed figure', () => {
-    for (const state of ['walk', 'block', 'air', 'hitstun', 'run'] as const) expect(pilotFrame(Object.assign(ginga(), { state }), at), state).toBeNull();
+    for (const state of ['walk', 'block', 'blockstun', 'dash', 'run'] as const) expect(pilotFrame(Object.assign(ginga(), { state }), at), state).toBeNull();
+  });
+
+  it('is hit, jumps, ducks and lands as in Karate, where the game moves both alike', () => {
+    for (const state of ['hitstun', 'air', 'crouch', 'prejump', 'land', 'backdash', 'parry'] as const) {
+      for (const stateTime of [0, 15, 40]) expect(pilotFrame(Object.assign(ginga(), { state, stateTime }), at), state).toBe(pilotFrame(Object.assign(kai(), { state, stateTime }), at));
+    }
   });
 
   const sheet = `public/art/${CAPOEIRA.sheet}.json`;
   it.runIf(existsSync(sheet))('has every drawing on its sheet', () => {
     expect(Object.keys(JSON.parse(readFileSync(sheet, 'utf8')).frames).sort()).toEqual(capoeiraFrames().sort());
+  });
+});
+
+describe('what his three arts share', () => {
+  const states = Object.keys(SHARED_CLIPS) as Fighter['state'][];
+
+  it('falls, lies, gets up and wins the same way in all three', () => {
+    for (const style of [STYLES.karate, STYLES.capoeira, STYLES.kalaripayattu]) {
+      for (const state of states) expect(pilotFrame(Object.assign(kai(), { style, state, stateTime: 200 }), at), `${style.id} ${state}`).toBe(SHARED_CLIPS[state]!.at(-1)![0]);
+    }
+  });
+
+  it('only ever names drawings that are on a sheet', () => {
+    const known = new Set([...pilotFrames(), ...sharedFrames()]);
+    for (const c of Object.values(SHARED_CLIPS)) for (const [name] of c) expect(known.has(name), name).toBe(true);
+    expect(sharedFrames().every((n) => sheetOf(n) === SHARED.sheet)).toBe(true);
+  });
+
+  it('is turned by the game in the air, and lies still on the ground', () => {
+    for (const state of states) expect(drawingTurns(Object.assign(kai(), { state })), state).toBe(state === 'launched' || state === 'knockdown');
+  });
+
+  it('is not used in a weapon duel', () => {
+    expect(pilotFrame(Object.assign(kai(), { style: null, state: 'down' as const }), at)).toBeNull();
+  });
+
+  const sheet = `public/art/${SHARED.sheet}.json`;
+  it.runIf(existsSync(sheet))('has every drawing on its sheet', () => {
+    expect(Object.keys(JSON.parse(readFileSync(sheet, 'utf8')).frames).sort()).toEqual(sharedFrames().sort());
   });
 });

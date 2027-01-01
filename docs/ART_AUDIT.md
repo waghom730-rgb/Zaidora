@@ -319,6 +319,22 @@ only with `?newart=1`.
 - Repaired by hand: a stray arm or fist on compass 4 and 6 and the high hit; ground shadows on ginga 3, sweep 2 and the landing (also made 10 % smaller).
 - Taller than the jointed figure: first compass, last sweep, first Whirlwind and first long turn (90 to 100 px in the drawing, half of that on
   screen). Second sweep: no collar or arm band. Boots are a little rounder in ginga 3 and 4.
-- Not drawn: run, throws, knockdown and getting up, abilities, victory; for Capoeira also walk, guard, jump and hits; all of Kalari. There the
-  jointed figure shows, so both looks still mix within a fight.
+- Not drawn: see the end of the next section.
 - The Karate sheet is 2550 x 3322 and the Capoeira sheet 2479 x 2060: together 54 MB in graphics memory. Not tried on a real phone.
+
+## Falling, getting up, staggered, winning and losing (1 January 2027, waiting for the owner)
+
+Nine drawings that Karate, Capoeira and Kalari share (`public/art/kai-shared-pilot.png`, 2277 x 773, 7 MB in graphics memory), filmed in a
+real fight: `docs/art/kai-falls-and-victory.mp4`. Shown only with `?newart=1`, never in a weapon duel.
+
+- Capoeira now also uses the Karate drawings for being hit, jumping, ducking, landing, the parry and the step back: the game moves those
+  alike in every art. Kalari does not yet, because its stance and moves are not drawn.
+- The game turns the two falls and the launch itself; lying is drawn level. Borrowed from Karate: start of the launch and end of the
+  stagger (heavy hit), end of getting up (crouch).
+- Repaired by hand: a third forearm on the launch and the stagger; lying turned level; sitting made smaller (`tools/art/kai-locks.py` has
+  four places for the red lock set by eye).
+- Limits: the sitting drawing wears a plain vest without collar, emblem and gold edges (on show for 10 steps, a sixth of a second); the head lies
+  on the floor with both arms up instead of above it; falling bodies fill 29 to 44 % of the jointed pose, since arms and legs hang differently.
+- Browser suites with the new art on: specials 15, controls 37, depth 19, training 17, mastery 30, stability 17, all passed. Specials and controls
+  first failed 14 checks while the picture model was loading on the same Mac; repeated with it paused, both passed.
+- Not drawn: run, throws, abilities; Capoeira's walk, guard and dash; all of Kalari's own moves. There the jointed figure shows.

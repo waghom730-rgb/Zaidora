@@ -13,6 +13,8 @@ const LIST = {
   },
   capoeira: { ginga: { frames: 136 }, ...Object.fromEntries(['caSlap', 'caCrescent', 'caArmada', 'caCompass', 'caSweep', 'caWhirl', 'caLongTurn'].map((m) => [m, move(m)])) },
 };
+const shared = { fall: { frames: 170, foe: 'kaRound', fall: true }, staggered: { frames: 60, set: 'parried', stun: 34 }, launched: { frames: 150, set: 'launched', up: true, high: true }, victory: { frames: 90, set: 'victory' }, lose: { frames: 90, set: 'lose' } };
+for (const [style, list] of [['karate', shared], ['capoeira', shared], ['kalaripayattu', shared]]) LIST[style] = { ...LIST[style], ...list };
 const server = await startServer(), browser = await launchBrowser(), t = new Suite('film');
 try {
   const page = await openGame(browser, `${server.url.replace(/\/$/, '')}/?newart=1`, t);
@@ -44,7 +46,9 @@ try {
       const s = window.game.scene.getScene('FightScene');
       window.film = { pics: [], names: [], frames: a.frames, high: a.high };
       if (a.start) s.p1.startMove(MOVES[a.start], false);
-      if (a.foe) setTimeout(() => s.p2.startMove(MOVES[a.foe], false), 200);
+      if (a.foe && !a.fall) setTimeout(() => s.p2.startMove(MOVES[a.foe], false), 200);
+      if (a.fall) setTimeout(() => { s.p2.startMove(MOVES[a.foe], false); }, 200);
+      if (a.set) setTimeout(() => { s.p1.setState(a.set); if (a.stun) s.p1.stun = a.stun; if (a.up) { s.p1.grounded = false; s.p1.vy = -13; s.p1.vx = -3; } }, 150);
       if (a.parry) setTimeout(() => s.p1.setState('parry'), 150);
     }, [a]);
     if (a.tap) { for (const k of a.tap) { await page.keyboard.down(k); await wait(page, 45); } for (const k of a.tap) await page.keyboard.up(k); }

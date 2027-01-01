@@ -5,6 +5,7 @@ import json, os, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
 src, out, names = sys.argv[1], sys.argv[2], sys.argv[3:]
 LABEL = {'guard': 'Guard', 'parry': 'Parry', 'crouch': 'Crouch', 'jump': 'Jump', 'flip': 'Somersault', 'dash': 'Dash', 'backdash': 'Step back', 'hitHigh': 'Hit in the face', 'hitBody': 'Hit in the body', 'hitHeavy': 'Heavy hit',
+         'fall': 'Knocked down', 'launched': 'Launched', 'staggered': 'Staggered', 'victory': 'Victory', 'lose': 'Defeat',
          'ginga': 'Ginga', 'caSlap': 'Galopante', 'caCrescent': 'Meia lua de frente', 'caArmada': 'Armada', 'caCompass': 'Meia lua de compasso', 'caSweep': 'Rasteira', 'caWhirl': 'Whirlwind', 'caLongTurn': 'Whirlwind: Long Turn'}
 font = ImageFont.truetype('/System/Library/Fonts/Helvetica.ttc', 24); tmp = tempfile.mkdtemp(); n = 0
 for name in names:

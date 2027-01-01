@@ -11,6 +11,9 @@ export const PILOT = { hero: 'kai', style: 'karate', sheet: 'kai-karate-pilot' }
 /** His Capoeira, on a sheet of its own. */
 export const CAPOEIRA = { style: 'capoeira', sheet: 'kai-capoeira-pilot' } as const;
 
+/** What looks the same in all three of his arts: thrown up, falling, lying, getting up, staggered, winning, losing. */
+export const SHARED = { style: 'shared', sheet: 'kai-shared-pilot' } as const;
+
 /** Steps each drawing is held for. An attack's must add up to the move's own startup, active and recovery. */
 export const ATTACK_HOLDS = {
   kaLead: { startup: [2, 3], active: [3], recovery: [2, 3, 2, 3] },
@@ -60,11 +63,13 @@ export const STATE_CLIPS = {
   hitHeavy: { state: 'hitstun', holds: [11, 20] },
 } as const satisfies Record<string, { state: FighterState; holds: readonly number[] }>;
 export type StateClip = keyof typeof STATE_CLIPS;
+/** States Capoeira does its own way, so Karate's drawing would be wrong. */
+const CAPOEIRA_OWN: readonly StateClip[] = ['block', 'blockstun', 'dash'];
 
 export const frameName = (clip: string, index: number, style: string = PILOT.style): string => `${PILOT.hero}_${style}_${clip}_${String(index + 1).padStart(2, '0')}`;
 const ginga = (index: number): string => frameName('idle', index, CAPOEIRA.style);
 /** The sheet a drawing is on. */
-export const sheetOf = (frame: string): string => (frame.startsWith(`${PILOT.hero}_${CAPOEIRA.style}_`) ? CAPOEIRA.sheet : PILOT.sheet);
+export const sheetOf = (frame: string): string => [CAPOEIRA, SHARED].find((s) => frame.startsWith(`${PILOT.hero}_${s.style}_`))?.sheet ?? PILOT.sheet;
 
 /** Which drawing is on show `step` steps into a list of holds (the last one stays). */
 export function heldAt(holds: readonly number[], step: number): number {
@@ -72,6 +77,23 @@ export function heldAt(holds: readonly number[], step: number): number {
   for (let i = 0; i < holds.length; i++) if (step < (end += holds[i])) return i;
   return holds.length - 1;
 }
+
+const own = (clip: string, index = 0): string => frameName(clip, index, SHARED.style);
+/** [drawing, steps]; the last one stays. Some are borrowed from the Karate sheet. */
+const STAGGER = [[own('parried'), 9], [frameName('hitHeavy', 0), 60]] as const;
+const LYING = [[own('down'), 60]] as const;
+export const SHARED_CLIPS: Partial<Record<FighterState, readonly (readonly [string, number])[]>> = {
+  launched: [[frameName('hitHeavy', 0), 5], [own('launched'), 60]],
+  knockdown: [[own('knockdown'), 10], [own('knockdown', 1), 60]],
+  down: LYING,
+  ko: LYING,
+  getup: [[own('getup'), 10], [frameName('crouch', 0), 60]],
+  parried: STAGGER,
+  guardBroken: STAGGER,
+  victory: [[own('victory'), 15], [own('victory', 1), 60]],
+  lose: [[frameName('idle', 0), 10], [own('lose'), 60]],
+};
+export const sharedFrames = (): string[] => [...new Set(Object.values(SHARED_CLIPS).flatMap((c) => c.map(([name]) => name)))].filter((n) => sheetOf(n) === SHARED.sheet);
 
 /** Every Karate drawing. */
 export function pilotFrames(): string[] {
@@ -111,12 +133,15 @@ export function stateClip(f: Fighter): StateClip | null {
   }
 }
 
-/** The somersault and the Whirlwind's wheel are one drawing each that the game turns; everything else is drawn the way it stands. */
-export const drawingTurns = (f: Fighter): boolean => (f.state === 'attack' ? f.move?.id === 'caWhirl' && f.movePhase === 'active' : stateClip(f) === 'flip');
+/** The game turns these drawings itself: a body in the air, the somersault and the Whirlwind's wheel. Everything else is drawn the way it stands. */
+export const drawingTurns = (f: Fighter): boolean =>
+  f.state === 'launched' || f.state === 'knockdown' || (f.state === 'attack' ? f.move?.id === 'caWhirl' && f.movePhase === 'active' : stateClip(f) === 'flip');
 
 /** The drawing for this moment, or null where the pilot has none and the jointed figure should show. */
 export function pilotFrame(f: Fighter, clip: { time: number; length: number }): string | null {
-  if ((f.def.artKey ?? f.def.id) !== PILOT.hero || f.cinematic) return null;
+  if ((f.def.artKey ?? f.def.id) !== PILOT.hero || f.cinematic || !f.style || f.weapon) return null;
+  const shared = SHARED_CLIPS[f.state];
+  if (shared) return shared[heldAt(shared.map(([, steps]) => steps), f.stateTime)][0];
   if (f.style?.id === CAPOEIRA.style) return capoeiraFrame(f, clip.time);
   if (f.style?.id !== PILOT.style) return null;
   switch (f.state) {
@@ -136,9 +161,11 @@ export function pilotFrame(f: Fighter, clip: { time: number; length: number }): 
   }
 }
 
-/** Only the ginga and the seven moves are drawn; the rest of his Capoeira stays with the jointed figure. */
+/** The ginga and the seven moves are his own; what the game moves alike in every art is borrowed from Karate. Walk, guard, dash and run stay with the jointed figure. */
 function capoeiraFrame(f: Fighter, time: number): string | null {
   if (f.state === 'idle') return ginga(GINGA[heldAt(GINGA.map(([, steps]) => steps), time % GINGA.reduce((a, [, steps]) => a + steps, 0))][0]);
+  const alike = stateClip(f);
+  if (alike && !CAPOEIRA_OWN.includes(alike)) return frameName(alike, heldAt(STATE_CLIPS[alike].holds, f.stateTime));
   const m = f.state === 'attack' ? f.move : null;
   const h = m && CAPOEIRA_HOLDS[m.id as keyof typeof CAPOEIRA_HOLDS];
   if (!m || !h || m !== MOVES[m.id as MoveId]) return null;

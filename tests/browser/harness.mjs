@@ -97,7 +97,7 @@ export async function openGame(browser, url, suite, { guest = true, controlsSeen
   });
   if (controlsSeen) await page.addInitScript(() => ['controls', 'lab'].forEach((n) => localStorage.setItem(`zaikora.${n}Seen`, '1')));
   if (guest) await page.addInitScript(() => localStorage.setItem('zaikora.guest', '1'));
-  await page.goto(url);
+  await page.goto(process.env.NEWART ? new URL('?newart=1', url).href : url); // NEWART=1: with the art that still waits for approval
   const scene = guest ? 'MenuScene' : 'AccountScene';
   await page.waitForFunction((k) => window.game?.scene?.isActive(k), scene, { timeout: 30000 });
   await page.waitForTimeout(500);
