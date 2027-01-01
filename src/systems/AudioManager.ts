@@ -1,6 +1,8 @@
 import { ROAD } from '../../shared/progression.js';
+import { AmbiencePlayer, ROOMS, aroundOf, roomImpulse, type RoomName } from './audio/ambience';
 import { MusicPlayer, SPECIAL_THEMES, panner, renderTheme, themeSeconds, type SpecialTheme, type TrackName } from './audio/music';
-import { SFX, SFX_NAMES, type Sfx } from './audio/sfx';
+import type { SfxSpec } from './audio/spec';
+import { CORE_SFX, SFX, busOf, priorityOf, type Sfx } from './audio/sfx';
 
 export type { Sfx } from './audio/sfx';
 export type { TrackName } from './audio/music';
@@ -11,12 +13,16 @@ export interface AudioSettings {
   master: number;
   music: number;
   sfx: number;
+  /** The fighters' own voices. */
+  voice: number;
+  /** The place around the fight. */
+  ambience: number;
   muted: boolean;
 }
 
-export type VolumeKind = 'master' | 'music' | 'sfx';
+export type VolumeKind = 'master' | 'music' | 'sfx' | 'voice' | 'ambience';
 
-export const DEFAULT_SETTINGS: Readonly<AudioSettings> = { master: 0.9, music: 0.7, sfx: 0.9, muted: false };
+export const DEFAULT_SETTINGS: Readonly<AudioSettings> = { master: 0.9, music: 0.7, sfx: 0.9, voice: 0.9, ambience: 0.7, muted: false };
 export const SETTINGS_KEY = 'zaikora.audio';
 
 const clamp01 = (v: unknown, fallback: number): number =>
@@ -32,7 +38,15 @@ export function parseSettings(raw: string | null): AudioSettings {
     // corrupt: use defaults
   }
   const d = DEFAULT_SETTINGS;
-  return { master: clamp01(o.master, d.master), music: clamp01(o.music, d.music), sfx: clamp01(o.sfx, d.sfx), muted: o.muted === true };
+  return {
+    master: clamp01(o.master, d.master),
+    music: clamp01(o.music, d.music),
+    sfx: clamp01(o.sfx, d.sfx),
+    // Saved before voices had a slider: they followed the effects, so they start where those are.
+    voice: clamp01(o.voice, clamp01(o.sfx, d.voice)),
+    ambience: clamp01(o.ambience, d.ambience),
+    muted: o.muted === true,
+  };
 }
 
 /** Slider position → gain. Squared, so half way on the slider sounds about half as loud. */
@@ -49,27 +63,45 @@ const LIVE_TRIM = 0.6;
 /** Peak level of a special-move theme, and how far the battle music drops underneath it. */
 const THEME_LEVEL = 0.85;
 const THEME_DIP = 0.2;
+/** Peak level of a spoken line, how far the music drops under it, how late it may still come, and how many are kept. */
+const LINE_LEVEL = 0.9;
+const LINE_DIP = 0.4;
+const LINE_LATE_MS = 500;
+const LINES_KEPT = 24;
 
 // ------------------------------------------------------------------ duplicate protection
 
 /**
  * Decides whether a sound may start: drops repeats of the same sound closer than its minimum gap,
- * more simultaneous copies than it allows, and anything past the overall voice limit.
+ * more simultaneous copies than it allows, and anything past the overall voice limit. At that limit
+ * a more important sound takes the place of the least important one (the oldest of those).
  */
 export class VoiceGate {
-  private readonly voices: { key: string; end: number }[] = [];
+  private readonly voices: { key: string; end: number; prio: number; id: number }[] = [];
   private readonly last = new Map<string, number>();
+  /** The number of the sound admitted last. */
+  id = 0;
 
-  constructor(readonly maxVoices = 24) {}
+  constructor(
+    readonly maxVoices = 24,
+    /** Told the number of a sound that has to stop to make room. */
+    private readonly evict: (id: number) => void = () => {},
+  ) {}
 
-  admit(key: string, now: number, dur: number, gapMs: number, maxSame: number): boolean {
+  admit(key: string, now: number, dur: number, gapMs: number, maxSame: number, prio = 1): boolean {
     for (let i = this.voices.length - 1; i >= 0; i--) if (this.voices[i].end <= now) this.voices.splice(i, 1);
     const prev = this.last.get(key);
     if (prev !== undefined && (now - prev) * 1000 < gapMs) return false;
     let same = 0;
     for (const v of this.voices) if (v.key === key) same++;
-    if (same >= maxSame || this.voices.length >= this.maxVoices) return false;
-    this.voices.push({ key, end: now + dur });
+    if (same >= maxSame) return false;
+    if (this.voices.length >= this.maxVoices) {
+      let least = 0;
+      for (let i = 1; i < this.voices.length; i++) if (this.voices[i].prio < this.voices[least].prio) least = i;
+      if (this.voices[least].prio >= prio) return false;
+      this.evict(this.voices.splice(least, 1)[0].id);
+    }
+    this.voices.push({ key, end: now + dur, prio, id: ++this.id });
     this.last.set(key, now);
     return true;
   }
@@ -86,6 +118,8 @@ export class VoiceGate {
 
 // ------------------------------------------------------------------ scenes → music
 
+/** The guardian of Aethera, both times. */
+const GUARDIANS = new Set(['veyr', 'veyrUnbroken']);
 const isCommander = (id?: string): boolean => !!id && ROAD.some((r) => r[3] === id);
 
 /**
@@ -113,8 +147,10 @@ export function sceneMusic(scene: string, data?: unknown): TrackName | null | un
     case 'OnlineVersusScene':
     case 'VersusScene':
       return null;
-    case 'FightScene':
-      return isCommander((data as { road?: string } | undefined)?.road) ? 'commander' : 'battle';
+    case 'FightScene': {
+      const road = (data as { road?: string } | undefined)?.road;
+      return GUARDIANS.has(road ?? '') ? 'guardian' : isCommander(road) ? 'commander' : 'battle';
+    }
     case 'ResultScene': {
       const outcome = (data as { outcome?: string } | undefined)?.outcome;
       return outcome === 'win' ? 'victory' : outcome === 'lose' ? 'defeat' : 'menu';
@@ -127,14 +163,27 @@ export function sceneMusic(scene: string, data?: unknown): TrackName | null | un
 /**
  * Recorded audio that replaces a generated sound or track (a path under public/, or any URL).
  * Empty: every sound and track is generated in code. A file that fails to load falls back to the
- * generated version. Effects load with the pre-render after the first key press; a track loads the
+ * generated version. An effect's file loads when the effect is first prepared; a track loads the
  * first time it's wanted, never up front.
  */
 export const AUDIO_FILES: { sfx: Partial<Record<Sfx, string>>; music: Partial<Record<TrackName, string>> } = { sfx: {}, music: {} };
 
 // ------------------------------------------------------------------ the manager
 
+export interface PlayOptions {
+  /** Left (-1) to right (1). */
+  pan?: number;
+  /** One render of the sound; left out, they take turns. */
+  variant?: number;
+  /** Plays a fight's sound as part of a menu, so that it is heard while the fight is paused. */
+  ui?: boolean;
+  /** Softer (below 1), and faster and higher (above 1) than it was made. */
+  gain?: number;
+  rate?: number;
+}
+
 interface Voice {
+  id: number;
   cat: 'game' | 'ui';
   end: number;
   out: GainNode;
@@ -155,7 +204,7 @@ function loadSettings(): AudioSettings {
 
 /**
  * The one place ZAIKORA makes sound. Owns the Web Audio context and the mix
- * (master → limiter; effects bus; tracks → special dip → music bus → pause dip → K.O. dip), the volume settings,
+ * (master → limiter; effects and voice buses, a fight's own sounds together on the way there, for the echo of the room; tracks → special dip → music bus → pause dip → K.O. dip), the volume settings,
  * duplicate protection, scene music and browser rules (autoplay, hidden tabs, interruptions).
  * Phaser's own sound system stays switched off.
  */
@@ -163,15 +212,35 @@ class AudioManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private sfxBus: GainNode | null = null;
+  private voiceBus: GainNode | null = null;
+  /** A fight's effects and voices on their way to those buses, where the echo of the room is taken from. */
+  private fightSfx: GainNode | null = null;
+  private fightVoice: GainNode | null = null;
+  private paused = false;
+  private ambienceBus: GainNode | null = null;
+  private ambienceDip: GainNode | null = null;
+  private around: AmbiencePlayer | null = null;
+  /** Where the fight is; remembered before the first key press unlocks audio. */
+  private place: string | null = null;
+  /** The echo of the room: the fight's own sounds go through it and back into their bus. */
+  private echo: { room: RoomName; send: GainNode; conv: ConvolverNode } | null = null;
   private musicBus: GainNode | null = null;
   private pauseDip: GainNode | null = null;
   private koDip: GainNode | null = null;
+  /** Lowers the music while a line is spoken. */
+  private sayDip: GainNode | null = null;
+  /** Recorded lines by address, oldest first: read once, and null when one could not be. */
+  private readonly lines = new Map<string, Promise<AudioBuffer | null>>();
+  private line: { url: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** Counts what was asked to be said, so that a line that loads slowly never speaks over a later one. */
+  private sayings = 0;
+  private phase = 0;
   /** Lowers the looping track (not the theme) while a special-move theme plays. */
   private specialDip: GainNode | null = null;
   private player: MusicPlayer | null = null;
   private readonly themes = new Map<SpecialTheme, AudioBuffer>();
   private theme: { name: SpecialTheme; src: AudioBufferSourceNode; gain: GainNode } | null = null;
-  private readonly gate = new VoiceGate();
+  private readonly gate = new VoiceGate(24, (id) => this.cut((v) => v.id === id));
   private readonly buffers = new Map<Sfx, AudioBuffer[]>();
   private readonly nextVariant = new Map<Sfx, number>();
   private voices: Voice[] = [];
@@ -184,6 +253,9 @@ class AudioManager {
   private suspendTimer: ReturnType<typeof setTimeout> | null = null;
   private warned = false;
   private prerender: 'no' | 'running' | 'done' | 'failed' = 'no';
+  /** Effects waiting to be rendered, in order, and whether that is going on. */
+  private readonly queue = new Set<Sfx>();
+  private rendering = false;
   private readonly stats = { played: 0, dropped: 0, liveSynth: 0 };
 
   get muted(): boolean {
@@ -232,6 +304,7 @@ class AudioManager {
     }
     this.applyRunState();
     this.syncMusic();
+    this.syncPlace();
   }
 
   private buildGraph(ctx: AudioContext): void {
@@ -246,8 +319,21 @@ class AudioManager {
     this.master.connect(limiter);
     this.sfxBus = ctx.createGain();
     this.sfxBus.connect(this.master);
+    this.voiceBus = ctx.createGain();
+    this.voiceBus.connect(this.master);
+    this.fightSfx = ctx.createGain();
+    this.fightSfx.connect(this.sfxBus);
+    this.fightVoice = ctx.createGain();
+    this.fightVoice.connect(this.voiceBus);
+    this.ambienceBus = ctx.createGain();
+    this.ambienceBus.connect(this.master);
+    this.ambienceDip = ctx.createGain();
+    this.ambienceDip.connect(this.ambienceBus);
+    this.around = new AmbiencePlayer(ctx, this.ambienceDip, (s) => this.renderSpec(s));
     this.koDip = ctx.createGain();
-    this.koDip.connect(this.master);
+    this.sayDip = ctx.createGain();
+    this.sayDip.connect(this.master);
+    this.koDip.connect(this.sayDip);
     this.pauseDip = ctx.createGain();
     this.pauseDip.connect(this.koDip);
     this.musicBus = ctx.createGain();
@@ -255,16 +341,24 @@ class AudioManager {
     this.specialDip = ctx.createGain();
     this.specialDip.connect(this.musicBus);
     this.player = new MusicPlayer(ctx, this.specialDip);
+    this.player.intensity = this.phase;
+    // Asked for before the first key press.
+    const early = [...this.lines.keys()];
+    this.lines.clear();
+    this.loadLines(early);
     // Settle any suspend/resume that raced a later change (M pressed twice quickly, a quick tab
     // switch), then start the wanted music once the clock runs.
     ctx.onstatechange = () => {
       this.applyRunState();
       this.syncMusic();
+      this.syncPlace();
       this.emit();
     };
     const s = this.settings;
     this.master.gain.value = s.muted ? 0 : volumeToGain(s.master);
     this.sfxBus.gain.value = volumeToGain(s.sfx) * SFX_TRIM;
+    this.voiceBus.gain.value = volumeToGain(s.voice) * SFX_TRIM;
+    this.ambienceBus.gain.value = volumeToGain(s.ambience);
     this.musicBus.gain.value = volumeToGain(s.music) * MUSIC_TRIM;
   }
 
@@ -326,11 +420,13 @@ class AudioManager {
       // storage blocked (private mode): settings still apply for this visit
     }
     const ctx = this.ctx;
-    if (ctx && this.master && this.sfxBus && this.musicBus) {
+    if (ctx && this.master && this.sfxBus && this.voiceBus && this.musicBus) {
       const t = ctx.currentTime;
       const s = this.settings;
       this.master.gain.setTargetAtTime(s.muted ? 0 : volumeToGain(s.master), t, 0.02);
       this.sfxBus.gain.setTargetAtTime(volumeToGain(s.sfx) * SFX_TRIM, t, 0.02);
+      this.voiceBus.gain.setTargetAtTime(volumeToGain(s.voice) * SFX_TRIM, t, 0.02);
+      this.ambienceBus?.gain.setTargetAtTime(volumeToGain(s.ambience), t, 0.02);
       this.musicBus.gain.setTargetAtTime(volumeToGain(s.music) * MUSIC_TRIM, t, 0.02);
     }
     this.emit();
@@ -338,11 +434,10 @@ class AudioManager {
 
   // ---------------------------------------------------------------- sound effects
 
-  /** `variant` picks one render of a sound; left out, they take turns. */
-  play(name: Sfx, opts: { pan?: number; variant?: number } = {}): void {
+  play(name: Sfx, opts: PlayOptions = {}): void {
     // Sound must never be able to break the game: any audio error is logged once and ignored.
     try {
-      this.playSfx(name, opts.pan ?? 0, opts.variant);
+      this.playSfx(name, opts);
     } catch (e) {
       this.warnOnce(e);
     }
@@ -354,12 +449,15 @@ class AudioManager {
     console.warn('ZAIKORA audio error (sound continues without it):', e);
   }
 
-  private playSfx(name: Sfx, pan: number, chosen?: number): void {
+  private playSfx(name: Sfx, { pan = 0, variant: chosen, ui = false, gain = 1, rate = 1 }: PlayOptions): void {
     const ctx = this.ctx;
-    if (!ctx || !this.sfxBus || this.settings.muted || ctx.state !== 'running') return;
+    if (!ctx || !this.sfxBus || !this.voiceBus || !this.fightSfx || !this.fightVoice || this.settings.muted || ctx.state !== 'running') return;
     const spec = SFX[name];
+    const cat = ui ? 'ui' : spec.cat;
+    // Refused rather than let through a closed gate: a browser may leave a gate as it was while nothing passes it.
+    if (cat === 'game' && this.paused) return;
     const now = ctx.currentTime;
-    if (!this.gate.admit(name, now, spec.dur, spec.gapMs, spec.max)) {
+    if (!this.gate.admit(name, now, spec.dur, spec.gapMs, spec.max, priorityOf(name))) {
       this.stats.dropped++;
       return;
     }
@@ -369,8 +467,9 @@ class AudioManager {
       tail = panner(ctx, Math.max(-1, Math.min(1, pan)));
       out.connect(tail);
     }
-    tail.connect(this.sfxBus);
-    const voice: Voice = { cat: spec.cat, end: now + spec.dur, out, tail, done: false };
+    const voiced = busOf(name) === 'voice';
+    tail.connect(cat === 'game' ? (voiced ? this.fightVoice : this.fightSfx) : voiced ? this.voiceBus : this.sfxBus);
+    const voice: Voice = { id: this.gate.id, cat, end: now + spec.dur, out, tail, done: false };
     this.voices.push(voice);
     this.stats.played++;
 
@@ -380,13 +479,16 @@ class AudioManager {
     if (bufs?.length) {
       const src = ctx.createBufferSource();
       src.buffer = bufs[variant % bufs.length];
+      src.playbackRate.value = rate;
+      out.gain.value = gain;
       src.connect(out);
       src.onended = () => this.release(voice);
       src.start(now);
     } else {
-      // Not pre-rendered (yet): synthesize it live.
+      // Not rendered (yet): synthesize it live, and have it ready for the next time.
+      this.prepare([name]);
       this.stats.liveSynth++;
-      out.gain.value = spec.level * LIVE_TRIM;
+      out.gain.value = spec.level * LIVE_TRIM * gain;
       spec.render(ctx, out, now, variant % spec.variants);
       setTimeout(() => this.release(voice), spec.dur * 1000 + 100);
     }
@@ -400,57 +502,109 @@ class AudioManager {
     this.voices = this.voices.filter((x) => x !== v);
   }
 
-  /** Cuts the fight's sounds when its scene ends (menu sounds are left to finish). */
-  stopGameSfx(): void {
+  /** Fades the chosen sounds out at once. */
+  private cut(which: (v: Voice) => boolean): void {
     const ctx = this.ctx;
     if (!ctx) return;
     for (const v of this.voices) {
-      if (v.cat !== 'game' || v.done) continue;
+      if (v.done || !which(v)) continue;
       v.out.gain.cancelScheduledValues(ctx.currentTime);
       v.out.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
       setTimeout(() => this.release(v), 80);
     }
+  }
+
+  /** Cuts the fight's sounds when its scene ends (menu sounds are left to finish). */
+  stopGameSfx(): void {
+    this.cut((v) => v.cat === 'game');
     this.gate.clear();
   }
 
-  /** Renders every effect (and its variants) to a buffer once, so playing one is a single source node. */
+  /**
+   * Renders these effects (and their variants) to buffers, so that playing one is a single source node.
+   * The menus' and the common ones are done after the first key press; a fight asks for the rest it needs.
+   * One that was never asked for is made live the first time and rendered then.
+   */
+  prepare(names: Iterable<Sfx>): void {
+    for (const n of names) if (!this.buffers.has(n)) this.queue.add(n);
+    if (this.prerender === 'done' && this.queue.size) void this.renderQueue();
+  }
+
+  /** Lets go of effects that only other fights use, then prepares the ones this fight needs. */
+  prepareFight(names: Iterable<Sfx>): void {
+    const need = new Set<Sfx>([...CORE_SFX, ...names]);
+    for (const n of this.buffers.keys()) if (!need.has(n)) this.buffers.delete(n);
+    for (const n of this.queue) if (!need.has(n)) this.queue.delete(n);
+    this.prepare(need);
+  }
+
   private async prerenderSfx(): Promise<void> {
     const ctx = this.ctx;
     if (!ctx || this.prerender !== 'no') return;
     this.prerender = 'running';
-    try {
-      for (const name of SFX_NAMES) {
-        const url = AUDIO_FILES.sfx[name];
-        const file = url ? await this.loadFile(url) : null;
-        if (file) this.buffers.set(name, [file]);
-      }
-      const OAC: OACtor | undefined = window.OfflineAudioContext ?? (window as unknown as { webkitOfflineAudioContext?: OACtor }).webkitOfflineAudioContext;
-      if (!OAC) throw new Error('OfflineAudioContext is not available');
-      const sr = ctx.sampleRate;
-      for (const name of SFX_NAMES) {
-        if (this.buffers.has(name)) continue;
-        const spec = SFX[name];
-        const list: AudioBuffer[] = [];
-        for (let v = 0; v < spec.variants; v++) {
-          // One small context per render: a context processes all its nodes for its whole length.
-          const off = new OAC(1, Math.ceil(spec.dur * sr), sr);
-          spec.render(off, off.destination, 0, v);
-          list.push(normalise(await off.startRendering(), spec.level));
+    const asked = [...this.queue];
+    this.queue.clear();
+    this.prepare([...CORE_SFX, ...asked]);
+    await this.renderQueue();
+    if (this.prerender === 'running') {
+      try {
+        for (const name of Object.keys(SPECIAL_THEMES) as SpecialTheme[]) {
+          this.themes.set(name, normalise(await renderTheme(name, ctx.sampleRate), THEME_LEVEL));
         }
-        this.buffers.set(name, list);
+        this.prerender = 'done';
+      } catch (e) {
+        this.renderFailed(e);
       }
-      for (const name of Object.keys(SPECIAL_THEMES) as SpecialTheme[]) {
-        this.themes.set(name, normalise(await renderTheme(name, sr), THEME_LEVEL));
-      }
-      this.prerender = 'done';
-    } catch (e) {
-      this.prerender = 'failed';
-      console.warn('ZAIKORA audio: pre-rendering failed, sounds will be synthesized live.', e);
     }
     this.emit();
+    // Asked for in the meantime.
+    this.prepare([]);
   }
 
-  private async loadFile(url: string): Promise<AudioBuffer | null> {
+  private renderFailed(e: unknown): void {
+    this.prerender = 'failed';
+    console.warn('ZAIKORA audio: pre-rendering failed, sounds will be synthesized live.', e);
+  }
+
+  private async renderQueue(): Promise<void> {
+    if (this.rendering) return;
+    this.rendering = true;
+    try {
+      for (const name of this.queue) {
+        const list = await this.renderSfx(name);
+        // Still wanted? A new fight may have let go of it while it was being made.
+        if (this.queue.delete(name)) this.buffers.set(name, list);
+      }
+    } catch (e) {
+      this.queue.clear();
+      this.renderFailed(e);
+    } finally {
+      this.rendering = false;
+    }
+  }
+
+  private async renderSfx(name: Sfx): Promise<AudioBuffer[]> {
+    const url = AUDIO_FILES.sfx[name];
+    const file = url ? await this.loadFile(url) : null;
+    if (file) return [file];
+    return this.renderSpec(SFX[name]);
+  }
+
+  private async renderSpec(spec: SfxSpec): Promise<AudioBuffer[]> {
+    const OAC: OACtor | undefined = window.OfflineAudioContext ?? (window as unknown as { webkitOfflineAudioContext?: OACtor }).webkitOfflineAudioContext;
+    if (!OAC) throw new Error('OfflineAudioContext is not available');
+    const sr = this.ctx!.sampleRate;
+    const list: AudioBuffer[] = [];
+    for (let v = 0; v < spec.variants; v++) {
+      // One small context per render: a context processes all its nodes for its whole length.
+      const off = new OAC(1, Math.ceil(spec.dur * sr), sr);
+      spec.render(off, off.destination, 0, v);
+      list.push(normalise(await off.startRendering(), spec.level));
+    }
+    return list;
+  }
+
+  private async loadFile(url: string, otherwise = 'using the generated version'): Promise<AudioBuffer | null> {
     const ctx = this.ctx;
     if (!ctx) return null;
     try {
@@ -458,7 +612,7 @@ class AudioManager {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await ctx.decodeAudioData(await res.arrayBuffer());
     } catch (e) {
-      console.warn(`ZAIKORA audio: couldn't load ${url}; using the generated version.`, e);
+      console.warn(`ZAIKORA audio: couldn't load ${url}; ${otherwise}.`, e);
       return null;
     }
   }
@@ -554,6 +708,134 @@ class AudioManager {
     src.stop(ctx.currentTime + fade * 6);
   }
 
+  /** How far along the fight is, from 0 to 3: a track written in layers grows with it. The scene's end takes it back to 0. */
+  intensity(level: number): void {
+    this.phase = Math.min(3, Math.max(0, Math.floor(level) || 0));
+    if (this.player) this.player.intensity = this.phase;
+  }
+
+  // ---------------------------------------------------------------- spoken lines
+
+  /** Reads recorded lines ahead of the moment they are needed. The newest two dozen are kept. */
+  loadLines(urls: Iterable<string>): void {
+    for (const url of urls) void this.readLine(url);
+  }
+
+  private readLine(url: string): Promise<AudioBuffer | null> {
+    let line = this.lines.get(url);
+    // Used again: the last to be let go of.
+    if (line) this.lines.delete(url);
+    else if (this.ctx) line = this.loadFile(url, 'nothing is said').then((b) => b && normalise(b, LINE_LEVEL));
+    this.lines.set(url, line ?? Promise.resolve(null));
+    if (this.lines.size > LINES_KEPT) this.lines.delete(this.lines.keys().next().value!);
+    return this.lines.get(url)!;
+  }
+
+  /**
+   * Speaks a recorded line, at the volume of the voices. It never has to wait for room among the effects, and it
+   * replaces a line still being spoken. Silent while muted; one that takes too long to load is left unsaid.
+   */
+  say(url: string, { duck = false }: { duck?: boolean } = {}): void {
+    const ctx = this.ctx;
+    if (!ctx || this.settings.muted || ctx.state !== 'running') return;
+    const turn = ++this.sayings;
+    const asked = performance.now();
+    void this.readLine(url).then((buffer) => {
+      if (!buffer || turn !== this.sayings || this.settings.muted || ctx.state !== 'running' || performance.now() - asked > LINE_LATE_MS) return;
+      try {
+        this.speak(ctx, url, buffer, duck);
+      } catch (e) {
+        this.warnOnce(e);
+      }
+    });
+  }
+
+  private speak(ctx: AudioContext, url: string, buffer: AudioBuffer, duck: boolean): void {
+    if (!this.voiceBus || !this.sayDip) return;
+    this.endLine();
+    const gain = ctx.createGain();
+    gain.connect(this.voiceBus);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(gain);
+    const line = { url, src, gain };
+    src.onended = () => {
+      gain.disconnect();
+      if (this.line === line) this.line = null;
+    };
+    src.start();
+    this.line = line;
+    if (!duck) return;
+    const g = this.sayDip.gain;
+    g.cancelScheduledValues(ctx.currentTime);
+    g.setTargetAtTime(LINE_DIP, ctx.currentTime, 0.04);
+    g.setTargetAtTime(1, ctx.currentTime + buffer.duration, 0.25);
+  }
+
+  /** Stops the line being spoken, one still loading, and the dip under it. */
+  private endLine(): void {
+    const { ctx, line } = this;
+    if (!ctx) return;
+    if (line) {
+      this.line = null;
+      line.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+      line.src.stop(ctx.currentTime + 0.1);
+    }
+    this.sayDip?.gain.cancelScheduledValues(ctx.currentTime);
+    this.sayDip?.gain.setTargetAtTime(1, ctx.currentTime, 0.1);
+  }
+  private hush(): void {
+    this.sayings++;
+    this.endLine();
+  }
+
+  // ---------------------------------------------------------------- the place
+
+  /** The fight is here: its weather, its walls. Null leaves it. A place that has no entry is silent and open. */
+  goTo(place: string | null): void {
+    this.place = place;
+    this.syncPlace();
+  }
+
+  private syncPlace(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.around) return;
+    try {
+      // While the clock stands still nothing is queued against it; the place comes when sound does.
+      if (this.place !== null && ctx.state !== 'running') return;
+      this.around.go(this.place);
+      this.setRoom(aroundOf(this.place)?.room ?? 'open');
+    } catch (e) {
+      this.warnOnce(e);
+    }
+  }
+
+  private setRoom(room: RoomName): void {
+    const { ctx, fightSfx, fightVoice, sfxBus } = this;
+    if (!ctx || !fightSfx || !fightVoice || !sfxBus || room === (this.echo?.room ?? 'open')) return;
+    if (this.echo) {
+      const { send, conv } = this.echo;
+      fightSfx.disconnect(send);
+      fightVoice.disconnect(send);
+      // What still rings may finish.
+      setTimeout(() => {
+        send.disconnect();
+        conv.disconnect();
+      }, 2500);
+      this.echo = null;
+    }
+    const spec = ROOMS[room];
+    if (room === 'open' || !spec) return;
+    const send = ctx.createGain();
+    send.gain.value = spec.level;
+    const conv = ctx.createConvolver();
+    conv.buffer = roomImpulse(ctx, room);
+    fightSfx.connect(send);
+    fightVoice.connect(send);
+    send.connect(conv).connect(sfxBus);
+    this.echo = { room, send, conv };
+  }
+
   /** Dips the music for a moment (a K.O.), then brings it back. */
   duckMusic(level: number, seconds: number): void {
     const ctx = this.ctx;
@@ -565,16 +847,28 @@ class AudioManager {
     g.setTargetAtTime(1, t + seconds, 0.4);
   }
 
-  /** Lowers the music while the game is paused. */
+  /**
+   * A pause lowers the music and silences the fight. What was sounding does not come back afterwards:
+   * its moment has passed, and the fight goes on from a still picture.
+   */
   setPaused(paused: boolean): void {
     const ctx = this.ctx;
     if (!ctx || !this.pauseDip) return;
+    if (paused && !this.paused) {
+      this.cut((v) => v.cat === 'game');
+      this.hush();
+    }
+    this.paused = paused;
     this.pauseDip.gain.setTargetAtTime(paused ? 0.35 : 1, ctx.currentTime, 0.08);
+    this.ambienceDip?.gain.setTargetAtTime(paused ? 0.35 : 1, ctx.currentTime, 0.08);
   }
 
   /** A scene ended: cut its game sounds and clear any dips it left behind. */
   sceneEnded(): void {
     this.stopGameSfx();
+    this.hush();
+    this.intensity(0);
+    this.goTo(null);
     this.setPaused(false);
     this.stopTheme(0.08);
     if (this.ctx && this.specialDip) {
@@ -598,20 +892,32 @@ class AudioManager {
       tracksAlive: this.player?.alive ?? 0,
       loops: this.player?.loops ?? 0,
       theme: this.theme?.name ?? null,
+      line: this.line?.url ?? null,
+      lines: this.lines.size,
+      intensity: this.phase,
+      place: this.around?.place ?? null,
+      room: this.echo?.room ?? 'open',
+      around: this.around?.held ?? null,
       themes: this.themes.size,
       voices: this.voices.length,
       gameVoices: this.voices.filter((v) => v.cat === 'game' && !v.done && v.end > now).length,
       ...this.stats,
       prerender: this.prerender,
       buffers: this.buffers.size,
+      queued: this.queue.size,
+      seconds: [...this.buffers.values()].flat().reduce((n, b) => n + b.duration, 0),
       settings: { ...this.settings },
       gains: {
         master: this.master?.gain.value ?? null,
         sfx: this.sfxBus?.gain.value ?? null,
+        voice: this.voiceBus?.gain.value ?? null,
+        ambience: this.ambienceBus?.gain.value ?? null,
+        fight: this.fightSfx?.gain.value ?? null,
         music: this.musicBus?.gain.value ?? null,
         pause: this.pauseDip?.gain.value ?? null,
         special: this.specialDip?.gain.value ?? null,
         ko: this.koDip?.gain.value ?? null,
+        say: this.sayDip?.gain.value ?? null,
       },
     };
   }

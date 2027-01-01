@@ -8,3 +8,4 @@ dist-match
 .env
 .env.*
 !.env.example
+tools/listen/zaikora-sounds.html

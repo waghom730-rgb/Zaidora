@@ -173,7 +173,7 @@ export class MenuScene extends Phaser.Scene implements TouchScene {
     box.fillStyle(0x120a22, 0.97).fillRoundedRect(CX - 330, 168, 660, 424, 18);
     box.lineStyle(3, 0xffd23f, 0.7).strokeRoundedRect(CX - 330, 168, 660, 424, 18);
     const title = this.add.text(CX, 230, 'SETTINGS', textStyle(64, '#ffd23f')).setOrigin(0.5);
-    this.soundPanel = new AudioPanel(this, CX, isTouch() ? 305 : 330);
+    this.soundPanel = new AudioPanel(this, CX, isTouch() ? 300 : 316);
     const back = this.add.text(CX, 560, 'ESC  back', textStyle(18, '#ffffff', { italic: false })).setOrigin(0.5).setAlpha(0.85).setVisible(!isTouch());
     this.soundLayer = this.add.container(0, 0, [dim, box, title, this.soundPanel.container, back]).setDepth(DEPTH.overlay).setVisible(false);
   }
