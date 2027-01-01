@@ -5,6 +5,7 @@ import { EnergyManager } from '../src/combat/EnergyManager';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
 import { Fighter } from '../src/entities/Fighter';
 import { HEROES, KAI, STORY_KAI, type HeroId } from '../src/entities/fighterDefs';
+import { roadGrade } from '../src/road/ease';
 import { gradeFor, secondFoe } from '../src/road/second';
 import { KITS } from '../src/combat/abilities';
 import { ULTIMATE_AFTER, cautionFor, challenger, foe as roadFoe, foeDef, regionIndex, taleOf, teachFoe } from '../src/road';
@@ -44,10 +45,11 @@ export function player(sense: number): Bot {
 
 /** Two fighters and the rules between them, as FightScene sets them up. */
 /** `second`: on the Second Road, where Kai is fully grown. */
-export function meet(id: string, difficulty: Difficulty = 'normal', second = false, open: readonly boolean[] = []) {
+export function meet(id: string, difficulty: Difficulty = 'normal', second = false, open: readonly boolean[] = [], run = false) {
   const foe = second ? secondFoe(id) : roadFoe(id);
   const region = second ? 10 : regionIndex(id);
-  const grade = gradeFor(foe, difficulty, second);
+  // Challenges have their own softness instead of the help on the road.
+  const grade = run ? { ...gradeFor(foe, difficulty, second), health: 1 } : roadGrade(foe, difficulty, second);
   const tale = taleOf(id);
   const hero = tale ? { ...HEROES[tale.id], ultimate: id === 'miraKai' || id === 'renOrin' ? HEROES[tale.id].ultimate : undefined } : region >= ULTIMATE_AFTER ? KAI : STORY_KAI;
   const kai = new Fighter(challenger(hero, foe), 440, 1);
@@ -58,7 +60,7 @@ export function meet(id: string, difficulty: Difficulty = 'normal', second = fal
   kai.opponent = him;
   him.opponent = kai;
   kai.mods = { ...BASE_MODS, maxHp: 100 + 4 * (tale ? 0 : region) };
-  him.mods = { ...BASE_MODS, maxHp: foe.hp, damageMult: grade.might };
+  him.mods = { ...BASE_MODS, maxHp: Math.round(foe.hp * grade.health), damageMult: grade.might };
   kai.resetForRound(440, 1);
   him.resetForRound(840, -1);
   const combat = new CombatManager(kai, him);
@@ -99,17 +101,17 @@ export function meet(id: string, difficulty: Difficulty = 'normal', second = fal
     }
     combat.pruneProjectiles();
   };
-  return { foe, kai, him, combat, energy, trial, step };
+  return { foe, grade, kai, him, combat, energy, trial, step };
 }
 
-export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal', health = 1, soft = { health: 1, damage: 1 }, second = false, open: readonly boolean[] = []): { win: boolean; seconds: number; health: number } {
-  const m = meet(id, difficulty, second, open);
+export function play(id: string, bot: Bot, level: number, difficulty: Difficulty = 'normal', health = 1, soft?: { health: number; damage: number }, second = false, open: readonly boolean[] = []): { win: boolean; seconds: number; health: number } {
+  const m = meet(id, difficulty, second, open, !!soft);
   const { kai, him, trial } = m;
   kai.hp = Math.max(1, Math.round(kai.mods.maxHp * health));
-  him.hp = him.mods.maxHp = Math.round(him.mods.maxHp * soft.health);
-  if (!m.foe.duel) him.mods.damageMult *= soft.damage;
+  if (soft) him.hp = him.mods.maxHp = Math.round(him.mods.maxHp * soft.health);
+  if (soft && !m.foe.duel) him.mods.damageMult *= soft.damage;
   const senses = { energy: (f: Fighter) => m.energy.get(f), projectiles: () => m.combat.projectiles };
-  const cpu = new EnemyAI(him, kai, gradeFor(m.foe, difficulty, second).skill, senses);
+  const cpu = new EnemyAI(him, kai, m.grade.skill, senses);
   const me = new EnemyAI(kai, him, level, senses);
   let t = 0;
   for (; t < trial.seconds * 60 && kai.hp > 0 && him.hp > 0; t++) {

@@ -1,8 +1,10 @@
-// Trims the cut-out drawings and packs them into the sheet the game loads with ?newart=1.
+// Trims the cut-out drawings and packs them into the sheet the game loads (WebP, a fifth of the PNG; needs cwebp).
 // The six idle drawings of Karate and Kalari are made from the first one, by lifting the chest a little: six separate drawings would flicker.
 //   node tools/art/pack.mjs <cut-out folder> <output without extension>
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright-core';
 const [from, out] = process.argv.slice(2);
 const files = fs.readdirSync(from).filter((f) => f.endsWith('.png') && !/(karate|kalaripayattu)_idle_0[2-6]/.test(f)).sort();
@@ -53,6 +55,8 @@ const { png, json, once } = await page.evaluate(async (list) => {
 }, files.map((f) => [f.replace('.png', ''), `data:image/png;base64,${fs.readFileSync(path.join(from, f)).toString('base64')}`]));
 await browser.close();
 fs.mkdirSync(path.dirname(out), { recursive: true });
-fs.writeFileSync(`${out}.png`, Buffer.from(png.split(',')[1], 'base64'));
+const raw = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pack-')), 'sheet.png');
+fs.writeFileSync(raw, Buffer.from(png.split(',')[1], 'base64'));
+execFileSync('cwebp', ['-quiet', '-q', '90', '-alpha_q', '100', '-m', '6', raw, '-o', `${out}.webp`]);
 fs.writeFileSync(`${out}.json`, JSON.stringify(json));
 console.log(`${Object.keys(json.frames).length} drawings (${once} different), ${json.meta.size.w} x ${json.meta.size.h}, ${((json.meta.size.w * json.meta.size.h * 4) / 1e6).toFixed(1)} MB in graphics memory`);

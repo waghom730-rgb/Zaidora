@@ -192,6 +192,9 @@ const GUARD_SEEN = 14;
 const GUARD_AGAIN = 90;
 /** How long someone who follows a strike with a throw goes on trying. */
 const FOLLOW_FOR = 40;
+/** The same for someone who runs in to take hold, and for someone coming back in after stepping out. */
+const SEIZE_FOR = 55;
+const SLIP_FOR = 34;
 /** Within this range a throw is a danger worth guessing about. */
 const THROW_DANGER = 130;
 
@@ -272,6 +275,12 @@ export class EnemyAI {
   /** Will step out as soon as this attack is over, and the attack that was decided for. */
   private leaving = false;
   private leaveFor = -1;
+  /** Steps left of running in to take hold. */
+  private seizing = 0;
+  /** Steps left of coming back in after stepping out of an attack. */
+  private slipping = 0;
+  /** Whether somebody coming in is met with a kick: decided once for each time they come. */
+  private stopping: boolean | null = null;
   /** How the last attack began, for someone who never repeats it. */
   private lastOpening = -1;
   /** Added to every distance in a sword duel. */
@@ -322,6 +331,8 @@ export class EnemyAI {
     this.followFor = -1;
     this.leaving = false;
     this.leaveFor = -1;
+    this.seizing = this.slipping = 0;
+    this.stopping = null;
   }
 
   /** 0..1: how well it has read a style. Always 0 on Easy. */
@@ -462,6 +473,7 @@ export class EnemyAI {
       // Hold block while stunned so we're guarding on the very first free frame, like a
       // real player. Without this, fast attacks (jab = 4 frames) could never be blocked.
       if (me.state === 'hitstun' || me.state === 'getup' || me.state === 'land') {
+        this.seizing = this.slipping = 0;
         if (this.recoveryBlock === null) this.recoveryBlock = roll(p.blockChance);
         input.block = this.recoveryBlock;
       }
@@ -493,6 +505,37 @@ export class EnemyAI {
         return input;
       }
       this.following = 0;
+    }
+    // Running in to take hold. A guard does not help against it; a blow on the way in does, and so does a jump.
+    if (this.seizing > 0) {
+      this.seizing--;
+      if (op.grounded && opHittable && !op.isBeingComboed && dist < 460) {
+        if (dist > THROW.range - 6) {
+          input[toward] = true;
+          if (this.seizing === SEIZE_FOR - 1 && dist > 230) input.dash = true;
+        } else if (op.throwable) {
+          this.seizing = 0;
+          this.cooldown = 40;
+          input.throw = true;
+        }
+        return input;
+      }
+      this.seizing = 0;
+    }
+    // Stepped out of an attack: straight back in, along the floor. Another attack on the way, and the moment is gone.
+    if (this.slipping > 0) {
+      this.slipping--;
+      if (!op.grounded || !opHittable || seenThreat || dist > 260) this.slipping = 0;
+      else {
+        if (dist > 118) input[toward] = true;
+        else {
+          this.slipping = 0;
+          input.down = input.kick = true;
+          this.queue = roll(Math.max(p.comboChance, habits?.link ?? 0)) ? ['heavy'] : [];
+          this.cooldown = 30;
+        }
+        return input;
+      }
     }
     // Our attack was blocked, so it's their turn: go back to guard (more so against a habitual blocker).
     if (this.wasBlocked) {
@@ -576,6 +619,18 @@ export class EnemyAI {
       }
       if (!incoming && habits?.deflect && view.move && view.serial === op.moveSerial && op.move && op.move.startup - op.moveFrame > 3 && roll(habits.deflect)) {
         this.deflectFor = op.moveSerial;
+        return input;
+      }
+      // Does not step back from small things: the answer goes straight through them.
+      if (!incoming && habits?.through && view.grounded && dist < 135 && roll(habits.through)) {
+        input.heavy = true;
+        this.cooldown = 30;
+        return input;
+      }
+      if (!incoming && habits?.slip && !cornered && view.grounded && roll(habits.slip)) {
+        this.slipping = SLIP_FOR;
+        input.dash = true;
+        input[away] = true;
         return input;
       }
       // Evade a melee attack with a backstep (not when cornered — there's nowhere to go).
@@ -675,6 +730,20 @@ export class EnemyAI {
       }
     }
 
+    // Walked into: a kick where they are about to be.
+    if (habits?.stop) {
+      if (view.closing < 1 || dist > 230) this.stopping = null;
+      else if (dist < 172 && view.grounded && opHittable && this.cooldown === 0) {
+        this.stopping ??= roll(habits.stop);
+        if (this.stopping) {
+          this.stopping = false;
+          input.kick = true;
+          this.cooldown = 24;
+          return input;
+        }
+      }
+    }
+
     // Movement plan.
     if (--this.planTimer <= 0) this.choosePlan(dist, cornered, opCornered);
     switch (this.plan) {
@@ -707,6 +776,7 @@ export class EnemyAI {
         this.plan = 'approach';
         break;
       case 'hold':
+        if (habits?.keep && dist < habits.keep && !cornered) input[away] = true;
         break;
     }
 
@@ -863,6 +933,8 @@ export class EnemyAI {
 
   private choosePlan(dist: number, cornered: boolean, opCornered: boolean): void {
     this.pickPlan(dist, cornered, opCornered);
+    const seize = this.me.habits?.seize;
+    if (seize && dist > 110 && dist < 430 && this.op.grounded && roll(seize)) this.seizing = SEIZE_FOR;
     // Someone who does not chase. With their back to the wall, or losing on time, they come forward like anyone else.
     const advance = this.me.habits?.advance;
     if (advance === undefined || cornered || this.plan === 'hold' || this.plan === 'retreat') return;
@@ -931,6 +1003,7 @@ export class EnemyAI {
     const poke = !wornDown && roll(this.p.learn * 1.3 * this.reads.habit('defence', 'block'));
     const pick: readonly [Opening, ...AttackButton[]] = poke ? [ducking ? 'kick' : 'punch'] : options[this.opening(options.length)];
     if (pick[0] === 'agni') input.down = input.heavy = true;
+    else if (pick[0] === 'low') input.down = input.kick = true;
     else input[pick[0]] = true;
 
     this.queue = [];
@@ -944,7 +1017,13 @@ export class EnemyAI {
     if (!poke && pick[0] !== 'throw' && pick[0] !== 'agni' && this.canSpecial() && roll(this.p.special * (full ? 0.9 : 0.55))) {
       this.queue = pick[0] === 'punch' ? ['punch', 'special'] : ['special'];
     }
-    this.cooldown = Math.round((40 - this.p.aggression * 20) * (habits?.pause ?? 1));
+    this.cooldown = Math.round((40 - this.p.aggression * 20) * (habits?.pause ?? 1) * this.tempo());
+  }
+
+  /** The beat that gets faster: 1 at full health, and `quicken` with none left. */
+  private tempo(): number {
+    const end = this.me.habits?.quicken;
+    return end === undefined ? 1 : end + (1 - end) * (this.me.hp / this.me.mods.maxHp);
   }
 
   /** Which of so many ways to begin: any, or for someone who never repeats themselves any but the last. */

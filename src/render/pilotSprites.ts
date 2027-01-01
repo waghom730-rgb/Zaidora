@@ -1,5 +1,5 @@
-// Drawn pictures of Kai's Karate and Capoeira that can stand in for the jointed figure, to judge the new art in real fights.
-// Off unless the page is opened with ?newart=1. Pure (no Phaser), so tests can check it. It only ever reads the fighter:
+// Kai's drawings (Karate, Capoeira, Kalari and what all three share), which stand in for the jointed figure wherever there is one.
+// For everyone; ?newart=0 brings the jointed figure back. Pure (no Phaser), so tests can check it. It only ever reads the fighter:
 // timing and hitboxes stay in moves.ts.
 import { MOVES, type MoveId } from '../combat/moves';
 import type { Fighter, FighterState } from '../entities/Fighter';
@@ -222,4 +222,8 @@ const byDistance = (clip: { time: number; length: number }, drawings: number): n
 /** How he stands in the art he is using. */
 const stanceFrame = (f: Fighter): string => frameName('idle', 0, f.style?.id);
 
-export const newArtOn = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('newart') === '1';
+const asked = (name: string): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(name));
+/** Pictures of places that still wait for approval (arena/painted.ts). */
+export const newArtOn = (): boolean => asked('newart') === '1';
+/** Kai's drawings, for everyone since 1 January 2027. ?newart=0 brings the jointed figure back, for comparing. */
+export const kaiDrawn = (): boolean => asked('newart') !== '0';

@@ -8,6 +8,11 @@ const PIECES = [
   { id: 'japan', name: 'ONE TRUE BLOW', answer: 'LET IT MISS' },
   { id: 'china', name: 'KICK, STEP, THROW', answer: 'STRIKE BETWEEN' },
   { id: 'korea', name: 'THE TEN THOUSANDTH KICK', answer: 'GUARD ONE' },
+  { id: 'thailand', name: 'WALK INTO MY ELBOW', answer: 'STEP BACK' },
+  { id: 'philippines', name: 'THE BEAT GETS FASTER', answer: 'KEEP GUARDING' },
+  { id: 'indonesia', name: 'THE MOUNTAIN IN THE WATER', answer: 'DO NOT FOLLOW' },
+  { id: 'france', name: 'A POLITE REFUSAL', answer: 'GUARD BOTH' },
+  { id: 'russia', name: 'THE SACK OF GRAIN', answer: 'IT IS A THROW' },
 ];
 
 export async function run(browser, url) {

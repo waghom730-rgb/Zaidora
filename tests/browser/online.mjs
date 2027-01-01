@@ -138,6 +138,8 @@ export async function run(browser, url) {
   await until(a, `c.room?.state === 'READY_CHECK'`);
   await wait(a, 200);
   await shot(a, 'ready');
+  const faces = await look(a, `return g.scene.getScene('OnlineScene').children.list.filter((o) => o.type === 'Image').map((o) => o.texture.key).filter((k) => /^face:|:head:/.test(k));`);
+  t.check('Both fighters show their drawn portraits', faces.join() === 'face:kai:normal:144,face:yoru:normal:144', faces.join());
   await pick(a, 'READY');
   await pick(b, 'READY');
   await scene(a, 'OnlineVersusScene');

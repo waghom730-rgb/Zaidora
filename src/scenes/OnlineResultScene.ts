@@ -5,7 +5,9 @@ import type { MatchSummary } from '../online/protocol';
 import { MODES, onlineDef } from '../online/rules';
 import { online } from '../services/online';
 import type { Side } from '../online/OnlineMatch';
-import { ART_RES, headKey } from '../render/CharacterArt';
+import { faceCard } from '../render/faces';
+import { burst, glowBehind, pop, shine, type Placed } from '../render/faceShow';
+import { reducedEffects } from '../systems/effectsSetting';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
@@ -57,8 +59,24 @@ export class OnlineResultScene extends Phaser.Scene implements TouchScene {
       team.forEach((id, i) => {
         const def = onlineDef(id);
         const x = mid + (i - (team.length - 1) / 2) * 120;
-        const face = this.add.image(x, 246, headKey(def.artKey ?? def.id, s.winner !== null && s.winner !== side ? 'hurt' : 'normal')).setScale(1.35 / ART_RES).setFlipX(side === 1).setDepth(DEPTH.hud);
-        if (s.winner !== null && s.winner !== side) face.setTint(0x9a93ac);
+        const lost = s.winner !== null && s.winner !== side;
+        const card = faceCard(this, def, x, 241, 92, { mood: lost ? 'hurt' : 'normal', dim: lost, flip: side === 1, depth: DEPTH.hud });
+        const placed: Placed = { card, def, x, y: 241, size: 92, depth: DEPTH.hud };
+        if (s.winner === side) {
+          glowBehind(this, placed, 300 + i * 140);
+          shine(this, placed, 1300 + i * 140);
+          this.time.delayedCall(350 + i * 140, () => {
+            pop(this, placed);
+            burst(this, placed, true);
+          });
+        } else if (lost && !reducedEffects()) {
+          // The beaten drop into place.
+          for (const o of card) {
+            const y = o.y;
+            o.y = y - 46;
+            this.tweens.add({ targets: o, y, delay: 200 + i * 120, duration: 520, ease: 'Bounce.easeOut' });
+          }
+        }
         text(x, 306, def.name, 17, def.uiColor);
       });
     }

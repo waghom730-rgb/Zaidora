@@ -68,6 +68,8 @@ export const EXCHANGES: readonly Exchange[] = [
 
 /** The stranger never falls below this share of his health. In the last exchange, reaching it ends the duel. */
 export const WITHDRAW_AT = 0.3;
+/** His share of the listed damage. This is the first fight anyone has, so he holds back, but not on Hard. */
+export const strangerMight = (d: Difficulty): number => (d === 'hard' ? 1 : 0.65);
 /** How often the stranger changes his own martial art in the last two exchanges, in steps. */
 const STRANGER_SWITCH = 420;
 /**

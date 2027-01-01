@@ -373,3 +373,9 @@ With Karate, Capoeira and the shared sheet that is now 99 MB for Kai alone. Not 
   stability 17, tempest 27, lab 30, all passed.
 - Not drawn: his four abilities, changing art, the greeting before a fight, a broken throw, the fusion and Tempest moves, and weapons. There the
   jointed figure shows.
+
+## Kai's drawings are on for everyone (approved by the owner 1 January 2027)
+
+Everything above that says "waiting for the owner" or "only with `?newart=1`" about Kai is now approved and always shown; `?newart=0` brings the
+jointed figure back for comparing. The sheets are WebP (4 MB to download instead of 21 MB; still 99 MB in graphics memory, not tried on a real
+phone). Places waiting for approval keep using `?newart=1`.

@@ -3,7 +3,8 @@ import { DEPTH, GAME_WIDTH } from '../config';
 import { TAG } from '../online/rules';
 import type { TeamFighterState } from '../online/OnlineMatch';
 import { onlineDef } from '../online/rules';
-import { ART_RES, headKey } from '../render/CharacterArt';
+import { headKey } from '../render/CharacterArt';
+import { setFace } from '../render/faces';
 import { textStyle } from './textStyles';
 
 /** Narrow enough to leave room for the key beside the style chips. */
@@ -26,7 +27,7 @@ export class Bench {
     layer.add(this.g);
     const x = this.left;
     const places = Array.from({ length: size - 1 }, (_, i) => TOP + i * (H + 5));
-    this.faces = places.map((y) => scene.add.image(x + 19, y + H / 2, headKey('kaen', 'normal')).setScale(0.5 / ART_RES).setFlipX(side === 1).setDepth(DEPTH.hud));
+    this.faces = places.map((y) => scene.add.image(x + 19, y + H / 2, headKey('kaen', 'normal')).setFlipX(side === 1).setDepth(DEPTH.hud));
     this.marks = places.map((y) => scene.add.text(x + 54, y + H / 2, '', textStyle(13, '#ff8a7a', { italic: false, strokeRatio: 0.3 })).setOrigin(0.5).setDepth(DEPTH.hud));
     layer.add([...this.faces, ...this.marks]);
   }
@@ -44,8 +45,7 @@ export class Bench {
       const m = team[(at + 1 + i) % team.length];
       const y = TOP + i * (H + 5);
       const def = onlineDef(m.characterId);
-      const key = headKey(def.artKey ?? def.id, m.alive ? 'normal' : 'hurt');
-      if (this.faces[i].texture.key !== key) this.faces[i].setTexture(key);
+      setFace(this.faces[i], def, m.alive ? 'normal' : 'hurt', x + 19, y + H / 2, 34);
       if (m.alive) this.faces[i].clearTint();
       else this.faces[i].setTint(0x5c5670);
       this.marks[i].setText(m.alive ? '' : 'K.O.');

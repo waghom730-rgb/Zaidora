@@ -3,7 +3,7 @@ import type { StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
 import { ART_RES, headKey, paintWeapon, partKey, partOrigin, shieldKey, swordKey, type Expression, type PartId } from './CharacterArt';
 import { PoseDriver } from './PoseDriver';
-import { drawingTurns, newArtOn, PILOT, pilotFrame, sheetOf, SPRITE_CELL } from './pilotSprites';
+import { drawingTurns, kaiDrawn, PILOT, pilotFrame, sheetOf, SPRITE_CELL } from './pilotSprites';
 import type { Posture } from './postures';
 import { Rope, type RopeOptions } from './Rope';
 import { ropeSpecs, type RopeSpec } from './ropeSpecs';
@@ -91,7 +91,7 @@ export class FighterRig {
   private readonly layer?: Phaser.GameObjects.Layer;
   private readonly scale: number;
   private readonly body: Phaser.GameObjects.Container;
-  /** The new drawn art, shown instead of the jointed body where there is a drawing (?newart=1 only). */
+  /** The new drawn art, shown instead of the jointed body where there is a drawing (?newart=0 turns it off). */
   private readonly drawing: Phaser.GameObjects.Image | null = null;
   private readonly parts = {} as Record<PartName, Phaser.GameObjects.Image>;
   private readonly backG: Phaser.GameObjects.Graphics;
@@ -157,7 +157,7 @@ export class FighterRig {
       this.parts[name] = img;
       this.body.add(img);
     }
-    if (newArtOn() && this.art === PILOT.hero && scene.textures.exists(PILOT.sheet)) {
+    if (kaiDrawn() && this.art === PILOT.hero && scene.textures.exists(PILOT.sheet)) {
       const c = SPRITE_CELL;
       this.drawing = scene.add.image(0, 0, PILOT.sheet).setOrigin(0.5, c.floor / c.h).setScale(c.scale).setVisible(false);
       this.root.add(this.drawing);
@@ -715,5 +715,9 @@ function swoosh(g: Phaser.GameObjects.Graphics, pts: ReadonlyArray<V>, width: nu
     right.push({ x: pts[i].x + ty * w, y: pts[i].y - tx * w });
   }
   g.fillStyle(color, alpha);
-  g.fillPoints(left.concat(right.reverse()), true, true);
+  // Piece by piece: a foot that doubles back makes an outline that crosses itself, and filling that whole covers the body.
+  for (let i = 1; i < n; i++) {
+    g.fillTriangle(left[i - 1].x, left[i - 1].y, right[i - 1].x, right[i - 1].y, left[i].x, left[i].y);
+    g.fillTriangle(right[i - 1].x, right[i - 1].y, right[i].x, right[i].y, left[i].x, left[i].y);
+  }
 }
