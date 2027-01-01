@@ -3,7 +3,7 @@ import type { StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
 import { ART_RES, headKey, paintWeapon, partKey, partOrigin, shieldKey, swordKey, type Expression, type PartId } from './CharacterArt';
 import { PoseDriver } from './PoseDriver';
-import { newArtOn, PILOT, pilotFrame, SPRITE_CELL } from './pilotSprites';
+import { drawingTurns, kaiDrawn, PILOT, pilotFrame, sheetOf, SPRITE_CELL } from './pilotSprites';
 import type { Posture } from './postures';
 import { Rope, type RopeOptions } from './Rope';
 import { ropeSpecs, type RopeSpec } from './ropeSpecs';
@@ -91,7 +91,7 @@ export class FighterRig {
   private readonly layer?: Phaser.GameObjects.Layer;
   private readonly scale: number;
   private readonly body: Phaser.GameObjects.Container;
-  /** The new drawn art, shown instead of the jointed body where there is a drawing (?newart=1 only). */
+  /** The new drawn art, shown instead of the jointed body where there is a drawing (?newart=0 turns it off). */
   private readonly drawing: Phaser.GameObjects.Image | null = null;
   private readonly parts = {} as Record<PartName, Phaser.GameObjects.Image>;
   private readonly backG: Phaser.GameObjects.Graphics;
@@ -157,7 +157,7 @@ export class FighterRig {
       this.parts[name] = img;
       this.body.add(img);
     }
-    if (newArtOn() && this.art === PILOT.hero && scene.textures.exists(PILOT.sheet)) {
+    if (kaiDrawn() && this.art === PILOT.hero && scene.textures.exists(PILOT.sheet)) {
       const c = SPRITE_CELL;
       this.drawing = scene.add.image(0, 0, PILOT.sheet).setOrigin(0.5, c.floor / c.h).setScale(c.scale).setVisible(false);
       this.root.add(this.drawing);
@@ -362,8 +362,14 @@ export class FighterRig {
   /** Swaps in the drawn art where there is some. True while it covers the jointed body. */
   private showDrawing(): boolean {
     if (!this.drawing) return false;
-    const name = this.drive.posture ? null : pilotFrame(this.f, this.drive.clip);
-    if (name) this.drawing.setFrame(name, false, false);
+    const wanted = this.drive.posture ? null : pilotFrame(this.f, this.drive.clip);
+    const name = wanted && this.scene.textures.exists(sheetOf(wanted)) && this.scene.textures.get(sheetOf(wanted)).has(wanted) ? wanted : null;
+    if (name) {
+      // A somersault turns around the hips.
+      const [turn, hip] = [drawingTurns(this.f) ? this.drive.pose.rootRot : 0, this.hipLocal];
+      const at = turn ? rot(hip, turn * DEG) : hip;
+      this.drawing.setTexture(sheetOf(name)).setFrame(name, false, false).setAngle(turn).setPosition(hip.x - at.x, hip.y - at.y);
+    }
     this.drawing.setVisible(!!name);
     this.body.setVisible(!name);
     return !!name;

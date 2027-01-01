@@ -1,7 +1,7 @@
 """Finishes Kai's fight drawings so that nothing flickers: one upper body for guard and walk, one head for the calm steps
 of the lead punch, and his red lock on the same tuft every time. Originals stay as they are.
   ~/zaikora-art-tools/env/bin/python tools/art/kai-finish.py <drawings> <output folder>"""
-import sys, os, glob
+import sys, os, glob, json
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 src, out = sys.argv[1:3]
@@ -36,6 +36,9 @@ LOCKS = {'kaLead_03': ((448, 105), (465, 176)), 'kaLead_04': ((448, 105), (465, 
 SAME = {'kaDragon_05': 'kaDragon_04', 'kaReverse_04': 'kaReverse_03', 'kaFront_03': 'kaFront_02', 'kaSide_03': 'kaSide_02', 'kaLunge_03': 'kaLunge_02', 'kaLunge_05': 'kaLunge_04', **{f'kaBreaker_0{i}': f'kaDragon_0{i}' for i in range(1, 9)}}
 LOCKS.update({f'lowKick_0{i}': ((508, 312), (527, 384)) for i in range(1, 7)})
 LOCKS['kaDragon_05'] = LOCKS['kaDragon_04']
+# The newer drawings: found by kai-locks.py.
+LOCKS.update({n: v for n, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kai-locks.json'))).items() if '/' not in n})
+SAME.update({'crouch_02': 'lowKick_01', 'prejump_01': 'crouch_01', 'dash_01': 'crouch_01', 'backdash_03': 'crouch_01', 'backdash_01': 'land_01', 'jump_03': 'jump_01', 'flip_01': 'jump_01', 'blockstun_01': 'block_01', 'hitHeavy_02': 'hitHigh_02'})
 LOCKS.update({n: LOCKS[o] for n, o in SAME.items() if o in LOCKS})
 def curve(p, closed):
     """Smooth line through the points (Catmull-Rom)."""

@@ -303,3 +303,79 @@ in a fight `kai-seven-moves-fight.jpg`. Shown only with `?newart=1`.
   once in the first run (not explained; the run did not record what the opponent did) and passed three out of three afterwards.
 - Limits: the low kick keeps its arms low instead of in guard and shouts throughout; the guard breaker shares the dragon punch's drawings;
   the dragon wind-up stands taller than the jointed figure's. The sheet is 2029 x 3345 (27 MB in graphics memory); not tried on a real phone.
+
+## Kai's guard, jumps, dashes and hits, and his Capoeira (1 January 2027, waiting for the owner)
+
+104 Karate drawings (67 different) and 36 Capoeira drawings (35 different), filmed in a real fight: `docs/art/kai-karate-states.mp4`,
+`docs/art/kai-capoeira-drawn.mp4` (each move at full speed, then three times slower), key moments in `kai-new-poses-fight.jpg`. Shown
+only with `?newart=1`.
+
+- Every filmed move showed its own drawings and never fell back to the jointed figure. Hitboxes and timing are untouched; the drawing of the
+  blow is on show on the active steps and no others (tested).
+- The game mirrors the drawing while his back is turned and turns the Whirlwind's wheel. The red lock is placed from the scar (`kai-locks.py`).
+- Shared drawings: the second crouch is the low kick's; before a jump, first dash and end of the step back are the crouch; first step back is
+  the landing; third jump and start of the somersault are the first jump; block stun is the block; the end of a heavy hit is that of a high
+  one; compass 3 is compass 5.
+- Repaired by hand: a stray arm or fist on compass 4 and 6 and the high hit; ground shadows on ginga 3, sweep 2 and the landing (also made 10 % smaller).
+- Taller than the jointed figure: first compass, last sweep, first Whirlwind and first long turn (90 to 100 px in the drawing, half of that on
+  screen). Second sweep: no collar or arm band. Boots are a little rounder in ginga 3 and 4.
+- Not drawn: see the end of the next section.
+- The Karate sheet is 2550 x 3322 and the Capoeira sheet 2479 x 2060: together 54 MB in graphics memory. Not tried on a real phone.
+
+## Falling, getting up, staggered, winning and losing (1 January 2027, waiting for the owner)
+
+Nine drawings that Karate, Capoeira and Kalari share (`public/art/kai-shared-pilot.png`, 2277 x 773, 7 MB in graphics memory), filmed in a
+real fight: `docs/art/kai-falls-and-victory.mp4`. Shown only with `?newart=1`, never in a weapon duel.
+
+- Capoeira now also uses the Karate drawings for being hit, jumping, ducking, landing, the parry and the step back: the game moves those
+  alike in every art. Since its own drawings are in (below), Kalari does too.
+- The game turns the two falls and the launch itself; lying is drawn level. Borrowed from Karate: start of the launch and end of the
+  stagger (heavy hit), end of getting up (crouch).
+- Repaired by hand: a third forearm on the launch and the stagger; lying turned level; sitting made smaller (`tools/art/kai-locks.py` has
+  four places for the red lock set by eye).
+- The sitting drawing was replaced the same day: the first one wore a plain vest without collar, emblem and gold edges.
+- Limits: the head lies
+  on the floor with both arms up instead of above it; falling bodies fill 29 to 44 % of the jointed pose, since arms and legs hang differently.
+- Browser suites with the new art on: specials 15, controls 37, depth 19, training 17, mastery 30, stability 17, all passed. Specials and controls
+  first failed 14 checks while the picture model was loading on the same Mac; repeated with it paused, both passed.
+- Not drawn: see the end of the next section.
+
+## Running, throwing, and Capoeira's own walk, guard and dash (1 January 2027, waiting for the owner)
+
+14 more shared drawings (run 8, skid, reach, hold, heave, held, swept) and 12 for Capoeira (walk 8, guard, dash 3), filmed in a real fight:
+`docs/art/kai-run-throw-capoeira.mp4`. Karate and Capoeira share the run. The shared sheet is now 2379 x 1458 (14 MB in graphics memory), the
+Capoeira sheet 2542 x 2768 (28 MB); with Karate's 34 MB that is 76 MB. Not tried on a real phone. Only with `?newart=1`.
+
+- Run and walk: eight drawn leg positions under two upper bodies, one per half stride (`tools/art/kai-steps.py`), so nothing flickers. In the
+  walk the legs are stretched or shortened by up to 7 % to keep the hips level.
+- Repaired by hand: a third arm on the last dash drawing and a fist left over beside the belt in four steps.
+- Browser suites with the new art on: specials 15, controls 37, depth 19, training 17, mastery 30, stability 17, tempest 27, lab 30, all passed.
+- Limits: in the run the rear foot kicks further back than the game's pose (up to 21 on screen), and at the longest stride both feet are about 20 off the
+  floor; the heave leans less far forward; the skid is drawn and tested but not filmed.
+- Not drawn: see the end of the next section.
+
+## Kalari: stance, walk, guard, dash and all eight moves (1 January 2027, waiting for the owner)
+
+31 drawings (`public/art/kai-kalari-pilot.png`, 2409 x 2347, 23 MB in graphics memory), filmed in a real fight: `docs/art/kai-kalari.mp4`.
+With Karate, Capoeira and the shared sheet that is now 99 MB for Kai alone. Not tried on a real phone. Only with `?newart=1`.
+
+- Every filmed move showed its own drawings and never fell back to the jointed figure. Hitboxes and timing are untouched; the drawing of the blow
+  is on show on the active steps (tested). Serpent Flow: Strike uses the drawings of Serpent Flow. The low kick is Karate's in every art.
+- The three palm strikes have an open hand. The first drawings had a fist and were redone.
+- The stance breathes (made from one drawing). The walk is the stance's own upper body on eight drawn leg positions. All of it is put
+  together by `tools/art/kai-kalari.py`, which also brings every drawing to one head size and sets it on the floor.
+- Repaired by hand: a third leg on the leaping kick (and the kick turned level), a second fist and a coiled snake in Serpent Flow, a boxy
+  sash end on the high kick, the hand of the rising palm.
+- Limits: he stands a little higher than the jointed figure: 10 on screen in the stance, 20 to 30 in most moves, about 50 at the start of the
+  dash and the end of Serpent Flow. His hurtbox has not changed, so there his head is above it. The dive of the dash is less flat than the game's pose. In the
+  rising palm the forearm hides part of his face and the red lock sits further back.
+- Unit tests 898 passed (28 skipped). Browser suites with the new art on: specials 15, controls 37, depth 19, training 17, mastery 30,
+  stability 17, tempest 27, lab 30, all passed.
+- Not drawn: his four abilities, changing art, the greeting before a fight, a broken throw, the fusion and Tempest moves, and weapons. There the
+  jointed figure shows.
+
+## Kai's drawings are on for everyone (approved by the owner 1 January 2027)
+
+Everything above that says "waiting for the owner" or "only with `?newart=1`" about Kai is now approved and always shown; `?newart=0` brings the
+jointed figure back for comparing. The sheets are WebP (4 MB to download instead of 21 MB; still 99 MB in graphics memory, not tried on a real
+phone). Places waiting for approval keep using `?newart=1`.
