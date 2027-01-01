@@ -230,7 +230,8 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'thailand', name: 'KRU SOMCHAI', from: 'THAILAND', art: 'MUAY THAI', place: 'The Riverside Camp', power: 'Thunder Elbow',
         signature: { guardDamage: 55, damage: 14 },
-        body: 'kaen', build: 1.06, look: { ...SKIN.tan, gi: '#c9925f', giShade: '#94603a', pants: '#c22a34', pantsShade: '#7a1620', trim: '#f4d060', belt: '#f4d060', beltShade: '#b08a28', hair: BLACK, iris: '#5a3a20', accent: '#f4d060', accentShade: '#b08a28', hands: '#f2ece0', handsShade: '#b4aa98' },
+        body: 'kaen', build: 1.06, look: { ...SKIN.tan, outfit: 'muayThai', hairdo: 'spiky', gi: '#c9925f', giShade: '#94603a', pants: '#c22a34', pantsShade: '#7a1620', trim: '#f4d060', belt: '#f4d060', beltShade: '#b08a28', hair: BLACK, iris: '#5a3a20', accent: '#f4d060', accentShade: '#b08a28', hands: '#f2ece0', handsShade: '#b4aa98' },
+        extras: [{ k: 'headband', color: '#f0c448', mark: '#c22a34' }],
         ui: '#ffcf6a', kit: KITS.boxer, temper: { aggression: 1.3, dash: 1.1, throws: 1.4, retreat: 0.3 }, hp: 105,
         rules: [{ k: 'armour' }],
         // Always coming forward on the same even beat, and straight through whatever is small.
@@ -391,7 +392,7 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'france', name: 'COLETTE MARCHAND', from: 'FRANCE', art: 'SAVATE', place: 'The Rooftop Salle', power: 'Flash Kick',
         signature: { damage: 14 },
-        body: 'mira', look: { ...SKIN.fair, gi: '#22305c', giShade: '#121a36', pants: '#e8e4dc', pantsShade: '#a8a298', trim: '#e8e4dc', belt: '#c8343c', beltShade: '#7a1a20', accent: '#c8343c', accentShade: '#7a1a20', hair: ['#5a2414', '#a84a24', '#e88a4a'], streak: '#e88a4a', iris: '#4a7a5a', hands: '#c8343c', handsShade: '#7a1a20' },
+        body: 'mira', look: { ...SKIN.fair, outfit: 'savate', hairdo: 'ponytail', gi: '#22305c', giShade: '#121a36', pants: '#e8e4dc', pantsShade: '#a8a298', trim: '#e8e4dc', belt: '#c8343c', beltShade: '#7a1a20', accent: '#c8343c', accentShade: '#7a1a20', hair: ['#5a2414', '#a84a24', '#e88a4a'], streak: '#e88a4a', iris: '#4a7a5a', hands: '#c8343c', handsShade: '#7a1a20' },
         ui: '#a8b8f0', kit: KITS.kicker, temper: { aggression: 1.1, evade: 1.6, bait: 1.8, throws: 0.2, retreat: 1.4 }, hp: 100,
         rules: [{ k: 'hourglass', seconds: 60 }],
         // Keeps a leg's length between them: whoever walks in is met on the way, and she gives ground, not blows.
@@ -413,8 +414,8 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'russia', name: 'VIKTOR SOKOLOV', from: 'RUSSIA', art: 'SAMBO', place: 'The Birch Hall', power: 'Iron Grip',
         signature: { damage: 14, knockback: 4 },
-        body: 'kaen', build: 1.2, look: { ...SKIN.fair, gi: '#2f5ab0', giShade: '#1a3470', pants: '#23262e', pantsShade: '#121419', trim: '#f0f0f0', belt: '#d8dce4', beltShade: '#8c94a4', hair: ['#5a4a34', '#9c8458', '#d8c090'], iris: '#6a9ac8', accent: '#d8dce4', accentShade: '#8c94a4', hands: '#d8dce4', handsShade: '#8c94a4' },
-        extras: [{ k: 'beard', color: '#8a7048' }],
+        body: 'kaen', build: 1.2, look: { ...SKIN.fair, outfit: 'sambo', hairdo: 'short', gi: '#2f5ab0', giShade: '#1a3470', pants: '#23262e', pantsShade: '#121419', trim: '#f0f0f0', belt: '#d8dce4', beltShade: '#8c94a4', hair: ['#7a5a24', '#cda550', '#f4dc8c'], iris: '#6a9ac8', accent: '#d8dce4', accentShade: '#8c94a4', hands: '#d8dce4', handsShade: '#8c94a4' },
+        extras: [{ k: 'beard', color: '#d0a850', full: true }],
         ui: '#9ac0f0', kit: KITS.wrestler, temper: { aggression: 1, dash: 1.2, throws: 2.4, retreat: 0.3, jumpiness: 0.2 }, hp: 110,
         rules: [{ k: 'grip', damage: 1.5 }],
         // Hands first: runs in to take hold, whatever is in the way.

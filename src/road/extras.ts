@@ -4,7 +4,7 @@ import type { Expression } from '../render/CharacterArt';
 import { type C, crease, curve, darker, ellipse, form, lighter, line, solid } from '../render/artKit';
 
 export type Extra =
-  | { k: 'beard'; color: string; long?: boolean }
+  | { k: 'beard'; color: string; long?: boolean; full?: boolean }
   | { k: 'moustache'; color: string }
   | { k: 'headband'; color: string; mark?: string }
   | { k: 'turban'; color: string }
@@ -24,6 +24,16 @@ const shade = (color: string): string => darker(color, 0.45);
 export function paintExtra(c: C, x: Extra, e: Expression): void {
   switch (x.k) {
     case 'beard': {
+      if (x.full) {
+        // Sideburn to sideburn, over the lip, with the mouth left open.
+        form(c, curve(-6, -25, -4.4, -18, 1, -14.6, 4, -15.6, 6, -17.4, 10.4, -16.8, 13.6, -17.4, 15.4, -14.6, 17, -8, 13, -2, 7.4, 1.4, 1, -3, -5, -9, -6.6, -17, -6, -25), x.color, shade(x.color), 3.4, () => {
+          for (const [a, b, d, f, g, h] of [[-4, -16, -1, -9, 3, -5], [1, -13, 3, -7, 6, -3], [13.6, -12, 13, -7, 10, -2], [9.6, -9, 10, -5, 8.6, -1]]) crease(c, a, b, d, f, g, h, 0.8, shade(x.color));
+          crease(c, 3, -12, 6, -7, 7, -3, 0.9, lighter(x.color, 0.35));
+        });
+        if (e === 'normal') crease(c, 6.4, -13.4, 10, -12.2, 13.4, -13.6, 0.7, '#3a1218');
+        else solid(c, ellipse(10, -12, 3.4, e === 'shout' ? 3 : 1.5), e === 'shout' ? '#5a1420' : '#f6efe6');
+        break;
+      }
       const drop = x.long ? 13 : 0;
       form(c, curve(-6, -24, -5, -14, 0, -9 + drop * 0.6, 6, -1 + drop, 12, -2 + drop * 0.7, 16, -8, 15.4, -14, 12, -10.6, 9.6, -11, 5, -10.6, 2, -15, -2, -19, -6, -24), x.color, shade(x.color), 3, () => {
         crease(c, 1, -13, 4, -6, 6, -3 + drop * 0.6, 0.6, shade(x.color));

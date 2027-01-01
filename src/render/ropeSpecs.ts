@@ -18,6 +18,18 @@ export interface RopeSpec {
 
 export const css = (c: string): number => parseInt(c.replace('#', ''), 16);
 
+/** The long tail of Mira's hair, and of the women who share it. */
+const highTail = (L: FighterDef['look']): RopeSpec => ({
+  space: 'head',
+  anchor: { x: -24, y: -52 },
+  front: false,
+  tip: css(L.streak ?? L.hair[2]),
+  w0: 19,
+  w1: 2,
+  color: css(L.hair[1]),
+  opts: { segments: 10, length: 88, gravity: 0.4, damping: 0.92, stiffness: 0.03, rest: { x: -0.8, y: 0.45 }, flutter: 0.9, phase: 31 },
+});
+
 export function ropeSpecs(def: FighterDef): RopeSpec[] {
   const L = def.look;
   const beltTail = (length: number, x: number, phase: number): RopeOptions => ({
@@ -35,7 +47,13 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
     { space: 'torso', anchor: { x: 11, y: 3 }, front: true, w0: w, w1: w * 0.85, color, opts: beltTail(short, -0.1, 19) },
   ];
   if (L.outfit) {
-    const list = L.outfit === 'kalari' ? belts(css(L.belt), 7, 40, 31) : L.outfit === 'bokh' ? belts(css(L.belt), 3.4, 22, 17) : [];
+    const list = L.outfit === 'kalari' ? belts(css(L.belt), 7, 40, 31) : L.outfit === 'bokh' ? belts(css(L.belt), 3.4, 22, 17) : L.outfit === 'sambo' ? belts(css(L.belt), 5, 22, 17) : [];
+    if (L.outfit === 'muayThai') {
+      // The two ends of the mongkhon behind his head.
+      for (const [length, droop, phase] of [[30, 0.35, 0], [24, 0.8, 37]])
+        list.push({ space: 'head', anchor: { x: -16, y: -38 }, front: false, w0: 4, w1: 3, color: css(L.trim), opts: { segments: 5, length, gravity: 0.2, damping: 0.9, stiffness: 0.07, rest: { x: -1, y: droop }, flutter: 0.7, phase } });
+    }
+    if (L.hairdo === 'ponytail') list.unshift(highTail(L));
     if (L.hairdo === 'tied') {
       list.unshift({
         space: 'head', anchor: { x: -15, y: -22 }, front: false, tip: css(L.hair[2]), w0: 14, w1: 2, color: css(L.hair[1]),
@@ -73,16 +91,7 @@ export function ropeSpecs(def: FighterDef): RopeSpec[] {
       segments: 6, length, gravity: 0.3, damping: 0.91, stiffness: 0.05, rest: { x, y: 1 }, flutter: 0.8, phase,
     });
     return [
-      {
-        space: 'head',
-        anchor: { x: -24, y: -52 },
-        front: false,
-        tip: css(L.streak ?? L.hair[2]),
-        w0: 19,
-        w1: 2,
-        color: css(L.hair[1]),
-        opts: { segments: 10, length: 88, gravity: 0.4, damping: 0.92, stiffness: 0.03, rest: { x: -0.8, y: 0.45 }, flutter: 0.9, phase: 31 },
-      },
+      highTail(L),
       { space: 'torso', anchor: { x: -11, y: 2 }, front: false, w0: 12, w1: 9, color: css(L.accent), opts: cloth(56, -0.8, 23) },
       { space: 'torso', anchor: { x: -8, y: 2 }, front: false, w0: 8, w1: 6, color: css(L.belt), opts: cloth(62, -0.5, 47) },
       { space: 'torso', anchor: { x: 10, y: -2 }, front: true, w0: 5, w1: 4.4, color: css(L.belt), opts: cloth(40, 0.05, 0) },

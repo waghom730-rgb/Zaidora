@@ -41,8 +41,8 @@ export interface FighterLook {
   rival?: boolean;
   /** Clothes of their own in place of the body's (render/outfitArt.ts). */
   outfit?: OutfitId;
-  /** Hair of their own: short, or long and tied back with a tail that moves. */
-  hairdo?: 'cropped' | 'tied';
+  /** Hair of their own: thick and short, clipped at the sides (flat or in short spikes), long and tied back with a tail that moves, or Mira's high tail without her flower. */
+  hairdo?: 'cropped' | 'short' | 'spiky' | 'tied' | 'ponytail';
 }
 
 /** The ground normals a fighter opens with (chains from them live in the move data). */
