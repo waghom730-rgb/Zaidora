@@ -3,6 +3,7 @@ import { createArenaTexture, createFxTextures, loadArenas } from '../arena/Arena
 import { loadSheets } from '../effects/vfxSheets';
 import { allLooks } from '../entities/fighterDefs';
 import { paintCharacter, paintFlameTexture } from '../render/CharacterArt';
+import { loadFaces } from '../render/faces';
 import { newArtOn, PILOT } from '../render/pilotSprites';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
@@ -18,6 +19,7 @@ export class BootScene extends Phaser.Scene {
     loadArenas(this, 'dojo');
     if (newArtOn()) this.load.atlas(PILOT.sheet, `art/${PILOT.sheet}.png`, `art/${PILOT.sheet}.json`);
     loadSheets(this);
+    loadFaces(this);
   }
 
   create(): void {

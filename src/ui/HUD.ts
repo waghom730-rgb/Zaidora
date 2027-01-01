@@ -5,8 +5,10 @@ import { moveData } from '../combat/weapons';
 import { TEMPEST } from '../combat/tempest';
 import type { Fighter } from '../entities/Fighter';
 import type { FighterDef } from '../entities/fighterDefs';
-import { ART_RES, headKey, type Expression } from '../render/CharacterArt';
+import type { Expression } from '../render/CharacterArt';
+import { faceCard, readyFaces, setFace } from '../render/faces';
 import { controlLines, keyFor } from '../systems/bindings';
+import { reducedEffects } from '../systems/effectsSetting';
 import { isTouch } from '../systems/touch';
 import { EnergyBar } from './EnergyBar';
 import { HealthBar } from './HealthBar';
@@ -33,14 +35,8 @@ const GOAL_Y = 214;
 /** Top of the rule banner of a fight on the road. */
 const RULE_Y = 212;
 
-/** Per-channel scale of a 0xRRGGBB colour (k < 1 darkens). */
-const shade = (c: number, k: number): number => {
-  const ch = (s: number) => Math.min(255, Math.round(((c >> s) & 255) * k));
-  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
-};
-
 /**
- * A fighter's face in a HUD frame, using the head art painted at boot. It reacts to the fight:
+ * A fighter's face in a HUD frame, the drawn close-up where there is one. It reacts to the fight:
  * flinches (hurt face, red flash, shake) when hit, keeps the hurt face at low health, shouts on
  * specials and round wins, and greys out when the round is lost.
  */
@@ -49,64 +45,27 @@ export class Portrait {
   defeated = false;
   private flinch = 0;
   private shout = 0;
+  /** The face jumps out of its frame: 1 at the start, 0 when it has settled. */
+  private jump = 0;
+  private pulse = 0;
   private low = false;
-  private readonly parts: Array<Phaser.GameObjects.Graphics | Phaser.GameObjects.Image>;
+  private readonly parts: ReturnType<typeof faceCard>;
   private readonly face: Phaser.GameObjects.Image;
-  private readonly art: string;
   private readonly x0: number;
+  private full: number;
 
-  constructor(scene: Phaser.Scene, layer: Phaser.GameObjects.Layer, def: FighterDef, side: 'left' | 'right') {
-    this.art = def.artKey ?? def.id;
+  constructor(scene: Phaser.Scene, layer: Phaser.GameObjects.Layer, private readonly def: FighterDef, side: 'left' | 'right') {
     const x0 = side === 'left' ? PORTRAIT_X : GAME_WIDTH - PORTRAIT_X - PORTRAIT;
     this.x0 = x0;
-    const y0 = PORTRAIT_Y;
-    const P = PORTRAIT;
-    const accent = parseInt(def.uiColor.slice(1), 16);
-
-    const back = scene.add.graphics();
-    back.fillStyle(0x0c0a12, 0.92);
-    back.fillRect(x0 - 4, y0 - 4, P + 8, P + 8);
-    back.fillStyle(shade(def.ghostColor, 0.32), 1);
-    back.fillRect(x0, y0, P, P);
-    back.fillStyle(def.ghostColor, 0.35);
-    back.fillTriangle(x0, y0 + P, x0 + P, y0 + P, side === 'left' ? x0 + P : x0, y0 + P * 0.35);
-
-    // Head art is drawn at ART_RES; show it a little larger than life and crop it to the frame.
-    const zoom = 1.3;
-    const face = scene.add.image(x0 + P / 2, y0 + P / 2 - 3, headKey(this.art, 'normal'));
-    face.setScale(zoom / ART_RES).setFlipX(side === 'right');
-    this.face = face;
-    this.crop();
-
-    const rim = scene.add.graphics();
-    rim.lineStyle(3, accent, 0.9);
-    rim.strokeRect(x0 + 1.5, y0 + 1.5, P - 3, P - 3);
-    rim.lineStyle(2, 0xffffff, 0.85);
-    rim.strokeRect(x0 - 1, y0 - 1, P + 2, P + 2);
-
-    this.parts = [back, face, rim];
-    for (const o of this.parts) {
-      o.setDepth(DEPTH.hud);
-      layer.add(o);
-    }
+    readyFaces(scene, def, PORTRAIT);
+    this.parts = faceCard(scene, def, x0 + PORTRAIT / 2, PORTRAIT_Y + PORTRAIT / 2, PORTRAIT, { flip: side === 'right', depth: DEPTH.hud });
+    this.face = this.parts[1];
+    this.full = this.face.scaleX;
+    for (const o of this.parts) layer.add(o);
   }
 
   destroy(): void {
     for (const o of this.parts) o.destroy();
-  }
-
-  /** Clip the head texture to the frame window (texture pixels; symmetric, so flipping is safe). */
-  private crop(): void {
-    const f = this.face;
-    const s = f.scaleX;
-    const w = f.frame.width;
-    const h = f.frame.height;
-    // Measured from the resting position (the frame may be mid-shake).
-    const left = this.x0 + PORTRAIT / 2 - (w * s) / 2;
-    const top = f.y - (h * s) / 2;
-    const x = Math.max(0, (this.x0 - left) / s);
-    const y = Math.max(0, (PORTRAIT_Y - top) / s);
-    f.setCrop(x, y, Math.min(w - 2 * x, PORTRAIT / s), Math.min(h - y, PORTRAIT / s));
   }
 
   hit(): void {
@@ -117,6 +76,7 @@ export class Portrait {
   special(): void {
     if (this.defeated) return;
     this.shout = 800;
+    this.jump = 1;
   }
 
   setLow(low: boolean): void {
@@ -139,14 +99,19 @@ export class Portrait {
   update(dt: number): void {
     this.flinch = Math.max(0, this.flinch - dt);
     this.shout = Math.max(0, this.shout - dt);
+    this.jump = reducedEffects() ? 0 : Math.max(0, this.jump - dt / 320);
+    this.pulse += dt;
     const e: Expression = this.defeated || this.flinch > 0 ? 'hurt' : this.shout > 0 ? 'shout' : this.low ? 'hurt' : 'normal';
     if (e !== this.expression) {
       this.expression = e;
-      this.face.setTexture(headKey(this.art, e));
-      this.crop();
+      setFace(this.face, this.def, e, this.x0 + PORTRAIT / 2, PORTRAIT_Y + PORTRAIT / 2, PORTRAIT);
+      this.full = this.face.scaleX;
     }
+    this.face.setScale(this.full * (1 + 0.3 * this.jump * this.jump));
     if (this.defeated) this.face.setTint(0x6c6680);
     else if (this.flinch > 300) this.face.setTint(0xff7a6a);
+    // Nearly beaten: the face glows red in slow beats.
+    else if (this.low && !reducedEffects()) this.face.setTint(Phaser.Display.Color.GetColor(255, 200 + 55 * Math.cos(this.pulse / 160), 200 + 55 * Math.cos(this.pulse / 160)));
     else this.face.clearTint();
     // Shake the whole frame while flinching.
     const dx = this.flinch > 200 ? (Math.random() - 0.5) * 6 : 0;
