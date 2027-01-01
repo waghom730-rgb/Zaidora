@@ -328,12 +328,13 @@ Nine drawings that Karate, Capoeira and Kalari share (`public/art/kai-shared-pil
 real fight: `docs/art/kai-falls-and-victory.mp4`. Shown only with `?newart=1`, never in a weapon duel.
 
 - Capoeira now also uses the Karate drawings for being hit, jumping, ducking, landing, the parry and the step back: the game moves those
-  alike in every art. Kalari does not yet, because its stance and moves are not drawn.
+  alike in every art. Since its own drawings are in (below), Kalari does too.
 - The game turns the two falls and the launch itself; lying is drawn level. Borrowed from Karate: start of the launch and end of the
   stagger (heavy hit), end of getting up (crouch).
 - Repaired by hand: a third forearm on the launch and the stagger; lying turned level; sitting made smaller (`tools/art/kai-locks.py` has
   four places for the red lock set by eye).
-- Limits: the sitting drawing wears a plain vest without collar, emblem and gold edges (on show for 10 steps, a sixth of a second); the head lies
+- The sitting drawing was replaced the same day: the first one wore a plain vest without collar, emblem and gold edges.
+- Limits: the head lies
   on the floor with both arms up instead of above it; falling bodies fill 29 to 44 % of the jointed pose, since arms and legs hang differently.
 - Browser suites with the new art on: specials 15, controls 37, depth 19, training 17, mastery 30, stability 17, all passed. Specials and controls
   first failed 14 checks while the picture model was loading on the same Mac; repeated with it paused, both passed.
@@ -351,4 +352,24 @@ Capoeira sheet 2542 x 2768 (28 MB); with Karate's 34 MB that is 76 MB. Not tried
 - Browser suites with the new art on: specials 15, controls 37, depth 19, training 17, mastery 30, stability 17, tempest 27, lab 30, all passed.
 - Limits: in the run the rear foot kicks further back than the game's pose (up to 21 on screen), and at the longest stride both feet are about 20 off the
   floor; the heave leans less far forward; the skid is drawn and tested but not filmed.
-- Not drawn: abilities, changing art, a broken throw, a clash; all of Kalari's own moves and stance. There the jointed figure shows.
+- Not drawn: see the end of the next section.
+
+## Kalari: stance, walk, guard, dash and all eight moves (1 January 2027, waiting for the owner)
+
+31 drawings (`public/art/kai-kalari-pilot.png`, 2409 x 2347, 23 MB in graphics memory), filmed in a real fight: `docs/art/kai-kalari.mp4`.
+With Karate, Capoeira and the shared sheet that is now 99 MB for Kai alone. Not tried on a real phone. Only with `?newart=1`.
+
+- Every filmed move showed its own drawings and never fell back to the jointed figure. Hitboxes and timing are untouched; the drawing of the blow
+  is on show on the active steps (tested). Serpent Flow: Strike uses the drawings of Serpent Flow. The low kick is Karate's in every art.
+- The three palm strikes have an open hand. The first drawings had a fist and were redone.
+- The stance breathes (made from one drawing). The walk is the stance's own upper body on eight drawn leg positions. All of it is put
+  together by `tools/art/kai-kalari.py`, which also brings every drawing to one head size and sets it on the floor.
+- Repaired by hand: a third leg on the leaping kick (and the kick turned level), a second fist and a coiled snake in Serpent Flow, a boxy
+  sash end on the high kick, the hand of the rising palm.
+- Limits: he stands a little higher than the jointed figure: 10 on screen in the stance, 20 to 30 in most moves, about 50 at the start of the
+  dash and the end of Serpent Flow. His hurtbox has not changed, so there his head is above it. The dive of the dash is less flat than the game's pose. In the
+  rising palm the forearm hides part of his face and the red lock sits further back.
+- Unit tests 898 passed (28 skipped). Browser suites with the new art on: specials 15, controls 37, depth 19, training 17, mastery 30,
+  stability 17, tempest 27, lab 30, all passed.
+- Not drawn: his four abilities, changing art, the greeting before a fight, a broken throw, the fusion and Tempest moves, and weapons. There the
+  jointed figure shows.

@@ -5,7 +5,7 @@ import { STYLES } from '../src/combat/styles';
 import { THROW } from '../src/combat/throwRules';
 import { Fighter } from '../src/entities/Fighter';
 import { HEROES } from '../src/entities/fighterDefs';
-import { ATTACK_HOLDS, CAPOEIRA, CAPOEIRA_HOLDS, capoeiraFrames, drawingTurns, GINGA, IDLE_HOLDS, pilotFrame, pilotFrames, PILOT, RUN_DRAWINGS, SHARED, SHARED_CLIPS, sharedFrames, sheetOf, SPRITE_CELL, STATE_CLIPS, WALK_DRAWINGS } from '../src/render/pilotSprites';
+import { ATTACK_HOLDS, CAPOEIRA, CAPOEIRA_HOLDS, capoeiraFrames, drawingTurns, GINGA, IDLE_HOLDS, KALARI, KALARI_MOVES, kalariFrames, pilotFrame, pilotFrames, PILOT, RUN_DRAWINGS, SHARED, SHARED_CLIPS, sharedFrames, sheetOf, SPRITE_CELL, STATE_CLIPS, WALK_DRAWINGS } from '../src/render/pilotSprites';
 import { getStyleAnimSet } from '../src/render/styleAnims';
 
 const sum = (a: readonly number[]) => a.reduce((x, y) => x + y, 0);
@@ -47,8 +47,6 @@ describe('the drawn Karate pilot', () => {
       expect(pilotFrame(f, at), state).toBeNull();
     }
     f.state = 'idle';
-    f.style = STYLES.kalaripayattu;
-    expect(pilotFrame(f, at)).toBeNull();
     expect(pilotFrame(Object.assign(new Fighter(HEROES.mira, 0, 1), { style: STYLES.karate }), at)).toBeNull();
   });
 
@@ -125,6 +123,37 @@ describe('the drawn Capoeira', () => {
   });
 });
 
+describe('the drawn Kalari', () => {
+  const low = () => Object.assign(kai(), { style: STYLES.kalaripayattu });
+
+  it('fills every step of each move, with the blow from the first active step and never before', () => {
+    for (const [id, list] of Object.entries(KALARI_MOVES)) {
+      const m = MOVES[id as keyof typeof KALARI_MOVES];
+      expect(sum(list.map(([, steps]) => steps)), id).toBe(m.startup + m.active + m.recovery);
+      const shown = (moveFrame: number) => pilotFrame(Object.assign(low(), { state: 'attack' as const, move: m, moveFrame }), at);
+      const blow = shown(m.startup);
+      expect(blow, id).not.toBe('kai_kalaripayattu_idle_01');
+      for (let k = 0; k < m.startup; k++) expect(shown(k), `${id} step ${k}`).not.toBe(blow);
+      for (let k = m.startup; k < m.startup + m.active; k++) expect(shown(k), `${id} step ${k}`).not.toBe('kai_kalaripayattu_idle_01');
+      expect(shown(m.startup + m.active + m.recovery - 1), id).toBe('kai_kalaripayattu_idle_01');
+    }
+  });
+
+  it('stands, walks, guards and dashes low, and borrows the rest', () => {
+    for (const [state, name] of [['idle', 'kalaripayattu_idle'], ['walk', 'kalaripayattu_walk'], ['block', 'kalaripayattu_block'], ['dash', 'kalaripayattu_dash'], ['crouch', 'karate_crouch'], ['hitstun', 'karate_hit']] as const)
+      expect(pilotFrame(Object.assign(low(), { state }), at), state).toContain(`kai_${name}`);
+  });
+
+  it('kicks low as in Karate, as Capoeira does too', () => {
+    for (const style of [STYLES.capoeira, STYLES.kalaripayattu]) expect(pilotFrame(Object.assign(kai(), { style, state: 'attack' as const, move: MOVES.lowKick, moveFrame: 7 }), at)).toBe('kai_karate_lowKick_03');
+  });
+
+  const sheet = `public/art/${KALARI.sheet}.json`;
+  it.runIf(existsSync(sheet))('has every drawing on its sheet', () => {
+    expect(Object.keys(JSON.parse(readFileSync(sheet, 'utf8')).frames).sort()).toEqual(kalariFrames().sort());
+  });
+});
+
 describe('what his three arts share', () => {
   const states = Object.keys(SHARED_CLIPS) as Fighter['state'][];
 
@@ -145,7 +174,7 @@ describe('what his three arts share', () => {
   });
 
   it('reaches, heaves and comes back to the stance of the art he is using', () => {
-    for (const [style, stance] of [[STYLES.karate, 'kai_karate_idle_01'], [STYLES.capoeira, 'kai_capoeira_idle_01'], [STYLES.kalaripayattu, null]] as const) {
+    for (const [style, stance] of [[STYLES.karate, 'kai_karate_idle_01'], [STYLES.capoeira, 'kai_capoeira_idle_01'], [STYLES.kalaripayattu, 'kai_kalaripayattu_idle_01']] as const) {
       const show = (holding: boolean, stateTime: number) => pilotFrame(Object.assign(kai(), { style, state: 'throw' as const, holding, stateTime }), at);
       expect([0, 6, 25].map((t) => show(false, t))).toEqual([stance, 'kai_shared_throw_01', stance]);
       // The slam lands on THROW.slamAt: arms stretched out by then.
@@ -153,13 +182,12 @@ describe('what his three arts share', () => {
     }
   });
 
-  it('runs by the distance covered and skids to a stop, except in Kalari', () => {
-    for (const style of [STYLES.karate, STYLES.capoeira]) {
+  it('runs by the distance covered and skids to a stop', () => {
+    for (const style of [STYLES.karate, STYLES.capoeira, STYLES.kalaripayattu]) {
       const f = Object.assign(kai(), { style, state: 'run' as Fighter['state'] });
       expect(new Set(Array.from({ length: 32 }, (_, time) => pilotFrame(f, { time, length: 32 }))).size).toBe(RUN_DRAWINGS);
       expect(pilotFrame(Object.assign(f, { state: 'land' as const, vx: 3 }), at)).toBe('kai_shared_skid_01');
     }
-    expect(pilotFrame(Object.assign(kai(), { style: STYLES.kalaripayattu, state: 'run' as const }), at)).toBeNull();
   });
 
   it('is not used in a weapon duel', () => {

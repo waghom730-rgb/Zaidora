@@ -1,5 +1,5 @@
 // Films Kai's drawn moves in a real fight, picture by picture, and tells which drawings were on show.
-//   BROWSER_GPU=1 node tools/art/fight-film.mjs <folder> [names]      then: tools/art/film.py <folder> <out>
+//   BROWSER_GPU=1 node tools/art/fight-film.mjs <folder> [names, or style-name]      then: tools/art/film.py <folder> <out>
 import fs from 'node:fs';
 import path from 'node:path';
 import { installHooks, launchBrowser, openGame, place, setCpu, startScene, startServer, Suite, wait, waitForFight } from '../../tests/browser/harness.mjs';
@@ -16,6 +16,7 @@ const LIST = {
 const shared = { fall: { frames: 170, foe: 'kaRound', fall: true }, staggered: { frames: 60, set: 'parried', stun: 34 }, launched: { frames: 150, set: 'launched', up: true, high: true }, victory: { frames: 90, set: 'victory' }, lose: { frames: 90, set: 'lose' },
   run: { frames: 100, down: 'KeyD', dash: true, far: true }, throw: { frames: 90, tap: ['KeyF'], near: true }, thrown: { frames: 150, foeSet: 'throw', near: true } };
 Object.assign(LIST.capoeira, { walk: { frames: 110, down: 'KeyD', far: true }, guard: { frames: 110, down: 'Space', foe: 'kaFront' }, dash: { frames: 60, tap: ['KeyD', 'ShiftLeft'], far: true }, hitHigh: { frames: 60, foe: 'kaLead' }, jump: { frames: 75, tap: ['KeyW'], high: true } });
+LIST.kalaripayattu = { breath: { frames: 160 }, walk: LIST.capoeira.walk, guard: LIST.capoeira.guard, dash: LIST.capoeira.dash, ...Object.fromEntries(['klPalm', 'klDouble', 'klHigh', 'klLunge', 'klLeap', 'klSerpent', 'klStrike', 'klRise'].map((m) => [m, move(m)])) };
 for (const [style, list] of [['karate', shared], ['capoeira', shared], ['kalaripayattu', shared]]) LIST[style] = { ...LIST[style], ...list };
 const server = await startServer(), browser = await launchBrowser(), t = new Suite('film');
 try {
@@ -38,7 +39,7 @@ try {
     });
   });
   for (const [style, list] of Object.entries(LIST)) for (const [name, a] of Object.entries(list)) {
-    if (only.length && !only.includes(name)) continue;
+    if (only.length && !only.includes(name) && !only.includes(`${style}-${name}`)) continue;
     await place(page, a.near ? 600 : a.far ? 380 : a.foe || a.start ? 570 : 520, a.near ? 665 : a.far ? 900 : a.foe || a.start ? 690 : 800, 100, 100);
     await page.evaluate(async (style) => { const { STYLES } = await import('/src/combat/styles.ts'); const s = window.game.scene.getScene('FightScene'); s.p1.style = STYLES[style]; s.p2.hp = 100; }, style);
     await wait(page, 400);
