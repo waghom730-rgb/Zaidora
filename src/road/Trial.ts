@@ -18,6 +18,8 @@ export const PULSE_WARNING = 60;
 /** The ground cracks for this long before it falls, and the hole is seen for this long after. */
 export const CRACK_WARNING = 66;
 const HOLE_SEEN = 34;
+/** The floor slows down, and says which way it will go, for this long before it turns back. */
+export const TURN_WARNING = 50;
 /** How far in front of the player the three figures stand, how near a blow has to be to touch a copy, and what touching one costs. */
 const ECHO_GAPS = [130, 250, 370] as const;
 const ECHO_REACH = 105;
@@ -58,6 +60,7 @@ export type TrialEvent =
   | { k: 'rushed' }
   | { k: 'crack' }
   | { k: 'fell'; x: number; hit: boolean }
+  | { k: 'turn'; dir: 1 | -1 }
   | { k: 'echoes' }
   /** A copy was struck, at x. */
   | { k: 'empty'; x: number }
@@ -86,6 +89,11 @@ export class Trial {
   glow = 0;
   /** The piece of ground that is about to go: `left` steps of warning, then `gone` steps of being a hole. */
   crack: { x: number; width: number; left: number; gone: number } | null = null;
+  /** How the floor moves now, in pixels a step, and which way it goes until it turns. */
+  floor = 0;
+  floorDir: 1 | -1 = 1;
+  /** Steps left of the warning before the floor turns the other way. */
+  turning = 0;
   /** Where the false copies stand, measured from the true one. */
   echoes: number[] = [];
   /** How visible the opponent is. */
@@ -168,6 +176,8 @@ export class Trial {
     this.clock = 0;
     this.glow = 0;
     this.crack = null;
+    this.floor = 0;
+    this.turning = 0;
     this.echoes = [];
     this.echoTurn = 0;
     this.gateTimer = 0;
@@ -205,7 +215,7 @@ export class Trial {
   }
 
   /** The health this phase ends at. */
-  private get floor(): number {
+  private get limit(): number {
     const next = this.foe.phases?.[this.index + 1];
     return next ? Math.ceil(this.him.mods.maxHp * next.at) : 0;
   }
@@ -235,9 +245,9 @@ export class Trial {
       if (this.fortified) k *= 0.25;
     }
     let dealt = k === 0 ? 0 : Math.max(1, Math.round(damage * k));
-    const { floor } = this;
-    if (floor > 0 && this.him.hp - dealt <= floor) {
-      dealt = this.him.hp - floor;
+    const { limit } = this;
+    if (limit > 0 && this.him.hp - dealt <= limit) {
+      dealt = this.him.hp - limit;
       this.nextPhase();
     }
     return dealt;
@@ -324,6 +334,8 @@ export class Trial {
     const pulse = this.rule('pulse');
     if (pulse) this.stepPulse(pulse.every, pulse.damage);
 
+    const turn = this.rule('turn');
+    if (turn) this.stepFloor(turn);
     const fall = this.rule('fall');
     if (fall) this.stepFall(fall);
     const echoes = this.rule('echoes');
@@ -381,6 +393,23 @@ export class Trial {
       this.glow = PULSE_WARNING;
       this.events.push({ k: 'glow' });
     }
+  }
+
+  /** Carries both the same way and as far, so it favours nobody; a crack in it goes along. */
+  private stepFloor(r: Extract<Rule, { k: 'turn' }>): void {
+    const at = this.clock % r.every;
+    if (at === r.every - TURN_WARNING) {
+      this.turning = TURN_WARNING;
+      this.events.push({ k: 'turn', dir: this.floorDir === 1 ? -1 : 1 });
+    } else if (this.turning > 0 && --this.turning === 0) this.floorDir = this.floorDir === 1 ? -1 : 1;
+    // It slows as it is about to turn, and takes a moment to come up to speed.
+    this.floor += ((this.turning > 0 ? 0 : this.floorDir * r.force) - this.floor) * 0.06;
+    for (const f of [this.kai, this.him]) {
+      if (!f.grounded || f.state === 'thrown' || f.holding || f.cinematic) continue;
+      f.x = Math.max(STAGE_LEFT, Math.min(STAGE_RIGHT, f.x + this.floor));
+    }
+    const { crack } = this;
+    if (crack) crack.x = Math.max(STAGE_LEFT + crack.width / 2, Math.min(STAGE_RIGHT - crack.width / 2, crack.x + this.floor));
   }
 
   /** The piece of ground is chosen where the player stands, so standing still is the mistake. */

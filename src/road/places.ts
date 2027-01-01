@@ -1039,6 +1039,23 @@ export const PLACES: Record<string, Place> = {
     ],
     floor: { kind: 'stone', far: '#4c7884', near: '#0c2028', line: 'rgba(200, 240, 255, 0.2)' }, dark: 'rgba(2, 14, 22, 0.55)', glows: [[245, 330, 0xc8f0ff, 5]], air: 'motes',
   },
+  aeStair: {
+    sky: [[0, '#120e18'], [1, '#2a2230']],
+    props: [
+      (c) => { box(c, 0, 0, W, FLOOR, '#3a3040'); courses(c, 0, 0, W, FLOOR, 92, 44, 'rgba(10, 6, 16, 0.55)'); },
+      // The way down: each step a little lower and darker than the last, under a low vault.
+      (c) => {
+        c.fillStyle = '#0c0812'; c.beginPath(); c.moveTo(250, FLOOR); c.lineTo(250, 250); c.arc(450, 250, 200, Math.PI, 0); c.lineTo(650, FLOOR); c.closePath(); c.fill();
+        for (let i = 0; i < 7; i++) { box(c, 262 + i * 22, 330 + i * 31, 376 - i * 44, 31, `rgb(${92 - i * 7}, ${78 - i * 6}, ${96 - i * 7})`); box(c, 262 + i * 22, 330 + i * 31, 376 - i * 44, 5, 'rgba(255, 208, 160, 0.28)'); }
+        c.strokeStyle = '#5c4c60'; c.lineWidth = 20; c.beginPath(); c.arc(450, 250, 206, Math.PI, 0); c.stroke();
+      },
+      // The wall that was built in front of it, half taken down again.
+      (c) => { for (const [x, y] of [[612, 520], [668, 526], [640, 500], [706, 530], [236, 526], [198, 532]]) block(c, x, y, 50, 22, '#7c6c78', '#4c4050'); },
+      (c) => { halo(c, 820, 420, 190, '255, 190, 120', 0.5); box(c, 794, 398, 52, 70, '#e8dcc0'); for (let i = 0; i < 6; i++) box(c, 801, 408 + i * 9, 30 + (i * 13) % 10, 3, '#5a4a44'); },
+      lamps([[980, 400], [720, 400]], '255, 190, 120'),
+    ],
+    floor: { kind: 'stone', far: '#4c4250', near: '#16101c', line: 'rgba(255, 208, 160, 0.18)' }, dark: 'rgba(6, 2, 10, 0.55)', glows: [[980, 400, 0xffbe78, 2.4], [820, 420, 0xffbe78, 2]], air: 'motes',
+  },
   aeShrine: {
     sky: [[0, '#1c1c3c'], [0.6, '#4c4474'], [1, '#a88cac']], sun: [880, 160, 34, '#f4ecfc', '220, 200, 250'], stars: true,
     ridges: [{ peaks: LOW, rough: 12, top: '#2c2c50', bottom: '#5c5480', trees: '#1a1a38' }], haze: '180, 160, 210',

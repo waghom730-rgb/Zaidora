@@ -14,7 +14,7 @@ export interface Run {
   second?: boolean;
 }
 
-const FIXED: Record<string, readonly string[]> = { lesson1: ['devranChange'], lesson2: ['devranHold'], lesson3: ['devranAnswer'], shrine: ['echo'], dragonTrial: ['echoDragon'], wheelTrial: ['echoWheel'], tempestTrial: ['echoTempest'], echoTrial: AETHERA_MASTERS };
+const FIXED: Record<string, readonly string[]> = { lesson1: ['devranChange'], lesson2: ['devranHold'], lesson3: ['devranAnswer'], shrine: ['echo'], dragonTrial: ['echoDragon'], wheelTrial: ['echoWheel'], tempestTrial: ['echoTempest'], echoTrial: AETHERA_MASTERS, recordTrial: ['veyrUnbroken'] };
 
 export const challengeOf = (save: SaveData, id: string): Challenge => {
   const c = challenges(save).find((x) => x.id === id);

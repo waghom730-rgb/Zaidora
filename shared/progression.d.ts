@@ -100,6 +100,11 @@ export interface SaveData {
   tales: string[];
   /** Who is beaten in Aethera. */
   aethera: string[];
+  /** Memories of Aethera made whole, and what was decided there. */
+  memories: string[];
+  choices: Record<string, string>;
+  /** Most points of PERFORMANCE kept in a victory over each opponent of the road. */
+  grades: Record<string, number>;
   /** `loadout`: the styles in slots 1, 2 and 3. */
   styles: {
     loadout: StyleId[];
@@ -247,9 +252,14 @@ export const ECHOES: import('./activities.js').QuestDef;
 export const AETHERA_QUESTS: readonly import('./activities.js').QuestDef[];
 export const TRIALS_AT: number;
 export const CHAMBER_AT: number;
-export interface Quest { id: string; region: number | 'aethera'; main: boolean; name: string; step: number; total: number; done: boolean; text: string; who: string | null; reward: Reward; ready: boolean }
+export interface Quest { id: string; region: number | 'aethera'; main: boolean; name: string; step: number; total: number; done: boolean; text: string; who: string | null; choose: string | null; reward: Reward; ready: boolean }
 export function quests(save: SaveData): Quest[];
 export function advanceQuest(save: SaveData, id: string, step: number, now?: number): Result<{ save: SaveData; rewards: RoadRewards & { shards: number } }>;
+export const MEMORIES: ReadonlyArray<{ id: string; open(v: Journey): boolean }>;
+export const MEMORY_REWARD: Reward;
+export const CHOICES: ReadonlyArray<{ id: string; options: readonly string[]; open(v: Journey): boolean }>;
+export function recall(save: SaveData, id: string, now?: number): Result<{ save: SaveData; rewards: RoadRewards & { shards: number } }>;
+export function choose(save: SaveData, id: string, option: string, now?: number): Result<{ save: SaveData; rewards: RoadRewards & { shards: number } }>;
 export function sashOpen(save: SaveData, id: string): boolean;
 export function titles(save: SaveData): Title[];
 export function wearTitle(save: SaveData, id: string | null, now?: number): Result<{ save: SaveData }>;

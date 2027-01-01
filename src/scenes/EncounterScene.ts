@@ -21,7 +21,7 @@ import { keyFor } from '../systems/bindings';
 import { onKeyPress } from '../systems/InputManager';
 import { isTouch, type TouchKey, type TouchScene } from '../systems/touch';
 import { DialogueBox } from '../ui/DialogueBox';
-import { finishedSince, gradeLine, missionLines, nextPoint } from '../ui/rewardText';
+import { bestGrade, finishedSince, gradeLine, gradeRows, missionLines, nextPoint } from '../ui/rewardText';
 import { tapZone } from '../ui/tapZone';
 import { textStyle } from '../ui/textStyles';
 import type { FightData } from './FightScene';
@@ -226,7 +226,11 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
   }
 
   private next(): void {
-    const [who, text] = this.lines[++this.index];
+    const [who, text, cue] = this.lines[++this.index];
+    for (const [id, a] of this.actors) {
+      a.show.rigs[0].setMood(null);
+      a.show.rigs[0].setPosture(POSTURE[id]);
+    }
     if (this.picture || who === 'messenger' || who === 'record') {
       const [name, color] = VOICES[who] ?? ['', '#ffd23f'];
       return this.dialogue.say(name, color, text);
@@ -243,6 +247,11 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
       }
     }
     for (const [id, a] of this.actors) a.show.rigs[0].setDimmed(role !== null && id !== role, LISTENING);
+    if (role && cue) {
+      const rig = this.actors.get(role)!.show.rigs[0];
+      rig.setMood(cue.face ?? null);
+      if (cue.does) rig.setPosture(cue.does);
+    }
     const color = role ? this.actors.get(role)!.color : '#ffd23f';
     this.dialogue.say(role === 'foe' ? this.foe.name : role ? NAMES[role] : '', color, text);
   }
@@ -341,6 +350,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     const tip = profile.lastFight && nextPoint(profile.lastFight);
     [...this.fightLines(1), ...(tip ? [[tip, '#ffcf9a']] : [])].slice(0, 2).forEach(([t, color], i) => this.put(this.add.text(CX, (isTouch() ? 558 : 498) + i * 24, t, { ...NOTE, fontSize: '16px', color }).setOrigin(0.5)));
     this.put(this.add.text(CX, 278, `"${this.foe.lost}"`, { ...textStyle(18, '#ffffff', { strokeRatio: 0.15 }), align: 'center', wordWrap: { width: 720 } }).setOrigin(0.5));
+    this.grades();
     const again: Choice[] = [{ label: 'TRY AGAIN', run: () => this.fight() }];
     if (difficulty !== 'easy') {
       again.push({
@@ -374,6 +384,23 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     return [[gradeLine(lastFight), '#c8b6ff'], ...missionLines(finishedSince(beforeFight, profile.save), most).map((l): [string, string] => [l, '#7dffb0'])];
   }
 
+  /** Beside the card: the six things a fight is graded by, and the best grade against this opponent. */
+  private grades(): void {
+    const { beforeFight, lastFight } = profile;
+    if (!beforeFight || !lastFight?.effort) return;
+    const [x, y, w] = [CX + 412, 150, 220];
+    const g = this.put(this.add.graphics());
+    g.fillStyle(0x120a22, 0.96).fillRoundedRect(x, y, w, 330, 14).lineStyle(2, 0xc8b6ff, 0.6).strokeRoundedRect(x, y, w, 330, 14);
+    this.put(this.add.text(x + w / 2, y + 52, lastFight.grade, textStyle(64, lastFight.grade === 'S' ? '#ffd23f' : '#ffffff')).setOrigin(0.5));
+    const best = bestGrade(beforeFight, profile.save, this.foe.id);
+    if (best) this.put(this.add.text(x + w / 2, y + 100, best.raised ? 'A NEW BEST' : `YOUR BEST  ${best.grade}`, textStyle(15, best.raised ? '#ffd23f' : '#c8b6ff', { italic: false, strokeRatio: 0.2 })).setOrigin(0.5));
+    gradeRows(lastFight).forEach(({ name, kept }, i) => {
+      const color = kept ? '#7dffb0' : '#b4abc8';
+      this.put(this.add.text(x + 12, y + 128 + i * 32, kept ? '✓' : '·', textStyle(13, color, { italic: false, strokeRatio: 0.2 })));
+      this.put(this.add.text(x + 30, y + 128 + i * 32, name, textStyle(13, color, { italic: false, strokeRatio: 0.2 })));
+    });
+  }
+
   /** What the victory brought. The saving may still be under way. */
   private reward(): void {
     const { foe } = this;
@@ -391,6 +418,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
     const gap = lines.length > 3 ? 27 : 34;
     lines.forEach(([t, color], i) => this.put(this.add.text(CX, 342 + i * gap, t, textStyle(19, color, { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));
     if (this.won) this.saveNote(342 + lines.length * gap, this.won.saved);
+    this.grades();
     this.menu([{ label: 'CONTINUE', run: () => this.outro() }], 506);
   }
 
@@ -412,7 +440,7 @@ export class EncounterScene extends Phaser.Scene implements TouchScene {
       ['Three Echo Fragments and the guardian of the record', true],
       [`Side quests  ${done}/${side.length}`, done === side.length],
       ['New title:  Keeper of Echoes', true],
-      ['New challenge:  Three Echoes', true],
+      ['New challenges:  Three Echoes, The Unbroken Record', true],
       ['A sash is folded in the Chamber of Echoes', save.settings.sash === 'echo'],
     ];
     lines.forEach(([t, ok], i) => this.put(this.add.text(CX, 284 + i * 30, `${ok ? '✓' : '·'}  ${t}`, textStyle(19, ok ? '#7dffb0' : '#ffcf9a', { italic: false, strokeRatio: 0.2 })).setOrigin(0.5)));

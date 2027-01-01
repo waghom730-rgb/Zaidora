@@ -1,8 +1,8 @@
 // The Kingdom of Forgotten Echoes: its content, its order, its place in the save, its two new rules, and how hard it is.
 import { describe, expect, it } from 'vitest';
 import {
-  AETHERA, AETHERA_MASTERS, AETHERA_QUESTS, AETHERA_REGION, CHAMBER_AT, ECHOES, QUESTS, ROAD, TRIALS_AT, WALKERS,
-  achievements, advanceQuest, challenges, clearRoad, clearSecond, finishFight, newSave, quests, roadOpen, sanitizeSave, sashOpen, titles, updateSettings, viewOf,
+  AETHERA, AETHERA_MASTERS, AETHERA_QUESTS, AETHERA_REGION, CHAMBER_AT, ECHOES, MEMORIES, QUESTS, ROAD, TRIALS_AT, WALKERS,
+  achievements, advanceQuest, challenges, choose, clearRoad, clearSecond, finishFight, newSave, quests, recall, roadOpen, sanitizeSave, sashOpen, titles, updateSettings, viewOf,
   type FightReport, type Result, type SaveData, type Walker,
 } from '../shared/progression.js';
 import { MOVES } from '../src/combat/moves';
@@ -84,7 +84,7 @@ describe('Aethera: content', () => {
   it('every step of every quest is spoken by someone who can be found, in every place there is room, and all is short enough to read', () => {
     const all = [...DWELLERS, ...THINGS];
     expect(new Set([...all, ...PEOPLE].map((p) => p.id)).size).toBe(all.length + PEOPLE.length);
-    for (const q of [ECHOES, ...AETHERA_QUESTS]) q.steps.forEach((x, i) => x.talk && expect(speaker(x.talk).says[`${q.id}:${i}`]?.length, `${q.id}:${i}`).toBeGreaterThan(0));
+    for (const q of [ECHOES, ...AETHERA_QUESTS]) q.steps.forEach((x, i) => x.talk && !x.recall && expect(speaker(x.talk).says[`${q.id}:${i}`]?.length, `${q.id}:${i}`).toBeGreaterThan(0));
     for (const p of all) {
       expect(AETHERA_SPOTS.some((x) => x.id === p.at), p.id).toBe(true);
       expect([p.x > STAGE_LEFT + 40, p.x < STAGE_RIGHT - 60], p.id).toEqual([true, true]);
@@ -92,7 +92,7 @@ describe('Aethera: content', () => {
         expect(who === 'me' || who === 'narrator' || who in AETHERA_VOICES, who).toBe(true);
         expect(text.length, text).toBeLessThan(230);
       }
-      for (const key of Object.keys(p.says)) expect(/^(idle|[a-zA-Z]+:(\d+\??|done)(@(kai|mira|ren))?)$/.test(key), key).toBe(true);
+      for (const key of Object.keys(p.says)) expect(/^(idle|[a-zA-Z]+:(\d+\??|done)(@(kai|mira|ren))?)(=[a-z]+\.[a-z]+)?$/.test(key), key).toBe(true);
     }
     // Nobody stands on top of anybody else, or of a master.
     for (const s of AETHERA_SPOTS) {
@@ -178,8 +178,13 @@ describe('Aethera: progress', () => {
     expect(step(fight(s), 'oldSoldier') + step(fight(s), 'silentGround')).toBe(2);
     s = fight(fight(s, { parries: 2, counters: 1 }), { taken: 0.1 });
     s = speak(speak(s, 'bram'), 'trainingPost');
+    // The three that need Echo Vision and a decision (more about them in echoVision.test.ts).
+    s = speak(speak(s, 'bram'), 'soren');
+    for (const m of MEMORIES) s = again(ok(recall(s, m.id)).save);
+    s = speak(s, 'soren');
+    for (const [id, option] of [['bram', 'send'], ['elira', 'hide']]) s = again(ok(choose(s, id, option)).save);
     expect(quests(s).filter((q) => q.region === AETHERA_REGION).every((q) => q.done)).toBe(true);
-    expect([viewOf(s).aetheraSide, titles(s).find((t) => t.id === 'aethera')?.owned]).toEqual([8, true]);
+    expect([viewOf(s).aetheraSide, titles(s).find((t) => t.id === 'aethera')?.owned]).toEqual([AETHERA_QUESTS.length, true]);
   });
 
   it('the bell stays wrapped until the guardian is beaten', () => {

@@ -33,7 +33,7 @@ export const regionIndex = (id: string): number => ROAD.findIndex((r) => r.inclu
 export const isBoss = (f: Foe): boolean => REGIONS[regionIndex(f.id)]?.boss.id === f.id;
 
 /** Three of the masters are at home in arenas the game already had. */
-const HOMES: Record<string, StageId> = { japan: 'dojo', india: 'kalari', brazil: 'roda', devranChange: 'dojo', devranHold: 'dojo', devranAnswer: 'dojo', echo: 'ruins', echoDragon: 'ruins', echoWheel: 'ruins', echoTempest: 'ruins' };
+const HOMES: Record<string, StageId> = { japan: 'dojo', india: 'kalari', brazil: 'roda', devranChange: 'dojo', devranHold: 'dojo', devranAnswer: 'dojo', echo: 'ruins', echoDragon: 'ruins', echoWheel: 'ruins', echoTempest: 'ruins', veyrUnbroken: 'road:veyr' };
 export const placeOf = (f: Foe): StageId => HOMES[f.id] ?? `road:${f.id}`;
 
 /** Someone who lives along the road. They never fight. */
@@ -59,16 +59,28 @@ export function foeDef(f: Foe): FighterDef {
     specialName: f.power,
     trailColor: parseInt(f.ui.slice(1), 16),
     ghostColor: parseInt((f.look.accent ?? f.ui).slice(1), 16),
-    look: { ...BODIES[f.body].look, mask: undefined, streak: undefined, wayfinder: undefined, ...f.look } as FighterDef['look'],
+    look: { ...BODIES[f.body].look, mask: undefined, streak: undefined, wayfinder: undefined, ...f.look, ...f.phases?.[0].wear?.look } as FighterDef['look'],
     styles: f.styles,
     stance: f.styles ? undefined : f.kit.stance,
     build: f.build,
     signature: f.signature,
     temper: f.temper,
-    extras: f.extras,
+    extras: f.phases?.[0].wear?.extras ?? f.extras,
     weapon: f.duel?.theirs,
+    plates: f.phases?.[0].wear?.plates,
     ultimate: f.abilities?.ultimate ? HEROES[f.abilities.hero].ultimate : undefined,
   };
+}
+
+/**
+ * How they look in a later phase, when that is different: the same fighter under a drawing key of its own.
+ * The colours of the first phase stay unless the phase says otherwise.
+ */
+export function wornIn(f: Foe, index: number): FighterDef | null {
+  const wear = index > 0 ? f.phases?.[index]?.wear : undefined;
+  if (!wear) return null;
+  const def = foeDef(f);
+  return { ...def, ...wear, artKey: `${def.artKey}:${index}`, look: { ...def.look, ...wear.look } };
 }
 
 /** The same, as they receive a guest: with the hat that is taken off to fight. */
@@ -134,7 +146,7 @@ const LEVELS: Record<string, readonly [skill: number, might: number]> = {
   devranChange: [0.3, 0.6], devranHold: [0.8, 0.7], devranAnswer: [0.5, 0.65], echo: [0.6, 0.75], echoDragon: [0.4, 0.7], echoWheel: [0.4, 0.7], echoTempest: [0.5, 0.64],
   miraDevika: [0.30, 0.70], miraBell: [0.20, 0.70], miraTuner: [0.20, 0.72], miraEcho: [0.20, 0.72], miraKai: [0.20, 0.68],
   renScout: [0.20, 0.70], renFerry: [0.30, 0.70], renCollector: [0.20, 0.72], renArchive: [0.15, 0.69], renOrin: [0.30, 0.75],
-  ashRider: [0.60, 0.95], amara: [0.30, 0.56], kiran: [0.00, 0.54], suriya: [0.70, 0.88], veyr: [0.10, 0.60],
+  ashRider: [0.80, 0.92], amara: [0.30, 0.56], kiran: [0.00, 0.54], suriya: [0.90, 0.92], veyr: [0.10, 0.60], veyrUnbroken: [0.25, 0.55],
   ethiopia: [0.27, 0.85], nigeria: [0.00, 0.84], brazil: [0.81, 0.85], sovereign: [0.04, 0.85],
 };
 export function skillFor(f: Foe, difficulty: Difficulty): number {

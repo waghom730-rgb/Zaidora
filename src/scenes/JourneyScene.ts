@@ -7,6 +7,8 @@ import { FUSION_IDS, RECIPES } from '../combat/fusion';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { FOES, nextFoe } from '../road';
 import { startRun } from '../road/challenges';
+import { aetheraReached } from '../road/grounds';
+import { ledger, type Entry } from '../road/ledger';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { onKeyPress } from '../systems/InputManager';
@@ -23,8 +25,8 @@ const COL = [48, 448, 848];
 const W = 384;
 const TOP = 196;
 const plain = { italic: false, strokeRatio: 0.25 };
-const PAGES = ['MISSIONS', 'CHALLENGES', 'TITLES', 'LEVELS'];
-const [MISSIONS, CHALLENGES, TITLES, LEVELS] = [0, 1, 2, 3];
+const PAGES = ['MISSIONS', 'CHALLENGES', 'TITLES', 'LEVELS', 'AETHERA'];
+const [MISSIONS, CHALLENGES, TITLES, LEVELS, AETHERA] = [0, 1, 2, 3, 4];
 
 export interface JourneyData {
   page?: number;
@@ -84,17 +86,18 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     g.fillStyle(0xffd23f, 1).fillRoundedRect(400, 90, Math.max(18, 240 * (most ? 1 : Math.min(1, s.xp / need))), 18, 9);
     this.write(654, 88, most ? 'HIGHEST LEVEL' : `${s.xp} / ${need} XP`, 16);
     this.write(GAME_WIDTH - 48, 88, `COINS ${s.coins}    PULSE SHARDS ${s.shards}    SEALS ${masterSeals(s)}/30`, 16, '#ffcf9a', true);
-    PAGES.forEach((p, i) => {
-      const x = CX + (i - 1.5) * 220;
+    this.pages.forEach((p, i) => {
+      const x = CX + (i - (this.pages.length - 1) / 2) * 220;
       this.put(this.add.text(x, 140, p, textStyle(22, i === this.page ? '#ffd23f' : '#9a90b0')).setOrigin(0.5));
       this.put(tapZone(this, x, 140, 210, 48, () => this.turn(i)));
     });
     if (this.page === MISSIONS) this.buildMissions(g);
     else if (this.page === CHALLENGES) this.buildChallenges(g);
     else if (this.page === TITLES) this.buildTitles(g);
-    else this.buildLevels(g);
+    else if (this.page === LEVELS) this.buildLevels(g);
+    else this.buildAethera(g);
     if (!isTouch()) {
-      const own = [this.clueFor() ? '      C  buy a clue' : '', '      W A S D  choose      ENTER  begin', '      W A S D  choose      ENTER  wear / take off', '      W / S  choose      ENTER  wear the sash / take it off'][this.page];
+      const own = [this.clueFor() ? '      C  buy a clue' : '', '      W A S D  choose      ENTER  begin', '      W A S D  choose      ENTER  wear / take off', '      W / S  choose      ENTER  wear the sash / take it off', ''][this.page];
       const keys = `TAB  ${PAGES[this.following].toLowerCase()}${own}      ESC  back`;
       this.put(this.add.text(CX, 694, keys, textStyle(15, '#ffffff', plain)).setOrigin(0.5).setAlpha(0.8));
     }
@@ -178,24 +181,30 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
   // ------------------------------------------------------------------ challenges
 
   private buildChallenges(g: Phaser.GameObjects.Graphics): void {
-    const h = 56;
-    challenges(profile.save).forEach((c, i) => {
+    const list = challenges(profile.save);
+    const h = this.rowHeight(list.length);
+    list.forEach((c, i) => {
       const x = COL[i % 3];
-      const y = 176 + Math.floor(i / 3) * (h + 8);
+      const y = 172 + Math.floor(i / 3) * (h + 6);
       const on = i === this.picked && !isTouch();
       const next = c.tiers.find((t) => t.at > c.best);
       const done = !next;
       g.fillStyle(done ? 0x1d3a2c : 0x140e24, 0.94).fillRoundedRect(x, y, W, h, 10);
       g.lineStyle(on ? 4 : 1.5, on ? 0xffd23f : done ? 0x7dffb0 : c.open ? 0xffd98a : 0x5a5070, 0.9).strokeRoundedRect(x, y, W, h, 10);
-      this.write(x + 14, y + 7, c.name, 17, c.open ? (done ? '#7dffb0' : '#ffffff') : '#9a90b0');
+      this.write(x + 14, y + (h > 50 ? 7 : 4), c.name, 17, c.open ? (done ? '#7dffb0' : '#ffffff') : '#9a90b0');
       this.write(x + W - 14, y + 10, !c.open ? 'LOCKED' : done ? 'DONE' : c.most > 1 ? `BEST ${c.best}` : 'OPEN', 13, done ? '#7dffb0' : c.open ? '#ffd23f' : '#9a90b0', true);
       const goal = next && (c.most > 1 ? `Win ${next.at} in a row:  ` : '') + rewardText(next.reward);
-      this.write(x + 14, y + 31, c.open ? (goal ?? (c.most > 3 ? `Best run: ${c.best}` : 'Can be fought again')) : c.how, 13, c.open ? '#ffcf9a' : '#9a90b0');
+      this.write(x + 14, y + h - 23, c.open ? (goal ?? (c.most > 3 ? `Best run: ${c.best}` : 'Can be fought again')) : c.how, 13, c.open ? '#ffcf9a' : '#9a90b0');
       this.put(tapZone(this, x + W / 2, y + h / 2, W, h, () => {
         this.picked = i;
         this.begin();
       }));
     });
+  }
+
+  /** Three columns of cards, as tall as there is room for above the last line. */
+  private rowHeight(cards: number): number {
+    return Math.min(56, Math.floor(((isTouch() ? 612 : 646) - 172) / Math.ceil(cards / 3)) - 6);
   }
 
   private begin(): void {
@@ -217,18 +226,18 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
 
   private buildTitles(g: Phaser.GameObjects.Graphics): void {
     const list = titles(profile.save);
-    const h = 56;
+    const h = this.rowHeight(list.length);
     list.forEach((t, i) => {
       const x = COL[i % 3];
-      const y = 176 + Math.floor(i / 3) * (h + 8);
+      const y = 172 + Math.floor(i / 3) * (h + 6);
       const worn = profile.save.title === t.id;
       const color = Phaser.Display.Color.HexStringToColor(t.color).color;
       g.fillStyle(worn ? 0x3a2c12 : 0x140e24, 0.94).fillRoundedRect(x, y, W, h, 10);
       g.lineStyle(i === this.picked && !isTouch() ? 4 : 1.5, i === this.picked && !isTouch() ? 0xffd23f : t.owned ? color : 0x5a5070, 0.9).strokeRoundedRect(x, y, W, h, 10);
       this.put(this.add.text(x + 30, y + h / 2, t.emblem, textStyle(26, t.owned ? t.color : '#4a4260', plain)).setOrigin(0.5));
-      this.write(x + 56, y + 8, t.name, 17, t.owned ? t.color : '#9a90b0');
-      this.write(x + 56, y + 32, t.how, 13, t.owned ? '#d9d2ea' : '#9a90b0');
-      if (t.owned) this.write(x + W - 14, y + 32, worn ? 'WORN' : 'WON', 14, worn ? '#ffd23f' : '#7dffb0', true);
+      this.write(x + 56, y + (h > 50 ? 8 : 4), t.name, 17, t.owned ? t.color : '#9a90b0');
+      this.write(x + 56, y + h - 22, t.how, 13, t.owned ? '#d9d2ea' : '#9a90b0');
+      if (t.owned) this.write(x + W - 14, y + h - 23, worn ? 'WORN' : 'WON', 14, worn ? '#ffd23f' : '#7dffb0', true);
       this.put(tapZone(this, x + W / 2, y + h / 2, W, h, () => {
         this.picked = i;
         void this.wear(t);
@@ -294,6 +303,44 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     await this.change(profile.saveSettings({ sash: profile.save.settings.sash === b.id ? null : b.id }), 'confirm');
   }
 
+  // ------------------------------------------------------------------ Aethera
+
+  /** What was remembered, who was met and how well, what was decided, and who was helped. Nothing here gives strength. */
+  private buildAethera(g: Phaser.GameObjects.Graphics): void {
+    const { memories, fights, choices, quests } = ledger(profile.save);
+    const found = (list: Entry[]): string => `${list.filter((e) => e.state === 'done').length} / ${list.length}`;
+    const column = (col: number, top: number, title: string, list: Entry[], h: number): void => {
+      const x = COL[col];
+      this.write(x, top, title, 16, '#9ff0e0');
+      this.write(x + W, top, found(list), 15, '#9ff0e0', true);
+      list.forEach((e, i) => {
+        const y = top + 24 + i * (h + 5);
+        const done = e.state === 'done';
+        g.fillStyle(done ? 0x12302f : 0x140e24, 0.94).fillRoundedRect(x, y, W, h, 8);
+        g.lineStyle(1.5, done ? 0x9ff0e0 : e.state === 'open' ? 0xffd98a : 0x5a5070, done ? 0.7 : 0.9).strokeRoundedRect(x, y, W, h, 8);
+        const color = done ? '#ffffff' : e.state === 'open' ? '#ffd98a' : '#9a90b0';
+        const both = !!e.about;
+        const low = h < 40;
+        const room = W - (e.mark ? 74 : 24);
+        this.fit(this.write(x + 12, y + (both ? (low ? 1 : 4) : h / 2 - 10), e.name, both && low ? 14 : 15, color), room);
+        if (both) this.fit(this.write(x + 12, y + h - (low ? 16 : 19), e.about, low ? 11 : 12, done ? '#bfe8e0' : '#b4abc8'), room);
+        if (e.mark) this.write(x + W - 12, y + h / 2 - 11, e.mark, 18, e.mark === 'S' ? '#ffd23f' : done ? '#9ff0e0' : '#ffd98a', true);
+      });
+    };
+    column(0, 170, 'WHAT THE PLACES REMEMBER', memories, 43);
+    column(0, 440, 'WHAT YOU DECIDED', choices, 43);
+    column(1, 170, 'YOUR BEST GRADES', fights, 43);
+    column(2, 170, 'WHO YOU HELPED', quests, 34);
+    this.put(this.add.text(COL[1] + W / 2, 530, 'Meet anyone again for a better grade.\nNothing on this page makes you stronger.', { ...textStyle(14, '#d9d2ea', plain), align: 'center' }).setOrigin(0.5));
+  }
+
+  private fit(t: Phaser.GameObjects.Text, room: number): void {
+    for (let words = t.text.split(' '); t.width > room && words.length > 1;) {
+      words = words.slice(0, -1);
+      t.setText(`${words.join(' ')}…`);
+    }
+  }
+
   // ------------------------------------------------------------------ input
 
   private async change(what: ReturnType<typeof profile.wearTitle>, sound: 'powerup' | 'confirm'): Promise<void> {
@@ -307,8 +354,13 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
     this.build();
   }
 
+  /** Aethera has a page once the way there is open. */
+  private get pages(): readonly string[] {
+    return aetheraReached(profile.save) ? PAGES : PAGES.slice(0, AETHERA);
+  }
+
   private get following(): number {
-    return (this.page + 1) % PAGES.length;
+    return (this.page + 1) % this.pages.length;
   }
 
   private turn(page: number): void {
@@ -335,6 +387,8 @@ export class JourneyScene extends Phaser.Scene implements TouchScene {
       this.scene.start('MenuScene');
     } else if (this.page === MISSIONS) {
       if (e.code === 'KeyC') void this.buyClue();
+    } else if (this.page === AETHERA) {
+      return;
     } else if (step) {
       const n = this.page === LEVELS ? BANDS.length : (this.page === TITLES ? titles(profile.save) : challenges(profile.save)).length;
       this.picked = (this.picked + (this.page === LEVELS ? Math.sign(step) : step) + n) % n;

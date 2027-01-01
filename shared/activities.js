@@ -2,7 +2,7 @@
 // The save changes themselves are in progression.js. To add an activity, a mission or a title, add a line here.
 // All names are proposals for the owner to change.
 
-import { AETHERA_MASTERS, AETHERA_QUESTS, ECHOES } from './aethera.js';
+import { AETHERA_MASTERS, AETHERA_QUESTS, ECHOES, MEMORIES } from './aethera.js';
 
 /** The player's own level stops here. Styles have ranks of their own (MASTERY_RANKS). */
 export const LEVEL_CAP = 100;
@@ -149,6 +149,7 @@ export const CHALLENGES = [
     id: 'echoTrial', activity: 'tournament', name: 'Three Echoes', most: AETHERA_MASTERS.length, heal: 0.6, soft: { health: 0.8, damage: 0.75, more: 0 }, open: (v) => v.echoes, how: 'Finish the story of Aethera',
     tiers: [{ at: 3, reward: { xp: 180, coins: 140, shards: 2 } }],
   },
+  { id: 'recordTrial', activity: 'bossRush', name: 'The Unbroken Record', most: 1, open: (v) => v.echoes, how: 'Finish the story of Aethera', tiers: [{ at: 1, reward: { xp: 200, coins: 150, shards: 2 } }] },
   ...CUPS.map((name, i) => ({
     id: `cup${i + 1}`, activity: 'tournament', name: `${name} Cup`, most: 3, heal: 0.7, soft: { health: 0.8, damage: 0.75, more: 0 }, open: (v) => v.regions[i], how: `Defeat the commander of region ${i + 1}`,
     tiers: [{ at: 3, reward: { xp: 100 + 15 * i, coins: 80 + 10 * i, shards: 1 } }],
@@ -259,7 +260,9 @@ export const TITLES = [
   { id: 'cups', name: 'Keeper of Ten Cups', emblem: '✤', color: '#ffe08a', how: 'Win every regional tournament', has: (v) => CUPS.every((_, i) => v.challenges[`cup${i + 1}`] >= 3) },
   { id: 'stones', name: 'Reader of Stones', emblem: '❖', color: '#c9d3b8', how: 'Find the carved stone of every region', has: (v) => v.stones >= STONES.length },
   { id: 'rememberer', name: 'Keeper of Echoes', emblem: '◎', color: '#9ff0e0', how: 'Finish the story of Aethera', has: (v) => v.echoes },
-  { id: 'aethera', name: 'Friend of Aethera', emblem: '❋', color: '#e8d8a0', how: 'Finish all eight side quests of Aethera', has: (v) => v.aetheraSide >= AETHERA_QUESTS.length },
+  { id: 'aethera', name: 'Friend of Aethera', emblem: '❋', color: '#e8d8a0', how: 'Finish every side quest of Aethera', has: (v) => v.aetheraSide >= AETHERA_QUESTS.length },
+  { id: 'recall', name: 'The One Who Listened', emblem: '◌', color: '#b8f4ff', how: 'Hear all five memories of Aethera', has: (v) => v.memories.length >= MEMORIES.length },
+  { id: 'record', name: 'Written, Not Sealed', emblem: '✒', color: '#ffd98a', how: 'Win against the Unbroken Record', has: (v) => v.challenges.recordTrial >= 1 },
   { id: 'twice', name: 'Twice Around', emblem: '∞', color: '#ff9a5a', how: 'Finish the Second Road', has: (v) => v.second >= 40 },
   { id: 'eclipse', name: 'Last One Standing', emblem: '☀', color: '#fff0a8', how: 'Win all of The Ten, Again', has: (v) => v.challenges.legend >= 10 },
   { id: 'arena', name: 'Arena Champion', emblem: '★', color: '#ff9ad0', how: 'Clear the Arcade Ladder', has: (v) => v.ladder >= 1 },

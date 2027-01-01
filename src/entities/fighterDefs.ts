@@ -2,6 +2,7 @@ import type { MoveData, MoveId } from '../combat/moves';
 import type { StyleId } from '../combat/styles';
 import type { Armed } from '../combat/weapons';
 import type { OutfitId } from '../render/outfitArt';
+import type { Plates } from '../render/plateArt';
 import type { Extra } from '../road/extras';
 import type { Temper } from '../road/types';
 
@@ -97,6 +98,8 @@ export interface FighterDef {
   weapon?: Armed;
   /** Headgear, beards and masks painted over the head. */
   extras?: readonly Extra[];
+  /** Armour over the body. */
+  plates?: Plates;
 }
 
 /** Kaen's body in plain clothes, for the people of the road who share it. */

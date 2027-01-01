@@ -26,6 +26,8 @@ export interface Journey {
   /** Which commanders are beaten, and the best run of each challenge (0 when never won). */
   /** Who is beaten in Aethera, whether its story is finished, and how many of its side quests are. */
   aethera: string[]; echoes: boolean; aetheraSide: number;
+  /** Steps of Aethera's story, memories made whole, decisions, and every quest that is finished. */
+  story: number; memories: string[]; choices: Record<string, string>; questsDone: string[];
   fusionsKnown: string[]; second: number; stones: number; regions: boolean[]; challenges: Record<string, number>;
   fusions: number; fusionMastered: string[]; /** Rank of the Dragon Tempest from 1 to 5, or 0 before it opens. */ tempest: number; ladder: number; level: number;
 }
@@ -71,7 +73,7 @@ export interface QuestDef {
   id: string; region: number | 'aethera'; name: string; reward: Reward;
   /** The story itself rather than something beside it. */
   main?: boolean;
-  steps: Array<{ text: string; talk?: string; needs?(v: Journey): boolean; fight?(r: FightReport): boolean }>;
+  steps: Array<{ text: string; talk?: string; needs?(v: Journey): boolean; fight?(r: FightReport): boolean; recall?: string; choose?: string; who?: string }>;
 }
 export const QUESTS: QuestDef[];
 export function dayNumber(ms: number): number;

@@ -3,7 +3,8 @@
 // What stays unknown here on purpose: who gave the order before the Sovereign, and what was buried under the seals.
 import { AETHERA_MASTERS } from '../../shared/progression.js';
 import { KITS } from './kits';
-import type { Foe, Line, Pattern } from './types';
+import type { PlateState } from '../render/plateArt';
+import type { Foe, Line, Pattern, Wear } from './types';
 
 export const AETHERA_TITLE = 'THE KINGDOM OF FORGOTTEN ECHOES';
 
@@ -40,7 +41,7 @@ const RIDER: Foe = {
   id: 'ashRider', name: 'THE ASH RIDER', from: 'THE MOUNTAIN ROAD', art: 'BORROWED BLOWS', place: 'The Pass Above Aethera', power: 'White Silence',
   body: 'yoru', look: { gi: '#6c6a70', giShade: '#3c3a42', pants: '#2c2a32', pantsShade: '#16151a', trim: '#c8c4bc', belt: '#8c8a90', beltShade: '#4c4a50', accent: '#5c5a62', accentShade: '#302e36', hair: GREY, iris: '#c8d8e0', mask: '#3a383e' },
   hat: { k: 'brim', color: '#4c4a50', band: '#c8c4bc' },
-  ui: '#d8d8e0', kit: KITS.shade, temper: { aggression: 1.0, dash: 1.4, evade: 1.3, retreat: 1.3 }, hp: 100,
+  ui: '#d8d8e0', kit: KITS.shade, temper: { aggression: 1.0, dash: 1.4, evade: 1.3, retreat: 1.1, punish: 1.4, parry: 1.4 }, hp: 112,
   habits: { reach: 120, leave: 0.6, pause: 1.1, combos: [['heavyKick'], ['kick'], ['punch', 'heavyKick']] },
   patterns: [OUT_OF_THE_SNOW],
   rules: [{ k: 'wind', force: 0.8, every: 420 }],
@@ -48,12 +49,12 @@ const RIDER: Foe = {
     ['narrator', 'Snow on the pass. A rider stands across the road, and the snow has not settled on them. They have not been standing there long. Or they have been standing there always.'],
     ['foe', 'There is nothing this way. I was told to say that.'],
     ['ren', 'By whom?'],
-    ['foe', 'I... had it a moment ago. It does not matter. There is nothing this way.'],
+    ['foe', 'I... had it a moment ago. It does not matter. There is nothing this way.', { face: 'worried' }],
     ['kai', 'Then you will not mind if we look.'],
   ],
   after: [
-    ['foe', 'Somebody paid me. I have the coins. I have no face to go with them.'],
-    ['mira', 'They are not lying. There is a hole in the sound of them, just there, where the name should be.'],
+    ['foe', 'Somebody paid me. I have the coins. I have no face to go with them.', { face: 'worried' }],
+    ['mira', 'They are not lying. There is a hole in the sound of them, just there, where the name should be.', { face: 'thoughtful' }],
     ['foe', 'Go down, then. If you find out who I am working for, come back and tell me.'],
   ],
   rematch: 'I am still here. I remember you, at least. That is new.',
@@ -73,16 +74,16 @@ const AMARA: Foe = {
   rules: [{ k: 'seen' }],
   before: [
     ['narrator', 'Chalk marks cover the courtyard, step after step after step. Most of them are the same step.'],
-    ['foe', 'I wake up and I do not know what I taught yesterday. So I write it on the floor, and in the morning the floor teaches me.'],
-    ['mira', 'Every day?'],
+    ['foe', 'I wake up and I do not know what I taught yesterday. So I write it on the floor, and in the morning the floor teaches me.', { face: 'thoughtful' }],
+    ['mira', 'Every day?', { face: 'worried' }],
     ['foe', 'I have counted the layers of chalk. Nine years. Come here. Two sticks, one rhythm. If you hear it, you can answer it.'],
     ['kai', 'And if we do not?'],
     ['foe', 'Then you will learn it the way the floor did.'],
   ],
   after: [
-    ['foe', 'You answered on the breath. Nobody has done that in... I would have to look at the floor.'],
-    ['foe', 'This was under the oldest chalk. It hums when I forget something. Take it. I think it belongs to whatever is doing the forgetting.'],
-    ['ren', 'An Echo Fragment. It is warm.'],
+    ['foe', 'You answered on the breath. Nobody has done that in... I would have to look at the floor.', { face: 'glad' }],
+    ['foe', 'This was under the oldest chalk. It hums when I forget something. Take it. I think it belongs to whatever is doing the forgetting.', { face: 'thoughtful', does: 'offer' }],
+    ['ren', 'An Echo Fragment. It is warm.', { face: 'thoughtful' }],
   ],
   rematch: 'The floor says you have been here. It says you were good. Shall we give it another line?',
   lost: 'You answered the blow. Answer the pause. It is always the same length.',
@@ -103,12 +104,12 @@ const KIRAN: Foe = {
     ['narrator', 'A whole quarter of the palace city, empty. Cups on the tables. Shoes by the doors. No dust on any of it.'],
     ['foe', 'I guard this street. Four hundred people lived here. Ask anyone in the market and they will tell you it was always empty.'],
     ['ren', 'You remember them?'],
-    ['foe', 'I remember being hit by them. I trained here. My ribs remember forty names. My head has none.'],
+    ['foe', 'I remember being hit by them. I trained here. My ribs remember forty names. My head has none.', { face: 'thoughtful' }],
     ['foe', 'So I will not take your word for who you are. I will ask my ribs. Do not step back too late.'],
   ],
   after: [
-    ['foe', 'There. That one I will still have tomorrow.'],
-    ['foe', 'I found this in the last house. The door was locked from outside. Whoever emptied this street was tidy about it.'],
+    ['foe', 'There. That one I will still have tomorrow.', { face: 'glad' }],
+    ['foe', 'I found this in the last house. The door was locked from outside. Whoever emptied this street was tidy about it.', { face: 'worried', does: 'offer' }],
     ['kai', 'We will find out where they went.'],
     ['foe', 'Find out who counted them. Somebody wrote down four hundred names, or they could not have crossed them out.'],
   ],
@@ -134,8 +135,8 @@ const SURIYA: Foe = {
     ['foe', 'I will tell you more if you can touch me. That is not a riddle.'],
   ],
   after: [
-    ['foe', 'You waited. Everyone hurries in a forest.'],
-    ['foe', 'Here is the third. And here is what I know: the archive under the palace writes by itself. A hand moves the pen, and the hand is very far away.'],
+    ['foe', 'You waited. Everyone hurries in a forest.', { face: 'glad' }],
+    ['foe', 'Here is the third. And here is what I know: the archive under the palace writes by itself. A hand moves the pen, and the hand is very far away.', { face: 'worried', does: 'offer' }],
     ['kai', 'Whose hand?'],
     ['foe', 'If I knew that, I expect I would have forgotten it. Put the three together where the paths meet.'],
   ],
@@ -143,6 +144,12 @@ const SURIYA: Foe = {
   lost: 'You hit where I was. I am seldom there.',
   lesson: 'Still water is not asleep.',
 };
+
+/** What is left of the guardian's armour. The helm goes with it; there was never a face. */
+const armour = (state: PlateState, color = '#a88c50', light = '#8ff0dc'): Wear => ({
+  plates: { state, color, trim: '#5c6a64', light },
+  extras: [{ k: 'helm', color, light, ...(state === 'whole' ? {} : { broken: state === 'cracked' ? 1 : 2 }) }],
+});
 
 const VEYR: Foe = {
   id: 'veyr', name: 'VEYR', from: 'GUARDIAN OF THE LAST RECORD', art: 'SENTINEL OF FORGOTTEN TRUTHS', place: 'The Chamber of Echoes', power: 'Last Record',
@@ -153,51 +160,70 @@ const VEYR: Foe = {
   rules: [],
   phases: [
     // Slow, straight and shut.
-    { at: 1, title: 'THE GUARDIAN', rules: [{ k: 'fortress', open: 260 }], patterns: [GATE_AND_BLADE, SEALED_ROAD], habits: { reach: 120, pause: 1.35, combos: [['punch', 'heavy'], ['heavyKick'], ['kick']] } },
+    { at: 1, title: 'THE GUARDIAN', rules: [{ k: 'fortress', open: 260 }], patterns: [GATE_AND_BLADE, SEALED_ROAD], habits: { reach: 120, pause: 1.35, combos: [['punch', 'heavy'], ['heavyKick'], ['kick']] }, wear: armour('whole') },
     // Three of them, and only one is there.
-    { at: 0.72, title: 'BROKEN RECORDS', says: 'You are not in the record. Therefore you are not here.', rules: [{ k: 'echoes', every: 300, hold: 260 }], habits: { reach: 130, pause: 1.2, leave: 0.4, combos: [['heavy'], ['punch', 'kick']] } },
-    // The floor goes, and so does the waiting.
-    { at: 0.42, title: 'THE ERASURE PROTOCOL', says: 'Correction. Everything in this room is to be removed.', rules: [{ k: 'fall', every: 230, damage: 9, width: 250 }], patterns: [ERASE], habits: { reach: 100, pause: 0.7, link: 0.7, combos: [['punch', 'punch', 'kick'], ['punch', 'kick', 'heavy'], ['kick', 'heavyKick']] } },
+    { at: 0.72, title: 'BROKEN RECORDS', says: 'You are not in the record. Therefore you are not here.', rules: [{ k: 'echoes', every: 300, hold: 260 }], habits: { reach: 130, pause: 1.2, leave: 0.4, combos: [['heavy'], ['punch', 'kick']] }, wear: armour('cracked'), light: { color: 0x06363a, alpha: 0.42 } },
+    // The floor turns, and goes, and so does the waiting.
+    { at: 0.42, title: 'THE ERASURE PROTOCOL', says: 'Correction. Everything in this room is to be removed.', rules: [{ k: 'fall', every: 230, damage: 9, width: 250 }, { k: 'turn', force: 1.3, every: 330 }], patterns: [ERASE], habits: { reach: 100, pause: 0.7, link: 0.7, combos: [['punch', 'punch', 'kick'], ['punch', 'kick', 'heavy'], ['kick', 'heavyKick']] }, wear: armour('broken'), light: { color: 0x5a1208, alpha: 0.4 } },
     // One thing left to say.
-    { at: 0.14, title: 'THE LAST MEMORY', says: 'I was asked... to keep it safe. I was never asked... to keep it quiet.', rules: [], patterns: [LAST_MEMORY], habits: { reach: 140, pause: 2, advance: 0.3 } },
+    { at: 0.14, title: 'THE LAST MEMORY', says: 'I was asked... to keep it safe. I was never asked... to keep it quiet.', rules: [], patterns: [LAST_MEMORY], habits: { reach: 140, pause: 2, advance: 0.3 }, wear: armour('open'), light: { color: 0x020608, alpha: 0.66 } },
   ],
   before: [
     ['narrator', 'A round room under the mountain. The walls hold every sound that was ever made here, and all of them are whispering.'],
     ['foe', 'The record must remain sealed.'],
     ['kai', 'Who are you protecting?'],
     ['foe', 'The truth.'],
-    ['mira', 'Then why are you hiding it?'],
+    ['mira', 'Then why are you hiding it?', { face: 'worried' }],
     ['foe', 'Because the truth... was ordered to be forgotten.'],
     ['ren', 'Who gave that order?'],
     ['foe', 'The one who came before the Sovereign.'],
   ],
   after: [
     ['foe', 'Order... withdrawn. There is nobody left to withdraw it. I withdraw it.'],
-    ['mira', 'It kept count. All this time. Every name it took, it kept.'],
+    ['mira', 'It kept count. All this time. Every name it took, it kept.', { face: 'worried' }],
     ['foe', 'Four thousand and eleven. They are in the walls. You may... have them back.'],
-    ['kai', 'Rest now. We will carry it from here.'],
+    ['kai', 'Rest now. We will carry it from here.', { face: 'glad', does: 'kneel' }],
   ],
   rematch: 'The record is open. I have nothing to guard. I find that I would like to stand, all the same.',
   lost: 'The record remains sealed. You were not here. Try to remember that.',
   lesson: 'A truth that is guarded from everyone is only another way of losing it.',
 };
 
+/** The guardian once more, after the story: nothing to guard, mended with gold, and holding nothing back. Every line is a proposal. */
+const mended = (state: PlateState): Wear => ({ ...armour(state, '#4c5a58', '#ffcf6a'), look: { trim: '#ffcf6a', belt: '#ffcf6a', beltShade: '#946c24', iris: '#ffe6a8' } });
+export const UNBROKEN: Foe = {
+  ...VEYR, id: 'veyrUnbroken', name: 'THE UNBROKEN RECORD', from: 'VEYR, AFTER THE SEAL', ui: '#ffd98a', power: 'Whole Record', hp: 190,
+  phases: [
+    { at: 1, title: 'THE UNBROKEN RECORD', rules: [{ k: 'fortress', open: 240 }, { k: 'turn', force: 1.2, every: 360 }], patterns: [GATE_AND_BLADE, SEALED_ROAD, ERASE], habits: { reach: 115, pause: 1.05, link: 0.5, combos: [['punch', 'heavy'], ['heavyKick'], ['punch', 'kick']] }, wear: mended('cracked'), light: { color: 0x2a1c04, alpha: 0.3 } },
+    { at: 0.62, title: 'EVERY PAGE AT ONCE', says: 'I remember all of you now. That is the difference.', rules: [{ k: 'echoes', every: 270, hold: 260 }, { k: 'charged', rate: 1.4 }], patterns: [SEALED_ROAD], habits: { reach: 125, pause: 1, leave: 0.4, combos: [['heavy'], ['punch', 'kick'], ['kick', 'heavyKick']] }, wear: mended('broken'), light: { color: 0x06363a, alpha: 0.45 } },
+    { at: 0.28, title: 'KEPT, NOT GUARDED', says: 'Once more. Not because I was told to.', rules: [{ k: 'fall', every: 240, damage: 9, width: 240 }, { k: 'turn', force: 1.5, every: 280 }], patterns: [ERASE, LAST_MEMORY], habits: { reach: 105, pause: 0.8, link: 0.7, combos: [['punch', 'punch', 'kick'], ['punch', 'kick', 'heavy'], ['kick', 'heavyKick']] }, wear: mended('open'), light: { color: 0x3a2404, alpha: 0.5 } },
+  ],
+  before: [
+    ['narrator', 'The walls are quiet now. They hold only what people chose to leave in them. In the middle of the room, somebody has mended the armour with gold.'],
+    ['foe', 'You fought an order. I would like you to fight me.'],
+  ],
+  after: [['foe', 'Good. Write that one down. I will not need reminding, but I would like to see it written.']],
+  rematch: undefined,
+  lost: 'You fought what I was. Look again. The floor, then the shadow, then the floor.',
+  lesson: 'What is mended does not have to pretend that it was never broken.',
+};
+
 export const AETHERA_FOES: readonly Foe[] = [RIDER, AMARA, KIRAN, SURIYA, VEYR];
-export const aetheraFoe = (id: string): Foe | undefined => AETHERA_FOES.find((f) => f.id === id);
+export const aetheraFoe = (id: string): Foe | undefined => (id === UNBROKEN.id ? UNBROKEN : AETHERA_FOES.find((f) => f.id === id));
 export const inAethera = (id: string): boolean => !!aetheraFoe(id);
 export const isEchoMaster = (id: string): boolean => AETHERA_MASTERS.includes(id);
 
 /** The way there: a messenger, and what they were carrying. */
 export const AETHERA_INTRO: readonly Line[] = [
   ['narrator', 'Three days after the Hall of Verdicts, a messenger walks into the camp. Their coat is burned through at the shoulder. They look at Mira, and hold out a cylinder of dull metal.'],
-  ['mira', 'For me? Who sent you?'],
+  ['mira', 'For me? Who sent you?', { face: 'worried' }],
   ['narrator', 'The messenger opens their mouth, and stops. They seem to be looking for a word that was there this morning.'],
   ['record', 'If you have reached the fourth kingdom, then they have already started forgetting.'],
   ['record', 'We made the Thirty Seals to protect the world. That much is true. One of us betrayed it. That is also true.'],
   ['record', 'But his betrayal was not the beginning. Something was wrong before he touched it. We divided the first records, so that no one hand could change them all. One part is in Aethera.'],
-  ['ren', 'I have carried maps of that range since I was nine. There is no Aethera on any of them.'],
-  ['mira', 'There is a hole in the humming. I thought it was a quiet place. It is a place that has been made quiet.'],
-  ['kai', 'Then we go and make some noise.'],
+  ['ren', 'I have carried maps of that range since I was nine. There is no Aethera on any of them.', { face: 'thoughtful' }],
+  ['mira', 'There is a hole in the humming. I thought it was a quiet place. It is a place that has been made quiet.', { face: 'worried' }],
+  ['kai', 'Then we go and make some noise.', { face: 'glad' }],
 ];
 
 /** Who the player can be. All three are always there; this is only whose hands the fight is in. */

@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { MongoClient } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../server/app.mjs';
+import { ROAD } from '../shared/progression.js';
 
 const URI = process.env.TEST_MONGODB_URI;
 const DB = `zaikora_test_${process.pid}`;
@@ -262,6 +263,30 @@ describe.skipIf(!URI)('game server (MongoDB)', () => {
     expect([first.status, first.body.rewards.coins]).toEqual([200, 40]);
     const { save } = (await call('GET', '/api/me', undefined, token)).body;
     expect([save.tales, save.campaign.cleared]).toEqual([['renScout'], save.campaign.cleared]);
+  });
+
+  it('keeps memories and decisions of Aethera: once each, never before their time, and only when signed in', async () => {
+    const recall = (id: unknown, t?: string) => call('POST', '/api/road/recall', { id }, t);
+    const choose = (id: unknown, option: unknown, t?: string) => call('POST', '/api/road/choose', { id, option }, t);
+    expect([(await recall('lesson')).status, (await choose('bram', 'send')).status]).toEqual([401, 401]);
+    const mine = token;
+    expect([(await recall('lesson', mine)).status, (await recall({ $gt: '' }, mine)).status, (await choose('bram', 'send', mine)).status]).toEqual([400, 400, 400]);
+    // As far as the archive, with Bram's first quest behind them.
+    const { save } = (await call('GET', '/api/me', undefined, mine)).body;
+    const was = structuredClone(save);
+    Object.assign(save, { story: { step: 'done' }, aethera: ['ashRider', 'amara', 'kiran', 'suriya'], quests: { echoes: 5, oldSoldier: 3, southWall: 1 } });
+    save.campaign.cleared = ROAD.slice(0, 3).flat();
+    await client.db(DB).collection('saves').updateOne({ username: 'Tester_1' }, { $set: save });
+    const both = await Promise.all([recall('southWall', mine), recall('southWall', mine)]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    const after = (await call('GET', '/api/me', undefined, mine)).body.save;
+    expect([after.memories, after.quests.southWall, Math.max(...both.map((r) => r.body.save.coins))]).toEqual([['southWall'], 2, after.coins]);
+    expect((await choose('bram', 'lie', mine)).status).toBe(400);
+    expect((await choose('bram', 'send', mine)).body.save.choices).toEqual({ bram: 'send' });
+    // Decided is decided.
+    await choose('bram', 'keep', mine);
+    expect((await call('GET', '/api/me', undefined, mine)).body.save.choices).toEqual({ bram: 'send' });
+    await client.db(DB).collection('saves').updateOne({ username: 'Tester_1' }, { $set: was });
   });
 
   it('two simultaneous saves both land (no lost updates)', async () => {

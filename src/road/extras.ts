@@ -1,7 +1,7 @@
 // What a character wears on top of a borrowed body: beards, headgear, masks and marks. Painted onto the
 // head after headArt.ts has finished, in its coordinates (chin near y -8, crown near y -52, facing +x).
 import type { Expression } from '../render/CharacterArt';
-import { type C, crease, curve, darker, ellipse, form, lighter, line, solid } from '../render/artKit';
+import { type C, crease, curve, darker, ellipse, form, lighter, line, poly, solid } from '../render/artKit';
 
 export type Extra =
   | { k: 'beard'; color: string; long?: boolean }
@@ -17,7 +17,7 @@ export type Extra =
   | { k: 'circlet'; color: string; gem: string }
   | { k: 'horns'; color: string }
   /** A closed metal helm with a crest and one lit slit for eyes: nobody is inside. */
-  | { k: 'helm'; color: string; light: string }
+  | { k: 'helm'; color: string; light: string; broken?: 1 | 2 }
   | { k: 'veil'; color: string }
   | { k: 'scar'; color: string };
 
@@ -118,6 +118,17 @@ export function paintExtra(c: C, x: Extra, e: Expression): void {
       });
       solid(c, curve(1, -28, 12, -30, 23, -28, 23, -22.5, 12, -23.5, 2, -22, 1, -28), '#0c1c1c');
       solid(c, curve(6, -26.6, 14, -27.8, 22, -26.4, 22, -24.2, 14, -25, 7, -24, 6, -26.6), x.light);
+      if (x.broken) {
+        const cracks = [[4, -62, 0, -54, 5, -48, 1, -40], [14, -23, 11, -16, 15, -11, 12, -3]];
+        for (const pts of cracks) for (const [color, w] of [['#0c1210', 3], [x.light, 1.2]] as const) line(c, pts, color, w);
+      }
+      if (x.broken === 2) {
+        // A piece of the shell is gone. There is light in there, and no face.
+        solid(c, poly(-8, -62, 3, -64, 9, -55, 4, -49, 8, -42, -2, -44, -9, -52), '#0c1210');
+        solid(c, poly(-6, -59, 2, -61, 6, -55, 1, -50, 4, -45, -2, -47, -6, -52), x.light);
+        solid(c, poly(16, -12, 23, -14, 22, -4, 15, 1, 12, -5), '#0c1210');
+        solid(c, poly(17, -10, 21, -11, 20, -5, 16, -2), x.light);
+      }
       break;
     case 'veil':
       // Cloth over the lower face.

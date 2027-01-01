@@ -1,12 +1,13 @@
 // Who lives along the road and what they say. Everyone and every line here is a proposal for the owner to change.
 // To add someone: a line here, and for a side quest a line in QUESTS (shared/activities.js).
+import type { SaveData } from '../../shared/progression.js';
 import type { FighterLook } from '../entities/fighterDefs';
 import type { Posture } from '../render/postures';
 import type { Extra } from './extras';
-import type { Body } from './types';
+import type { Body, Cue } from './types';
 
 export type Voice = 'me' | 'kai' | 'narrator' | 'mira' | 'ren' | 'soren';
-export type Words = readonly (readonly [Voice, string])[];
+export type Words = readonly (readonly [Voice, string, Cue?])[];
 
 export interface Person {
   id: string;
@@ -23,9 +24,12 @@ export interface Person {
   look: Partial<FighterLook>;
   extras?: readonly Extra[];
   color: string;
+  /** Whether they are there at all. Always, when missing. */
+  when?(save: SaveData): boolean;
   /**
    * What they say. `quest:n` is said when the quest's step n (from 0) is theirs to finish, `quest:n?` while the player
-   * is still at that step, and `quest:done` afterwards. `idle` is for everything else.
+   * is still at that step, and `quest:done` afterwards. `idle` is for everything else. A key that ends in
+   * `=choice.option` is said instead once that was decided (see choices.ts).
    */
   says: Readonly<Record<string, Words>> & { idle: Words };
 }

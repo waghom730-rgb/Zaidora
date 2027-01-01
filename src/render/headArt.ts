@@ -42,12 +42,15 @@ const EYES: Record<CharacterId, EyeStyle> = {
   stranger: { open: 3.4, tilt: 1, brow: 0, browTilt: 0 }, // Unused: his mask hides everything.
 };
 
+/** How far open the eyes are, against usual. */
+const LIDS: Partial<Record<Expression, number>> = { shout: 0.82, glad: 0.8, thoughtful: 0.74, worried: 1.05 };
+
 /** One eye between x0 (nose side) and x1 (outer corner). */
 function eye(c: C, def: FighterDef, x0: number, x1: number, y: number, e: Expression): void {
   const S = EYES[def.id];
   const out = Math.sign(x1 - x0);
   const w = Math.abs(x1 - x0);
-  const open = S.open * (e === 'shout' ? 0.82 : 1);
+  const open = S.open * (LIDS[e] ?? 1);
   const mx = (x0 + x1) / 2;
   const lash = '#1b1018';
   if (e === 'hurt') {
@@ -62,12 +65,14 @@ function eye(c: C, def: FighterDef, x0: number, x1: number, y: number, e: Expres
   inside(c, shape, () => {
     // Gaze forward (+x): the iris sits toward the opponent.
     const ix = mx + 0.55;
+    // Thinking, they look at something lower down.
+    const down = e === 'thoughtful' ? 0.7 : 0;
     const g = c.createLinearGradient(0, top, 0, y + open * 0.4);
     g.addColorStop(0, darker(def.look.iris, 0.72));
     g.addColorStop(0.55, def.look.iris);
     g.addColorStop(1, lighter(def.look.iris, 0.5));
-    solid(c, ellipse(ix, y - 0.5, w * 0.29, open * 0.52), g);
-    solid(c, ellipse(ix, y - 0.6, w * 0.12, open * 0.26), '#160c14');
+    solid(c, ellipse(ix, y - 0.5 + down, w * 0.29, open * 0.52), g);
+    solid(c, ellipse(ix, y - 0.6 + down, w * 0.12, open * 0.26), '#160c14');
     c.fillStyle = 'rgba(40, 24, 50, 0.32)';
     c.fillRect(Math.min(x0, x1), top - 1, w, open * 0.24);
     solid(c, ellipse(ix + 0.8, y - open * 0.28, 0.95, 1.05), '#ffffff');
@@ -90,7 +95,11 @@ function eye(c: C, def: FighterDef, x0: number, x1: number, y: number, e: Expres
   // Brow: low at the nose, so the look is determined; lower still when shouting.
   const drop = e === 'shout' ? 1.5 : 0;
   const by = top - 3.1;
-  crease(c, x0 - out * 0.7, by + S.browTilt * 0.5 + drop, mx, by - S.browTilt * 0.4 + drop * 0.4, x1 + out * 0.7, by - S.browTilt * 0.2, S.brow * 0.62, mix(def.look.hair[0], '#1b1018', 0.5));
+  const hairs = mix(def.look.hair[0], '#1b1018', 0.5);
+  // Worried: up at the nose and down at the temple. Glad: high and round.
+  if (e === 'worried') return crease(c, x0 - out * 0.4, by - 1.5, mx, by - 1.1, x1 + out * 0.6, by + 1.5, Math.max(0.7, S.brow * 0.55), hairs);
+  if (e === 'glad') return crease(c, x0 - out * 0.4, by + 0.2, mx, by - 2.4, x1 + out * 0.6, by + 0.1, Math.max(0.7, S.brow * 0.5), hairs);
+  crease(c, x0 - out * 0.7, by + S.browTilt * 0.5 + drop, mx, by - S.browTilt * 0.4 + drop * 0.4, x1 + out * 0.7, by - S.browTilt * 0.2, S.brow * 0.62, hairs);
 }
 
 function features(c: C, def: FighterDef, e: Expression): void {
@@ -114,6 +123,24 @@ function features(c: C, def: FighterDef, e: Expression): void {
     if (def.id === 'mira') solid(c, curve(6.8, -13.4, 9, -15.2, 10.4, -14.3, 11.8, -15.1, 12.8, -13.6, 10, -11.4, 6.8, -13.4), '#c4605a');
     crease(c, 5.8, -13.6 - smile, 9.6, -12.9 + smile * 0.5, 13, -13.8, 0.5, '#3a1218');
     crease(c, 8.6, -11, 10, -10.6, 11.4, -11, 0.4, cut);
+    return;
+  }
+  const lips = def.id === 'mira' ? '#a8443e' : '#3a1218';
+  if (e === 'worried') {
+    crease(c, 6.8, -12.2, 9.8, -14.6, 12.6, -12.4, 0.6, lips);
+    crease(c, 8.8, -10.6, 10, -10.3, 11.2, -10.6, 0.4, cut);
+    return;
+  }
+  if (e === 'glad') {
+    // Closed: most of what they are glad about here is not a joke.
+    crease(c, 5.2, -15, 9.8, -9.6, 13.6, -15.2, 0.75, lips);
+    crease(c, 8.8, -10.2, 10, -9.8, 11.2, -10.2, 0.4, cut);
+    crease(c, 4.2, -16.8, 4, -15.2, 4.9, -14, 0.45, cut);
+    return;
+  }
+  if (e === 'thoughtful') {
+    crease(c, 7.6, -12.9, 10, -13.7, 12.6, -13.3, 0.55, lips);
+    crease(c, 8.8, -10.8, 10, -10.5, 11.2, -10.8, 0.4, cut);
     return;
   }
   if (e === 'hurt') {

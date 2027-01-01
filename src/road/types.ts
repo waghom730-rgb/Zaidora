@@ -9,6 +9,9 @@ import type { StyleId } from '../combat/styles';
 import type { FighterLook, HeroId } from '../entities/fighterDefs';
 import type { FusionId } from '../../shared/progression.js';
 import type { Extra } from './extras';
+import type { Mood } from '../render/CharacterArt';
+import type { Posture } from '../render/postures';
+import type { Plates } from '../render/plateArt';
 
 /** What makes one fight different from the next. Every rule has an answer, which the player is told. */
 export type Rule =
@@ -50,6 +53,8 @@ export type Rule =
   | { k: 'fall'; every: number; damage: number; width: number }
   /** Two false copies move as they do, for a while. Only the true one has a shadow. Striking at a copy costs energy. */
   | { k: 'echoes'; every: number; hold: number }
+  /** The round floor turns and carries whoever stands on it, then turns the other way. In the air nothing moves you. */
+  | { k: 'turn'; force: number; every: number }
   /** Fades from sight at a distance. */
   | { k: 'ghost' };
 export type RuleId = Rule['k'];
@@ -84,7 +89,12 @@ export interface Temper {
 
 /** The messenger is only ever a voice, in the pictures between chapters. */
 export type Speaker = 'narrator' | 'kai' | 'mira' | 'ren' | 'devran' | 'stranger' | 'sovereign' | 'messenger' | 'record' | 'foe';
-export type Line = readonly [Speaker, string];
+/** How a line is said: the face, and what the speaker does meanwhile. Without one they simply stand and say it. */
+export interface Cue {
+  face?: Mood;
+  does?: Posture;
+}
+export type Line = readonly [Speaker, string, Cue?];
 
 /**
  * One thing in an announced attack: a button, a step in or out, a low kick, or a pause of so many steps.
@@ -111,6 +121,13 @@ export interface Pattern {
   shielded?: boolean;
 }
 
+/** How they look from one phase on: only what changes. */
+export interface Wear {
+  plates?: Plates;
+  extras?: readonly Extra[];
+  look?: Partial<FighterLook>;
+}
+
 export interface Phase {
   /** Starts when health falls to this share. The first phase starts at 1. */
   at: number;
@@ -121,6 +138,10 @@ export interface Phase {
   patterns?: readonly Pattern[];
   /** How they fight in it. */
   habits?: Habits;
+  /** What is left of their armour. */
+  wear?: Wear;
+  /** The light in the room: a colour laid over the background, and how strongly. */
+  light?: { color: number; alpha: number };
 }
 
 export interface Foe {

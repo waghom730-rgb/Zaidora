@@ -8,7 +8,9 @@ const WOOD = { dark: 0x5c3f28, light: 0x8a6440, line: 0x382414 };
 const BRASS = { dark: 0x7a5c24, light: 0xc89a48, line: 0x4a3614 };
 
 /** Stands it on the ground, with a glow that shows it can be looked at. */
-export function paintThing(scene: Phaser.Scene, t: Thing): void {
+export function paintThing(scene: Phaser.Scene, thing: Thing, whole = false): void {
+  // The monument at the gate stands again once its pieces are found.
+  const t = whole ? { ...thing, kind: 'stone' as const } : thing;
   const g = scene.add.graphics().setDepth(DEPTH.shadow + 0.5);
   const y = GROUND_Y - 34;
   const color = parseInt(t.color.slice(1), 16);

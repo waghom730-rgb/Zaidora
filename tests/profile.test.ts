@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ROAD, advanceQuest, chooseEnding, clearRoad, clearSecond, findStone, finishFight, gainMastery, newSave, type FightReport, type MasteryGains } from '../shared/progression.js';
+import { ROAD, advanceQuest, choose, chooseEnding, clearRoad, clearSecond, findStone, finishFight, gainMastery, newSave, recall, sanitizeSave, type FightReport, type MasteryGains } from '../shared/progression.js';
 
 // The profile service against a fake server and browser storage: what a slow reply may overwrite.
 const data = new Map<string, string>();
@@ -181,6 +181,33 @@ describe('a victory on the road while the server cannot take it', () => {
     expect(await profile.clearRoad('china').saved).toBeNull();
     expect([stored.campaign.cleared, stored.styles.mastery.karate.combos]).toEqual([['japan', 'china'], 2]);
     expect(both()).toEqual([['japan', 'china'], 2, ['r1']]);
+    expect(profile.save.coins).toBe(stored.coins);
+  });
+
+  it('memories and decisions of Aethera wait for the server too, in order, and arrive once', async () => {
+    const { profile } = await import('../src/services/profile');
+    stored = sanitizeSave({ ...stored, story: { step: 'done' }, campaign: { ...stored.campaign, cleared: ROAD.slice(0, 3).flat() }, aethera: ['ashRider'], quests: { echoes: 3, oldSoldier: 3, southWall: 1 } });
+    const usual = server;
+    const got: string[] = [];
+    vi.stubGlobal('fetch', async (path: string, init?: { body?: string }) => {
+      if (path !== '/api/road/recall' && path !== '/api/road/choose') return usual(path, init);
+      const { id, option } = JSON.parse(init!.body!) as { id: string; option: string };
+      const r = !up ? null : path.endsWith('recall') ? recall(stored, id) : choose(stored, id, option);
+      if (!r?.ok) return { ok: false, status: 404, json: async () => ({ error: 'not found' }) };
+      got.push(id);
+      stored = r.save;
+      return { ok: true, status: 200, json: async () => ({ save: r.save }) };
+    });
+    await profile.login('a', 'pass1234');
+    expect(profile.recall('southWall')).toMatchObject({ xp: 60 });
+    expect(profile.recall('southWall')).toBeNull();
+    profile.choose('bram', 'keep');
+    expect(profile.choose('bram', 'tell')).toBeNull();
+    await profile.saveSettings({ difficulty: 'easy' });
+    expect([profile.save.memories, profile.save.choices, stored.memories]).toEqual([['southWall'], { bram: 'keep' }, []]);
+    up = true;
+    expect(await profile.clearRoad('israel').saved).toBeNull();
+    expect([got, stored.memories, stored.choices]).toEqual([['southWall', 'bram'], ['southWall'], { bram: 'keep' }]);
     expect(profile.save.coins).toBe(stored.coins);
   });
 

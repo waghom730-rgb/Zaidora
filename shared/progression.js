@@ -6,7 +6,7 @@ import {
   ACTIVITIES, BANDS, CHALLENGES, CLUE_PRICE, COMMANDER_SHARDS, COUNTERS, DAILY, FEWEST_HITS, FUSION_RANKS, LEVEL_CAP, TEMPEST_RANKS, ONCE, PAID_LOSSES, PERFORMANCE, POINT_XP, QUESTS,
   REMATCH_SHARE, STONES, STONE_REWARD, TITLES, WEEKLY, dailiesOf, dayNumber, gradeOf, weekNumber,
 } from './activities.js';
-import { AETHERA, AETHERA_AFTER, AETHERA_REGION, ECHOES, WALKERS, aetheraOpen } from './aethera.js';
+import { AETHERA, AETHERA_AFTER, AETHERA_REGION, CHOICES, ECHOES, MEMORIES, MEMORY_REWARD, WALKERS, aetheraOpen } from './aethera.js';
 export * from './activities.js';
 export * from './aethera.js';
 
@@ -211,6 +211,11 @@ export function newSave(now = Date.now()) {
     tales: [],
     /** Who is beaten in Aethera. How far its story is told is the quest 'echoes'. */
     aethera: [],
+    /** Memories of Aethera made whole, and what was decided there, by id. */
+    memories: [],
+    choices: {},
+    /** The most points of PERFORMANCE kept in a victory over each opponent of the road, by id. */
+    grades: {},
     shards: 0,
     title: null,
     missions: newMissions(now),
@@ -314,6 +319,18 @@ export function sanitizeSave(raw, now = Date.now()) {
     if (at && q.id !== ECHOES.id) s.quests[q.id] = at;
   }
   mendAethera(s, raw);
+  for (const m of MEMORIES) if (Array.isArray(raw.memories) && raw.memories.includes(m.id) && m.open(viewOf(s))) s.memories.push(m.id);
+  for (const c of CHOICES) if (c.options.includes(raw.choices?.[c.id]) && c.open(viewOf(s))) s.choices[c.id] = raw.choices[c.id];
+  // A quest stops at a memory that is not whole or a decision not made.
+  for (const q of QUESTS) {
+    const gap = q.steps.findIndex((x) => (x.recall || x.choose) && !settled(s, x));
+    if (gap >= 0 && s.quests[q.id] > gap) s.quests[q.id] = gap;
+    if (!s.quests[q.id]) delete s.quests[q.id];
+  }
+  for (const id of [...ROAD.flat(), ...AETHERA, ...Object.values(TALES).flat()]) {
+    const best = clampInt(raw.grades?.[id], 0, PERFORMANCE.length, 0);
+    if (best) s.grades[id] = best;
+  }
   for (const c of CHALLENGES) {
     const best = clampInt(raw.challenges?.[c.id], 0, c.most, 0);
     if (best) s.challenges[c.id] = best;
@@ -473,6 +490,10 @@ export function viewOf(save) {
     stones: save.stones.length,
     aethera: save.aethera,
     echoes: (save.quests[ECHOES.id] ?? 0) >= ECHOES.steps.length,
+    story: save.quests[ECHOES.id] ?? 0,
+    memories: save.memories,
+    choices: save.choices,
+    questsDone: QUESTS.filter((q) => (save.quests[q.id] ?? 0) >= q.steps.length).map((q) => q.id),
     aetheraSide: QUESTS.filter((q) => q.region === AETHERA_REGION && !q.main && (save.quests[q.id] ?? 0) >= q.steps.length).length,
     regions: ROAD.map((r) => cleared.includes(r[3])),
     challenges: Object.fromEntries(CHALLENGES.map((c) => [c.id, save.challenges[c.id] ?? 0])),
@@ -654,6 +675,7 @@ export function finishFight(save, raw, now = Date.now()) {
   turnCalendar(s, now);
   const m = s.missions;
   const win = r.outcome === 'win';
+  if (win && r.activity === 'road' && kept.length > (s.grades[r.id] ?? 0)) s.grades[r.id] = kept.length;
   if (rewards.effort) {
     if (win || m.losses < PAID_LOSSES) rewards.xp = ACTIVITIES[r.activity].xp + POINT_XP * kept.length;
     if (!win) m.losses++;
@@ -1017,8 +1039,8 @@ export function quests(save) {
     const step = save.quests[q.id] ?? 0;
     const next = q.steps[step];
     return {
-      id: q.id, region: q.region, main: !!q.main, name: q.name, step, total: q.steps.length, done: !next, text: next?.text ?? '', who: next?.talk ?? null, reward: q.reward,
-      ready: !!next?.talk && questOpen(save, q) && (!next.needs || next.needs(v)),
+      id: q.id, region: q.region, main: !!q.main, name: q.name, step, total: q.steps.length, done: !next, text: next?.text ?? '', who: next?.talk ?? next?.who ?? null, choose: next?.choose ?? null, reward: q.reward,
+      ready: questOpen(save, q) && (next?.talk ? !next.needs || next.needs(v) : !!next?.choose && choiceOpen(v, next.choose)),
     };
   });
 }
@@ -1032,12 +1054,61 @@ export function advanceQuest(save, id, step, now = Date.now()) {
   const rewards = { coins: 0, xp: 0, shards: 0, levelUps: 0, skillPoints: 0 };
   const at = quests(save).find((x) => x.id === id);
   if (at.step >= step) return { ok: true, save: s, rewards };
-  if (at.step !== step - 1 || !at.ready) return fail('that part of the quest is not ready yet');
-  s.quests[id] = step;
-  if (step === q.steps.length) {
-    Object.assign(rewards, q.reward);
-    pay(s, q.reward, rewards);
+  if (at.step !== step - 1 || !at.ready || !q.steps[step - 1].talk) return fail('that part of the quest is not ready yet');
+  stepQuest(s, q, rewards, now);
+  settle(s, rewards, now);
+  s.updatedAt = now;
+  return { ok: true, save: s, rewards };
+}
+
+/** One step further. The last one pays. */
+function stepQuest(s, q, rewards, now) {
+  s.quests[q.id] = (s.quests[q.id] ?? 0) + 1;
+  if (s.quests[q.id] < q.steps.length) return;
+  for (const [k, n] of Object.entries(q.reward)) rewards[k] = (rewards[k] ?? 0) + n;
+  pay(s, q.reward, rewards);
+  journey(s, now, {}, rewards);
+}
+/** Whether the memory or the decision that a step waits for is there. */
+function settled(s, x) {
+  return x.recall ? s.memories.includes(x.recall) : !!x.choose && x.choose in s.choices;
+}
+/** Quests under way go past whatever has already been remembered or decided. */
+function settle(s, rewards, now) {
+  for (const q of QUESTS) while (questOpen(s, q) && q.steps[s.quests[q.id] ?? 0] && settled(s, q.steps[s.quests[q.id] ?? 0]) && (s.quests[q.id] || q.steps[0].choose)) stepQuest(s, q, rewards, now);
+}
+const choiceOpen = (v, id) => !!CHOICES.find((c) => c.id === id)?.open(v);
+
+/** A memory of Aethera is whole. Pays once, and quests that were waiting for it go on. */
+export function recall(save, id, now = Date.now()) {
+  const m = MEMORIES.find((x) => x.id === id);
+  if (!m) return fail('unknown memory');
+  if (!save.memories.includes(id) && (!beaten(save, 'ashRider') || !m.open(viewOf(save)))) return fail('there is nothing to remember here yet');
+  const s = clone(save);
+  const rewards = { coins: 0, xp: 0, shards: 0, levelUps: 0, skillPoints: 0 };
+  if (!s.memories.includes(id)) {
+    s.memories = MEMORIES.map((x) => x.id).filter((k) => k === id || s.memories.includes(k));
+    rewards.xp += MEMORY_REWARD.xp;
+    rewards.coins += MEMORY_REWARD.coins;
+    pay(s, MEMORY_REWARD, rewards);
     journey(s, now, {}, rewards);
+    settle(s, rewards, now);
+  }
+  s.updatedAt = now;
+  return { ok: true, save: s, rewards };
+}
+
+/** Decides something in Aethera. What is decided stays decided: asking for the other one afterwards is refused. */
+export function choose(save, id, option, now = Date.now()) {
+  const c = CHOICES.find((x) => x.id === id);
+  if (!c || !c.options.includes(option)) return fail('unknown choice');
+  if (id in save.choices && save.choices[id] !== option) return fail('that has already been decided');
+  if (!c.open(viewOf(save))) return fail('there is nothing to decide yet');
+  const s = clone(save);
+  const rewards = { coins: 0, xp: 0, shards: 0, levelUps: 0, skillPoints: 0 };
+  if (!(id in s.choices)) {
+    s.choices[id] = option;
+    settle(s, rewards, now);
   }
   s.updatedAt = now;
   return { ok: true, save: s, rewards };

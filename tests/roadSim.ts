@@ -1,5 +1,5 @@
 // Plays a fight on the road without the screen, with a stand-in for the player.
-import { AETHERA, BASE_MODS, type Difficulty, type SaveData } from '../shared/progression.js';
+import { BASE_MODS, type Difficulty, type SaveData } from '../shared/progression.js';
 import { CombatManager } from '../src/combat/CombatManager';
 import { EnergyManager } from '../src/combat/EnergyManager';
 import { EMPTY_INPUT, type FighterInput } from '../src/combat/types';
@@ -9,6 +9,7 @@ import { gradeFor, secondFoe } from '../src/road/second';
 import { KITS } from '../src/combat/abilities';
 import { ULTIMATE_AFTER, cautionFor, challenger, foe as roadFoe, foeDef, regionIndex, taleOf, teachFoe } from '../src/road';
 import { challengeOf, nextInRun, softness, startRun } from '../src/road/challenges';
+import { inAethera } from '../src/road/aethera';
 import { Trial } from '../src/road/Trial';
 import { EnemyAI } from '../src/systems/EnemyAI';
 
@@ -50,7 +51,7 @@ export function player(sense: number): Bot {
 /** `second`: on the Second Road, where Kai is fully grown. */
 export function meet(id: string, difficulty: Difficulty = 'normal', second = false, open: readonly boolean[] = [], walker: HeroId = 'kai') {
   const foe = second ? secondFoe(id) : roadFoe(id);
-  const echo = AETHERA.includes(id);
+  const echo = inAethera(id);
   // Aethera opens after three commanders.
   const region = second ? 10 : echo ? 3 : regionIndex(id);
   const grade = gradeFor(foe, difficulty, second);

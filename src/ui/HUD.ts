@@ -52,7 +52,7 @@ export class Portrait {
   private low = false;
   private readonly parts: Array<Phaser.GameObjects.Graphics | Phaser.GameObjects.Image>;
   private readonly face: Phaser.GameObjects.Image;
-  private readonly art: string;
+  private art: string;
   private readonly x0: number;
 
   constructor(scene: Phaser.Scene, layer: Phaser.GameObjects.Layer, def: FighterDef, side: 'left' | 'right') {
@@ -107,6 +107,13 @@ export class Portrait {
     const x = Math.max(0, (this.x0 - left) / s);
     const y = Math.max(0, (PORTRAIT_Y - top) / s);
     f.setCrop(x, y, Math.min(w - 2 * x, PORTRAIT / s), Math.min(h - y, PORTRAIT / s));
+  }
+
+  /** Another set of drawings of the same head. */
+  wear(art: string): void {
+    this.art = art;
+    this.face.setTexture(headKey(art, this.expression));
+    this.crop();
   }
 
   hit(): void {
@@ -342,6 +349,11 @@ export class HUD {
     this.portraits[index].special();
   }
 
+  /** The head as it looks from now on (a broken helm). */
+  portraitWear(index: 0 | 1, art: string): void {
+    this.portraits[index].wear(art);
+  }
+
   /** Portrait greys out: this fighter lost the round. */
   portraitDefeat(index: 0 | 1): void {
     this.portraits[index].defeat();
@@ -443,6 +455,7 @@ export class HUD {
     if (now === this.ruleShown) return;
     this.ruleShown = now;
     const g = this.goalBox.clear();
+    if (!name) return void this.goalText.setText('').setVisible(false);
     this.goalText.setText(about ? `${name}\n${about}` : name).setFontSize(urgent ? 22 : isTouch() ? 18 : 15).setColor(urgent ? '#ffd23f' : '#ffffff').setY(RULE_Y).setVisible(true);
     const w = this.goalText.width + 28;
     const h = this.goalText.height + 8;

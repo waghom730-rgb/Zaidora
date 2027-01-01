@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { StyleId } from '../combat/styles';
 import type { Fighter } from '../entities/Fighter';
-import { ART_RES, headKey, paintWeapon, partKey, partOrigin, shieldKey, swordKey, type Expression, type PartId } from './CharacterArt';
+import { ART_RES, headKey, paintFace, paintWeapon, partKey, partOrigin, shieldKey, swordKey, type Expression, type Mood, type PartId } from './CharacterArt';
 import { PoseDriver } from './PoseDriver';
 import { newArtOn, PILOT, pilotFrame, SPRITE_CELL } from './pilotSprites';
 import type { Posture } from './postures';
@@ -101,7 +101,7 @@ export class FighterRig {
   /** Clip selection, blending, foot planting and the solved skeleton (pure; see PoseDriver). */
   private readonly drive: PoseDriver;
   /** Texture key prefix: the fighter id, or id@outfit for alternate looks. */
-  private readonly art: string;
+  private art: string;
   private readonly ghosts: Ghost[] = [];
   private ghostIndex = 0;
   /** Four offset copies behind the body: the coloured edge of a style switch. */
@@ -109,6 +109,7 @@ export class FighterRig {
 
   private clock = 0;
   private expression: Expression = 'normal';
+  private mood: Mood | null = null;
   private flashing = false;
   private dimmed = false;
   private dimTint = DIM_TINT;
@@ -205,6 +206,19 @@ export class FighterRig {
     this.gear?.fallen.setDepth(d - 0.6);
   }
 
+  /** The face while nothing is happening to them, in a conversation. */
+  setMood(mood: Mood | null): void {
+    this.mood = mood;
+    if (mood) paintFace(this.scene, this.f.def, mood);
+  }
+
+  /** Changes into another set of drawings of the same body (armour that has broken). They have to be painted already. */
+  wear(artKey: string): void {
+    if (this.art === artKey) return;
+    this.art = artKey;
+    for (const name of ORDER) this.parts[name].setTexture(name === 'head' ? headKey(artKey, this.expression) : partKey(artKey, TEXTURE[name]));
+  }
+
   /** How the character stands while nothing is happening: at rest, or in the fighting stance (null). */
   setPosture(posture: Posture | null): void {
     this.drive.posture = posture;
@@ -262,7 +276,8 @@ export class FighterRig {
   tick(): void {
     this.clock++;
     this.drive.tick();
-    this.expression = this.pickExpression();
+    const face = this.pickExpression();
+    this.expression = face === 'normal' && this.mood ? this.mood : face;
     this.apply();
     this.stepRopes();
     this.stepTrail();

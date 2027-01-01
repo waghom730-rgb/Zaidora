@@ -45,8 +45,8 @@ const store = {
 };
 
 /** Something for the server. A report carries a receipt, so sending it twice counts once. */
-type Item = { kind: 'road'; id: string } | { kind: 'second'; id: string } | { kind: 'stone'; id: string } | { kind: 'quest'; id: string; step: number } | { kind: 'fight'; report: P.FightReport } | { kind: 'run'; report: P.RunReport } | { kind: 'mastery'; gains: P.MasteryGains };
-const keyOf = (i: Item): string => (i.kind === 'road' || i.kind === 'second' || i.kind === 'stone' ? `${i.kind}:${i.id}` : i.kind === 'quest' ? `quest:${i.id}:${i.step}` : i.kind === 'fight' || i.kind === 'run' ? i.report.receipt : (i.gains.receipt ?? ''));
+type Item = { kind: 'road'; id: string } | { kind: 'second'; id: string } | { kind: 'stone'; id: string } | { kind: 'quest'; id: string; step: number } | { kind: 'recall'; id: string } | { kind: 'choose'; id: string; option: string } | { kind: 'fight'; report: P.FightReport } | { kind: 'run'; report: P.RunReport } | { kind: 'mastery'; gains: P.MasteryGains };
+const keyOf = (i: Item): string => (i.kind === 'road' || i.kind === 'second' || i.kind === 'stone' || i.kind === 'recall' || i.kind === 'choose' ? `${i.kind}:${i.id}` : i.kind === 'quest' ? `quest:${i.id}:${i.step}` : i.kind === 'fight' || i.kind === 'run' ? i.report.receipt : (i.gains.receipt ?? ''));
 const newReceipt = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;
 
 const isSave = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -241,9 +241,9 @@ class Profile {
   /** A save from the server, with everything it is still missing. */
   private received(save: P.SaveData): P.SaveData {
     let s = P.sanitizeSave(save);
-    this.forget(this.outbox.filter((i) => (i.kind === 'road' && P.beaten(s, i.id)) || (i.kind === 'second' && s.campaign.second.includes(i.id)) || (i.kind === 'stone' && s.stones.includes(i.id)) || (i.kind === 'quest' && (s.quests[i.id] ?? 0) >= i.step)));
+    this.forget(this.outbox.filter((i) => (i.kind === 'road' && P.beaten(s, i.id)) || (i.kind === 'second' && s.campaign.second.includes(i.id)) || (i.kind === 'stone' && s.stones.includes(i.id)) || (i.kind === 'quest' && (s.quests[i.id] ?? 0) >= i.step) || (i.kind === 'recall' && s.memories.includes(i.id)) || (i.kind === 'choose' && i.id in s.choices)));
     for (const i of [...this.outbox, ...this.earned.map((gains): Item => ({ kind: 'mastery', gains }))]) {
-      const r = i.kind === 'road' ? P.clearRoad(s, i.id) : i.kind === 'second' ? P.clearSecond(s, i.id) : i.kind === 'stone' ? P.findStone(s, i.id) : i.kind === 'quest' ? P.advanceQuest(s, i.id, i.step) : i.kind === 'fight' ? P.finishFight(s, i.report) : i.kind === 'run' ? P.finishRun(s, i.report) : P.gainMastery(s, i.gains);
+      const r = i.kind === 'road' ? P.clearRoad(s, i.id) : i.kind === 'second' ? P.clearSecond(s, i.id) : i.kind === 'stone' ? P.findStone(s, i.id) : i.kind === 'quest' ? P.advanceQuest(s, i.id, i.step) : i.kind === 'recall' ? P.recall(s, i.id) : i.kind === 'choose' ? P.choose(s, i.id, i.option) : i.kind === 'fight' ? P.finishFight(s, i.report) : i.kind === 'run' ? P.finishRun(s, i.report) : P.gainMastery(s, i.gains);
       if (r.ok) s = r.save;
     }
     return s;
@@ -254,7 +254,7 @@ class Profile {
   }
   private onDisk(): Item[] {
     const list = store.json<Item[]>(this.outboxKey);
-    return Array.isArray(list) ? list.filter((i) => i && ['road', 'second', 'stone', 'quest', 'fight', 'run', 'mastery'].includes(i.kind)) : [];
+    return Array.isArray(list) ? list.filter((i) => i && ['road', 'second', 'stone', 'quest', 'recall', 'choose', 'fight', 'run', 'mastery'].includes(i.kind)) : [];
   }
   private keep(item: Item): void {
     if (this.outbox.some((i) => keyOf(i) === keyOf(item))) return;
@@ -285,7 +285,7 @@ class Profile {
       if (era !== this.era) break;
       if (!this.outbox.includes(item)) continue;
       try {
-        const { save } = await (item.kind === 'road' ? api.clearRoad(item.id) : item.kind === 'second' ? api.clearSecond(item.id) : item.kind === 'stone' ? api.findStone(item.id) : item.kind === 'quest' ? api.advanceQuest(item.id, item.step) : item.kind === 'fight' ? api.finishFight(item.report) : item.kind === 'run' ? api.finishRun(item.report) : api.gainMastery(item.gains));
+        const { save } = await (item.kind === 'road' ? api.clearRoad(item.id) : item.kind === 'second' ? api.clearSecond(item.id) : item.kind === 'stone' ? api.findStone(item.id) : item.kind === 'quest' ? api.advanceQuest(item.id, item.step) : item.kind === 'recall' ? api.recall(item.id) : item.kind === 'choose' ? api.choose(item.id, item.option) : item.kind === 'fight' ? api.finishFight(item.report) : item.kind === 'run' ? api.finishRun(item.report) : api.gainMastery(item.gains));
         if (era !== this.era) break;
         this.forget([item]);
         this.save = this.received(save);
@@ -294,7 +294,7 @@ class Profile {
         const status = e instanceof ApiError ? e.status : 0;
         problem ??= `Not saved yet: ${message(e)}`;
         // Refused for what it says: asking again won't help. A closed road or challenge may still open.
-        if (status === 400 && !['road', 'second', 'stone', 'quest'].includes(item.kind) && item.kind !== 'run') this.forget([item]);
+        if (status === 400 && !['road', 'second', 'stone', 'quest', 'recall', 'choose'].includes(item.kind) && item.kind !== 'run') this.forget([item]);
         // An older server that doesn't know one thing may still take the others.
         else if (status < 400 || status >= 500 || status === 401) break;
       }
@@ -359,6 +359,26 @@ class Profile {
     if (!local.ok || (this.save.quests[id] ?? 0) >= step) return null;
     this.save = local.save;
     this.record({ kind: 'quest', id, step });
+    if (this.online) void this.flush();
+    return local.rewards.xp ? local.rewards : null;
+  }
+
+  /** A memory of Aethera is whole. Gives what it brought, or null when it was already. */
+  recall(id: string): P.Reward | null {
+    if (this.save.memories.includes(id)) return null;
+    return this.took(P.recall(this.save, id), { kind: 'recall', id });
+  }
+
+  /** Decides something in Aethera, once. Gives what that brought, or null. */
+  choose(id: string, option: string): P.Reward | null {
+    if (id in this.save.choices) return null;
+    return this.took(P.choose(this.save, id, option), { kind: 'choose', id, option });
+  }
+
+  private took(local: P.Result<{ save: P.SaveData; rewards: P.Reward }>, item: Item): P.Reward | null {
+    if (!local.ok) return null;
+    this.save = local.save;
+    this.record(item);
     if (this.online) void this.flush();
     return local.rewards.xp ? local.rewards : null;
   }

@@ -1,5 +1,6 @@
 // Who lives in Aethera, and what can be examined there. The quests they belong to are in shared/aethera.js.
 // The names Soren, Elira and Tavi, and the words of the fourth record, are the owner's; the other lines are proposals.
+import { ECHOES, QUESTS, beaten, type SaveData } from '../../shared/progression.js';
 import type { Person, Voice, Words } from './people';
 
 /** Something to look at rather than somebody to talk to. It says things the same way. */
@@ -15,6 +16,9 @@ export interface Thing {
   leads?: string;
   /** Can be put on and taken off again. */
   sash?: string;
+  /** Asks for a decision once it has been heard (see choices.ts). */
+  decides?: string;
+  when?(save: SaveData): boolean;
   says: Person['says'];
 }
 export type Dweller = Omit<Person, 'region' | 'spot'> & { at: string };
@@ -41,6 +45,11 @@ const FOURTH: Words = [
   ['soren', 'Be careful. The last people who searched for it never returned.'],
   ['narrator', 'Far above, for the first time in nine years, somebody in the market calls somebody else by name.'],
 ];
+
+/** When someone is there, or something can be found. */
+const over = (quest: string) => (s: SaveData): boolean => (s.quests[quest] ?? 0) >= QUESTS.find((q) => q.id === quest)!.steps.length;
+const told = over(ECHOES.id);
+const chose = (choice: string, ...options: string[]) => (s: SaveData): boolean => options.includes(s.choices[choice]);
 
 export const DWELLERS: readonly Dweller[] = [
   {
@@ -76,10 +85,27 @@ export const DWELLERS: readonly Dweller[] = [
         ['me', 'Then it is older than I am, and it was right. Three people here still hold on to something. One by habit, one by bruises, one by hiding.'],
         ['me', 'Follow the paths to them. I do not trust you. I have simply run out of people I do.'],
       ],
+      'keeping:0': [
+        ['me', 'You are looking at the floor. Nobody looks at the floor. What do you see?'],
+        ['ren', 'Footprints. When I stop looking directly at them.'],
+        ['me', 'Books forget, because somebody makes them. But nobody has thought of the floors! Four places, then. The courtyard, the district, the palace, the archive. See what each of them has kept, and tell me before I sleep.'],
+      ],
+      'keeping:1?': [['me', 'The courtyard first. Something was taught there, in some order. Shut your eyes a little.']],
+      'keeping:2?': [['me', 'The Fallen District. Somebody walked in, and four hundred people walked out.']],
+      'keeping:3?': [['me', 'The palace, when they let you in. That hall is far too large for one captain.']],
+      'keeping:4?': [['me', 'The archive. If they wrote their lie there, then they stood there while they wrote it.']],
+      'keeping:5': [
+        ['kai', 'A pupil. An order. A child. And a captain who said no.'],
+        ['me', 'Four rooms, and in each of them one person missing. Always cut out along the edge, always by the same steady hand.'],
+        ['mira', 'We never saw a face.'],
+        ['me', 'No. But now we know that there is one. I have it all on my sleeve. Both sleeves. My wife will be delighted.'],
+      ],
       'echoes:2?': [['me', 'The waystone, where the paths part. Read all of it. People never read all of it.']],
       'echoes:3?': [['me', 'The courtyard, the fallen district, the forest. In any order you like. They will not remember which was first.']],
       'echoes:4?': [['me', 'The captain of the guard keeps the palace. She is not a wicked woman. She has only been told that everything is in order.']],
       'warrior:1?': [['me', 'A crescent and one stroke? That is a warrior\'s mark, from before the city. There was a shrine to such people in the forest, off the path.']],
+      'echoes:done=record.read': [['me', 'They played it three times. Now they queue at my door and bring me things they remember. I have run out of sleeves, and I have never been so happy.']],
+      'echoes:done=record.keep': [['me', 'Which record? I have no record. You see? I told you that I should be terrible at this. It is under the flour.']],
       'echoes:done': [['me', 'I have bought new paper. A great deal of it. My wife says I may have the sleeve washed.']],
       idle: [['me', 'If I ask who you are, answer slowly. I am writing it on my arm.']],
     },
@@ -126,6 +152,15 @@ export const DWELLERS: readonly Dweller[] = [
         ['me', 'I can see it on you. You stopped being in a hurry.'],
         ['me', 'I taught that to a boy at the south wall, in the rain. There. THERE. That is one battle. That one is mine.'],
       ],
+      'southWall:0': [
+        ['me', 'It comes back in pieces, now that it has started. A wall. Rain. A boy. And then nothing at all, like a page torn out.'],
+        ['ren', 'Where was the wall?'],
+        ['me', 'Under your feet. They pulled it down and put a market on it. But a place is stubborn. Shut your eyes here and see whether it says anything to you.'],
+      ],
+      'southWall:1?': [['me', 'The wall ran right through here. If you can see things that are not there any more, now would be the time.']],
+      'southWall:done=bram.tell': [['me', 'I went. He is taller than I am. I said I was sorry about the rain, and he said, "You are late, sergeant," and put the kettle on.']],
+      'southWall:done=bram.send': [['me', 'He told me himself. All of it. He was not even angry. That was worse. We are building a wall together, a small one. For tomatoes.']],
+      'southWall:done=bram.keep': [['me', 'The south wall. In the rain. A fine boy. I do wonder what became of him. It is odd: you always look away when I say that.']],
       'oldSoldier:done': [['me', 'The south wall. In the rain. I tell it to everyone. Sit down, I shall tell it to you.']],
       idle: [['me', 'Do not ask me about the war. Not because it hurts. Because I would like to know as well.']],
     },
@@ -166,7 +201,7 @@ export const DWELLERS: readonly Dweller[] = [
     },
   },
   {
-    id: 'daro', name: 'A MAN AT A WINDOW', at: 'kiran', x: 400, body: 'kaen', posture: 'easy', color: '#ffc8b0',
+    id: 'daro', name: 'A MAN AT A WINDOW', at: 'kiran', x: 400, when: (s) => !over('brother')(s), body: 'kaen', posture: 'easy', color: '#ffc8b0',
     look: { ...LIGHT, gi: '#6a7a8c', giShade: '#3c4854', pants: '#5a4a44', pantsShade: '#322824', trim: '#d8d0c0', belt: '#5a4a44', beltShade: '#322824', hair: ['#5a2a14', '#944a24', '#c87c48'], hands: '#e8b890', handsShade: '#b47f5a' },
     says: {
       'brother:1': [
@@ -176,8 +211,75 @@ export const DWELLERS: readonly Dweller[] = [
         ['me', 'I made this while I was waiting. I do not know who it is for. Take it to her. If she knows it, tell me my name.'],
       ],
       'brother:2?': [['me', 'I will wait here. I am good at that. Give her the bird.']],
-      'brother:done': [['me', 'Daro. I say it when I turn a corner. I am going home as soon as I have finished being astonished.']],
       idle: [['me', 'Mind the third step. I do not know how I know that.']],
+    },
+  },
+  // ------------------------------------------------------------------ who comes back
+  {
+    id: 'daroHome', name: 'DARO', at: 'market', x: 460, when: over('brother'), body: 'kaen', posture: 'easy', color: '#ffc8b0',
+    look: { ...LIGHT, gi: '#6a7a8c', giShade: '#3c4854', pants: '#5a4a44', pantsShade: '#322824', trim: '#d8d0c0', belt: '#a85a4c', beltShade: '#683028', hair: ['#5a2a14', '#944a24', '#c87c48'], hands: '#e8b890', handsShade: '#b47f5a' },
+    says: {
+      'brother:done': [
+        ['me', 'Daro. I say it whenever I turn a corner. I have been put in charge of the soup.'],
+        ['narrator', 'Behind him, without turning round, Ilsa takes the salt out of his hand.'],
+      ],
+      idle: [['me', 'Daro. That is me.']],
+    },
+  },
+  {
+    id: 'oda', name: 'ODA, WITH A KEY', at: 'kiran', x: 1090, when: (s) => beaten(s, 'kiran'), body: 'mira', build: 1.06, posture: 'handsBehind', color: '#d8c8f0',
+    look: { ...BROWN, gi: '#6c5c88', giShade: '#40344e', pants: '#4a4438', pantsShade: '#2a261e', trim: '#d8c8f0', belt: '#c89a48', beltShade: '#7a5c24', accent: '#6c5c88', accentShade: '#40344e', hair: WHITE, streak: '#f0eef2' },
+    says: {
+      'echoes:done': [['me', 'Sixty-one lamps now. The boy with the parcels has a door on this street, did you know? He knocks at it first. Then he uses his key.']],
+      idle: [
+        ['me', 'I have had this key in my apron for nine years, and I was always cross that it fitted nothing. This morning I walked past a door, and my hand knew.'],
+        ['me', 'It is only the one lamp so far. But I have hung it where the whole street can see it.'],
+      ],
+    },
+  },
+  {
+    id: 'teren', name: 'TEREN', at: 'gate', x: 1070, when: (s) => told(s) || chose('bram', 'tell', 'send')(s), body: 'masterKarate', build: 1.04, posture: 'easy', color: '#a8d8c8',
+    look: { ...LIGHT, gi: '#4c7468', giShade: '#28443c', pants: '#34383f', pantsShade: '#1c1f24', trim: '#d8e8e0', belt: '#8a7a4c', beltShade: '#4e4428', hair: ['#3a2a20', '#6a4a34', '#9c7450'] },
+    says: {
+      'idle=bram.tell': [
+        ['me', 'An old man knocked, with rain on his coat, and it was not raining. "Teren," he said. "I am late." He had practised it.'],
+        ['me', 'I was never angry about it. I only wanted somebody to say that it had happened.'],
+      ],
+      'idle=bram.send': [
+        ['me', 'You sent him without telling him why. He sat in my kitchen and asked me what he had done. So I told him.'],
+        ['me', 'I had always thought that I would shout. We ended up talking about tomatoes.'],
+      ],
+      'idle=bram.keep': [
+        ['me', 'There is a sergeant in the market who tells a story about a boy at a wall. A good story. He always stops at the same place.'],
+        ['me', 'I buy my bread there every day. One day I shall ask him what happened next. Perhaps he will ask me.'],
+      ],
+      idle: [['me', 'He salutes me every morning, you know. My father. This morning he used my name.']],
+    },
+  },
+  {
+    id: 'sena', name: 'SENA, THE PUPIL', at: 'amara', x: 1090, when: told, body: 'mira', scale: 0.92, posture: 'handsBehind', color: '#ffc49a',
+    look: { ...TAN, gi: '#e8e0d0', giShade: '#a89c84', pants: '#a8483c', pantsShade: '#662a24', trim: '#a8483c', belt: '#5a4a44', beltShade: '#322824', accent: '#e8e0d0', accentShade: '#a89c84', hair: BLACK, streak: '#5a3a30' },
+    says: {
+      'echoes:done': [
+        ['me', 'I teach it now myself, two valleys away. Strike, sweep, kick. My pupils asked me who had taught it to me, and I could not say. It was like biting on nothing.'],
+        ['me', 'Then last week I could. So I walked here. She corrected my elbow before she said hello.'],
+      ],
+      idle: [['me', 'It is the elbow. It was always the elbow.']],
+    },
+  },
+  {
+    id: 'wrenHere', name: 'WREN', at: 'palace', x: 1070, when: told, body: 'mira', scale: 0.74, posture: 'easy', color: '#ffe0b8',
+    look: { ...TAN, gi: '#4c8494', giShade: '#28505c', pants: '#5a4a44', pantsShade: '#322824', trim: '#e8c070', belt: '#e8c070', beltShade: '#94723a', accent: '#4c8494', accentShade: '#28505c', hair: BLACK, streak: '#5a3a30' },
+    says: {
+      'echoes:done=elira.show': [
+        ['me', 'She told me all of it. The bad part as well. She said that somebody ought to know who would ask her about it if she ever forgets again.'],
+        ['me', 'So that is me. I ask her every Thursday.'],
+      ],
+      'echoes:done=elira.hide': [
+        ['me', 'She says there is something in the book that she is supposed to ask about, and she keeps putting it off. I wrote "Thursday" beside it.'],
+      ],
+      'echoes:done': [['me', 'This is where she swings me. I am a bit too tall for it now. We did it anyway, and a vase broke, and she WROTE A REPORT about the vase.']],
+      idle: [['me', 'I am eleven. That is nearly twelve.']],
     },
   },
   {
@@ -199,6 +301,8 @@ export const DWELLERS: readonly Dweller[] = [
         ['me', 'None. It was always empty. I wrote the report. It is in my own hand. Why did I write a report about an empty street?'],
         ['me', 'I am going to walk to the end of this hall and look out of the window. It will take some time. I will not hear a door.'],
       ],
+      'herReport:done=elira.show': [['me', 'I refused. I keep saying it, to hear how it sounds. The stair is behind the third shelf. Mind your head: I had it built low, so that nobody would hurry.']],
+      'herReport:done=elira.hide': [['me', '"Ask again." It is still in the book. I look at it each evening. I find that I am not afraid of it.']],
       'echoes:5?': [['me', 'I am looking out of the window. It is a very interesting window. The stairs are behind you.']],
       'echoes:done': [['me', 'Her name is Wren. She is eleven. She was with my sister all along. She plaited me another cord, because the first was "for somebody who forgot".']],
       idle: [['me', 'State your business. Then state it again, please, so that I can compare the two.']],
@@ -206,7 +310,7 @@ export const DWELLERS: readonly Dweller[] = [
   },
 ];
 
-const look = (...words: Array<readonly [Voice, string]>): Words => words;
+const look = (...words: Words): Words => words;
 
 export const THINGS: readonly Thing[] = [
   // ------------------------------------------------------------------ the gate
@@ -233,15 +337,15 @@ export const THINGS: readonly Thing[] = [
     says: {
       'echoes:2': look(
         ['narrator', 'ONE KEEPS IT IN HER FEET. ONE KEEPS IT IN HIS BONES. ONE KEEPS IT BY NOT BEING FOUND. BRING WHAT EACH OF THEM HOLDS, AND I WILL SAY THE REST.'],
-        ['ren', 'Three hollows in the top. It is not a signpost. It is a lock.'],
-        ['kai', 'Then we go and ask. All three.'],
+        ['ren', 'Three hollows in the top. It is not a signpost. It is a lock.', { face: 'thoughtful', does: 'kneel' }],
+        ['kai', 'Then we go and ask. All three.', { does: 'point' }],
       ),
       'echoes:3?': look(['narrator', 'Three hollows, waiting. THE FEET. THE BONES. THE ONE WHO IS NOT FOUND.']),
       'echoes:3': look(
         ['narrator', 'The three fragments settle into the stone, and the humming in them becomes one voice. It is reading a list. It has been reading it for nine years.'],
-        ['mira', 'Those are names. It is reading out everybody who was taken.'],
-        ['ren', 'And it says where it is reading from. The archive, under the palace. Three safeguards: a voice, a hand and a name.'],
-        ['kai', 'Nobody was forgotten, then. Somebody is holding on to them.'],
+        ['mira', 'Those are names. It is reading out everybody who was taken.', { face: 'worried', does: 'point' }],
+        ['ren', 'And it says where it is reading from. The archive, under the palace. Three safeguards: a voice, a hand and a name.', { face: 'thoughtful', does: 'kneel' }],
+        ['kai', 'Nobody was forgotten, then. Somebody is holding on to them.', { face: 'glad' }],
       ),
       idle: look(['narrator', 'The stone is quiet. It has the look of something that is listening.']),
     },
@@ -358,9 +462,23 @@ export const THINGS: readonly Thing[] = [
       idle: look(['narrator', 'The ink is wet. Nobody is holding the pen.']),
     },
   },
+  { id: 'toStair', name: 'A gap behind the third shelf', at: 'archive', x: 1110, when: chose('elira', 'show'), kind: 'door', color: '#ffd0a0', leads: 'stair', says: { idle: look(['narrator', 'Fresh plaster dust. Behind it are steps, going down, and very low.']) } },
+  {
+    id: 'herRefusal', name: 'A page on the wall', at: 'stair', x: 820, kind: 'mark', color: '#ffd0a0',
+    says: {
+      idle: look(
+        ['narrator', 'One page, nailed up at the height of a tall woman\'s eyes. I, ELIRA, CAPTAIN OF THE GUARD, HAVE NOT AGREED TO THIS. IF I SAY LATER THAT I HAVE, ASK ME WHAT IS ON MY WRIST.'],
+        ['mira', 'She wrote to herself. She knew what they were going to do.'],
+        ['ren', 'And underneath, in a very different hand: "Seen." No name. Somebody read this, and left it hanging.'],
+        ['kai', 'Then not everybody down here was on the same side.'],
+      ),
+    },
+  },
+  { id: 'fromStair', name: 'Back up to the archive', at: 'stair', x: 130, kind: 'door', color: '#9ff0e0', leads: 'archive', says: { idle: look(['narrator', 'The smell of books, from above.']) } },
   // ------------------------------------------------------------------ the chamber
   {
     id: 'fourthRecord', name: 'The last record', at: 'veyr', x: 560, kind: 'device', color: '#9ff0e0',
+    decides: 'record',
     says: { 'echoes:9': FOURTH, 'echoes:done': FOURTH, idle: look(['narrator', 'A cylinder like the one Mira was given, set into the floor. It is locked for as long as its guardian stands.']) },
   },
   { id: 'echoSash', name: 'A folded sash', at: 'veyr', x: 330, kind: 'sash', color: '#9ff0e0', sash: 'echo', says: { idle: look(['narrator', 'A sash the colour of old copper, folded very neatly. It seems to be waiting for the last record to be heard.']) } },

@@ -50,7 +50,7 @@ const spot = (id: string, name: string, open: Spot['open'], hidden = false): Spo
     things: THINGS.filter((t) => t.at === id),
   };
 };
-/** In the order they are walked, and then the two that have to be found. */
+/** In the order they are walked, and then the three that have to be found. */
 export const AETHERA_SPOTS: readonly Spot[] = [
   spot('ashRider', 'The Pass Above Aethera', (s) => roadOpen(s, 'ashRider')),
   spot('gate', 'The Forgotten Gate', told(0)),
@@ -64,6 +64,7 @@ export const AETHERA_SPOTS: readonly Spot[] = [
   spot('veyr', 'The Chamber of Echoes', told(9)),
   spot('waterfall', 'The Waterfall Passage', told(2), true),
   spot('shrine', 'The Forgotten Shrine', told(3), true),
+  spot('stair', 'The Walled-up Stair', (s) => told(5)(s) && s.choices.elira === 'show', true),
 ];
 export const AETHERA_GROUND: Ground = {
   key: AETHERA_REGION,
@@ -90,6 +91,6 @@ export function nextSpot(save: SaveData): string {
   if (step === 3) return ['amara', 'kiran', 'suriya'].find((id) => !beaten(save, id)) ?? 'paths';
   if (step >= 9) return 'veyr';
   const who = ECHOES.steps[step].talk;
-  return AETHERA_SPOTS.find((s) => [...s.people, ...s.things].some((p) => p.id === who))!.id;
+  return AETHERA_SPOTS.find((s) => [...s.people, ...s.things].some((p) => p.id === who && (p.when?.(save) ?? true)))!.id;
 }
 export const aetheraReached = (save: SaveData): boolean => beaten(save, AETHERA_AFTER);

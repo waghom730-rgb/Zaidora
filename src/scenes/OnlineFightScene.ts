@@ -23,6 +23,7 @@ import { online } from '../services/online';
 import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
 import { audio } from '../systems/AudioManager';
+import { announcer, endCall, roundCall } from '../systems/announcer';
 import { keyFor, type Action } from '../systems/bindings';
 import { reducedEffects } from '../systems/effectsSetting';
 import { InputManager, onKeyPress } from '../systems/InputManager';
@@ -106,6 +107,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
   create(): void {
     const ls = online?.lockstep;
     if (!ls) return void this.scene.start('OnlineScene');
+    announcer.prepare();
     this.ls = ls;
     this.m = ls.match;
     this.mine = ls.side;
@@ -273,6 +275,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
       const w = m.roundWinner;
       const won = w === this.mine;
       audio.play(w === null ? 'round' : won ? 'roundWin' : 'roundLose');
+      announcer.call(endCall(w === null ? null : won));
       if (w !== null) {
         this.hud.portraitShout(w);
         this.fx.aura(m.fighter(w).x, GROUND_Y, m.fighter(w).def.fx, 22);
@@ -354,9 +357,11 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
       const last = m.rules.wins > 1 && m.teams.every((t) => t.wins === m.rules.wins - 1);
       this.hud.announce(m.rules.size > 1 ? `${m.rules.size} VS ${m.rules.size}` : last ? 'FINAL ROUND' : `ROUND ${m.round}`, { size: last ? 96 : 110, hold: 450 });
       audio.play('round');
+      if (m.rules.size === 1) announcer.call(roundCall(m.round, last));
     } else if (what === 'fight') {
       this.hud.announce('FIGHT!', { color: '#ffd23f', size: 140, hold: 350 });
       audio.play('fight');
+      announcer.call('fight');
     } else {
       this.hud.announce(String(what), { size: 150, hold: 180 });
       audio.play('count');
@@ -387,6 +392,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
     this.hud.portraitDefeat(side);
     const double = this.both.every((x) => x.hp <= 0);
     this.hud.announce(double ? 'DOUBLE K.O.' : 'K.O.', { color: '#ff4d3d', size: 160, hold: 1100 });
+    announcer.call(double ? 'doubleKo' : 'ko');
     this.koFocus.x = double ? (this.m.a.x + this.m.b.x) / 2 : f.x;
     this.tweens.killTweensOf(this.koFocus);
     this.tweens.add({ targets: this.koFocus, t: 1, duration: 260, ease: 'Quad.easeOut', yoyo: true, hold: 1000 });
@@ -399,6 +405,7 @@ export class OnlineFightScene extends Phaser.Scene implements TouchScene, FightC
     else audio.duckMusic(0.35, 2.2);
     if (by === 'time' || (by === 'draw' && m.suddenDeath)) {
       audio.play('timeUp');
+      announcer.call('timeUp');
       this.hud.announce('TIME', { hold: 900 });
     } else if (by === 'suddenDeath') {
       this.slowMo = SLOW;

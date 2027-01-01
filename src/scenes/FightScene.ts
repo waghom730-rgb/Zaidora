@@ -32,7 +32,7 @@ import { UltimateView } from '../effects/UltimateView';
 import { BASE_MODS, LADDER, abilitiesOpen, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains, tempestOpen } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
 import { Duel, EXCHANGES } from '../story/duel';
-import { cautionFor, challenger, foe as roadFoe, foeDef, heroFor, heroHealth, metAs, placeOf, rankOf, taleOf, teachFoe } from '../road';
+import { cautionFor, challenger, foe as roadFoe, foeDef, heroFor, heroHealth, metAs, placeOf, rankOf, taleOf, teachFoe, wornIn } from '../road';
 import { challengeOf, softness, type Run } from '../road/challenges';
 import { LESSON, WeaponLesson } from '../road/WeaponLesson';
 import { RoadFight } from '../road/RoadFight';
@@ -50,6 +50,7 @@ import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
 import { TEMPEST, isTempestMove } from '../combat/tempest';
 import { audio } from '../systems/AudioManager';
+import { announcer, endCall, roundCall } from '../systems/announcer';
 import { EnemyAI } from '../systems/EnemyAI';
 import { reducedEffects } from '../systems/effectsSetting';
 import { armedKeyFor, ABILITY_ACTIONS, SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
@@ -291,6 +292,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
   }
 
   create(): void {
+    announcer.prepare();
     this.world = this.add.layer();
     this.ui = this.add.layer();
     const cam = this.cameras.main;
@@ -420,6 +422,11 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
       // The hat was for the meeting: that second set of drawings goes before this one is painted.
       if (this.foe.hat) forgetCharacter(this, metAs(this.foe));
       paintCharacter(this, def);
+      // And what they will look like later in the fight, so that nothing has to be drawn in the middle of it.
+      this.foe.phases?.forEach((_, i) => {
+        const later = wornIn(this.foe!, i);
+        if (later) paintCharacter(this, later);
+      });
       return [dressed(this, challenger(heroFor(profile.save, this.foe), this.foe), profile.save), def];
     }
     const opponent = FIGHTERS[opponentOf(this.playerId)];
@@ -873,6 +880,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
           const final = this.wins[0] === ROUNDS_TO_WIN - 1 && this.wins[1] === ROUNDS_TO_WIN - 1;
           this.hud.announce(final ? 'FINAL ROUND' : `ROUND ${this.round}`, { size: final ? 96 : 110, hold: 450 });
           audio.play('round');
+          announcer.call(roundCall(this.round, final));
         }
         const beat = COUNT_AT.indexOf(c as (typeof COUNT_AT)[number]);
         if (beat >= 0) {
@@ -882,6 +890,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
         if (c === FIGHT_AT) {
           this.hud.announce('FIGHT!', { color: '#ffd23f', size: 140, hold: 350 });
           audio.play('fight');
+          announcer.call('fight');
         }
         if (c >= LIVE_AT) {
           this.phase = 'fight';
@@ -913,6 +922,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
         if (this.roundEndReason === 'time' && l && l.state !== 'lose' && t > 50 && l.isActionable()) l.slump();
         if (t === 100) {
           audio.play(!w ? 'round' : w === this.p1 ? 'roundWin' : 'roundLose');
+          announcer.call(endCall(w && w === this.p1, w?.hp === w?.mods.maxHp));
           if (!w) this.hud.announce('DRAW', { hold: 900 });
           else if (w.hp === w.mods.maxHp) this.hud.announce('PERFECT', { color: '#ffd23f', hold: 900 });
           else this.hud.announce(w === this.p1 ? 'YOU WIN' : 'YOU LOSE', { color: w === this.p1 ? '#ffd23f' : '#c8b6ff', hold: 900 });
@@ -996,12 +1006,14 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
       if (!decided) audio.duckMusic(0.35, 2.2);
       const double = p1.hp <= 0 && p2.hp <= 0;
       this.hud.announce(double ? 'DOUBLE K.O.' : 'K.O.', { color: '#ff4d3d', size: 160, hold: 1100 });
+      announcer.call(double ? 'doubleKo' : 'ko');
       // Cinematic push-in on the knocked-out fighter.
       this.koFocus.x = this.roundLoser?.x ?? (p1.x + p2.x) / 2;
       this.tweens.killTweensOf(this.koFocus);
       this.tweens.add({ targets: this.koFocus, t: 1, duration: 260, ease: 'Quad.easeOut', yoyo: true, hold: 1300 });
     } else {
       audio.play('timeUp');
+      announcer.call('timeUp');
       this.hud.announce('TIME', { hold: 900 });
     }
   }

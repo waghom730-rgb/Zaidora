@@ -33,7 +33,10 @@ export const ECHOES = {
 export const TRIALS_AT = 3;
 export const CHAMBER_AT = 9;
 
-/** None of these is ever needed for the story. */
+/**
+ * None of these is ever needed for the story. Besides talks and fights, a step can wait for a memory to be made whole
+ * (`recall`) or for a decision (`choose`, asked by `who`). Both count whenever they happened.
+ */
 export const AETHERA_QUESTS = [
   {
     id: 'brother', region: AETHERA_REGION, name: 'The Missing Brother', reward: { xp: 130, coins: 90, shards: 1 },
@@ -101,6 +104,50 @@ export const AETHERA_QUESTS = [
       { talk: 'bell', text: 'Listen to what answers it' },
     ],
   },
+  {
+    id: 'southWall', region: AETHERA_REGION, name: 'The South Wall', reward: { xp: 140, coins: 80, shards: 1 },
+    steps: [
+      { talk: 'bram', needs: (v) => v.questsDone.includes('oldSoldier'), text: 'Ask Bram about the boy at the south wall' },
+      { recall: 'southWall', text: 'Echo Vision in the Echo Market: see the lesson at the south wall' },
+      { choose: 'bram', who: 'bram', text: 'Decide what Bram should hear about the south wall' },
+    ],
+  },
+  {
+    id: 'keeping', region: AETHERA_REGION, name: 'What the Places Keep', reward: { xp: 260, coins: 120, shards: 2 },
+    steps: [
+      { talk: 'soren', needs: (v) => v.story >= 3, text: 'Ask Elder Soren what a place can remember' },
+      { recall: 'lesson', text: 'Echo Vision in the courtyard: put the lesson back together' },
+      { recall: 'street', text: 'Echo Vision in the Fallen District: find out who emptied the street' },
+      { recall: 'wren', text: 'Echo Vision in the Silent Palace: find where somebody was lifted up' },
+      { recall: 'report', text: "Echo Vision in the Archive Below: put the captain's evening in order" },
+      { talk: 'soren', text: 'Tell Elder Soren what the places kept' },
+    ],
+  },
+  {
+    id: 'herReport', region: AETHERA_REGION, name: 'The Report She Wrote', reward: { xp: 120, coins: 60 },
+    steps: [{ choose: 'elira', who: 'elira', text: 'Decide whether Captain Elira should see how her report was written' }],
+  },
+];
+
+const finished = (id) => (v) => v.questsDone.includes(id);
+/**
+ * What the places remember (Echo Vision). Each is worked out once and then kept. How, and what is seen, is in
+ * src/road/echoVision.ts. `open`: the place can be reached, and somebody has given a reason to look.
+ */
+export const MEMORIES = [
+  { id: 'lesson', open: (v) => v.story >= 3 },
+  { id: 'southWall', open: finished('oldSoldier') },
+  { id: 'street', open: (v) => v.story >= 3 },
+  { id: 'wren', open: (v) => v.story >= 4 },
+  { id: 'report', open: (v) => v.story >= 5 },
+];
+export const MEMORY_REWARD = { xp: 60, coins: 30 };
+const recalled = (id) => (v) => v.memories.includes(id);
+/** What the player has to decide, once. None of it closes a part of the story or pays more than another. Words: src/road/choices.ts. */
+export const CHOICES = [
+  { id: 'bram', options: ['tell', 'send', 'keep'], open: recalled('southWall') },
+  { id: 'elira', options: ['show', 'hide'], open: recalled('report') },
+  { id: 'record', options: ['read', 'keep'], open: (v) => v.echoes },
 ];
 
 /** Whether someone in Aethera can be fought. `s`: any save, `beat`: has this one been beaten. */

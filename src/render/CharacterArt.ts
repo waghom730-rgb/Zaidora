@@ -7,6 +7,7 @@ import { paintShield, paintSword } from './weaponArt';
 import { paintForearm, paintShin, paintThigh, paintTorso, paintUpperArm } from './bodyArt';
 import { paintExtra } from '../road/extras';
 import { paintHead } from './headArt';
+import { paintPlates } from './plateArt';
 
 /**
  * Paints every body part of a character into its own canvas texture, once, at boot.
@@ -18,7 +19,10 @@ import { paintHead } from './headArt';
  *   and the character faces +x.
  */
 
-export type Expression = 'normal' | 'shout' | 'hurt';
+/** Faces for conversations. Painted only when somebody first makes one. */
+export type Mood = 'worried' | 'glad' | 'thoughtful';
+export const MOODS: readonly Mood[] = ['worried', 'glad', 'thoughtful'];
+export type Expression = 'normal' | 'shout' | 'hurt' | Mood;
 export type PartId = 'upper' | 'fore' | 'thigh' | 'shin' | 'torso';
 export const EXPRESSIONS: readonly Expression[] = ['normal', 'shout', 'hurt'];
 
@@ -64,11 +68,16 @@ function paintPart(
 export function paintCharacter(scene: Phaser.Scene, def: FighterDef): void {
   const id = def.artKey ?? def.id;
   const own = def.look.outfit && OUTFITS[def.look.outfit];
-  paintPart(scene, partKey(id, 'upper'), 36, 58, 18, 15, (c) => (own ? own.upper : paintUpperArm)(c, def));
-  paintPart(scene, partKey(id, 'fore'), 34, 60, 17, 12, (c) => (own ? own.fore : paintForearm)(c, def));
-  paintPart(scene, partKey(id, 'thigh'), 40, 76, 20, 16, (c) => (own ? own.thigh : paintThigh)(c, def));
-  paintPart(scene, partKey(id, 'shin'), 50, 78, 20, 16, (c) => (own ? own.shin : paintShin)(c, def));
-  paintPart(scene, partKey(id, 'torso'), 66, 114, 33, 76, (c) => (own ? own.torso : paintTorso)(c, def));
+  const part = (name: PartId, w: number, h: number, px: number, py: number, paint: (c: C, d: FighterDef) => void): void =>
+    paintPart(scene, partKey(id, name), w, h, px, py, (c) => {
+      paint(c, def);
+      if (def.plates) paintPlates(c, name, def.plates);
+    });
+  part('upper', 36, 58, 18, 15, own ? own.upper : paintUpperArm);
+  part('fore', 34, 60, 17, 12, own ? own.fore : paintForearm);
+  part('thigh', 40, 76, 20, 16, own ? own.thigh : paintThigh);
+  part('shin', 50, 78, 20, 16, own ? own.shin : paintShin);
+  part('torso', 66, 114, 33, 76, own ? own.torso : paintTorso);
   for (const e of EXPRESSIONS) paintFace(scene, def, e);
 }
 
@@ -91,7 +100,7 @@ export function paintFace(scene: Phaser.Scene, def: FighterDef, e: Expression = 
 /** Takes a character's textures away again (the road paints its forty faces only when they are needed). */
 export function forgetCharacter(scene: Phaser.Scene, def: Pick<FighterDef, 'id' | 'artKey'>): void {
   const id = def.artKey ?? def.id;
-  for (const key of [...(['upper', 'fore', 'thigh', 'shin', 'torso'] as const).map((p) => partKey(id, p)), ...EXPRESSIONS.map((e) => headKey(id, e))]) {
+  for (const key of [...(['upper', 'fore', 'thigh', 'shin', 'torso'] as const).map((p) => partKey(id, p)), ...[...EXPRESSIONS, ...MOODS].map((e) => headKey(id, e))]) {
     if (scene.textures.exists(key)) scene.textures.remove(key);
     origins.delete(key);
   }
