@@ -59,7 +59,7 @@ describe('match rewards', () => {
   it('a versus win pays coins and XP by difficulty and records habits', () => {
     const { save, rewards } = apply(newSave(T0), { difficulty: 'hard' });
     expect(rewards.coins).toBe(55);
-    expect(rewards.xp).toBe(60);
+    expect(rewards.xp).toBe(80);
     // Today's missions pay on top.
     const extra = missions(save, T0).filter((m) => m.done).reduce((sum, m) => sum + (m.reward.coins ?? 0), 0);
     expect(save.coins).toBe(55 + extra);

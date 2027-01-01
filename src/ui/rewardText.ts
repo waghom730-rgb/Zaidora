@@ -21,7 +21,7 @@ export function missionLines(done: Mission[], most = 2): string[] {
 
 /** The grade and how it was earned. */
 export function gradeLine(r: FightRewards): string {
-  if (!r.effort) return 'Too few hits landed to learn from this one';
+  if (!r.effort) return r.xp ? `A quick victory   ·   ${rewardText(r)}` : 'Too few hits landed to learn from this one';
   const points = `GRADE ${r.grade}   ·   ${r.kept.length} of ${PERFORMANCE.length}`;
   const pay = rewardText(r);
   return pay ? `${points}   ·   ${r.rematch ? 'rematch  ' : ''}${pay}` : points;
