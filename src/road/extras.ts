@@ -4,13 +4,15 @@ import type { Expression } from '../render/CharacterArt';
 import { type C, crease, curve, darker, ellipse, form, lighter, line, solid } from '../render/artKit';
 
 export type Extra =
-  | { k: 'beard'; color: string; long?: boolean }
-  | { k: 'moustache'; color: string }
+  | { k: 'beard'; color: string; long?: boolean; full?: boolean }
+  | { k: 'moustache'; color: string; full?: boolean }
   | { k: 'headband'; color: string; mark?: string }
   | { k: 'turban'; color: string }
-  | { k: 'cap'; color: string; band: string }
+  | { k: 'cap'; color: string; band: string; print?: string }
   | { k: 'fur'; color: string; top: string }
   | { k: 'brim'; color: string; band: string }
+  | { k: 'flatcap'; color: string }
+  | { k: 'headcloth'; color: string; print: string; peak?: boolean }
   | { k: 'scarf'; color: string }
   | { k: 'paint'; color: string }
   | { k: 'luchador'; color: string; trim: string }
@@ -24,6 +26,16 @@ const shade = (color: string): string => darker(color, 0.45);
 export function paintExtra(c: C, x: Extra, e: Expression): void {
   switch (x.k) {
     case 'beard': {
+      if (x.full) {
+        // Sideburn to sideburn, over the lip, with the mouth left open.
+        form(c, curve(-6, -25, -4.4, -18, 1, -14.6, 4, -15.6, 6, -17.4, 10.4, -16.8, 13.6, -17.4, 15.4, -14.6, 17, -8, 13, -2, 7.4, 1.4, 1, -3, -5, -9, -6.6, -17, -6, -25), x.color, shade(x.color), 3.4, () => {
+          for (const [a, b, d, f, g, h] of [[-4, -16, -1, -9, 3, -5], [1, -13, 3, -7, 6, -3], [13.6, -12, 13, -7, 10, -2], [9.6, -9, 10, -5, 8.6, -1]]) crease(c, a, b, d, f, g, h, 0.8, shade(x.color));
+          crease(c, 3, -12, 6, -7, 7, -3, 0.9, lighter(x.color, 0.35));
+        });
+        if (e === 'normal') crease(c, 6.4, -13.4, 10, -12.2, 13.4, -13.6, 0.7, '#3a1218');
+        else solid(c, ellipse(10, -12, 3.4, e === 'shout' ? 3 : 1.5), e === 'shout' ? '#5a1420' : '#f6efe6');
+        break;
+      }
       const drop = x.long ? 13 : 0;
       form(c, curve(-6, -24, -5, -14, 0, -9 + drop * 0.6, 6, -1 + drop, 12, -2 + drop * 0.7, 16, -8, 15.4, -14, 12, -10.6, 9.6, -11, 5, -10.6, 2, -15, -2, -19, -6, -24), x.color, shade(x.color), 3, () => {
         crease(c, 1, -13, 4, -6, 6, -3 + drop * 0.6, 0.6, shade(x.color));
@@ -34,6 +46,13 @@ export function paintExtra(c: C, x: Extra, e: Expression): void {
       break;
     }
     case 'moustache':
+      if (x.full) {
+        // Thick, brushed down and out over the lip.
+        form(c, curve(1.4, -11.4, 3.4, -17, 8, -18.6, 10.4, -18.4, 12.6, -18.8, 16.6, -17, 18, -11.6, 15, -12.4, 10.6, -14.6, 6.4, -12, 1.4, -11.4), x.color, shade(x.color), 1.4, () => {
+          for (const [a, b, d, f] of [[3.4, -12.6, 7, -17], [6, -12.8, 9, -17.4], [15.4, -12.8, 13.4, -17.4]]) crease(c, a, b, (a + d) / 2 - 0.6, (b + f) / 2, d, f, 0.6, shade(x.color));
+        }, 0.6);
+        break;
+      }
       form(c, curve(3.4, -13.4, 8, -17.4, 10.6, -16, 13, -17.2, 16.6, -13.6, 13, -14.4, 10.6, -14.2, 8, -14, 3.4, -13.4), x.color, shade(x.color), 1);
       break;
     case 'headband':
@@ -47,7 +66,11 @@ export function paintExtra(c: C, x: Extra, e: Expression): void {
       break;
     case 'cap':
       form(c, curve(16.4, -40, 17, -55, 2, -57, -14, -58, -18, -40, 0, -37, 16.4, -40), x.color, shade(x.color), 5);
-      form(c, curve(17.6, -42, 1, -38.6, -18.6, -42, -19, -38, -18, -35.6, 1, -32.6, 17.6, -36, 18.4, -39, 17.6, -42), x.band, shade(x.band), 2.4);
+      form(c, curve(17.6, -42, 1, -38.6, -18.6, -42, -19, -38, -18, -35.6, 1, -32.6, 17.6, -36, 18.4, -39, 17.6, -42), x.band, shade(x.band), 2.4, () => {
+        // White almonds on black, as on a Chust doppi.
+        if (x.print) for (let i = -16; i < 19; i += 5.6) solid(c, curve(i - 1.8, -36, i - 1.4, -40, i + 1.4, -40.4, i + 1.6, -37, i - 1.8, -36), x.print);
+      });
+      if (x.print) for (const [a, b] of [[-9, -50], [2, -49.6], [11.6, -48.6]]) crease(c, a - 2.4, b + 3, a - 1, b - 4, a + 2.4, b - 2.4, 1.5, x.print);
       break;
     case 'fur':
       form(c, curve(12, -44, 10, -64, -2, -64, -14, -64, -15, -44, 0, -40, 12, -44), x.top, shade(x.top), 5);
@@ -60,6 +83,27 @@ export function paintExtra(c: C, x: Extra, e: Expression): void {
       form(c, curve(13, -48, 0, -44, -15, -48, -15.4, -44, -14.6, -42, 0, -38, 13, -42.6, 13.6, -45, 13, -48), x.band, shade(x.band), 2);
       form(c, curve(30, -39, 14, -47, 0, -43, -16, -46, -28, -40, -14, -36, 2, -34.6, 16, -34.6, 30, -39), x.color, shade(x.color), 3);
       break;
+    case 'flatcap':
+      // Soft tweed, pulled forward over a short peak.
+      form(c, curve(19, -42, 24, -45, 21, -49, 12, -58, -3, -57.6, -18, -56, -20, -43, -19.6, -38, -14, -37.6, 0, -37, 19, -42), x.color, shade(x.color), 5, () => {
+        for (let i = -20; i < 26; i += 4) {
+          line(c, [i, -62, i + 1, -34], 'rgba(255, 246, 230, 0.14)', 0.8);
+          line(c, [-24, -62 + i * 0.6 + 12, 26, -60 + i * 0.6 + 12], 'rgba(20, 16, 24, 0.18)', 0.8);
+        }
+        crease(c, -14, -48, 2, -50, 18, -46, 1, shade(x.color));
+      });
+      form(c, curve(7, -41, 17, -45, 25, -42, 28, -39, 25, -37.4, 15, -37.6, 7, -37.8, 6, -39.6, 7, -41), x.color, shade(x.color), 1.6);
+      break;
+    case 'headcloth': {
+      // A printed cloth folded and wound round the head, with a stiff fold standing up when `peak` is set.
+      if (x.peak) form(c, curve(-3, -48, 2, -66, 10, -68, 13, -58, 12, -46, 4, -45, -3, -48), x.color, shade(x.color), 3, () => crease(c, 4, -48, 7, -58, 9, -65, 1, x.print));
+      form(c, curve(17.8, -40, 18, -49, 8, -51, -6, -55, -16.6, -49, -19.6, -42, -18.4, -36, 0, -31.4, 17.4, -34.6, 18.6, -37, 17.8, -40), x.color, shade(x.color), 4, () => {
+        for (let y = -54; y < -30; y += 4.4) for (let i = -20 + (Math.round(y) % 2) * 2; i < 20; i += 4.4) solid(c, ellipse(i, y, 1, 1.3, 0.6), x.print);
+        crease(c, -18, -41, 0, -37.4, 18, -42, 0.9, shade(x.color));
+      });
+      form(c, curve(-16, -42, -22, -46, -23, -40, -23, -35, -16.4, -36.6, -16, -42), x.color, shade(x.color), 1.6);
+      break;
+    }
     case 'scarf':
       form(c, curve(17, -39, 18, -55, 2, -56, -16, -58, -21, -38, -24, -20, -18, -4, -12, 4, -4, -3, -9, -16, -7, -29, -4, -36, 17, -39), x.color, shade(x.color), 5, () => {
         crease(c, -4, -52, -15, -40, -14, -12, 1, shade(x.color));
@@ -79,7 +123,10 @@ export function paintExtra(c: C, x: Extra, e: Expression): void {
       c.save();
       c.beginPath();
       c.rect(-60, -90, 120, 120);
-      for (const [x0, y0, rx, ry] of holes) c.ellipse(x0, y0, rx, ry, 0, 0, Math.PI * 2);
+      for (const [x0, y0, rx, ry] of holes) {
+        c.moveTo(x0 + rx, y0);
+        c.ellipse(x0, y0, rx, ry, 0, 0, Math.PI * 2);
+      }
       c.clip('evenodd');
       form(c, mask, x.color, shade(x.color), 5, () => {
         solid(c, curve(6, -56, 12, -44, 9, -32, 4, -40, -8, -38, -2, -46, 6, -56), x.trim);

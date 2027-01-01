@@ -150,7 +150,7 @@ export class FighterRig {
     this.body = scene.add.container(0, 0);
     this.root.add(this.body);
     for (const name of ORDER) {
-      const key = name === 'head' ? headKey(this.art, 'normal') : partKey(this.art, TEXTURE[name]);
+      const key = name === 'head' ? headKey(this.art, 'normal') : partKey(this.art, name === 'foreB' && scene.textures.exists(partKey(this.art, 'far')) ? 'far' : TEXTURE[name]);
       const o = partOrigin(key);
       const img = scene.add.image(0, 0, key).setOrigin(o.x, o.y).setScale(1 / ART_RES);
       if (name.endsWith('B')) img.setTint(BACK_TINT);
@@ -574,7 +574,8 @@ export class FighterRig {
     for (const slot of drawn ? [] : this.ropes) {
       const color = this.silhouette ? INK : flash ? 0xffffff : this.dimmed ? multiply(slot.color, this.dimTint) : slot.color;
       const g = slot.front ? this.frontG : this.backG;
-      if (slot.tip === undefined) ribbon(g, slot.rope.pts, slot.w0, slot.w1, color);
+      if (slot.plait) plait(g, slot.rope.pts, slot.w0, slot.w1, color, !this.silhouette && !flash);
+      else if (slot.tip === undefined) ribbon(g, slot.rope.pts, slot.w0, slot.w1, color);
       else hairTail(g, slot.rope.pts, slot.w0, color, this.silhouette || flash ? color : this.dimmed ? multiply(slot.tip, this.dimTint) : slot.tip);
     }
 
@@ -685,6 +686,27 @@ function hairTail(g: Phaser.GameObjects.Graphics, rope: ReadonlyArray<V>, width:
     g.fillStyle(tip, 1).fillPoints([at(k, 0.5, 0.2), ...outline(k, 0.72)], true, true);
     g.lineStyle(Math.max(1, width * 0.06), 0xffffff, 0.15).strokePoints(steps(0).slice(0, 7).map((u) => at(k, u, 0.35)), false);
   }
+}
+
+/** One plait: overlapping strands laid to the left and right in turn, a tie, and a short loose end. */
+function plait(g: Phaser.GameObjects.Graphics, rope: ReadonlyArray<V>, w0: number, w1: number, color: number, shaded: boolean): void {
+  if (rope.length < 2) return;
+  const pts = new Phaser.Curves.Spline(rope.map((p) => new Phaser.Math.Vector2(p.x, p.y))).getPoints(22);
+  const knots = pts.length - 3;
+  const dark = shaded ? multiply(color, 0xc8b8a8) : color;
+  const bead = (i: number, r: number, fill: number): void => {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const side = (i % 2 ? 1 : -1) * r * 0.34;
+    const [x, y] = [pts[i].x - ((b.y - a.y) / len) * side, pts[i].y + ((b.x - a.x) / len) * side];
+    if (fill === INK) g.fillStyle(INK, 1).fillCircle(x, y, r + OUT);
+    else g.fillStyle(fill, 1).fillCircle(x, y, r);
+  };
+  const size = (i: number): number => ((w0 + (w1 - w0) * (i / knots)) / 2) * 0.86;
+  for (let i = 0; i < pts.length; i++) bead(i, i > knots ? w1 * 0.3 : size(i), INK);
+  for (let i = 0; i < pts.length; i++) bead(i, i > knots ? w1 * 0.3 : size(i), i % 2 ? dark : color);
+  if (shaded) g.fillStyle(0x5a3a28, 1).fillCircle(pts[knots].x, pts[knots].y, w1 * 0.36);
 }
 
 /** The band a blade leaves behind it: each piece fainter the older it is, with a bright edge where the point went. */

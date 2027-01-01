@@ -91,7 +91,9 @@ export const REGIONS_1: readonly Region[] = [
     masters: [
       {
         id: 'japan', name: 'HIDEO ARAKAWA', from: 'JAPAN', art: 'KARATE', place: 'The Sunset Dojo', power: 'Dragon Fist',
-        body: 'masterKarate', look: {}, ui: '#f1ead8', kit: KITS.straight,
+        body: 'masterKarate', look: { gi: '#f6f4ee', giShade: '#b4b4bc', pants: '#f6f4ee', pantsShade: '#b4b4bc', trim: '#dcdcdc', belt: '#1e1c22', beltShade: '#0c0b0e' },
+        extras: [{ k: 'beard', color: '#9a9698', full: true }],
+        ui: '#f1ead8', kit: KITS.straight,
         temper: { aggression: 0.7, dash: 0.5, punish: 1.3, jumpiness: 0.1, retreat: 0.4 }, hp: 100,
         rules: [{ k: 'punish', damage: 1.4 }],
         // He stands and lets it come: few blows, half of them heavy, and nearly all of them alone.
@@ -114,7 +116,7 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'china', name: 'LIN ZHAOYU', from: 'CHINA', art: 'SANDA', place: 'The Moon Gate Courtyard', power: 'Lightning Strike',
         signature: { damage: 13, lunge: 7 },
-        body: 'mira', look: { ...SKIN.light, gi: '#c8342c', giShade: '#7c1a18', pants: '#22242e', pantsShade: '#12131a', trim: '#f0c860', belt: '#22242e', beltShade: '#101118', accent: '#8c1f1c', accentShade: '#541010', hair: BLACK, streak: '#c8342c', hands: '#22242e', handsShade: '#12131a' },
+        body: 'mira', look: { ...SKIN.light, outfit: 'sanda', hairdo: 'ponytail', gi: '#c8342c', giShade: '#7c1a18', pants: '#22242e', pantsShade: '#12131a', trim: '#f0c860', belt: '#22242e', beltShade: '#101118', accent: '#8c1f1c', accentShade: '#541010', hair: BLACK, streak: '#c8342c', hands: '#22242e', handsShade: '#12131a' },
         ui: '#ff9a7a', kit: KITS.boxer, temper: { aggression: 0.7, dash: 1.5, throws: 1.3, retreat: 0.6 }, hp: 100,
         rules: [{ k: 'charged', rate: 1.8 }],
         // Never one thing alone: every strike is the start of the next one, and the last of them is a throw.
@@ -137,7 +139,7 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'korea', name: 'HAN SEO-YEON', from: 'SOUTH KOREA', art: 'TAEKWONDO', place: 'The Winter Hall', power: 'Sky Breaker',
         signature: { damage: 14, knockback: 10 },
-        body: 'mira', look: { ...SKIN.fair, gi: '#f4f6fa', giShade: '#aeb6c6', pants: '#f0f2f8', pantsShade: '#a8b0c2', trim: '#1c2030', belt: '#16181f', beltShade: '#08090c', accent: '#3a62b8', accentShade: '#213c78', hair: BLACK, streak: '#5a86e0', hands: '#f0f2f8', handsShade: '#a8b0c2' },
+        body: 'mira', look: { ...SKIN.fair, outfit: 'dobok', hairdo: 'ponytail', gi: '#f4f6fa', giShade: '#aeb6c6', pants: '#f0f2f8', pantsShade: '#a8b0c2', trim: '#1c2030', belt: '#16181f', beltShade: '#08090c', accent: '#3a62b8', accentShade: '#213c78', hair: BLACK, streak: '#5a86e0', hands: '#f0f2f8', handsShade: '#a8b0c2' },
         ui: '#a9c8ff', kit: KITS.kicker, temper: { aggression: 1.6, jumpiness: 2.4, evade: 1.3, retreat: 1.1, throws: 0.3 }, hp: 100,
         rules: [{ k: 'seen' }],
         // Long kicks from outside, never begun the same way twice, and gone again before the answer comes.
@@ -230,7 +232,8 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'thailand', name: 'KRU SOMCHAI', from: 'THAILAND', art: 'MUAY THAI', place: 'The Riverside Camp', power: 'Thunder Elbow',
         signature: { guardDamage: 55, damage: 14 },
-        body: 'kaen', build: 1.06, look: { ...SKIN.tan, gi: '#c9925f', giShade: '#94603a', pants: '#c22a34', pantsShade: '#7a1620', trim: '#f4d060', belt: '#f4d060', beltShade: '#b08a28', hair: BLACK, iris: '#5a3a20', accent: '#f4d060', accentShade: '#b08a28', hands: '#f2ece0', handsShade: '#b4aa98' },
+        body: 'kaen', build: 1.06, look: { ...SKIN.tan, outfit: 'muayThai', hairdo: 'spiky', gi: '#c9925f', giShade: '#94603a', pants: '#c22a34', pantsShade: '#7a1620', trim: '#f4d060', belt: '#f4d060', beltShade: '#b08a28', hair: BLACK, iris: '#5a3a20', accent: '#f4d060', accentShade: '#b08a28', hands: '#f2ece0', handsShade: '#b4aa98' },
+        extras: [{ k: 'headband', color: '#f0c448', mark: '#c22a34' }],
         ui: '#ffcf6a', kit: KITS.boxer, temper: { aggression: 1.3, dash: 1.1, throws: 1.4, retreat: 0.3 }, hp: 105,
         rules: [{ k: 'armour' }],
         // Always coming forward on the same even beat, and straight through whatever is small.
@@ -251,7 +254,7 @@ export const REGIONS_1: readonly Region[] = [
       },
       {
         id: 'philippines', name: 'LIGAYA SANTOS', from: 'THE PHILIPPINES', art: 'ARNIS', place: 'The Boat Shore', power: 'Phantom Blades',
-        body: 'mira', look: { ...SKIN.tan, gi: '#f0e4c4', giShade: '#b49c70', pants: '#7a3a28', pantsShade: '#4a2016', trim: '#e0a840', belt: '#c83a2c', beltShade: '#7c1e18', accent: '#d8a850', accentShade: '#94702c', hair: BLACK, streak: '#7a4a2c', hands: '#7a3a28', handsShade: '#4a2016' },
+        body: 'mira', look: { ...SKIN.tan, outfit: 'arnis', hairdo: 'ponytail', gi: '#f0e4c4', giShade: '#b49c70', pants: '#6e2434', pantsShade: '#40121e', trim: '#e0a840', belt: '#c83a2c', beltShade: '#7c1e18', accent: '#e8842a', accentShade: '#964c10', hair: BLACK, streak: '#a87838', hands: '#7a3a28', handsShade: '#4a2016' },
         extras: [{ k: 'headband', color: '#c83a2c' }],
         ui: '#ffd9a0', kit: KITS.staff, temper: { aggression: 1.35, dash: 1.2, evade: 1.2, retreat: 0.8 }, hp: 100,
         rules: [{ k: 'rage', at: 0.5, damage: 1.2 }],
@@ -274,8 +277,8 @@ export const REGIONS_1: readonly Region[] = [
       },
       {
         id: 'indonesia', name: 'PAK SURYA', from: 'INDONESIA', art: 'PENCAK SILAT', place: 'The Terraces', power: 'Shadow Dance',
-        body: 'masterKarate', look: { ...SKIN.tan, gi: '#22242c', giShade: '#0f1016', pants: '#1c1e26', pantsShade: '#0c0d12', trim: '#c89a3c', belt: '#8c5a2c', beltShade: '#543214', accent: '#22242c', accentShade: '#0f1016', hair: GREY },
-        extras: [{ k: 'headband', color: '#8c5a2c' }],
+        body: 'masterKarate', look: { ...SKIN.tan, outfit: 'pangsi', hairdo: 'cropped', gi: '#22242c', giShade: '#0f1016', pants: '#1c1e26', pantsShade: '#0c0d12', trim: '#c89a3c', belt: '#8c5a2c', beltShade: '#543214', accent: '#22242c', accentShade: '#0f1016', hair: GREY },
+        extras: [{ k: 'headcloth', color: '#7a4424', print: '#d8a860' }, { k: 'beard', color: '#a8a6ac', full: true }],
         ui: '#d8c090', kit: KITS.serpent, temper: { aggression: 0.9, bait: 2, evade: 0.6, punish: 1.2, retreat: 1.2 }, hp: 100,
         rules: [{ k: 'ghost' }],
         // Not there when the blow arrives, and straight back in along the floor.
@@ -391,7 +394,7 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'france', name: 'COLETTE MARCHAND', from: 'FRANCE', art: 'SAVATE', place: 'The Rooftop Salle', power: 'Flash Kick',
         signature: { damage: 14 },
-        body: 'mira', look: { ...SKIN.fair, gi: '#22305c', giShade: '#121a36', pants: '#e8e4dc', pantsShade: '#a8a298', trim: '#e8e4dc', belt: '#c8343c', beltShade: '#7a1a20', accent: '#c8343c', accentShade: '#7a1a20', hair: ['#5a2414', '#a84a24', '#e88a4a'], streak: '#e88a4a', iris: '#4a7a5a', hands: '#c8343c', handsShade: '#7a1a20' },
+        body: 'mira', look: { ...SKIN.fair, outfit: 'savate', hairdo: 'ponytail', gi: '#22305c', giShade: '#121a36', pants: '#e8e4dc', pantsShade: '#a8a298', trim: '#e8e4dc', belt: '#c8343c', beltShade: '#7a1a20', accent: '#c8343c', accentShade: '#7a1a20', hair: ['#5a2414', '#a84a24', '#e88a4a'], streak: '#e88a4a', iris: '#4a7a5a', hands: '#c8343c', handsShade: '#7a1a20' },
         ui: '#a8b8f0', kit: KITS.kicker, temper: { aggression: 1.1, evade: 1.6, bait: 1.8, throws: 0.2, retreat: 1.4 }, hp: 100,
         rules: [{ k: 'hourglass', seconds: 60 }],
         // Keeps a leg's length between them: whoever walks in is met on the way, and she gives ground, not blows.
@@ -413,8 +416,8 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'russia', name: 'VIKTOR SOKOLOV', from: 'RUSSIA', art: 'SAMBO', place: 'The Birch Hall', power: 'Iron Grip',
         signature: { damage: 14, knockback: 4 },
-        body: 'kaen', build: 1.2, look: { ...SKIN.fair, gi: '#2f5ab0', giShade: '#1a3470', pants: '#23262e', pantsShade: '#121419', trim: '#f0f0f0', belt: '#d8dce4', beltShade: '#8c94a4', hair: ['#5a4a34', '#9c8458', '#d8c090'], iris: '#6a9ac8', accent: '#d8dce4', accentShade: '#8c94a4', hands: '#d8dce4', handsShade: '#8c94a4' },
-        extras: [{ k: 'beard', color: '#8a7048' }],
+        body: 'kaen', build: 1.2, look: { ...SKIN.fair, outfit: 'sambo', hairdo: 'short', gi: '#2f5ab0', giShade: '#1a3470', pants: '#23262e', pantsShade: '#121419', trim: '#f0f0f0', belt: '#d8dce4', beltShade: '#8c94a4', hair: ['#7a5a24', '#cda550', '#f4dc8c'], iris: '#6a9ac8', accent: '#d8dce4', accentShade: '#8c94a4', hands: '#d8dce4', handsShade: '#8c94a4' },
+        extras: [{ k: 'beard', color: '#d0a850', full: true }],
         ui: '#9ac0f0', kit: KITS.wrestler, temper: { aggression: 1, dash: 1.2, throws: 2.4, retreat: 0.3, jumpiness: 0.2 }, hp: 110,
         rules: [{ k: 'grip', damage: 1.5 }],
         // Hands first: runs in to take hold, whatever is in the way.
@@ -504,7 +507,7 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'israel', name: 'NOA BEN-AMI', from: 'ISRAEL', art: 'KRAV MAGA', place: 'The Hill Terrace', power: 'Counter Force',
         signature: { damage: 14, hitstun: 0 },
-        body: 'mira', look: { ...SKIN.light, gi: '#5c6448', giShade: '#343a26', pants: '#3a3e34', pantsShade: '#1f221b', trim: '#d8d0b0', belt: '#2a2c26', beltShade: '#141511', accent: '#3a3e34', accentShade: '#1f221b', hair: BROWN, streak: '#8c6240', iris: '#5a7a4a', hands: '#2a2c26', handsShade: '#141511' },
+        body: 'mira', look: { ...SKIN.light, outfit: 'kravMaga', hairdo: 'ponytail', gi: '#5c6448', giShade: '#343a26', pants: '#3a3e34', pantsShade: '#1f221b', trim: '#d8d0b0', belt: '#2a2c26', beltShade: '#141511', accent: '#3a3e34', accentShade: '#1f221b', hair: BROWN, streak: '#8c6240', iris: '#5a7a4a', hands: '#2a2c26', handsShade: '#141511' },
         ui: '#d4dca8', kit: KITS.boxer, temper: { aggression: 0.95, punish: 1.5, blockChance: 1.2, parry: 1.8, retreat: 0.6 }, hp: 105,
         rules: [{ k: 'punish', damage: 1.5 }],
         before: [
@@ -522,8 +525,8 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'greece', name: 'THERON KALLIAS', from: 'GREECE', art: 'PANKRATION', place: 'The Broken Stadium', power: 'Titan\'s Wrath',
         signature: { damage: 17, guardDamage: 45 },
-        body: 'kaen', build: 1.22, look: { ...SKIN.tan, gi: '#c08a60', giShade: '#8a5836', pants: '#f0ead8', pantsShade: '#aca48c', trim: '#d8a840', belt: '#7a4a2c', beltShade: '#482a16', hair: ['#241812', '#4a3222', '#7c5a3c'], iris: '#5a7a9a', accent: '#d8a840', accentShade: '#94701f', hands: '#8a6040', handsShade: '#523622' },
-        extras: [{ k: 'beard', color: '#3a261a' }],
+        body: 'kaen', build: 1.22, look: { ...SKIN.tan, outfit: 'pankration', hairdo: 'curly', gi: '#c08a60', giShade: '#8a5836', pants: '#f0ead8', pantsShade: '#aca48c', trim: '#d8a840', belt: '#7a4a2c', beltShade: '#482a16', hair: ['#241812', '#4a3222', '#7c5a3c'], iris: '#5a7a9a', accent: '#d8a840', accentShade: '#94701f', hands: '#8a6040', handsShade: '#523622' },
+        extras: [{ k: 'headband', color: '#b07a34', mark: '#e0b050' }, { k: 'beard', color: '#4a3020', full: true }],
         ui: '#f0d8a0', kit: KITS.wrestler, temper: { aggression: 1.15, throws: 1.8, retreat: 0.2, jumpiness: 0.2 }, hp: 115,
         rules: [{ k: 'rage', at: 0.4, damage: 1.35 }],
         before: [
@@ -542,7 +545,7 @@ export const REGIONS_1: readonly Region[] = [
         id: 'turkey', name: 'CEMAL ÇELİK', from: 'TURKEY', art: 'YAĞLI GÜREŞ', place: 'The Festival Meadow', power: 'Iron Fortress',
         signature: { damage: 14, knockback: 11 },
         body: 'masterKarate', build: 1.28, look: { ...SKIN.tan, outfit: 'kispet', hairdo: 'cropped', gi: '#cc966a', giShade: '#94623e', pants: '#2b2628', pantsShade: '#121013', trim: '#c89a40', belt: '#4a3a2c', beltShade: '#261c14', accent: '#cc966a', accentShade: '#94623e', hair: BLACK, hands: '#cc966a', handsShade: '#94623e' },
-        extras: [{ k: 'beard', color: '#1c1614' }, { k: 'moustache', color: '#2a2220' }],
+        extras: [{ k: 'beard', color: '#1c1614' }, { k: 'moustache', color: '#2a2220', full: true }],
         ui: '#e8c89a', kit: KITS.wrestler, temper: { aggression: 0.8, dash: 0.6, throws: 2, blockChance: 1.4, retreat: 0.2, jumpiness: 0.1 }, hp: 95,
         rules: [{ k: 'fortress', open: 420 }],
         before: [
@@ -625,7 +628,7 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'senegal', name: 'MOUSSA DIOP', from: 'SENEGAL', art: 'LAAMB', place: 'The Baobab Sands', power: 'Lion\'s Charge',
         signature: { damage: 16, lunge: 9 },
-        body: 'ren', build: 1.26, look: { ...SKIN.deep, gi: '#7a4a30', giShade: '#4c2a1a', pants: '#f0ece0', pantsShade: '#aca690', trim: '#f0c040', belt: '#2f9a5a', beltShade: '#1a5c34', hair: ['#0c0a0c', '#1c181c', '#38323a'], iris: '#3a2414', accent: '#d83a34', accentShade: '#861f1c', hands: '#f0c040', handsShade: '#a88424' },
+        body: 'ren', build: 1.26, look: { ...SKIN.deep, outfit: 'laamb', hairdo: 'buzz', gi: '#7a4a30', giShade: '#4c2a1a', pants: '#f0ece0', pantsShade: '#aca690', trim: '#f0c040', belt: '#2f9a5a', beltShade: '#1a5c34', hair: ['#0c0a0c', '#1c181c', '#38323a'], iris: '#3a2414', accent: '#d83a34', accentShade: '#861f1c', hands: '#f0c040', handsShade: '#a88424' },
         ui: '#ffd070', kit: KITS.boxer, temper: { aggression: 1.4, dash: 2, throws: 1.5, retreat: 0.2 }, hp: 115,
         rules: [{ k: 'charged', rate: 1.7 }],
         before: [
@@ -643,7 +646,7 @@ export const REGIONS_1: readonly Region[] = [
       {
         id: 'myanmar', name: 'SAYA KO HTET', from: 'MYANMAR', art: 'LETHWEI', place: 'The Thousand Shrines', power: 'Berserker',
         signature: { damage: 17 },
-        body: 'yoru', build: 1.05, look: { ...SKIN.tan, gi: '#c08a62', giShade: '#8a5838', pants: '#8c2434', pantsShade: '#54121e', trim: '#e8b850', belt: '#e8b850', beltShade: '#a07a24', hair: BLACK, iris: '#4a2c18', accent: '#8c2434', accentShade: '#54121e', hands: '#e8dcc0', handsShade: '#a89c80', mask: undefined },
+        body: 'yoru', build: 1.05, look: { ...SKIN.tan, outfit: 'lethwei', hairdo: 'swept', gi: '#c08a62', giShade: '#8a5838', pants: '#8c2434', pantsShade: '#54121e', trim: '#e8b850', belt: '#e8b850', beltShade: '#a07a24', hair: ['#1c1a20', '#4a484e', '#9a989e'], iris: '#4a2c18', accent: '#8c2434', accentShade: '#54121e', hands: '#e8dcc0', handsShade: '#a89c80', mask: undefined },
         extras: [{ k: 'scar', color: '#8c4a38' }],
         ui: '#ffb090', kit: KITS.boxer, temper: { aggression: 1.35, dash: 1.2, evade: 0.4, blockChance: 0.7, retreat: 0.1 }, hp: 110,
         rules: [{ k: 'mend' }, { k: 'rage', at: 0.35, damage: 1.3 }],
