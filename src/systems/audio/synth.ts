@@ -60,6 +60,23 @@ export function noiseBuffer(ctx: Ctx): AudioBuffer {
   });
 }
 
+// ------------------------------------------------------------------ takes
+
+/** How the performance being made now differs from the recipe: its pitch, and which stretch of noise it uses. */
+let take = { rate: 1, shift: 0 };
+const TAKES = [[1, 0], [0.962, 0.43], [1.034, 0.87], [0.985, 1.21], [1.055, 0.22]] as const;
+
+/** Runs a recipe as performance number `n`. The first is exactly as written. */
+export function withTake(n: number, recipe: () => void): void {
+  const [rate, shift] = TAKES[n % TAKES.length];
+  take = { rate, shift };
+  try {
+    recipe();
+  } finally {
+    take = { rate: 1, shift: 0 };
+  }
+}
+
 // ------------------------------------------------------------------ envelopes and voices
 
 const FLOOR = 0.0001;
@@ -86,8 +103,8 @@ export function tone(ctx: Ctx, out: AudioNode, t: number, o: ToneOpts): void {
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
   osc.type = o.type ?? 'sine';
-  osc.frequency.setValueAtTime(o.f0, t);
-  if (o.f1 !== undefined && o.f1 !== o.f0) osc.frequency.exponentialRampToValueAtTime(o.f1, t + o.dur);
+  osc.frequency.setValueAtTime(o.f0 * take.rate, t);
+  if (o.f1 !== undefined && o.f1 !== o.f0) osc.frequency.exponentialRampToValueAtTime(o.f1 * take.rate, t + o.dur);
   pluckEnv(g.gain, t, o.attack ?? 0.002, o.dur, o.vol);
   osc.connect(g).connect(out);
   osc.start(t);
@@ -113,12 +130,12 @@ export function noise(ctx: Ctx, out: AudioNode, t: number, o: NoiseOpts): void {
   const filter = ctx.createBiquadFilter();
   filter.type = o.filter;
   filter.Q.value = o.q ?? 0.8;
-  filter.frequency.setValueAtTime(o.f0, t);
-  if (o.f1 !== undefined && o.f1 !== o.f0) filter.frequency.exponentialRampToValueAtTime(o.f1, t + o.dur);
+  filter.frequency.setValueAtTime(o.f0 * take.rate, t);
+  if (o.f1 !== undefined && o.f1 !== o.f0) filter.frequency.exponentialRampToValueAtTime(o.f1 * take.rate, t + o.dur);
   const g = ctx.createGain();
   pluckEnv(g.gain, t, o.attack ?? 0.002, o.dur, o.vol);
   src.connect(filter).connect(g).connect(out);
-  src.start(t, (o.offset ?? 0) % 1.5);
+  src.start(t, ((o.offset ?? 0) + take.shift) % 1.5);
   src.stop(t + o.dur + 0.03);
 }
 

@@ -6,7 +6,10 @@ import { sendInvite, takeInvite } from '../services/invite';
 import { online, playerName } from '../services/online';
 import { CODE_LENGTH, CODE_LETTERS, type PlayerView, type RoomView } from '../online/protocol';
 import { MODES, MODE_IDS, ONLINE_FIGHTERS, kitOf, onlineDef, type OnlineFighterId } from '../online/rules';
-import { ART_RES, headKey } from '../render/CharacterArt';
+import { flash, shake } from '../effects/screen';
+import { faceCard } from '../render/faces';
+import { burst, flyIn, glowBehind, pop, shine, type Placed } from '../render/faceShow';
+import { reducedEffects } from '../systems/effectsSetting';
 import { audio } from '../systems/AudioManager';
 import { keyFor } from '../systems/bindings';
 import { onKeyPress } from '../systems/InputManager';
@@ -36,6 +39,9 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
   private shadows!: Phaser.GameObjects.Graphics;
   private pings: Phaser.GameObjects.Text | null = null;
   private seenFocus = -1;
+  /** The portraits have flown in, and who had said READY: the page is built again with every change in the room. */
+  private met = false;
+  private wasReady: [boolean, boolean] = [false, false];
   private about: Phaser.GameObjects.Text | null = null;
   private noted: Phaser.GameObjects.Text | null = null;
   private going = false;
@@ -55,6 +61,8 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
     this.pings = this.about = this.noted = null;
     this.going = false;
     this.returning = false;
+    this.met = false;
+    this.wasReady = [false, false];
   }
 
   create(): void {
@@ -138,11 +146,16 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
   }
 
   private build(): void {
+    this.tweens.killTweensOf(this.things);
     for (const t of this.things) t.destroy();
     this.things = [];
     this.pings = this.about = this.noted = null;
     this.seenFocus = -1;
     const { stage } = this;
+    if (stage !== 'ready') {
+      this.met = false;
+      this.wasReady = [false, false];
+    }
     this.showFigures(stage === 'teams');
     const { room, error } = online!;
     switch (stage) {
@@ -376,17 +389,35 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
     const me = room.players[room.you]!;
     this.title(`${room.mode.toUpperCase()}  ·  ALL SET?`, 66);
     this.slots(room, 156, (p) => (p.ready ? 'READY' : 'Not ready yet'));
+    const first = !this.met;
+    this.met = true;
+    const keep = (more: Phaser.GameObjects.GameObject[]): void => void this.things.push(...more);
     room.players.forEach((p, side) => {
       const team = p?.team ?? [];
+      const now = !!p?.ready && !this.wasReady[side];
+      this.wasReady[side] = !!p?.ready;
+      if (now) audio.play('powerup');
       const mid = CX + (side === 0 ? -290 : 290);
       team.forEach((id, i) => {
-        const x = mid + (i - (team.length - 1) / 2) * 168;
+        // Three fit beside the VS a little closer together.
+        const size = team.length === 3 ? 134 : 144;
+        const x = mid + (i - (team.length - 1) / 2) * (size + 20);
         const def = onlineDef(id);
-        this.things.push(this.add.image(x, 300, headKey(def.artKey ?? def.id, 'normal')).setScale(1.9 / ART_RES).setFlipX(side === 1).setDepth(DEPTH.hud));
-        this.text(x, 384, `${team.length > 1 ? `${i + 1}  ` : ''}${def.name}`, 24, def.uiColor, false);
+        // Whoever is ready shouts.
+        const card = faceCard(this, def, x, 290, size, { mood: p?.ready ? 'shout' : 'normal', flip: side === 1, depth: DEPTH.hud });
+        const placed: Placed = { card, def, x, y: 290, size, depth: DEPTH.hud };
+        // Those nearest the VS land last.
+        const delay = first ? 120 + (side === 0 ? i : team.length - 1 - i) * 110 : 0;
+        keep([...card, ...glowBehind(this, placed, delay), ...shine(this, placed, 1400 + delay * 2)]);
+        if (first) flyIn(this, placed, side === 0 ? -1 : 1, delay, keep);
+        if (now) {
+          pop(this, placed);
+          keep(burst(this, placed, true));
+        }
+        this.text(x, 386, `${team.length > 1 ? `${i + 1}  ` : ''}${def.name}`, 24, def.uiColor, false);
       });
     });
-    this.text(CX, 300, 'VS', 54, '#ffd23f', false);
+    this.slamVs(first);
     this.text(CX, 440, MODES[room.mode].about, 19);
     const swap = room.mode === '1v1' ? '' : `${keyFor('swap')} swaps. Whoever waits slowly gets back half of what they lost. `;
     this.text(CX, 470, `${swap}If time runs out, the most health left wins.`, 17, '#cfc6e0');
@@ -394,6 +425,24 @@ export class OnlineScene extends Phaser.Scene implements TouchScene {
       { x: CX - 160, y: 540, w: 290, h: 74, label: me.ready ? 'WAITING…' : 'READY', size: 28, main: true, off: me.ready, onPick: () => this.send(() => online!.ready()) },
       { x: CX + 160, y: 540, w: 290, h: 74, label: size1(room) ? 'CHANGE FIGHTER' : 'CHANGE TEAM', size: 20, onPick: () => this.send(online!.unlock) },
     ]);
+  }
+
+  private slamVs(first: boolean): void {
+    const vs = this.text(CX, 300, 'VS', 54, '#ffd23f', false);
+    if (reducedEffects()) return;
+    const beat = (): void => void (vs.active && this.tweens.add({ targets: vs, scale: 1.1, duration: 480, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }));
+    if (!first) return beat();
+    vs.setScale(5).setAlpha(0);
+    this.tweens.add({
+      targets: vs, scale: 1, alpha: 1, delay: 620, duration: 200, ease: 'Cubic.easeIn',
+      onComplete: () => {
+        if (!vs.active) return;
+        flash(this.cameras.main, 120, 255, 240, 200);
+        shake(this.cameras.main, 180, 0.008);
+        audio.play('vs');
+        beat();
+      },
+    });
   }
 
   // ------------------------------------------------------------------ going places

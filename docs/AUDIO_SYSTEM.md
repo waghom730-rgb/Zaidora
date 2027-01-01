@@ -1,5 +1,8 @@
 # ZAIKORA — Audio System
 
+> Written for the first audio branch. The effects, the places, the volumes and the loading have grown since:
+> see `AUDIO_COVERAGE.md` for what there is now and `AUDIO_SOURCES.md` for where it comes from.
+
 Branch `feature/audio-system`, from `main` at `20b081c`.
 
 ## 1. Audit: audio before this branch

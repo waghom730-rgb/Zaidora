@@ -3,7 +3,7 @@ import { DIFFICULTIES, TALE_GATES, beaten, roadOpen } from '../../shared/progres
 import { arenaImage } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { HEROES } from '../entities/fighterDefs';
-import { ART_RES, headKey, paintFace } from '../render/CharacterArt';
+import { faceCard } from '../render/faces';
 import { TALES, foeDef, placeOf } from '../road';
 import { forgetRoad } from '../road/memory';
 import type { Foe, Tale } from '../road/types';
@@ -25,7 +25,6 @@ const CARD = { w: 190, h: 158, gap: 12 } as const;
 const LEFT = 228;
 const rowY = (r: number): number => 162 + r * 234;
 const cardX = (i: number): number => LEFT + i * (CARD.w + CARD.gap);
-const FACE = 1.45;
 const FACE_H = 92;
 const plain = { italic: false, strokeRatio: 0.2 };
 
@@ -67,7 +66,7 @@ export class TalesScene extends Phaser.Scene implements TouchScene {
       const hero = HEROES[tale.id];
       this.add.text(LEFT, y - 40, tale.title, textStyle(23, hero.uiColor)).setOrigin(0, 0.5).setDepth(DEPTH.hud);
       this.add.text(LEFT, y - 15, tale.about, textStyle(14, '#ffffff', plain)).setOrigin(0, 0.5).setDepth(DEPTH.hud);
-      this.add.image(118, y + 58, headKey(tale.id, 'normal')).setScale(2.1 / ART_RES).setDepth(DEPTH.hud + 1);
+      faceCard(this, hero, 118, y + 52, 148, { depth: DEPTH.hud + 1 });
       this.add.text(118, y + 146, hero.name, textStyle(24, hero.uiColor)).setOrigin(0.5).setDepth(DEPTH.hud + 1);
       tale.parts.forEach((f, i) => this.buildCard(f, r, i));
     });
@@ -86,11 +85,7 @@ export class TalesScene extends Phaser.Scene implements TouchScene {
     const open = roadOpen(profile.save, f.id);
     const won = beaten(profile.save, f.id);
     const def = foeDef(f);
-    paintFace(this, def);
-    const face = this.add.image(x, y + 8 + FACE_H / 2, headKey(def.artKey!, 'normal')).setScale(FACE / ART_RES).setFlipX(true).setDepth(DEPTH.hud + 1);
-    const tall = (FACE_H * ART_RES) / FACE;
-    face.setCrop(0, (face.frame.height - tall) / 2, face.frame.width, tall);
-    if (!open) face.setTintFill(0x33294a);
+    faceCard(this, def, x, y + 8 + FACE_H / 2, FACE_H - 8, { flip: true, hidden: !open, depth: DEPTH.hud + 1 });
     const text = (dy: number, t: string, size: number, color: string, italic = false) => {
       const o = this.add.text(x, y + dy, t, textStyle(size, color, { italic, strokeRatio: 0.2 })).setOrigin(0.5).setDepth(DEPTH.hud + 1);
       if (o.width > CARD.w - 14) o.setScale((CARD.w - 14) / o.width);

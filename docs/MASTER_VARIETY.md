@@ -4,7 +4,7 @@
 The remedy below was tried in a separate copy only.
 
 **Since then:** the owner approved habits for the nine masters of Chapters 1 to 3, one at a time. **Ravi Varma is done**, as a weapon duel
-([WEAPON_DUEL](WEAPON_DUEL.md), with his difficulty beside the other eight). **The three masters of Chapter 1, Hideo Arakawa, Lin Zhaoyu and Han Seo-yeon, are done too** (below). The other five still fight as described here. The figures on this page were taken before that.
+([WEAPON_DUEL](WEAPON_DUEL.md), with his difficulty beside the other eight). **The three masters of Chapter 1, Hideo Arakawa, Lin Zhaoyu and Han Seo-yeon, are done too** (below), and since 2027-01-01 the five masters of Chapters 2 and 3 as well, for the owner to play. The figures on this page were taken before that.
 
 ## Why they feel alike
 
@@ -88,6 +88,34 @@ Mashing buttons wins 12% of fights against Han (2% before; 0 to 3% against the o
 A Taekwondo practitioner should still see it. The name of the attack is the game's own.
 
 **Chapter 1 now asks three different questions:** Hideo, can you wait? Lin, can you act in between? Han, can you follow?
+
+## Done, to be played by the owner: the five masters of Chapters 2 and 3
+
+Each habit comes from what the master already says in the game. The names of the attacks are the game's own.
+Health, damage and rules are unchanged. The announced attacks are made of blows they already had.
+
+| Master | How they fight now | Announced attack | The answer |
+|---|---|---|---|
+| **Kru Somchai**, "I do not step back from small things" | Stands nearest of the nine (94 px on average), gives no ground, and strikes through light attacks | **Walk Into My Elbow**: punch, kick, elbow on an even beat | Guard two, step back from the third |
+| **Ligaya Santos**, "Listen for the beat. It gets faster" | Her strikes run into each other most (66% alone, the others 70 to 93%), and the wait between them shrinks with her health | **The Beat Gets Faster**: five blows, each wait shorter | Keep guarding until it stops |
+| **Pak Surya**, "When I am far away I am a reflection" | Steps out of an attack and comes straight back in. Half of his attacks are along the floor | **The Mountain in the Water**: out, a pause, and in low | Do not follow. Guard, then answer |
+| **Colette Marchand**, one minute, and never late | Keeps a leg's length: a kick for whoever walks in, and gives ground twice as often as the other two of her chapter | **A Polite Refusal**: two kicks and a step out | Guard both, then go after her |
+| **Viktor Sokolov**, "To hold someone, first let them come" | Runs in to take hold: 15% of his attacks are throws (1% before) | **The Sack of Grain**: a rush into a throw | Jump, or hit first. A guard is no help |
+
+**Chapter 2 is about rhythm**, and now has three: an even one, one that speeds up, and one with a hole in it.
+
+Seeded fights won by the stand-in player, in percent (100 fights before, 200 after). All masters are easier here than in the older tables on this page, because the help on the road came later:
+
+| | Easy, beginner | Normal, beginner | Normal, average | Hard, average |
+|---|---|---|---|---|
+| Somchai | 100 → 100 | 99 → 100 | 99 → 100 | 42 → 54 |
+| Ligaya | 100 → 96 | 98 → 87 | 100 → 96 | 61 → 52 |
+| Surya | 100 → 100 | 98 → 99 | 100 → 100 | 64 → 69 |
+| Colette | 98 → 92 | 87 → 69 | 95 → 93 | 52 → 62 |
+| Viktor | 95 → 99 | 74 → 80 | 92 → 98 | 49 → 73 |
+
+**To watch when playing:** a beginner on Normal finds Colette harder than before. The other 35 opponents were compared fight by fight and are exactly as before.
+Practitioners of Muay Thai, Arnis, Silat, Savate and Sambo should still see their art.
 
 ## The remedy
 

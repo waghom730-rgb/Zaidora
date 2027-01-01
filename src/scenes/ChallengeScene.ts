@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { RunRewards } from '../../shared/progression.js';
 import { Arena } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { ART_RES, headKey, paintFace } from '../render/CharacterArt';
+import { faceCard } from '../render/faces';
 import { foe as roadFoe, foeDef, placeOf, regionIndex } from '../road';
 import { challengeOf, nextInRun, startRun, type Run } from '../road/challenges';
 import { forgetRoad } from '../road/memory';
@@ -33,7 +33,6 @@ interface Choice {
 
 const CX = GAME_WIDTH / 2;
 const plain = { italic: false, strokeRatio: 0.2 };
-const FACE = 2.2;
 const FACE_H = 170;
 
 /** Between the fights of a challenge: who is next and how Kai is doing, or how the run ended. */
@@ -94,12 +93,9 @@ export class ChallengeScene extends Phaser.Scene {
   /** The next opponent. */
   private meet(g: Phaser.GameObjects.Graphics, run: Run, foe: Foe, paid: RunRewards | null): void {
     const def = foeDef(foe);
-    paintFace(this, def);
     const left = CX - 270;
     g.fillStyle(Phaser.Display.Color.HexStringToColor(foe.ui).color, 0.16).fillRoundedRect(left - 120, 146, 240, FACE_H, 12);
-    const face = this.add.image(left, 146 + FACE_H / 2, headKey(def.artKey!, 'normal')).setScale(FACE / ART_RES).setDepth(DEPTH.hud + 1);
-    const tall = (FACE_H * ART_RES) / FACE;
-    face.setCrop(0, (face.frame.height - tall) / 2, face.frame.width, tall);
+    faceCard(this, def, left, 146 + FACE_H / 2, FACE_H - 12, { depth: DEPTH.hud + 1 });
 
     const x = CX + 130;
     const many = run.foes.length > 1;

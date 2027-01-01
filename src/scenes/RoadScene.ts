@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DIFFICULTIES, ROAD } from '../../shared/progression.js';
 import { arenaImage } from '../arena/Arena';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { ART_RES, headKey, paintFace } from '../render/CharacterArt';
+import { faceCard } from '../render/faces';
 import { ENDINGS, FOES, REGIONS, commandersBeaten, foeDef, foesOf, isBoss, nextFoe, placeOf, regionIndex } from '../road';
 import { RULE_TEXT } from '../road/rules';
 import { forgetRoad } from '../road/memory';
@@ -26,7 +26,6 @@ const CX = GAME_WIDTH / 2;
 const CARD = { w: 286, h: 330, y: 268, gap: 18 } as const;
 const cardX = (i: number): number => CX + (i - 1.5) * (CARD.w + CARD.gap);
 /** How large the faces are drawn, and the height of the window they are seen through. */
-const FACE = 2.35;
 const FACE_H = 166;
 const NODE_Y = 150;
 const nodeX = (i: number): number => 140 + i * ((GAME_WIDTH - 280) / 9);
@@ -112,13 +111,7 @@ export class RoadScene extends Phaser.Scene implements TouchScene {
       const open = openNow(profile.save, f.id);
       const won = wonNow(profile.save).includes(f.id);
       const def = foeDef(f);
-      paintFace(this, def);
-      const face = put(this.add.image(x, CARD.y + 10 + FACE_H / 2, headKey(def.artKey!, 'normal')).setScale(FACE / ART_RES).setDepth(DEPTH.hud + 1));
-      // Larger than its window: cut to it, top and bottom alike.
-      const tall = (FACE_H * ART_RES) / FACE;
-      face.setCrop(0, (face.frame.height - tall) / 2, face.frame.width, tall);
-      if (i >= 2) face.setFlipX(true);
-      if (!open) face.setTintFill(0x33294a);
+      faceCard(this, def, x, CARD.y + 10 + FACE_H / 2, FACE_H - 12, { flip: i >= 2, hidden: !open, depth: DEPTH.hud + 1 }).forEach(put);
       const text = (y: number, t: string, size: number, color: string, italic = false) => {
         const o = put(this.add.text(x, CARD.y + y, t, textStyle(size, color, { italic, strokeRatio: 0.2 })).setOrigin(0.5).setDepth(DEPTH.hud + 1));
         if (o.width > CARD.w - 20) o.setScale((CARD.w - 20) / o.width);

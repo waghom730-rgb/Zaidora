@@ -2,11 +2,21 @@
 // (and its variants) into a buffer once, after the first key press, and plays the buffers; until
 // then, or if rendering isn't available, it plays the recipe live. Same sound either way.
 
+import { kitOwner } from '../../combat/abilities';
 import type { MoveData } from '../../combat/moves';
 import type { StyleId } from '../../combat/styles';
-import { bell, grunt, noise, pluck, tone, type Ctx } from './synth';
+import { ECHO, type EchoSfx } from './aethera';
+import { FIGHTING, type FightingSfx } from './fighting';
+import { performed, spec, vary, type SfxSpec } from './spec';
+import { bell, grunt, noise, pluck, tone } from './synth';
+
+export type { SfxSpec } from './spec';
 
 export type Sfx =
+  // The arts, the heroes, the floors and the swords (fighting.ts)
+  | FightingSfx
+  // Echo Vision (aethera.ts)
+  | EchoSfx
   // Combat
   | 'punchSwing'
   | 'kickSwing'
@@ -94,27 +104,6 @@ export type Sfx =
   | 'confirm'
   | 'back';
 
-type Recipe = (c: Ctx, out: AudioNode, t: number, v: number) => void;
-
-export interface SfxSpec {
-  /** 'game' sounds belong to a fight or the VS screen and are cut when that scene ends; 'ui' sounds aren't. */
-  cat: 'game' | 'ui';
-  /** Seconds to render; the recipe must be silent by then. */
-  dur: number;
-  /** Peak level the rendered buffer is normalised to (0–1). */
-  level: number;
-  /** Slightly different renders, rotated so repeated hits don't sound machine-gunned. */
-  variants: number;
-  /** Repeats of the same sound closer together than this are dropped as duplicates. */
-  gapMs: number;
-  /** Most copies of this sound allowed to play at once. */
-  max: number;
-  render: Recipe;
-}
-
-/** Variant v (0, 1, 2…) → a small pitch factor around 1. */
-const vary = (v: number, spread = 0.045): number => 1 + (v - 1) * spread;
-
 const D4 = 62;
 const A4 = 69;
 const D5 = 74;
@@ -122,11 +111,9 @@ const E5 = 76;
 const A5 = 81;
 const D6 = 86;
 
-function spec(cat: SfxSpec['cat'], dur: number, level: number, render: Recipe, o: Partial<Pick<SfxSpec, 'variants' | 'gapMs' | 'max'>> = {}): SfxSpec {
-  return { cat, dur, level, render, variants: o.variants ?? 1, gapMs: o.gapMs ?? 30, max: o.max ?? 3 };
-}
-
-export const SFX: Record<Sfx, SfxSpec> = {
+const RECIPES: Record<Sfx, SfxSpec> = {
+  ...FIGHTING,
+  ...ECHO,
   // ---------------------------------------------------------------- swings (attack startup → active)
   punchSwing: spec(
     'game',
@@ -902,7 +889,69 @@ export const SFX: Record<Sfx, SfxSpec> = {
   ),
 };
 
+/** Heard often, or beside themselves: performed three times over instead of once. */
+const THREE_TAKES = [
+  'parry', 'counter', 'guardBreak', 'fireball', 'fireballImpact', 'dash', 'powerup', 'thud', 'getUp', 'throwGrab', 'throwSlam', 'throwEscape', 'launch',
+  'clash', 'steelClash', 'bladeHeavy', 'swordDrop', 'shotBlock', 'deflect', 'shrug', 'abRise', 'abIron', 'abGather', 'abWave', 'abMoon', 'abSlip', 'abShift', 'abDisc', 'abTrace',
+  'waveImpact', 'moonImpact', 'windImpact', 'tpWind', 'tpRise', 'tpLow',
+] as const satisfies readonly Sfx[];
+export const SFX: Readonly<Record<Sfx, SfxSpec>> = { ...RECIPES, ...Object.fromEntries(THREE_TAKES.map((n) => [n, performed(RECIPES[n], 3)])) };
+
 export const SFX_NAMES = Object.keys(SFX) as Sfx[];
+
+// ------------------------------------------------------------------ which bus, how important, and when it is needed
+
+const VOICES = new Set<Sfx>(['hurtKaen', 'hurtYoru', 'hurtKai', 'hurtMira', 'hurtRen', 'hurtElder', 'hurtShade', 'breathKarate']);
+export const busOf = (name: Sfx): 'sfx' | 'voice' => (VOICES.has(name) ? 'voice' : 'sfx');
+
+/** When too much sounds at once: the first can go, the last must be heard. Everything else is in between. */
+const MINOR = new Set<Sfx>([
+  'step', 'jump', 'land', 'getUp', 'healTick', 'shotFade', 'punchSwing', 'kickSwing', 'bladeSwing', 'select',
+  'karateSwing', 'spinSwing', 'kalariSwing', 'breathKarate', 'footWood', 'footSand', 'footGrass', 'footStone', 'footSnow', 'footMat',
+]);
+const MAJOR = new Set<Sfx>([
+  'parry', 'swordParry', 'counter', 'guardBreak', 'ko', 'ultStart', 'ultRoar', 'ultBloom', 'ultNorth', 'ultImpact', 'tpCharge',
+  'vs', 'ready', 'round', 'count', 'fight', 'roundWin', 'roundLose', 'timeUp',
+]);
+export const priorityOf = (name: Sfx): 0 | 1 | 2 => (MAJOR.has(name) ? 2 : MINOR.has(name) ? 0 : 1);
+
+/** Sounds that only some fights need. Every other sound is ready from the first key press. */
+const SETS = {
+  duel: ['bladeSwing', 'bladeHeavy', 'bladeHit', 'shieldBlock', 'steelClash', 'swordDrop', 'swordDraw', 'bashSwing', 'bashHit', 'swordParry', 'agniCharge', 'agniSwing', 'agniHit', 'bladeGround'],
+  wrestling: ['gripCloth', 'slamHeavy'],
+  kaen: ['hitKaen'],
+  yoru: ['hitYoru'],
+  kai: ['hitKai', 'chargeKai', 'tempestStep', 'abRise', 'abIron', 'abGather', 'abWave', 'abBreath', 'waveImpact', 'ultRoar', 'tpCharge', 'tpWind', 'tpRise', 'tpLow', 'tpEnd', 'shrug'],
+  mira: ['hitMira', 'chargeMira', 'abMoon', 'abFlow', 'abSlip', 'abLotus', 'abHarmony', 'moonImpact', 'ultBloom'],
+  echo: ['echoOn', 'echoOff', 'echoRight', 'echoWrong', 'echoWhole'],
+  ren: ['hitRen', 'chargeRen', 'abShift', 'abDisc', 'abTrace', 'abStill', 'windImpact', 'ultNorth'],
+} as const satisfies Record<string, readonly Sfx[]>;
+/** For audio.prepare() in a scene that has Echo Vision. */
+export const ECHO_SFX: readonly Sfx[] = SETS.echo;
+const SPECIFIC = new Set<Sfx>(Object.values(SETS).flat());
+export const CORE_SFX: readonly Sfx[] = SFX_NAMES.filter((n) => !SPECIFIC.has(n));
+
+interface Someone {
+  def: { id: string; artKey?: string; style: string };
+  kit: readonly { id: string }[];
+  armed: unknown;
+}
+/** Which hero this is, or fights like. A master of the road only borrows a hero's build, unless they were given the abilities. */
+export const heroOf = (f: Someone): string | undefined => kitOwner(f.kit[0]?.id ?? '') ?? (f.def.artKey?.startsWith('road:') ? undefined : f.def.id);
+/** The arts that take hold of cloth or a belt and throw. */
+const WRESTLING = new Set(['BÖKH', 'KURASH', 'YAĞLI GÜREŞ', 'SCHWINGEN', 'SAMBO', 'CHIDAOBA', 'GLÍMA', 'CATCH WRESTLING', 'LUCHA LIBRE', 'LAAMB', 'PANKRATION', 'VARZESH-E BASTANI']);
+export const wrestles = (f: Someone): boolean => WRESTLING.has(f.def.style);
+
+/** What a fight between these needs beyond the common sounds: the heroes, whoever fights with a hero's abilities, wrestlers and swords. */
+export function fightSfx(fighters: Iterable<Someone>): Sfx[] {
+  const out = new Set<Sfx>();
+  for (const f of fighters) {
+    for (const who of [heroOf(f), f.armed ? 'duel' : undefined, wrestles(f) ? 'wrestling' : undefined]) {
+      if (who && who in SETS) for (const n of SETS[who as keyof typeof SETS]) out.add(n);
+    }
+  }
+  return [...out];
+}
 
 // ------------------------------------------------------------------ which sound a move makes
 
@@ -925,32 +974,65 @@ const KICKS = new Set<string>([
   'dtArc',
 ]);
 
-const TEMPEST_SWING: Partial<Record<string, Sfx>> = { dtArc: 'tpWind', dtFang: 'tpRise', dtBreaker: 'tpLow' };
+const OWN_SWING: Partial<Record<string, Sfx>> = {
+  dtStep: 'tempestStep', dtArc: 'tpWind', dtFang: 'tpRise', dtBreaker: 'tpLow',
+  caCrescent: 'spinSwing', caArmada: 'spinSwing', caCompass: 'spinSwing', caSweep: 'spinSwing', caWhirl: 'spinLong', caLongTurn: 'spinLong', monsoonWheel: 'spinLong',
+  klSerpent: 'kalariSurge', klStrike: 'kalariSurge', klLunge: 'kalariSurge', klLeap: 'kalariSurge', coiledDragon: 'kalariSurge',
+  kaLead: 'karateSwing', kaReverse: 'karateSwing', kaFront: 'karateSwing', kaSide: 'karateSwing',
+  kaLunge: 'karateGreat', kaRound: 'karateGreat', kaDragon: 'karateGreat', kaBreaker: 'karateGreat',
+  klPalm: 'kalariSwing', klDouble: 'kalariSwing', klRise: 'kalariSwing', klHigh: 'kalariSwing',
+  vpAgni: 'agniSwing', vpBash: 'bashSwing',
+};
 /** The swing heard as an attack reaches its active frames. */
 export function swingSfx(move: MoveData): Sfx {
-  if (move.blade) return move.heavy || move.blade === 'shield' ? 'bladeHeavy' : 'bladeSwing';
-  const tempest = TEMPEST_SWING[move.id];
-  if (tempest) return tempest;
+  const own = OWN_SWING[move.id];
+  if (own) return own;
+  if (move.blade) return move.heavy ? 'bladeHeavy' : 'bladeSwing';
   if (move.special?.kind === 'dash') return 'dash';
   if (move.heavy) return 'heavySwing';
   return KICKS.has(move.id) ? 'kickSwing' : 'punchSwing';
 }
 
 const SHOT_IMPACT: Partial<Record<string, Sfx>> = { crimsonWave: 'waveImpact', crescentPulse: 'moonImpact', windDisc: 'windImpact' };
+/** A quick blade sounds higher than a slow one: the light cuts take 8 to 11 steps to arrive, the great ones 17 to 20. */
+export const swingRate = (move: MoveData): number => (!move.blade || move.id === 'vpAgni' ? 1 : Math.min(1.12, Math.max(0.86, (move.heavy ? 18.5 : 9.5) / move.startup)));
+
+/** The great blows of Karate, let out with a breath. */
+export const breathes = (move: MoveData): boolean => move.id === 'kaLunge' || move.id === 'kaDragon' || move.id === 'kaBreaker' || move.id === 'kaReverse';
+
+const OPEN_HAND = new Set<string>(['klPalm', 'klDouble', 'klRise', 'caSlap']);
+const KARATE = new Set<string>(['kaLead', 'kaReverse']);
 /** The impact for a hit that wasn't blocked. */
 export function impactSfx(move: MoveData, heavy: boolean, projectile: boolean): Sfx {
-  if (move.blade) return move.blade === 'shield' ? 'shieldBlock' : 'bladeHit';
+  if (move.id === 'vpAgni') return 'agniHit';
+  if (move.blade) return move.blade === 'shield' ? 'bashHit' : 'bladeHit';
   if (projectile) return SHOT_IMPACT[move.id] ?? 'fireballImpact';
   if (KICKS.has(move.id)) return heavy ? 'kickHeavy' : 'kickLight';
-  return heavy ? 'punchHeavy' : 'punchLight';
+  if (heavy) return 'punchHeavy';
+  return OPEN_HAND.has(move.id) ? 'palmHit' : KARATE.has(move.id) ? 'karateHit' : 'punchLight';
 }
+
+/** A blow held on the guard. */
+export const guardSfx = (move: MoveData, projectile: boolean): Sfx => (projectile ? 'shotBlock' : move.blade ? 'shieldBlock' : move.heavy ? 'guardHeavy' : 'block');
+
+const HERO_HIT: Partial<Record<string, Sfx>> = { kai: 'hitKai', mira: 'hitMira', ren: 'hitRen', kaen: 'hitKaen', yoru: 'hitYoru' };
+const HERO_CHARGE: Partial<Record<string, Sfx>> = { kai: 'chargeKai', mira: 'chargeMira', ren: 'chargeRen' };
+/** What a hero adds to their heavy blows, and the gathering before their special. */
+export const accentSfx = (hero: string | undefined): Sfx | undefined => HERO_HIT[hero ?? ''];
+export const chargeSfx = (hero: string | undefined): Sfx => HERO_CHARGE[hero ?? ''] ?? 'powerup';
+
+/** What the ground is made of, as a foot hears it. */
+export type FloorKind = 'boards' | 'sand' | 'stone' | 'grass' | 'snow' | 'mat' | 'tiles';
+export const footSfx = (floor: FloorKind): Sfx =>
+  ({ boards: 'footWood', sand: 'footSand', stone: 'footStone', tiles: 'footStone', grass: 'footGrass', snow: 'footSnow', mat: 'footMat' } as const)[floor];
 
 /** The sound of changing into a martial art. */
 export const switchSfx = (style: StyleId): Sfx => ({ karate: 'switchKarate', capoeira: 'switchCapoeira', kalaripayattu: 'switchKalari' })[style] as Sfx;
 
-/** Each fighter's hit reaction. */
+const HURT: Partial<Record<string, Sfx>> = { yoru: 'hurtYoru', kai: 'hurtKai', mira: 'hurtMira', ren: 'hurtRen', masterKarate: 'hurtElder', stranger: 'hurtShade' };
+/** Each build's hit reaction: the masters of the road are heard by the build they have. */
 export function hurtSfx(fighter: string): Sfx {
-  return fighter === 'yoru' ? 'hurtYoru' : 'hurtKaen';
+  return HURT[fighter] ?? 'hurtKaen';
 }
 
 /** What is heard as an ability starts. Those that throw something make their own sound as it leaves the hand. */

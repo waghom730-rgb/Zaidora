@@ -16,7 +16,7 @@ import {
   type Drum,
 } from './synth';
 
-export type TrackName = 'menu' | 'select' | 'battle' | 'commander' | 'victory' | 'defeat';
+export type TrackName = 'menu' | 'select' | 'battle' | 'commander' | 'guardian' | 'victory' | 'defeat';
 export type Inst = Drum | 'koto' | 'bass' | 'flute' | 'pad' | 'brass';
 /** The short theme heard over the battle music when a fighter uses their special. */
 export type SpecialTheme = 'kaen' | 'yoru';
@@ -32,6 +32,8 @@ export interface NoteEvent {
   vel: number;
   /** Part of a written melody (checked against the track's melodic scale in tests). */
   lead?: boolean;
+  /** Heard only once the fight is this far along (0 or absent: always). Audio.intensity() says how far. */
+  layer?: number;
 }
 
 export interface Section {
@@ -155,6 +157,9 @@ function arp(prog: string[], pattern: string, vel: number, octave: number, fromB
     'arp',
   );
 }
+
+/** These parts join in from this intensity on. */
+const from = (layer: 1 | 2 | 3, ...parts: NoteEvent[][]): NoteEvent[] => parts.flat().map((e) => ({ ...e, layer }));
 
 function section(bars: number, ...parts: NoteEvent[][]): Section {
   const events = parts.flat().sort((a, b) => a.step - b.step);
@@ -352,6 +357,55 @@ const COMMANDER: Track = {
   ),
 };
 
+// "The Last Record" - the guardian of Aethera. Slow and wide at first, over the three notes of the echoes (A D E);
+// each phase of the fight adds what the one before it lacked: a pulse, then brass and war drums, then everything.
+const GUARD_A = ['Dm', 'Dm', 'Bb', 'Bb', 'Gm', 'Gm', 'A5', 'A5'];
+const GUARD_B = ['Dm', 'C', 'Bb', 'Gm', 'Dm', 'C', 'A5', 'A5'];
+const GUARD = [...GUARD_A, ...GUARD_B];
+const GUARDIAN: Track = {
+  name: 'guardian',
+  title: 'The Last Record',
+  bpm: 132,
+  scale: D_MINOR,
+  lead: D_HIRAJOSHI,
+  level: 0.85,
+  intro: section(
+    4,
+    hits('gong', 1, 'X...............', 0.9),
+    pad(['Dm', 'A5'], 4, 0.4, 0, 2),
+    melody('koto', 'A4 ~ ~ ~ D5 ~ ~ ~ | E5 ~ ~ ~ ~ ~ ~ ~ | A4 ~ ~ ~ D5 ~ ~ ~ | E5 ~ ~ ~ ~ ~ ~ ~', 0.7),
+    hits('taiko', 2, [EMPTY_BAR, '........o.x.X.X.'], 0.8, 2),
+  ),
+  loop: section(
+    16,
+    pad(GUARD, 4, 0.42),
+    bassLine(GUARD, '0 ~ ~ . 0 ~ . 0', 0.6),
+    hits('taiko', 16, ['X.........x.....', 'x...............'], 0.8),
+    hits('gong', 16, ['x...............', ...Array<string>(7).fill(EMPTY_BAR)], 0.7),
+    melody('koto', ['A4 ~ ~ ~ D5 ~ ~ ~', 'E5 ~ ~ ~ ~ ~ ~ ~', 'F5 ~ ~ ~ D5 ~ ~ ~', 'Bb4 ~ ~ ~ ~ ~ ~ ~', 'Bb4 ~ ~ ~ D5 ~ ~ ~', 'D5 ~ ~ ~ ~ ~ ~ ~', 'E5 ~ ~ ~ D5 ~ ~ ~', 'A4 ~ ~ ~ ~ ~ ~ ~'].join(' | '), 0.6),
+    melody('koto', ['D5 ~ ~ ~ A5 ~ ~ ~', 'E5 ~ ~ ~ ~ ~ ~ ~', 'F5 ~ ~ ~ D5 ~ ~ ~', 'Bb4 ~ ~ ~ D5 ~ ~ ~', 'A4 ~ ~ ~ D5 ~ ~ ~', 'E5 ~ ~ ~ ~ ~ ~ ~', 'E5 ~ ~ ~ A5 ~ ~ ~', 'E5 ~ ~ ~ ~ ~ ~ ~'].join(' | '), 0.6, 8),
+    from(1,
+      hits('kick', 16, 'x.......x.x.....', 0.8),
+      hits('shime', 16, '..o...o...o..oo.', 0.5),
+      arp(GUARD, '0 2 3 2 4 3 2 1', 0.3, 4),
+    ),
+    from(2,
+      hits('taiko', 16, ['......x.....x.x.', '....x...X...X.X.'], 0.72),
+      hits('clap', 16, '....x.......x...', 0.55),
+      hits('hat', 16, 'x.x.x.x.x.x.x.x.', 0.5),
+      melody('brass', ['D4 ~ ~ ~ ~ ~ ~ ~', 'E4 ~ ~ ~ F4 ~ ~ ~', 'D4 ~ ~ ~ ~ ~ ~ ~', 'F4 ~ ~ ~ ~ ~ ~ ~', 'D4 ~ ~ ~ ~ ~ ~ ~', 'Bb3 ~ ~ ~ D4 ~ ~ ~', 'E4 ~ ~ ~ ~ ~ ~ ~', 'A3 ~ ~ ~ ~ ~ . .'].join(' | '), 0.5),
+      melody('brass', ['F4 ~ ~ ~ D4 ~ ~ ~', 'E4 ~ ~ ~ ~ ~ ~ ~', 'F4 ~ ~ ~ ~ ~ ~ ~', 'D4 ~ ~ ~ ~ ~ ~ ~', 'F4 ~ ~ ~ A4 ~ ~ ~', 'E4 ~ ~ ~ ~ ~ ~ ~', 'E4 ~ ~ ~ ~ ~ ~ ~', 'A4 ~ ~ ~ ~ ~ . .'].join(' | '), 0.5, 8),
+    ),
+    from(3,
+      hits('kick', 16, '....x.......x.x.', 0.75),
+      hits('hat', 16, '.o.o.o.o.o.o.o.o', 0.5),
+      hits('crash', 16, ['X...............', EMPTY_BAR, EMPTY_BAR, EMPTY_BAR], 0.7),
+      melody('flute', ['A5 ~ ~ ~ ~ ~ F5 ~', 'E5 ~ ~ ~ D5 ~ ~ ~', 'Bb5 ~ ~ ~ ~ ~ A5 ~', 'F5 ~ ~ ~ ~ ~ ~ ~', 'Bb5 ~ ~ ~ A5 ~ ~ ~', 'D5 ~ ~ ~ ~ ~ F5 ~', 'E5 ~ ~ ~ ~ ~ ~ ~', 'A5 ~ ~ ~ ~ ~ . .'].join(' | '), 0.55),
+      melody('flute', ['A5 ~ ~ ~ D5 ~ E5 ~', 'E5 ~ ~ ~ ~ ~ ~ ~', 'F5 ~ ~ ~ Bb5 ~ ~ ~', 'A5 ~ ~ ~ ~ ~ ~ ~', 'A5 ~ ~ ~ D5 ~ F5 ~', 'E5 ~ ~ ~ ~ ~ ~ ~', 'A5 ~ ~ ~ Bb5 ~ ~ ~', 'A5 ~ ~ ~ ~ ~ . .'].join(' | '), 0.55, 8),
+    ),
+  ),
+};
+
 // "Rise" — after a win. A fanfare, then a calm loop while the rewards are read.
 const VICTORY_LOOP = ['D', 'G', 'Em', 'A', 'D', 'G', 'A', 'D'];
 const VICTORY: Track = {
@@ -462,7 +516,7 @@ export const SPECIAL_THEMES: Record<SpecialTheme, Track<SpecialTheme>> = { kaen:
 const THEME_TAIL = 1;
 export const themeSeconds = (t: Track<SpecialTheme>): number => t.loop.bars * STEPS_PER_BAR * stepSeconds(t.bpm);
 
-export const TRACKS: Record<TrackName, Track> = { menu: MENU, select: SELECT, battle: BATTLE, commander: COMMANDER, victory: VICTORY, defeat: DEFEAT };
+export const TRACKS: Record<TrackName, Track> = { menu: MENU, select: SELECT, battle: BATTLE, commander: COMMANDER, guardian: GUARDIAN, victory: VICTORY, defeat: DEFEAT };
 
 // ------------------------------------------------------------------ mixing and instruments
 
@@ -695,6 +749,8 @@ export class TrackPlayer {
   private readonly stepSec: number;
   private readonly t0: number;
   private fileSource: AudioBufferSourceNode | null = null;
+  /** How much of the piece is heard: parts written for a later moment stay out until then. */
+  intensity = 0;
   /** Audio-clock time after which this player is silent and can be disposed. */
   endsAt = Infinity;
 
@@ -751,7 +807,7 @@ export class TrackPlayer {
   schedule(until: number, now = -Infinity): number {
     if (this.fileSource) return 0;
     const due = this.cursor.take(Math.min(until, this.endsAt), now);
-    for (const { ev, time } of due) playEvent(this.ctx, this.channel(ev.inst), ev, time, this.stepSec);
+    for (const { ev, time } of due) if ((ev.layer ?? 0) <= this.intensity) playEvent(this.ctx, this.channel(ev.inst), ev, time, this.stepSec);
     return due.length;
   }
 
@@ -822,6 +878,7 @@ export class MusicPlayer {
   private fading: TrackPlayer[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private readonly reverb: AudioNode;
+  private level = 0;
 
   constructor(
     private readonly ctx: AudioContext,
@@ -843,10 +900,20 @@ export class MusicPlayer {
     return this.current?.loops ?? 0;
   }
 
+  /** From 0 (the beginning) to 3. A part that joins in does so with its next note, always in time. */
+  set intensity(n: number) {
+    this.level = n;
+    if (this.current) this.current.intensity = n;
+  }
+  get intensity(): number {
+    return this.level;
+  }
+
   play(name: TrackName, fadeOut = 0.8, fadeIn = 0.02, file?: AudioBuffer): void {
     if (this.current?.track.name === name) return;
     this.stop(fadeOut);
     this.current = new TrackPlayer(this.ctx, TRACKS[name], this.out, this.reverb, this.ctx.currentTime + 0.06, fadeIn, file);
+    this.current.intensity = this.level;
     this.ensureTimer();
     this.tick();
   }

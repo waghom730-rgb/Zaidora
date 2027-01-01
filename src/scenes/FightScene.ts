@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Arena, loadArenas } from '../arena/Arena';
+import { Arena, floorOf, loadArenas } from '../arena/Arena';
 import { LADDER_ARENAS, type ArenaId } from '../arena/arenas';
 import type { StageId } from '../arena/Arena';
 import { CombatManager, type HitEvent, type ThrowEvent } from '../combat/CombatManager';
@@ -31,13 +31,14 @@ import { ShotView } from '../effects/ProjectileView';
 import { UltimateView } from '../effects/UltimateView';
 import { BASE_MODS, LADDER, abilitiesOpen, ladderCpuMods, type MatchReport, type Mode, ROUTE_STYLES, masteryRank, type MasteryGains, tempestOpen } from '../../shared/progression.js';
 import { Fighter } from '../entities/Fighter';
-import { Duel, EXCHANGES } from '../story/duel';
+import { strangerMight, Duel, EXCHANGES } from '../story/duel';
 import { cautionFor, challenger, foe as roadFoe, foeDef, heroFor, heroHealth, metAs, placeOf, rankOf, taleOf, teachFoe } from '../road';
 import { challengeOf, softness, type Run } from '../road/challenges';
 import { LESSON, WeaponLesson } from '../road/WeaponLesson';
 import { RoadFight } from '../road/RoadFight';
 import { Trial as RoadTrial } from '../road/Trial';
 import { travel } from '../road/travel';
+import { roadGrade } from '../road/ease';
 import { gradeFor, secondFoe } from '../road/second';
 import type { Foe } from '../road/types';
 import { forgetCharacter, paintCharacter } from '../render/CharacterArt';
@@ -50,6 +51,7 @@ import { INTRO_CUE } from '../render/animations';
 import { FighterRig } from '../render/FighterRig';
 import { TEMPEST, isTempestMove } from '../combat/tempest';
 import { audio } from '../systems/AudioManager';
+import { fightSfx } from '../systems/audio/sfx';
 import { EnemyAI } from '../systems/EnemyAI';
 import { reducedEffects } from '../systems/effectsSetting';
 import { armedKeyFor, ABILITY_ACTIONS, SLOT_ACTIONS, controlLines, controls, keyFor, markNoticeSeen, noticeSeen, type Action, type Notice } from '../systems/bindings';
@@ -317,9 +319,10 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
     // (Training uses plain stats, so what you practise matches the listed frame data.)
     this.p1.mods = this.wantsTraining || this.story || this.foe ? { ...BASE_MODS } : profile.mods();
     this.p2.mods = this.mode === 'ladder' ? ladderCpuMods(this.stage) : { ...BASE_MODS };
+    if (this.story) this.p2.mods.damageMult = strangerMight(this.difficulty);
     if (this.foe) {
       this.p1.mods.maxHp = heroHealth(profile.save, this.foe);
-      this.p2.mods.maxHp = this.foe.hp;
+      this.p2.mods.maxHp = Math.round(this.foe.hp * this.grade(this.foe).health);
       this.p2.mods.damageMult = this.grade(this.foe).might;
       if (this.run) {
         const soft = softness(challengeOf(profile.save, this.run.id), this.run.won);
@@ -331,6 +334,8 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
     this.pair = [this.p1, this.p2];
     this.p1.opponent = this.p2;
     this.p2.opponent = this.p1;
+    audio.prepareFight(fightSfx(this.pair));
+    audio.goTo(this.arenaId);
     this.r1 = new FighterRig(this, this.p1, { layer: this.world });
     this.r2 = new FighterRig(this, this.p2, { layer: this.world });
 
@@ -350,7 +355,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
     // By touch the buttons themselves show all this.
     if (this.p1.kit.length && !isTouch()) this.abilityBar = new AbilityBar(this, this.ui, this.p1, p1Def.id as HeroId);
     this.show = new FightShow({
-      cam: this.cameras.main, fx: this.fx, hud: this.hud, mine: 0,
+      cam: this.cameras.main, fx: this.fx, hud: this.hud, mine: 0, floor: floorOf(this.arenaId),
       pan: (x) => this.panAt(x),
       seat: (f) => (f === this.p1 ? 0 : 1),
       bar: () => this.abilityBar,
@@ -779,6 +784,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
       this.showMastery();
     }
     f.events.length = 0;
+    this.show.step(f);
   }
 
   /** Two swords met: both thrown back, nobody hurt. */
@@ -858,7 +864,7 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
           for (const f of [this.p1, this.p2]) {
             if (t === INTRO_CUE[f.def.id]) {
               this.fx.aura(f.x, GROUND_Y, f.def.fx);
-              audio.play('powerup');
+              audio.play(f.armed ? 'swordDraw' : 'powerup');
             }
           }
         }
@@ -1021,8 +1027,9 @@ export class FightScene extends Phaser.Scene implements TouchScene, FightControl
     return won ? { at: 'chamber' } : { at: 'duel', lost: this.duel?.index ?? 0 };
   }
 
-  private grade(f: Foe): ReturnType<typeof gradeFor> {
-    return gradeFor(f, this.difficulty, this.second);
+  /** Challenges have their own softness instead of the help on the road. */
+  private grade(f: Foe): ReturnType<typeof roadGrade> {
+    return this.run ? { ...gradeFor(f, this.difficulty, this.second), health: 1 } : roadGrade(f, this.difficulty, this.second);
   }
 
   private finishMatch(): void {

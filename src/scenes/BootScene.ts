@@ -3,7 +3,8 @@ import { createArenaTexture, createFxTextures, loadArenas } from '../arena/Arena
 import { loadSheets } from '../effects/vfxSheets';
 import { allLooks } from '../entities/fighterDefs';
 import { paintCharacter, paintFlameTexture } from '../render/CharacterArt';
-import { CAPOEIRA, KALARI, newArtOn, PILOT, SHARED } from '../render/pilotSprites';
+import { loadFaces } from '../render/faces';
+import { CAPOEIRA, KALARI, kaiDrawn, PILOT, SHARED } from '../render/pilotSprites';
 import { profile } from '../services/profile';
 import { audio } from '../systems/AudioManager';
 import { iconsReady } from '../systems/touchIcons';
@@ -16,8 +17,9 @@ export class BootScene extends Phaser.Scene {
 
   preload(): void {
     loadArenas(this, 'dojo');
-    if (newArtOn()) for (const { sheet } of [PILOT, CAPOEIRA, KALARI, SHARED]) this.load.atlas(sheet, `art/${sheet}.png`, `art/${sheet}.json`);
+    if (kaiDrawn()) for (const { sheet } of [PILOT, CAPOEIRA, KALARI, SHARED]) this.load.atlas(sheet, `art/${sheet}.webp`, `art/${sheet}.json`);
     loadSheets(this);
+    loadFaces(this);
   }
 
   create(): void {
